@@ -1,0 +1,633 @@
+import {
+  DEFAULT_CATEGORIES,
+  type ActivityLogItem,
+  type ActivityModule,
+  type AgendaCategory,
+  type AgendaItem,
+  type CategoryConfig,
+  type Daftar1GuruItem,
+  type Daftar1Item,
+  type Daftar1SiswaItem,
+  type KepegawaianStatus,
+  type MediaItem,
+  type ProfilGuruItem,
+  type ProfilSekolahItem,
+  type ProfilTendikItem,
+  type SchoolItem,
+  type SuratItem,
+  type ThemeMode,
+  type Transaction,
+} from '../types/finance';
+import {
+  normalizeDaftar1GuruItem,
+  normalizeDaftar1Item,
+  normalizeDaftar1SiswaItem,
+} from './daftar1Template';
+
+export const STORAGE_KEY = 'catatan_keuangan_v2';
+export const THEME_STORAGE_KEY = 'catatan_keuangan_theme';
+export const CATEGORIES_STORAGE_KEY = 'catatan_keuangan_categories';
+export const SCHOOLS_STORAGE_KEY = 'catatan_keuangan_schools';
+export const MEDIA_STORAGE_KEY = 'catatan_keuangan_media';
+export const SURAT_STORAGE_KEY = 'catatan_keuangan_surat';
+export const DAFTAR1_STORAGE_KEY = 'catatan_keuangan_daftar1';
+export const DAFTAR1_SISWA_STORAGE_KEY = 'catatan_keuangan_daftar1_siswa';
+export const DAFTAR1_GURU_STORAGE_KEY = 'catatan_keuangan_daftar1_guru';
+export const PROFIL_SEKOLAH_STORAGE_KEY = 'catatan_keuangan_profil_sekolah';
+export const PROFIL_GURU_STORAGE_KEY = 'catatan_keuangan_profil_guru';
+export const PROFIL_TENDIK_STORAGE_KEY = 'catatan_keuangan_profil_tendik';
+export const AGENDA_STORAGE_KEY = 'catatan_keuangan_agenda';
+export const ACTIVITY_LOG_STORAGE_KEY = 'catatan_keuangan_activity_log';
+const LEGACY_KORAN_STORAGE_KEY = 'catatan_keuangan_koran';
+
+function cloneDefaults(): CategoryConfig {
+  return {
+    masuk: [...DEFAULT_CATEGORIES.masuk],
+    keluar: [...DEFAULT_CATEGORIES.keluar],
+  };
+}
+
+export function loadTransactions(): Transaction[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      .filter(
+        (candidate) =>
+          typeof candidate.id === 'string' &&
+          typeof candidate.tanggal === 'string' &&
+          (candidate.jenis === 'masuk' || candidate.jenis === 'keluar') &&
+          typeof candidate.kategori === 'string' &&
+          typeof candidate.keterangan === 'string' &&
+          typeof candidate.nominal === 'number' &&
+          Number.isFinite(candidate.nominal)
+      )
+      .map((candidate) => {
+        const rawMedia =
+          typeof candidate.media === 'string'
+            ? candidate.media
+            : typeof candidate.koran === 'string'
+              ? candidate.koran
+              : undefined;
+        const rawMonthKeys = candidate.selectedMonthKeys;
+        const selectedMonthKeys =
+          Array.isArray(rawMonthKeys) && rawMonthKeys.every((k) => typeof k === 'string' && /^\d{4}-\d{2}$/.test(k))
+            ? (rawMonthKeys as string[])
+            : undefined;
+
+        return {
+          id: candidate.id as string,
+          tanggal: candidate.tanggal as string,
+          jenis: candidate.jenis as 'masuk' | 'keluar',
+          kategori: candidate.kategori as string,
+          sekolah:
+            typeof candidate.sekolah === 'string' && candidate.sekolah.trim().length > 0
+              ? candidate.sekolah.trim()
+              : undefined,
+          media:
+            rawMedia && rawMedia.trim().length > 0 ? rawMedia.trim() : undefined,
+          keterangan: candidate.keterangan as string,
+          nominal: candidate.nominal as number,
+          selectedMonthKeys,
+        };
+      });
+  } catch {
+    return [];
+  }
+}
+
+export function saveTransactions(items: Transaction[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export function loadTheme(): ThemeMode {
+  try {
+    const raw = localStorage.getItem(THEME_STORAGE_KEY);
+    return raw === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+export function saveTheme(theme: ThemeMode): void {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+function sanitizeStringList(rawList: unknown, fallback: string[]): string[] {
+  if (!Array.isArray(rawList)) return [...fallback];
+  const valid = rawList
+    .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    .map((item) => item.trim());
+  return valid.length > 0 ? valid : [...fallback];
+}
+
+export function loadCategories(): CategoryConfig {
+  try {
+    const raw = localStorage.getItem(CATEGORIES_STORAGE_KEY);
+    if (!raw) return cloneDefaults();
+    const parsed: unknown = JSON.parse(raw);
+
+    if (Array.isArray(parsed)) {
+      const legacyItems = sanitizeStringList(parsed, []);
+      if (legacyItems.length === 0) return cloneDefaults();
+      const defaultMasukSet = new Set(DEFAULT_CATEGORIES.masuk);
+      const defaultKeluarSet = new Set(DEFAULT_CATEGORIES.keluar);
+
+      const masuk = legacyItems.filter(
+        (item) => defaultMasukSet.has(item) || !defaultKeluarSet.has(item)
+      );
+      const keluar = legacyItems.filter(
+        (item) => defaultKeluarSet.has(item) || !defaultMasukSet.has(item)
+      );
+
+      return {
+        masuk: masuk.length > 0 ? masuk : [...DEFAULT_CATEGORIES.masuk],
+        keluar: keluar.length > 0 ? keluar : [...DEFAULT_CATEGORIES.keluar],
+      };
+    }
+
+    if (parsed && typeof parsed === 'object') {
+      const obj = parsed as Record<string, unknown>;
+      return {
+        masuk: sanitizeStringList(obj.masuk, DEFAULT_CATEGORIES.masuk),
+        keluar: sanitizeStringList(obj.keluar, DEFAULT_CATEGORIES.keluar),
+      };
+    }
+
+    return cloneDefaults();
+  } catch {
+    return cloneDefaults();
+  }
+}
+
+export function saveCategories(categories: CategoryConfig): void {
+  try {
+    localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(categories));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export function loadSchools(): SchoolItem[] {
+  try {
+    const raw = localStorage.getItem(SCHOOLS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const result: SchoolItem[] = [];
+    for (const item of parsed) {
+      if (typeof item === 'string' && item.trim().length > 0) {
+        result.push({ nama: item.trim(), nominal: 0 });
+      } else if (item && typeof item === 'object') {
+        const obj = item as Record<string, unknown>;
+        if (
+          typeof obj.nama === 'string' &&
+          obj.nama.trim().length > 0 &&
+          typeof obj.nominal === 'number' &&
+          Number.isFinite(obj.nominal) &&
+          obj.nominal >= 0
+        ) {
+          result.push({ nama: obj.nama.trim(), nominal: obj.nominal });
+        }
+      }
+    }
+    return result;
+  } catch {
+    return [];
+  }
+}
+
+export function saveSchools(schools: SchoolItem[]): void {
+  try {
+    localStorage.setItem(SCHOOLS_STORAGE_KEY, JSON.stringify(schools));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export function loadMedia(): MediaItem[] {
+  try {
+    const raw =
+      localStorage.getItem(MEDIA_STORAGE_KEY) ??
+      localStorage.getItem(LEGACY_KORAN_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      .filter(
+        (item) =>
+          typeof item.nama === 'string' &&
+          item.nama.trim().length > 0 &&
+          typeof item.nominal === 'number' &&
+          Number.isFinite(item.nominal) &&
+          item.nominal > 0
+      )
+      .map((item) => ({
+        nama: (item.nama as string).trim(),
+        nominal: item.nominal as number,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export function saveMedia(items: MediaItem[]): void {
+  try {
+    localStorage.setItem(MEDIA_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export function loadSuratList(): SuratItem[] {
+  try {
+    const raw = localStorage.getItem(SURAT_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      .filter(
+        (item) =>
+          typeof item.id === 'string' &&
+          typeof item.nomorSurat === 'string' &&
+          typeof item.tanggal === 'string' &&
+          (item.jenis === 'keluar' || item.jenis === 'masuk') &&
+          typeof item.tujuanPengirim === 'string' &&
+          typeof item.perihal === 'string'
+      )
+      .map((item) => ({
+        id: item.id as string,
+        nomorSurat: item.nomorSurat as string,
+        tanggal: item.tanggal as string,
+        jenis: item.jenis as 'keluar' | 'masuk',
+        tujuanPengirim: item.tujuanPengirim as string,
+        perihal: item.perihal as string,
+        lampiran: typeof item.lampiran === 'string' ? item.lampiran : '',
+        isiRingkas: typeof item.isiRingkas === 'string' ? item.isiRingkas : '',
+      }));
+  } catch {
+    return [];
+  }
+}
+
+export function saveSuratList(items: SuratItem[]): void {
+  try {
+    localStorage.setItem(SURAT_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export function loadDaftar1List(): Daftar1Item[] {
+  try {
+    const raw = localStorage.getItem(DAFTAR1_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => normalizeDaftar1Item(item))
+      .filter((item): item is Daftar1Item => item !== null);
+  } catch {
+    return [];
+  }
+}
+
+export function saveDaftar1List(items: Daftar1Item[]): void {
+  try {
+    localStorage.setItem(DAFTAR1_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export function loadDaftar1SiswaList(): Daftar1SiswaItem[] {
+  try {
+    const raw = localStorage.getItem(DAFTAR1_SISWA_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => normalizeDaftar1SiswaItem(item))
+      .filter((item): item is Daftar1SiswaItem => item !== null);
+  } catch {
+    return [];
+  }
+}
+
+export function saveDaftar1SiswaList(items: Daftar1SiswaItem[]): void {
+  try {
+    localStorage.setItem(DAFTAR1_SISWA_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export function loadDaftar1GuruList(): Daftar1GuruItem[] {
+  try {
+    const raw = localStorage.getItem(DAFTAR1_GURU_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => normalizeDaftar1GuruItem(item))
+      .filter((item): item is Daftar1GuruItem => item !== null);
+  } catch {
+    return [];
+  }
+}
+
+export function saveDaftar1GuruList(items: Daftar1GuruItem[]): void {
+  try {
+    localStorage.setItem(DAFTAR1_GURU_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+const VALID_AGENDA_CATEGORIES = new Set<AgendaCategory>([
+  'Administrasi',
+  'Keuangan',
+  'Rapat',
+  'Lainnya',
+]);
+
+export function normalizeAgendaItem(raw: unknown): AgendaItem | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (
+    typeof obj.id !== 'string' ||
+    typeof obj.tanggal !== 'string' ||
+    typeof obj.judul !== 'string' ||
+    obj.judul.trim().length === 0
+  ) {
+    return null;
+  }
+  const kategori: AgendaCategory =
+    typeof obj.kategori === 'string' &&
+    VALID_AGENDA_CATEGORIES.has(obj.kategori as AgendaCategory)
+      ? (obj.kategori as AgendaCategory)
+      : 'Administrasi';
+  return {
+    id: obj.id,
+    tanggal: obj.tanggal,
+    waktu: typeof obj.waktu === 'string' ? obj.waktu.trim() : '',
+    judul: obj.judul.trim(),
+    kategori,
+    catatan: typeof obj.catatan === 'string' ? obj.catatan.trim() : '',
+    selesai: Boolean(obj.selesai),
+    createdAt:
+      typeof obj.createdAt === 'string' && obj.createdAt
+        ? obj.createdAt
+        : new Date().toISOString(),
+  };
+}
+
+export function loadAgendaList(): AgendaItem[] {
+  try {
+    const raw = localStorage.getItem(AGENDA_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => normalizeAgendaItem(item))
+      .filter((item): item is AgendaItem => item !== null);
+  } catch {
+    return [];
+  }
+}
+
+export function saveAgendaList(items: AgendaItem[]): void {
+  try {
+    localStorage.setItem(AGENDA_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+const VALID_ACTIVITY_MODULES = new Set<ActivityModule>([
+  'keuangan',
+  'surat',
+  'daftar-1',
+  'kepegawaian',
+  'agenda',
+  'pengaturan',
+]);
+
+export function normalizeActivityLogItem(raw: unknown): ActivityLogItem | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (
+    typeof obj.id !== 'string' ||
+    typeof obj.timestamp !== 'string' ||
+    typeof obj.action !== 'string'
+  ) {
+    return null;
+  }
+  const module: ActivityModule =
+    typeof obj.module === 'string' &&
+    VALID_ACTIVITY_MODULES.has(obj.module as ActivityModule)
+      ? (obj.module as ActivityModule)
+      : 'keuangan';
+  return {
+    id: obj.id,
+    timestamp: obj.timestamp,
+    module,
+    action: obj.action.trim(),
+    detail: typeof obj.detail === 'string' ? obj.detail.trim() : '',
+  };
+}
+
+export function loadActivityLogs(): ActivityLogItem[] {
+  try {
+    const raw = localStorage.getItem(ACTIVITY_LOG_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => normalizeActivityLogItem(item))
+      .filter((item): item is ActivityLogItem => item !== null);
+  } catch {
+    return [];
+  }
+}
+
+export function saveActivityLogs(items: ActivityLogItem[]): void {
+  try {
+    localStorage.setItem(ACTIVITY_LOG_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export function normalizeProfilSekolahItem(raw: unknown): ProfilSekolahItem | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (
+    typeof obj.id !== 'string' ||
+    typeof obj.namaSekolah !== 'string' ||
+    obj.namaSekolah.trim().length === 0
+  ) {
+    return null;
+  }
+  const rawStatus = typeof obj.status === 'string' ? obj.status.trim().toLowerCase() : '';
+  const status: 'Negeri' | 'Swasta' =
+    rawStatus === 'swasta' || rawStatus === 's' ? 'Swasta' : 'Negeri';
+  return {
+    id: obj.id,
+    namaSekolah: obj.namaSekolah.trim(),
+    npsn: typeof obj.npsn === 'string' ? obj.npsn.trim() : '',
+    status,
+    namaKepalaSekolah:
+      typeof obj.namaKepalaSekolah === 'string' ? obj.namaKepalaSekolah.trim() : '',
+    nipKepalaSekolah:
+      typeof obj.nipKepalaSekolah === 'string' ? obj.nipKepalaSekolah.trim() : '',
+    alamat: typeof obj.alamat === 'string' ? obj.alamat.trim() : '',
+  };
+}
+
+export function loadProfilSekolahList(): ProfilSekolahItem[] {
+  try {
+    const raw = localStorage.getItem(PROFIL_SEKOLAH_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => normalizeProfilSekolahItem(item))
+      .filter((item): item is ProfilSekolahItem => item !== null);
+  } catch {
+    return [];
+  }
+}
+
+export function saveProfilSekolahList(items: ProfilSekolahItem[]): void {
+  try {
+    localStorage.setItem(PROFIL_SEKOLAH_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+function normalizeKepegawaianStatus(raw: unknown): KepegawaianStatus {
+  if (typeof raw === 'string' && raw.trim().toLowerCase() === 'non asn') {
+    return 'Non ASN';
+  }
+  return 'ASN';
+}
+
+export function normalizeProfilGuruItem(raw: unknown): ProfilGuruItem | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (
+    typeof obj.id !== 'string' ||
+    typeof obj.nama !== 'string' ||
+    obj.nama.trim().length === 0
+  ) {
+    return null;
+  }
+  return {
+    id: obj.id,
+    nama: obj.nama.trim(),
+    nip: typeof obj.nip === 'string' ? obj.nip.trim() : '',
+    tempatTanggalLahir:
+      typeof obj.tempatTanggalLahir === 'string' ? obj.tempatTanggalLahir.trim() : '',
+    status: normalizeKepegawaianStatus(obj.status),
+    agama: typeof obj.agama === 'string' && obj.agama.trim() ? obj.agama.trim() : 'Islam',
+    jenisPtk:
+      typeof obj.jenisPtk === 'string' && obj.jenisPtk.trim()
+        ? obj.jenisPtk.trim()
+        : 'Guru Kelas',
+    pendidikanTerakhir:
+      typeof obj.pendidikanTerakhir === 'string' && obj.pendidikanTerakhir.trim()
+        ? obj.pendidikanTerakhir.trim()
+        : 'D4 / S1',
+    tahunSertifikasi:
+      typeof obj.tahunSertifikasi === 'string' ? obj.tahunSertifikasi.trim() : '',
+  };
+}
+
+export function loadProfilGuruList(): ProfilGuruItem[] {
+  try {
+    const raw = localStorage.getItem(PROFIL_GURU_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => normalizeProfilGuruItem(item))
+      .filter((item): item is ProfilGuruItem => item !== null);
+  } catch {
+    return [];
+  }
+}
+
+export function saveProfilGuruList(items: ProfilGuruItem[]): void {
+  try {
+    localStorage.setItem(PROFIL_GURU_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export function normalizeProfilTendikItem(raw: unknown): ProfilTendikItem | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (
+    typeof obj.id !== 'string' ||
+    typeof obj.nama !== 'string' ||
+    obj.nama.trim().length === 0
+  ) {
+    return null;
+  }
+  return {
+    id: obj.id,
+    nama: obj.nama.trim(),
+    nip: typeof obj.nip === 'string' ? obj.nip.trim() : '',
+    tempatTanggalLahir:
+      typeof obj.tempatTanggalLahir === 'string' ? obj.tempatTanggalLahir.trim() : '',
+    status: normalizeKepegawaianStatus(obj.status),
+    agama: typeof obj.agama === 'string' && obj.agama.trim() ? obj.agama.trim() : 'Islam',
+    jenisPtk:
+      typeof obj.jenisPtk === 'string' && obj.jenisPtk.trim()
+        ? obj.jenisPtk.trim()
+        : 'Tenaga Administrasi',
+    pendidikanTerakhir:
+      typeof obj.pendidikanTerakhir === 'string' && obj.pendidikanTerakhir.trim()
+        ? obj.pendidikanTerakhir.trim()
+        : 'SMA / Sederajat',
+  };
+}
+
+export function loadProfilTendikList(): ProfilTendikItem[] {
+  try {
+    const raw = localStorage.getItem(PROFIL_TENDIK_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => normalizeProfilTendikItem(item))
+      .filter((item): item is ProfilTendikItem => item !== null);
+  } catch {
+    return [];
+  }
+}
+
+export function saveProfilTendikList(items: ProfilTendikItem[]): void {
+  try {
+    localStorage.setItem(PROFIL_TENDIK_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+

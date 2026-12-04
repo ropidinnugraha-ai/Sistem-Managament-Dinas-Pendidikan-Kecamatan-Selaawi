@@ -1,0 +1,6 @@
+{
+  "name": "Sistem Management Dinas Pendidikan Kecamatan Selaawi",
+  "description": "Sistem manajemen administrasi, keuangan, dan kepegawaian Dinas Pendidikan Kecamatan Selaawi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
