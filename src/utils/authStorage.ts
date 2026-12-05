@@ -178,7 +178,12 @@ export function processImageFile(file: File, maxSize: number = 256): Promise<str
 
 export function isUserLoggedIn(): boolean {
   try {
-    return localStorage.getItem(AUTH_LOGGED_IN_KEY) === 'true';
+    // Clear any legacy persistent login key in localStorage so sessions do not linger across app restarts
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(AUTH_LOGGED_IN_KEY);
+    }
+    if (typeof sessionStorage === 'undefined') return false;
+    return sessionStorage.getItem(AUTH_LOGGED_IN_KEY) === 'true';
   } catch {
     return false;
   }
@@ -186,6 +191,15 @@ export function isUserLoggedIn(): boolean {
 
 export function setUserLoggedIn(loggedIn: boolean): void {
   try {
-    localStorage.setItem(AUTH_LOGGED_IN_KEY, loggedIn ? 'true' : 'false');
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(AUTH_LOGGED_IN_KEY);
+    }
+    if (typeof sessionStorage !== 'undefined') {
+      if (loggedIn) {
+        sessionStorage.setItem(AUTH_LOGGED_IN_KEY, 'true');
+      } else {
+        sessionStorage.removeItem(AUTH_LOGGED_IN_KEY);
+      }
+    }
   } catch {}
 }

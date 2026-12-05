@@ -124,7 +124,7 @@ export default function App() {
   );
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
   const [activeView, setActiveView] = useState<ActiveView>(() => {
-    if (typeof window === 'undefined') return 'dashboard';
+    if (typeof window === 'undefined' || !isUserLoggedIn()) return 'dashboard';
     const view = new URLSearchParams(window.location.search).get('view');
     if (
       view === 'dashboard' ||
@@ -342,8 +342,21 @@ export default function App() {
   const handleLogout = useCallback(() => {
     setUserLoggedIn(false);
     setIsLoggedIn(false);
+    setActiveView('dashboard');
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
     pushToast('Anda berhasil keluar dari sistem.', 'success');
   }, [pushToast]);
+
+  const handleLoginSuccess = useCallback(() => {
+    setUserLoggedIn(true);
+    setIsLoggedIn(true);
+    setActiveView('dashboard');
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, []);
 
   const handleBindLocalFile = useCallback(async () => {
     try {
@@ -1745,7 +1758,7 @@ export default function App() {
       <>
         <ToastRegion toasts={toasts} />
         <LoginScreen
-          onLoginSuccess={() => setIsLoggedIn(true)}
+          onLoginSuccess={handleLoginSuccess}
           onNotify={pushToast}
         />
       </>
