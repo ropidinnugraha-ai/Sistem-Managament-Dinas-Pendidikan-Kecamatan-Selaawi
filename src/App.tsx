@@ -9,6 +9,8 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { SettingsView } from './components/SettingsView';
 import { ToastRegion, type ToastItem } from './components/ToastRegion';
 import { TopBar } from './components/TopBar';
+import { LoginScreen } from './components/LoginScreen';
+import { isUserLoggedIn, setUserLoggedIn } from './utils/authStorage';
 import {
   DEFAULT_CATEGORIES,
   type ActiveView,
@@ -94,6 +96,7 @@ type ConfirmState =
   | null;
 
 export default function App() {
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => isUserLoggedIn());
   const [transactions, setTransactions] = useState<Transaction[]>(() => loadTransactions());
   const [categories, setCategories] = useState<CategoryConfig>(() => loadCategories());
   const [schools, setSchools] = useState<SchoolItem[]>(() => loadSchools());
@@ -335,6 +338,12 @@ export default function App() {
     },
     []
   );
+
+  const handleLogout = useCallback(() => {
+    setUserLoggedIn(false);
+    setIsLoggedIn(false);
+    pushToast('Anda berhasil keluar dari sistem.', 'success');
+  }, [pushToast]);
 
   const handleBindLocalFile = useCallback(async () => {
     try {
@@ -1731,6 +1740,18 @@ export default function App() {
     [pushToast]
   );
 
+  if (!isLoggedIn) {
+    return (
+      <>
+        <ToastRegion toasts={toasts} />
+        <LoginScreen
+          onLoginSuccess={() => setIsLoggedIn(true)}
+          onNotify={pushToast}
+        />
+      </>
+    );
+  }
+
   return (
     <div className="relative min-h-screen flex flex-col bg-[#EAF1FA] dark:bg-[#060B18] text-black dark:text-white transition-colors overflow-x-clip">
       {/* Ambient Liquid Glass Atmospheric Backdrop */}
@@ -1774,6 +1795,8 @@ export default function App() {
             setActiveView('keuangan');
             setKeuanganTab(tab);
           }}
+          onLogout={handleLogout}
+          onNotify={pushToast}
         />
 
         <main className="flex-1 min-w-0 space-y-6 print-container">

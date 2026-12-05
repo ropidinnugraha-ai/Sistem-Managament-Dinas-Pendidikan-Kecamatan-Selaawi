@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Menu, Moon, Sun } from 'lucide-react';
+import { Award, BookOpen, Building2, GraduationCap, Landmark, Menu, Moon, Shield, Sun } from 'lucide-react';
 import type { ThemeMode } from '../types/finance';
 import { PWAInstallButton } from './PWAInstallButton';
+import { loadClockFormat, loadCustomIcon, loadCustomTitle } from '../utils/storage';
 
 interface TopBarProps {
   theme: ThemeMode;
@@ -10,7 +11,7 @@ interface TopBarProps {
   onToggleTheme: () => void;
 }
 
-function formatRealtimeDayAndTime(date: Date): string {
+function formatRealtimeDayAndTime(date: Date, format: '24h' | '12h'): string {
   const dayAndDate = new Intl.DateTimeFormat('id-ID', {
     weekday: 'long',
     day: '2-digit',
@@ -18,7 +19,18 @@ function formatRealtimeDayAndTime(date: Date): string {
     year: 'numeric',
   }).format(date);
   const pad = (value: number) => String(value).padStart(2, '0');
-  const timeStr = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+
+  let timeStr = '';
+  if (format === '12h') {
+    let hours = date.getHours();
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    hours = hours ? hours : 12;
+    timeStr = `${pad(hours)}:${pad(date.getMinutes())}:${pad(date.getSeconds())} ${ampm}`;
+  } else {
+    timeStr = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  }
+
   return `${dayAndDate} · ${timeStr}`;
 }
 
@@ -29,13 +41,56 @@ export function TopBar({
   onToggleTheme,
 }: TopBarProps) {
   const [now, setNow] = useState<Date>(() => new Date());
+  const [customTitle, setCustomTitle] = useState(() => loadCustomTitle());
+  const [clockFormat, setClockFormat] = useState<'24h' | '12h'>(() => loadClockFormat());
+  const [customIcon, setCustomIcon] = useState(() => loadCustomIcon());
 
   useEffect(() => {
     const timer = window.setInterval(() => {
       setNow(new Date());
     }, 1000);
-    return () => window.clearInterval(timer);
+
+    const handleStorage = () => {
+      setCustomTitle(loadCustomTitle());
+      setClockFormat(loadClockFormat());
+      setCustomIcon(loadCustomIcon());
+    };
+    window.addEventListener('storage', handleStorage);
+    const intervalCheck = window.setInterval(handleStorage, 1000);
+
+    return () => {
+      window.clearInterval(timer);
+      window.clearInterval(intervalCheck);
+      window.removeEventListener('storage', handleStorage);
+    };
   }, []);
+
+  const renderAppIcon = () => {
+    if (customIcon.startsWith('data:image/') || customIcon.startsWith('http')) {
+      return (
+        <img
+          src={customIcon}
+          alt="Icon Aplikasi"
+          className="w-full h-full object-cover rounded-xl"
+        />
+      );
+    }
+    const props = { className: 'w-4 h-4', 'aria-hidden': true };
+    switch (customIcon) {
+      case 'graduation':
+        return <GraduationCap {...props} />;
+      case 'award':
+        return <Award {...props} />;
+      case 'shield':
+        return <Shield {...props} />;
+      case 'book':
+        return <BookOpen {...props} />;
+      case 'landmark':
+        return <Landmark {...props} />;
+      default:
+        return <Building2 {...props} />;
+    }
+  };
 
   return (
     <header className="sticky top-0 z-30 glass-bar no-print transition-colors">
@@ -56,24 +111,15 @@ export function TopBar({
             onClick={onNavigateHome}
             className="flex items-center gap-3 text-left min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 rounded-xl"
           >
-            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-[0_4px_12px_-2px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.4)] text-white flex items-center justify-center shrink-0">
-              <svg
-                className="w-4 h-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                aria-hidden="true"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3 21h18M3 7v14M21 7v14M6 11h2m-2 4h2m8-4h2m-2 4h2M12 3l9 4H3l9-4Z" />
-              </svg>
+            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-[0_4px_12px_-2px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.4)] text-white flex items-center justify-center shrink-0 overflow-hidden">
+              {renderAppIcon()}
             </span>
             <span className="flex flex-col min-w-0">
-              <span className="font-display font-bold text-xs sm:text-sm lg:text-base tracking-tight text-black dark:text-white leading-snug">
-                Sistem Management Dinas Pendidikan Kecamatan Selaawi
+              <span className="font-display font-bold text-xs sm:text-sm lg:text-base tracking-tight text-black dark:text-white leading-snug truncate max-w-[420px] sm:max-w-none">
+                {customTitle}
               </span>
               <span className="text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums leading-tight mt-0.5">
-                {formatRealtimeDayAndTime(now)}
+                {formatRealtimeDayAndTime(now, clockFormat)}
               </span>
             </span>
           </button>

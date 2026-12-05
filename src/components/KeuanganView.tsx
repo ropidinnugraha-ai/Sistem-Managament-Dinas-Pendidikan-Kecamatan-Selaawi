@@ -1,4 +1,3 @@
-import { BookOpen, FileText, PieChart, Tags } from 'lucide-react';
 import type {
   CategoryConfig,
   KeuanganTab,
@@ -18,7 +17,7 @@ import { TransactionForm } from './TransactionForm';
 
 interface KeuanganViewProps {
   activeTab: KeuanganTab;
-  onTabChange: (tab: KeuanganTab) => void;
+  onTabChange?: (tab: KeuanganTab) => void;
   transactions: Transaction[];
   filteredTransactions: Transaction[];
   categories: CategoryConfig;
@@ -61,7 +60,6 @@ interface KeuanganViewProps {
 
 export function KeuanganView({
   activeTab,
-  onTabChange,
   transactions,
   filteredTransactions,
   categories,
@@ -99,7 +97,7 @@ export function KeuanganView({
 }: KeuanganViewProps) {
   return (
     <div className="space-y-6">
-      {/* Header & Submenu Keuangan */}
+      {/* Header Keuangan */}
       <div className="glass-panel rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 no-print">
         <div>
           <h2 className="font-display font-bold text-base sm:text-lg text-black dark:text-white">
@@ -108,72 +106,6 @@ export function KeuanganView({
           <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
             Buku kas harian, ringkasan grafik 1 tahun, laporan ekspor, serta kategori transaksi
           </p>
-        </div>
-
-        <div
-          role="tablist"
-          aria-label="Submenu Keuangan"
-          className="inline-flex items-center p-1 glass-inset rounded-xl self-start lg:self-center overflow-x-auto max-w-full"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'buku-kas'}
-            onClick={() => onTabChange('buku-kas')}
-            className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'buku-kas'
-                ? 'glass-tab-active text-blue-700 dark:text-blue-300 font-semibold'
-                : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Buku Kas</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'ringkasan'}
-            onClick={() => onTabChange('ringkasan')}
-            className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'ringkasan'
-                ? 'glass-tab-active text-blue-700 dark:text-blue-300 font-semibold'
-                : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
-            }`}
-          >
-            <PieChart className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Ringkasan</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'laporan'}
-            onClick={() => onTabChange('laporan')}
-            className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'laporan'
-                ? 'glass-tab-active text-blue-700 dark:text-blue-300 font-semibold'
-                : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Laporan</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'kategori-transaksi'}
-            onClick={() => onTabChange('kategori-transaksi')}
-            className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'kategori-transaksi'
-                ? 'glass-tab-active text-blue-700 dark:text-blue-300 font-semibold'
-                : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
-            }`}
-          >
-            <Tags className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Kategori Transaksi</span>
-          </button>
         </div>
       </div>
 

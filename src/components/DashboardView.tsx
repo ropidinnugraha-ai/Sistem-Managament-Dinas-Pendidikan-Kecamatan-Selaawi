@@ -36,6 +36,7 @@ import {
   computeDaftar1SiswaSubtotals,
 } from '../utils/daftar1Template';
 import { formatRupiah, formatTanggalIndo, getTodayIso } from '../utils/formatters';
+import { getHolidayMap } from '../utils/nationalHolidays';
 
 interface DashboardViewProps {
   transactions: Transaction[];
@@ -242,6 +243,8 @@ export function DashboardView({
   }, [transactions]);
 
   // --- Kalender Matrix & Penanda Tanggal ---
+  const holidayMap = useMemo(() => getHolidayMap(calendarMonth.year), [calendarMonth.year]);
+
   const dateMarkers = useMemo(() => {
     const agendaDates = new Set<string>();
     const openAgendaDates = new Set<string>();
@@ -713,6 +716,8 @@ export function DashboardView({
                   const isToday = cell.iso === todayIso;
                   const hasAgenda = dateMarkers.agendaDates.has(cell.iso);
                   const hasRecord = dateMarkers.recordDates.has(cell.iso);
+                  const holidayName = holidayMap.get(cell.iso);
+                  const isHoliday = Boolean(holidayName);
                   const isSunday = idx % 7 === 0;
 
                   return (
@@ -720,13 +725,14 @@ export function DashboardView({
                       key={cell.iso}
                       type="button"
                       onClick={() => handleSelectCalendarDate(cell.iso!)}
+                      title={holidayName ? `Libur Nasional: ${holidayName}` : undefined}
                       className={`h-9 rounded-lg flex flex-col items-center justify-center transition-colors relative tabular-nums ${
                         isSelected
                           ? 'bg-blue-600 text-white font-semibold shadow-sm'
                           : isToday
                             ? 'ring-1 ring-blue-500/60 dark:ring-blue-400/60 text-blue-700 dark:text-blue-300 font-semibold hover:bg-white/50 dark:hover:bg-white/10'
-                            : isSunday
-                              ? 'text-rose-700 dark:text-rose-400 hover:bg-white/50 dark:hover:bg-white/10'
+                            : isHoliday || isSunday
+                              ? 'text-rose-700 dark:text-rose-400 font-semibold hover:bg-white/50 dark:hover:bg-white/10'
                               : 'text-black dark:text-white hover:bg-white/50 dark:hover:bg-white/10'
                       }`}
                     >
@@ -761,12 +767,12 @@ export function DashboardView({
               <div className="pt-3 border-t border-white/50 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
                 <div className="flex items-center gap-3">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                    <span>Agenda</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+                    <span>Hari Libur Nasional</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 dark:bg-blue-400" />
-                    <span>Surat / Kas</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    <span>Agenda</span>
                   </span>
                 </div>
                 <span className="tabular-nums">
@@ -775,12 +781,12 @@ export function DashboardView({
               </div>
             </div>
 
-            {/* Agenda */}
+            {/* Agenda & Keterangan (3 Kategori: Hari Libur Nasional, Agenda yang dibuat, Catatan Keuangan) */}
             <div className="md:col-span-6 p-5 flex flex-col gap-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="font-display font-bold text-base text-black dark:text-white">
-                    Agenda
+                    Agenda & Keterangan Tanggal
                   </h2>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
                     {agendaScope === 'tanggal'
@@ -888,114 +894,145 @@ export function DashboardView({
                 </form>
               )}
 
-              {visibleAgenda.length > 0 ? (
-                <div className="divide-y divide-white/50 dark:divide-white/10 max-h-[260px] overflow-y-auto pr-1">
-                  {visibleAgenda.map((item) => (
-                    <div
-                      key={item.id}
-                      className="py-2.5 first:pt-0 last:pb-0 flex items-start justify-between gap-2.5"
-                    >
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => onToggleAgenda(item.id)}
-                          aria-label={
-                            item.selesai ? 'Tandai belum selesai' : 'Tandai selesai'
-                          }
-                          className={`mt-0.5 w-4.5 h-4.5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
-                            item.selesai
-                              ? 'bg-emerald-600 border-emerald-600 text-white'
-                              : 'border-slate-400/70 dark:border-slate-500 hover:border-blue-500'
-                          }`}
-                        >
-                          {item.selesai && <Check className="w-3 h-3" aria-hidden="true" />}
-                        </button>
-                        <div className="min-w-0">
-                          <p
-                            className={`text-xs sm:text-sm font-medium leading-snug ${
-                              item.selesai
-                                ? 'line-through text-slate-400 dark:text-slate-500'
-                                : 'text-black dark:text-white'
-                            }`}
-                          >
-                            {item.judul}
-                          </p>
-                          <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 tabular-nums">
-                            {formatTanggalIndo(item.tanggal)}
-                            {item.waktu ? ` · ${item.waktu}` : ''}
-                            {` · ${item.kategori}`}
-                          </p>
-                          {item.catatan && (
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                              {item.catatan}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteAgenda(item.id)}
-                        aria-label={`Hapus agenda ${item.judul}`}
-                        className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="py-6 text-center text-xs text-slate-600 dark:text-slate-400">
-                  {agendaScope === 'tanggal'
-                    ? `Belum ada agenda pada ${formatTanggalIndo(selectedDate)}.`
-                    : 'Belum ada agenda kegiatan yang tersimpan.'}
-                </div>
-              )}
-
-              {(selectedDateRecords.suratOnDate.length > 0 ||
-                selectedDateRecords.txOnDate.length > 0) && (
-                <div className="pt-3 border-t border-white/50 dark:border-white/10 space-y-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Catatan pada {formatTanggalIndo(selectedDate)}
-                  </p>
-                  <div className="space-y-1.5 text-xs">
-                    {selectedDateRecords.suratOnDate.slice(0, 2).map((s) => (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => onOpenAdministrasi('surat')}
-                        className="w-full text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400"
-                      >
-                        <span className="truncate">
-                          Surat {s.jenis === 'masuk' ? 'Masuk' : 'Keluar'}: {s.perihal}
-                        </span>
-                        <span className="text-[11px] font-mono shrink-0 text-slate-500 dark:text-slate-400">
-                          {s.nomorSurat}
-                        </span>
-                      </button>
-                    ))}
-                    {selectedDateRecords.txOnDate.slice(0, 2).map((tx) => (
-                      <button
-                        key={tx.id}
-                        type="button"
-                        onClick={() => onOpenKeuangan('buku-kas')}
-                        className="w-full text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400"
-                      >
-                        <span className="truncate">{tx.keterangan}</span>
-                        <span
-                          className={`text-[11px] font-mono font-semibold tabular-nums shrink-0 ${
-                            tx.jenis === 'masuk'
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-rose-700 dark:text-rose-400'
-                          }`}
-                        >
-                          {tx.jenis === 'masuk' ? '+' : '−'}
-                          {formatRupiah(tx.nominal)}
-                        </span>
-                      </button>
-                    ))}
+              {/* 3 Keterangan Utama dalam Panel Agenda */}
+              <div className="space-y-3">
+                
+                {/* 1. Keterangan Hari Libur Nasional */}
+                <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40 flex items-start gap-2.5">
+                  <span className="w-2 h-2 mt-1 rounded-full bg-rose-600 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                      1. Keterangan Hari Libur Nasional
+                    </p>
+                    <p className="text-xs font-medium text-rose-900 dark:text-rose-200 mt-0.5">
+                      {holidayMap.get(selectedDate) || `Tidak ada hari libur nasional pada ${formatTanggalIndo(selectedDate)}`}
+                    </p>
                   </div>
                 </div>
-              )}
+
+                {/* 2. Agenda yang Dibuat */}
+                <div className="p-3.5 rounded-xl glass-inset space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                      2. Agenda yang Dibuat ({visibleAgenda.length})
+                    </p>
+                  </div>
+                  {visibleAgenda.length > 0 ? (
+                    <div className="divide-y divide-white/50 dark:divide-white/10 max-h-[180px] overflow-y-auto pr-1">
+                      {visibleAgenda.map((item) => (
+                        <div
+                          key={item.id}
+                          className="py-2.5 first:pt-0 last:pb-0 flex items-start justify-between gap-2.5"
+                        >
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => onToggleAgenda(item.id)}
+                              aria-label={
+                                item.selesai ? 'Tandai belum selesai' : 'Tandai selesai'
+                              }
+                              className={`mt-0.5 w-4.5 h-4.5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                                item.selesai
+                                  ? 'bg-emerald-600 border-emerald-600 text-white'
+                                  : 'border-slate-400/70 dark:border-slate-500 hover:border-blue-500'
+                              }`}
+                            >
+                              {item.selesai && <Check className="w-3 h-3" aria-hidden="true" />}
+                            </button>
+                            <div className="min-w-0">
+                              <p
+                                className={`text-xs sm:text-sm font-medium leading-snug ${
+                                  item.selesai
+                                    ? 'line-through text-slate-400 dark:text-slate-500'
+                                    : 'text-black dark:text-white'
+                                }`}
+                              >
+                                {item.judul}
+                              </p>
+                              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 tabular-nums">
+                                {formatTanggalIndo(item.tanggal)}
+                                {item.waktu ? ` · ${item.waktu}` : ''}
+                                {` · ${item.kategori}`}
+                              </p>
+                              {item.catatan && (
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                                  {item.catatan}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteAgenda(item.id)}
+                            aria-label={`Hapus agenda ${item.judul}`}
+                            className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="py-3 text-center text-xs text-slate-500 dark:text-slate-400">
+                      {agendaScope === 'tanggal'
+                        ? `Belum ada agenda pada ${formatTanggalIndo(selectedDate)}.`
+                        : 'Belum ada agenda kegiatan yang tersimpan.'}
+                    </div>
+                  )}
+                </div>
+
+                {/* 3. Catatan Keuangan & Surat */}
+                <div className="p-3.5 rounded-xl glass-inset space-y-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+                    3. Catatan Keuangan & Surat ({selectedDateRecords.suratOnDate.length + selectedDateRecords.txOnDate.length})
+                  </p>
+                  {(selectedDateRecords.suratOnDate.length > 0 ||
+                    selectedDateRecords.txOnDate.length > 0) ? (
+                    <div className="space-y-1.5 text-xs">
+                      {selectedDateRecords.suratOnDate.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => onOpenAdministrasi('surat')}
+                          className="w-full text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400"
+                        >
+                          <span className="truncate">
+                            Surat {s.jenis === 'masuk' ? 'Masuk' : 'Keluar'}: {s.perihal}
+                          </span>
+                          <span className="text-[11px] font-mono shrink-0 text-slate-500 dark:text-slate-400">
+                            {s.nomorSurat}
+                          </span>
+                        </button>
+                      ))}
+                      {selectedDateRecords.txOnDate.map((tx) => (
+                        <button
+                          key={tx.id}
+                          type="button"
+                          onClick={() => onOpenKeuangan('buku-kas')}
+                          className="w-full text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400"
+                        >
+                          <span className="truncate">{tx.keterangan}</span>
+                          <span
+                            className={`text-[11px] font-mono font-semibold tabular-nums shrink-0 ${
+                              tx.jenis === 'masuk'
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-rose-700 dark:text-rose-400'
+                            }`}
+                          >
+                            {tx.jenis === 'masuk' ? '+' : '−'}
+                            {formatRupiah(tx.nominal)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 py-1">
+                      Belum ada catatan keuangan atau surat pada tanggal ini.
+                    </p>
+                  )}
+                </div>
+
+              </div>
             </div>
           </div>
         </section>

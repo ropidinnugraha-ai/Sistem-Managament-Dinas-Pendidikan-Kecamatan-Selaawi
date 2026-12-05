@@ -3,7 +3,6 @@ import {
   Check,
   Download,
   FileSpreadsheet,
-  ListChecks,
   Mail,
   Pencil,
   Plus,
@@ -28,7 +27,7 @@ import { Daftar1Section } from './Daftar1Section';
 
 interface AdministrasiViewProps {
   activeTab: AdministrasiTab;
-  onTabChange: (tab: AdministrasiTab) => void;
+  onTabChange?: (tab: AdministrasiTab) => void;
   schools: SchoolItem[];
   mediaList: MediaItem[];
   suratList: SuratItem[];
@@ -163,7 +162,6 @@ function downloadSuratAgendaExcel(items: SuratItem[]): void {
 
 export function AdministrasiView({
   activeTab,
-  onTabChange,
   schools,
   mediaList,
   suratList,
@@ -271,7 +269,7 @@ export function AdministrasiView({
 
   return (
     <div className="space-y-6">
-      {/* Header & Submenu Administrasi */}
+      {/* Header Administrasi */}
       <div className="glass-panel rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
         <div>
           <h2 className="font-display font-bold text-base sm:text-lg text-black dark:text-white">
@@ -280,45 +278,6 @@ export function AdministrasiView({
           <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
             Pengelolaan arsip surat resmi dan Format Daftar 1 keadaan tenaga kependidikan
           </p>
-        </div>
-
-        <div
-          role="tablist"
-          aria-label="Submenu Administrasi"
-          className="inline-flex items-center p-1 glass-inset rounded-xl self-start sm:self-center"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'surat'}
-            onClick={() => onTabChange('surat')}
-            className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'surat'
-                ? 'glass-tab-active text-blue-700 dark:text-blue-300 font-semibold'
-                : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
-            }`}
-          >
-            <Mail className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>1. Surat ({suratList.length})</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'daftar-1'}
-            onClick={() => onTabChange('daftar-1')}
-            className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'daftar-1'
-                ? 'glass-tab-active text-blue-700 dark:text-blue-300 font-semibold'
-                : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
-            }`}
-          >
-            <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>
-              2. Daftar 1 (
-              {daftar1SiswaList.length + daftar1GuruList.length + daftar1List.length})
-            </span>
-          </button>
         </div>
       </div>
 

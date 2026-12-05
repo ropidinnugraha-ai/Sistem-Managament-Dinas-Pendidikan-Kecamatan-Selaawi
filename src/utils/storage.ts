@@ -27,6 +27,52 @@ import { cloneMasterKoranSekolah } from './masterKoranSekolah';
 
 export const STORAGE_KEY = 'catatan_keuangan_v2';
 export const THEME_STORAGE_KEY = 'catatan_keuangan_theme';
+export const CUSTOM_TITLE_STORAGE_KEY = 'catatan_keuangan_custom_title_v1';
+export const CLOCK_FORMAT_STORAGE_KEY = 'catatan_keuangan_clock_format_v1';
+export const CUSTOM_ICON_STORAGE_KEY = 'catatan_keuangan_custom_icon_v1';
+
+export function loadCustomTitle(): string {
+  try {
+    return localStorage.getItem(CUSTOM_TITLE_STORAGE_KEY) || 'Sistem Management Dinas Pendidikan Kecamatan Selaawi';
+  } catch {
+    return 'Sistem Management Dinas Pendidikan Kecamatan Selaawi';
+  }
+}
+
+export function saveCustomTitle(title: string): void {
+  try {
+    localStorage.setItem(CUSTOM_TITLE_STORAGE_KEY, title.trim());
+  } catch {}
+}
+
+export function loadClockFormat(): '24h' | '12h' {
+  try {
+    const raw = localStorage.getItem(CLOCK_FORMAT_STORAGE_KEY);
+    return raw === '12h' ? '12h' : '24h';
+  } catch {
+    return '24h';
+  }
+}
+
+export function saveClockFormat(format: '24h' | '12h'): void {
+  try {
+    localStorage.setItem(CLOCK_FORMAT_STORAGE_KEY, format);
+  } catch {}
+}
+
+export function loadCustomIcon(): string {
+  try {
+    return localStorage.getItem(CUSTOM_ICON_STORAGE_KEY) || 'building';
+  } catch {
+    return 'building';
+  }
+}
+
+export function saveCustomIcon(iconKey: string): void {
+  try {
+    localStorage.setItem(CUSTOM_ICON_STORAGE_KEY, iconKey);
+  } catch {}
+}
 export const CATEGORIES_STORAGE_KEY = 'catatan_keuangan_categories';
 export const SCHOOLS_STORAGE_KEY = 'catatan_keuangan_schools';
 export const MEDIA_STORAGE_KEY = 'catatan_keuangan_media';
