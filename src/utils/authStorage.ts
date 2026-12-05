@@ -4,6 +4,7 @@ export interface AuthConfig {
   hp: string;
   email: string;
   hasFingerprint: boolean;
+  fingerprintCredentialId?: string;
 }
 
 const AUTH_STORAGE_KEY = 'catatan_keuangan_auth_config_v1';
@@ -30,6 +31,7 @@ export function loadAuthConfig(): AuthConfig {
       hp: typeof parsed.hp === 'string' ? parsed.hp : '081234567890',
       email: typeof parsed.email === 'string' ? parsed.email : 'admin.selaawi@disdik.garut.go.id',
       hasFingerprint: Boolean(parsed.hasFingerprint),
+      fingerprintCredentialId: typeof parsed.fingerprintCredentialId === 'string' ? parsed.fingerprintCredentialId : undefined,
     };
   } catch {
     return {

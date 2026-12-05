@@ -3,6 +3,7 @@ import { Fingerprint, KeyRound, Lock, Mail, Phone, ShieldCheck, User } from 'luc
 import { loadAuthConfig, saveAuthConfig, setUserLoggedIn } from '../utils/authStorage';
 import { loadCustomIcon, loadCustomTitle } from '../utils/storage';
 import { Building2, GraduationCap, Award, BookOpen, Landmark, Shield } from 'lucide-react';
+import { verifyDeviceBiometric } from '../utils/biometricAuth';
 
 interface LoginScreenProps {
   onLoginSuccess: () => void;
@@ -19,6 +20,8 @@ export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotInput, setForgotInput] = useState('');
   const [generatedResetPass, setGeneratedResetPass] = useState<string | null>(null);
+  const [isScanningFingerprint, setIsScanningFingerprint] = useState(false);
+  const [scanStatus, setScanStatus] = useState<string>('Menghubungkan ke sensor...');
 
   const handleLoginSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,15 +34,33 @@ export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
     }
   };
 
-  const handleFingerprintLogin = () => {
+  const handleFingerprintLogin = async () => {
     if (!auth.hasFingerprint) {
       onNotify('Sidik jari (fingerprint) belum didaftarkan di menu Pengaturan.', 'error');
       return;
     }
-    // Simulate biometric WebAuthn or instant fingerprint success
-    setUserLoggedIn(true);
-    onNotify('Verifikasi sidik jari berhasil!', 'success');
-    onLoginSuccess();
+
+    setIsScanningFingerprint(true);
+    setScanStatus('Tempelkan jari Anda pada sensor sidik jari perangkat...');
+
+    try {
+      const res = await verifyDeviceBiometric();
+      if (res.success) {
+        setScanStatus('Sidik jari terverifikasi! Membuka sistem...');
+        setTimeout(() => {
+          setIsScanningFingerprint(false);
+          setUserLoggedIn(true);
+          onNotify(res.message, 'success');
+          onLoginSuccess();
+        }, 500);
+      } else {
+        setIsScanningFingerprint(false);
+        onNotify(res.message, 'error');
+      }
+    } catch {
+      setIsScanningFingerprint(false);
+      onNotify('Pemindaian sidik jari dibatalkan atau gagal.', 'error');
+    }
   };
 
   const handleGenerateReset = (e: React.FormEvent) => {
@@ -191,6 +212,46 @@ export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
           @Copyright Ropidin Nugraha S
         </p>
       </footer>
+
+      {/* Biometric Scanning Overlay Dialog */}
+      {isScanningFingerprint && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-md p-4 animate-in fade-in duration-200"
+        >
+          <div className="w-full max-w-sm glass-panel rounded-3xl p-6 sm:p-7 bg-slate-900/90 border border-white/15 shadow-2xl text-center space-y-4">
+            <div className="relative mx-auto w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-500/20 to-indigo-600/20 border border-blue-500/40 flex items-center justify-center">
+              <span className="absolute inset-0 rounded-2xl bg-blue-500/20 animate-ping opacity-75" />
+              <Fingerprint className="w-10 h-10 text-blue-400 relative z-10 animate-pulse" />
+            </div>
+
+            <div>
+              <h3 className="font-display font-bold text-base sm:text-lg text-white">
+                Memindai Sidik Jari
+              </h3>
+              <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                {scanStatus}
+              </p>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-[11px] text-blue-200">
+              Gunakan sensor sidik jari perangkat (Touch ID, Windows Hello, atau sensor fingerprint HP/laptop)
+            </div>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setIsScanningFingerprint(false)}
+                className="w-full py-2 px-4 rounded-xl glass-btn-secondary text-xs font-semibold text-white hover:bg-white/10 transition-colors"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showForgotModal && (
         <div
           role="dialog"

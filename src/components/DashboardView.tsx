@@ -647,17 +647,15 @@ export function DashboardView({
         </article>
       </section>
 
-      {/* Bagian 2: Kalender, Agenda & Riwayat Aktivitas */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* Kalender & Agenda */}
-        <section
-          aria-label="Kalender dan Agenda"
-          className="xl:col-span-7 glass-panel rounded-2xl overflow-hidden"
-        >
-          <div className="grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-white/50 dark:divide-white/10">
-            {/* Kalender */}
-            <div className="md:col-span-6 p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2">
+      {/* Bagian 2: Kalender & Agenda */}
+      <section
+        aria-label="Kalender dan Agenda"
+        className="glass-panel rounded-2xl overflow-hidden"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-white/50 dark:divide-white/10">
+          {/* Kalender */}
+          <div className="lg:col-span-5 p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
                 <div>
                   <h2 className="font-display font-bold text-base text-black dark:text-white">
                     {BULAN_INDO[calendarMonth.month]} {calendarMonth.year}
@@ -782,7 +780,7 @@ export function DashboardView({
             </div>
 
             {/* Agenda & Keterangan (3 Kategori: Hari Libur Nasional, Agenda yang dibuat, Catatan Keuangan) */}
-            <div className="md:col-span-6 p-5 flex flex-col gap-4">
+            <div className="lg:col-span-7 p-5 flex flex-col gap-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="font-display font-bold text-base text-black dark:text-white">
@@ -1037,11 +1035,11 @@ export function DashboardView({
           </div>
         </section>
 
-        {/* Riwayat Aktivitas */}
-        <section
-          aria-label="Riwayat Aktivitas"
-          className="xl:col-span-5 glass-panel rounded-2xl overflow-hidden"
-        >
+      {/* Bagian 3: Riwayat Aktivitas (Dipindahkan ke Bawah) */}
+      <section
+        aria-label="Riwayat Aktivitas"
+        className="glass-panel rounded-2xl overflow-hidden"
+      >
           <div className="px-5 py-4 border-b border-white/60 dark:border-white/10 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -1117,7 +1115,6 @@ export function DashboardView({
             </div>
           )}
         </section>
-      </div>
     </div>
   );
 }

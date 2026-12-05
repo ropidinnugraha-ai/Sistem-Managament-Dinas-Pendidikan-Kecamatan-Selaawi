@@ -8,6 +8,7 @@ import type {
   ExcelImportTarget,
 } from '../utils/excelImport';
 import { loadAuthConfig, processImageFile, saveAuthConfig } from '../utils/authStorage';
+import { registerDeviceBiometric } from '../utils/biometricAuth';
 import {
   loadClockFormat,
   loadCustomIcon,
@@ -183,15 +184,27 @@ export function SettingsView({
     onNotify('Informasi akun (username, password, nomor HP & email) berhasil diperbarui!', 'success');
   };
 
-  const handleToggleFingerprint = () => {
-    const nextState = !authConfig.hasFingerprint;
-    const updated = {
-      ...authConfig,
-      hasFingerprint: nextState,
-    };
-    saveAuthConfig(updated);
-    setAuthConfig(updated);
-    onNotify(nextState ? 'Login sidik jari (fingerprint) berhasil diaktifkan!' : 'Login sidik jari dinonaktifkan.', 'success');
+  const handleToggleFingerprint = async () => {
+    if (authConfig.hasFingerprint) {
+      const updated = {
+        ...authConfig,
+        hasFingerprint: false,
+        fingerprintCredentialId: undefined,
+      };
+      saveAuthConfig(updated);
+      setAuthConfig(updated);
+      onNotify('Login sidik jari perangkat dinonaktifkan.', 'success');
+      return;
+    }
+
+    onNotify('Mempersiapkan sensor... Sentuh sensor sidik jari perangkat Anda saat dialog sistem muncul.', 'success');
+    const res = await registerDeviceBiometric(authConfig.username);
+    if (res.success) {
+      setAuthConfig(loadAuthConfig());
+      onNotify(res.message, 'success');
+    } else {
+      onNotify(res.message, 'error');
+    }
   };
 
   const appStatusLabel = isInstalled
