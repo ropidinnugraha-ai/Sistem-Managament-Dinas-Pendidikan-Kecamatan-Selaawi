@@ -60,6 +60,8 @@ interface Daftar1SectionProps {
   onImportSchoolsToDaftar1: (category: Daftar1Category) => void;
   onLoadDaftar1Template: (category: Daftar1Category) => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
+  activeCategory?: Daftar1Category;
+  onCategoryChange?: (category: Daftar1Category) => void;
 }
 
 type FormSectionTab = 'status' | 'agama' | 'jenis-ptk' | 'pendidikan';
@@ -783,9 +785,12 @@ export function Daftar1Section({
   onImportSchoolsToDaftar1,
   onLoadDaftar1Template,
   onNotify,
+  activeCategory,
+  onCategoryChange,
 }: Daftar1SectionProps) {
   const now = new Date();
-  const [category, setCategory] = useState<Daftar1Category>('siswa');
+  const [internalCategory, setInternalCategory] = useState<Daftar1Category>('siswa');
+  const category = activeCategory ?? internalCategory;
   const [bulanLabel, setBulanLabel] = useState(
     SISWA_BULAN_OPTIONS[now.getMonth()] ?? 'Januari'
   );
@@ -848,7 +853,8 @@ export function Daftar1Section({
   };
 
   const handleCategorySwitch = (nextCategory: Daftar1Category) => {
-    setCategory(nextCategory);
+    setInternalCategory(nextCategory);
+    onCategoryChange?.(nextCategory);
     setEditingId(null);
     setFormData(createEmptyDaftar1Payload());
     setEditingSiswaId(null);

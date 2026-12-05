@@ -46,6 +46,8 @@ interface AdministrasiViewProps {
   onImportSchoolsToDaftar1: (category: Daftar1Category) => void;
   onLoadDaftar1Template: (category: Daftar1Category) => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
+  daftar1Category?: Daftar1Category;
+  onDaftar1CategoryChange?: (category: Daftar1Category) => void;
 }
 
 function downloadSuratPdf(surat: SuratItem): void {
@@ -179,6 +181,8 @@ export function AdministrasiView({
   onImportSchoolsToDaftar1,
   onLoadDaftar1Template,
   onNotify,
+  daftar1Category,
+  onDaftar1CategoryChange,
 }: AdministrasiViewProps) {
   // === State Tab 1: Surat ===
   const [editingSuratId, setEditingSuratId] = useState<string | null>(null);
@@ -715,6 +719,8 @@ export function AdministrasiView({
           onImportSchoolsToDaftar1={onImportSchoolsToDaftar1}
           onLoadDaftar1Template={onLoadDaftar1Template}
           onNotify={onNotify}
+          activeCategory={daftar1Category}
+          onCategoryChange={onDaftar1CategoryChange}
         />
       )}
     </div>

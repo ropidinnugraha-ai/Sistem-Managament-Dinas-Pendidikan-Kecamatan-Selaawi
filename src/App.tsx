@@ -41,6 +41,11 @@ import {
   createEmptyDaftar1SiswaPayload,
   DAFTAR1_SCHOOL_PRESETS,
 } from './utils/daftar1Template';
+import type {
+  ExcelImportMode,
+  ExcelImportResult,
+  ExcelImportTarget,
+} from './utils/excelImport';
 import { formatRupiah } from './utils/formatters';
 import {
   bindNewLocalDatabaseFile,
@@ -116,6 +121,7 @@ export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
   const [activeView, setActiveView] = useState<ActiveView>('dashboard');
   const [administrasiTab, setAdministrasiTab] = useState<AdministrasiTab>('surat');
+  const [daftar1Category, setDaftar1Category] = useState<Daftar1Category>('siswa');
   const [kepegawaianTab, setKepegawaianTab] =
     useState<KepegawaianTab>('profil-sekolah');
   const [keuanganTab, setKeuanganTab] = useState<KeuanganTab>('buku-kas');
@@ -1080,6 +1086,306 @@ export default function App() {
     [profilTendikList, appendActivityLog, pushToast]
   );
 
+  const handleImportExcelComplete = useCallback(
+    (
+      result: ExcelImportResult,
+      mode: ExcelImportMode
+    ): { added: number; updated: number; total: number } => {
+      const makeId = (prefix: string, idx: number) =>
+        `${prefix}-xlsx-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`;
+
+      switch (result.target) {
+        case 'daftar1-siswa': {
+          let added = 0;
+          let updated = 0;
+          let total = 0;
+          if (mode === 'replace') {
+            const nextList: Daftar1SiswaItem[] = result.rows.map((row, idx) => ({
+              ...row,
+              id: makeId('d1s', idx),
+            }));
+            added = nextList.length;
+            total = nextList.length;
+            setDaftar1SiswaList(nextList);
+          } else {
+            const byName = new Map<string, number>();
+            const nextList = [...daftar1SiswaList];
+            nextList.forEach((item, idx) => {
+              byName.set(item.namaSekolah.trim().toLowerCase(), idx);
+            });
+            result.rows.forEach((row, idx) => {
+              const key = row.namaSekolah.trim().toLowerCase();
+              const existingIdx = byName.get(key);
+              if (existingIdx !== undefined) {
+                nextList[existingIdx] = { ...row, id: nextList[existingIdx].id };
+                updated++;
+              } else {
+                byName.set(key, nextList.length);
+                nextList.push({ ...row, id: makeId('d1s', idx) });
+                added++;
+              }
+            });
+            total = nextList.length;
+            setDaftar1SiswaList(nextList);
+          }
+          appendActivityLog(
+            'daftar-1',
+            'Impor Excel Daftar 1 Siswa',
+            `${result.rows.length} baris (${mode === 'replace' ? 'ganti' : 'gabung'})`
+          );
+          return { added, updated, total };
+        }
+
+        case 'daftar1-guru': {
+          let added = 0;
+          let updated = 0;
+          let total = 0;
+          if (mode === 'replace') {
+            const nextList: Daftar1GuruItem[] = result.rows.map((row, idx) => ({
+              ...row,
+              id: makeId('d1g', idx),
+            }));
+            added = nextList.length;
+            total = nextList.length;
+            setDaftar1GuruList(nextList);
+          } else {
+            const byName = new Map<string, number>();
+            const nextList = [...daftar1GuruList];
+            nextList.forEach((item, idx) => {
+              byName.set(item.namaSekolah.trim().toLowerCase(), idx);
+            });
+            result.rows.forEach((row, idx) => {
+              const key = row.namaSekolah.trim().toLowerCase();
+              const existingIdx = byName.get(key);
+              if (existingIdx !== undefined) {
+                nextList[existingIdx] = { ...row, id: nextList[existingIdx].id };
+                updated++;
+              } else {
+                byName.set(key, nextList.length);
+                nextList.push({ ...row, id: makeId('d1g', idx) });
+                added++;
+              }
+            });
+            total = nextList.length;
+            setDaftar1GuruList(nextList);
+          }
+          appendActivityLog(
+            'daftar-1',
+            'Impor Excel Daftar 1 Guru',
+            `${result.rows.length} baris (${mode === 'replace' ? 'ganti' : 'gabung'})`
+          );
+          return { added, updated, total };
+        }
+
+        case 'daftar1-tendik': {
+          let added = 0;
+          let updated = 0;
+          let total = 0;
+          if (mode === 'replace') {
+            const nextList: Daftar1Item[] = result.rows.map((row, idx) => ({
+              ...row,
+              id: makeId('d1t', idx),
+            }));
+            added = nextList.length;
+            total = nextList.length;
+            setDaftar1List(nextList);
+          } else {
+            const byName = new Map<string, number>();
+            const nextList = [...daftar1List];
+            nextList.forEach((item, idx) => {
+              byName.set(item.namaSekolah.trim().toLowerCase(), idx);
+            });
+            result.rows.forEach((row, idx) => {
+              const key = row.namaSekolah.trim().toLowerCase();
+              const existingIdx = byName.get(key);
+              if (existingIdx !== undefined) {
+                nextList[existingIdx] = { ...row, id: nextList[existingIdx].id };
+                updated++;
+              } else {
+                byName.set(key, nextList.length);
+                nextList.push({ ...row, id: makeId('d1t', idx) });
+                added++;
+              }
+            });
+            total = nextList.length;
+            setDaftar1List(nextList);
+          }
+          appendActivityLog(
+            'daftar-1',
+            'Impor Excel Daftar 1 Tendik',
+            `${result.rows.length} baris (${mode === 'replace' ? 'ganti' : 'gabung'})`
+          );
+          return { added, updated, total };
+        }
+
+        case 'profil-sekolah': {
+          let added = 0;
+          let updated = 0;
+          let total = 0;
+          if (mode === 'replace') {
+            const nextList: ProfilSekolahItem[] = result.rows.map((row, idx) => ({
+              ...row,
+              id: makeId('ps', idx),
+            }));
+            added = nextList.length;
+            total = nextList.length;
+            setProfilSekolahList(nextList);
+          } else {
+            const byName = new Map<string, number>();
+            const nextList = [...profilSekolahList];
+            nextList.forEach((item, idx) => {
+              byName.set(item.namaSekolah.trim().toLowerCase(), idx);
+            });
+            result.rows.forEach((row, idx) => {
+              const key = row.namaSekolah.trim().toLowerCase();
+              const existingIdx = byName.get(key);
+              if (existingIdx !== undefined) {
+                nextList[existingIdx] = { ...row, id: nextList[existingIdx].id };
+                updated++;
+              } else {
+                byName.set(key, nextList.length);
+                nextList.push({ ...row, id: makeId('ps', idx) });
+                added++;
+              }
+            });
+            total = nextList.length;
+            setProfilSekolahList(nextList);
+          }
+          appendActivityLog(
+            'kepegawaian',
+            'Impor Excel Profil Sekolah',
+            `${result.rows.length} sekolah (${mode === 'replace' ? 'ganti' : 'gabung'})`
+          );
+          return { added, updated, total };
+        }
+
+        case 'profil-guru': {
+          let added = 0;
+          let updated = 0;
+          let total = 0;
+          if (mode === 'replace') {
+            const nextList: ProfilGuruItem[] = result.rows.map((row, idx) => ({
+              ...row,
+              id: makeId('pg', idx),
+            }));
+            added = nextList.length;
+            total = nextList.length;
+            setProfilGuruList(nextList);
+          } else {
+            const byNip = new Map<string, number>();
+            const byName = new Map<string, number>();
+            const nextList = [...profilGuruList];
+            nextList.forEach((item, idx) => {
+              const nipKey = item.nip.trim().toLowerCase();
+              if (nipKey && nipKey !== '-') byNip.set(nipKey, idx);
+              byName.set(item.nama.trim().toLowerCase(), idx);
+            });
+            result.rows.forEach((row, idx) => {
+              const nipKey = row.nip.trim().toLowerCase();
+              const nameKey = row.nama.trim().toLowerCase();
+              const existingIdx =
+                (nipKey && nipKey !== '-' ? byNip.get(nipKey) : undefined) ??
+                byName.get(nameKey);
+              if (existingIdx !== undefined) {
+                nextList[existingIdx] = { ...row, id: nextList[existingIdx].id };
+                updated++;
+              } else {
+                const newIdx = nextList.length;
+                if (nipKey && nipKey !== '-') byNip.set(nipKey, newIdx);
+                byName.set(nameKey, newIdx);
+                nextList.push({ ...row, id: makeId('pg', idx) });
+                added++;
+              }
+            });
+            total = nextList.length;
+            setProfilGuruList(nextList);
+          }
+          appendActivityLog(
+            'kepegawaian',
+            'Impor Excel Profil Guru',
+            `${result.rows.length} guru (${mode === 'replace' ? 'ganti' : 'gabung'})`
+          );
+          return { added, updated, total };
+        }
+
+        case 'profil-tendik': {
+          let added = 0;
+          let updated = 0;
+          let total = 0;
+          if (mode === 'replace') {
+            const nextList: ProfilTendikItem[] = result.rows.map((row, idx) => ({
+              ...row,
+              id: makeId('pt', idx),
+            }));
+            added = nextList.length;
+            total = nextList.length;
+            setProfilTendikList(nextList);
+          } else {
+            const byNip = new Map<string, number>();
+            const byName = new Map<string, number>();
+            const nextList = [...profilTendikList];
+            nextList.forEach((item, idx) => {
+              const nipKey = item.nip.trim().toLowerCase();
+              if (nipKey && nipKey !== '-') byNip.set(nipKey, idx);
+              byName.set(item.nama.trim().toLowerCase(), idx);
+            });
+            result.rows.forEach((row, idx) => {
+              const nipKey = row.nip.trim().toLowerCase();
+              const nameKey = row.nama.trim().toLowerCase();
+              const existingIdx =
+                (nipKey && nipKey !== '-' ? byNip.get(nipKey) : undefined) ??
+                byName.get(nameKey);
+              if (existingIdx !== undefined) {
+                nextList[existingIdx] = { ...row, id: nextList[existingIdx].id };
+                updated++;
+              } else {
+                const newIdx = nextList.length;
+                if (nipKey && nipKey !== '-') byNip.set(nipKey, newIdx);
+                byName.set(nameKey, newIdx);
+                nextList.push({ ...row, id: makeId('pt', idx) });
+                added++;
+              }
+            });
+            total = nextList.length;
+            setProfilTendikList(nextList);
+          }
+          appendActivityLog(
+            'kepegawaian',
+            'Impor Excel Profil Tendik',
+            `${result.rows.length} tendik (${mode === 'replace' ? 'ganti' : 'gabung'})`
+          );
+          return { added, updated, total };
+        }
+      }
+    },
+    [
+      daftar1SiswaList,
+      daftar1GuruList,
+      daftar1List,
+      profilSekolahList,
+      profilGuruList,
+      profilTendikList,
+      appendActivityLog,
+    ]
+  );
+
+  const handleNavigateAfterImport = useCallback((target: ExcelImportTarget) => {
+    if (
+      target === 'profil-sekolah' ||
+      target === 'profil-guru' ||
+      target === 'profil-tendik'
+    ) {
+      setKepegawaianTab(target);
+      setActiveView('kepegawaian');
+      return;
+    }
+    if (target === 'daftar1-siswa') setDaftar1Category('siswa');
+    else if (target === 'daftar1-guru') setDaftar1Category('guru');
+    else setDaftar1Category('tendik');
+    setAdministrasiTab('daftar-1');
+    setActiveView('administrasi');
+  }, []);
+
   const handleResetFilters = useCallback(() => {
     setFilterMonth('');
     setSearchQuery('');
@@ -1439,6 +1745,8 @@ export default function App() {
               onImportSchoolsToDaftar1={handleImportSchoolsToDaftar1}
               onLoadDaftar1Template={handleLoadDaftar1Template}
               onNotify={pushToast}
+              daftar1Category={daftar1Category}
+              onDaftar1CategoryChange={setDaftar1Category}
             />
           )}
 
@@ -1522,6 +1830,17 @@ export default function App() {
               onUnbindLocalFile={handleUnbindLocalFile}
               onExportBackup={handleExportDatabaseBackup}
               onRestoreBackup={handleRestoreDatabaseBackup}
+              excelCounts={{
+                daftar1Siswa: daftar1SiswaList.length,
+                daftar1Guru: daftar1GuruList.length,
+                daftar1Tendik: daftar1List.length,
+                profilSekolah: profilSekolahList.length,
+                profilGuru: profilGuruList.length,
+                profilTendik: profilTendikList.length,
+              }}
+              onImportExcelComplete={handleImportExcelComplete}
+              onNavigateAfterImport={handleNavigateAfterImport}
+              onNotify={pushToast}
             />
           )}
         </main>

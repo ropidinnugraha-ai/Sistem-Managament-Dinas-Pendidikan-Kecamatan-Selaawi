@@ -1,6 +1,12 @@
 import { Moon, Sun } from 'lucide-react';
 import type { ThemeMode } from '../types/finance';
+import type {
+  ExcelImportMode,
+  ExcelImportResult,
+  ExcelImportTarget,
+} from '../utils/excelImport';
 import { DatabaseStorageSection } from './DatabaseStorageSection';
+import { ExcelImportSection } from './ExcelImportSection';
 
 interface SettingsViewProps {
   theme: ThemeMode;
@@ -15,6 +21,20 @@ interface SettingsViewProps {
   onUnbindLocalFile: () => Promise<void>;
   onExportBackup: () => void;
   onRestoreBackup: (file: File) => Promise<void>;
+  excelCounts: {
+    daftar1Siswa: number;
+    daftar1Guru: number;
+    daftar1Tendik: number;
+    profilSekolah: number;
+    profilGuru: number;
+    profilTendik: number;
+  };
+  onImportExcelComplete: (
+    result: ExcelImportResult,
+    mode: ExcelImportMode
+  ) => { added: number; updated: number; total: number };
+  onNavigateAfterImport: (target: ExcelImportTarget) => void;
+  onNotify: (message: string, variant?: 'success' | 'error') => void;
 }
 
 export function SettingsView({
@@ -30,6 +50,10 @@ export function SettingsView({
   onUnbindLocalFile,
   onExportBackup,
   onRestoreBackup,
+  excelCounts,
+  onImportExcelComplete,
+  onNavigateAfterImport,
+  onNotify,
 }: SettingsViewProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -121,6 +145,13 @@ export function SettingsView({
           </button>
         </div>
       </section>
+
+      <ExcelImportSection
+        counts={excelCounts}
+        onImportComplete={onImportExcelComplete}
+        onNavigateToTarget={onNavigateAfterImport}
+        onNotify={onNotify}
+      />
 
       <DatabaseStorageSection
         transactionCount={transactionCount}
