@@ -119,12 +119,40 @@ export default function App() {
     loadActivityLogs()
   );
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
-  const [activeView, setActiveView] = useState<ActiveView>('dashboard');
-  const [administrasiTab, setAdministrasiTab] = useState<AdministrasiTab>('surat');
+  const [activeView, setActiveView] = useState<ActiveView>(() => {
+    if (typeof window === 'undefined') return 'dashboard';
+    const view = new URLSearchParams(window.location.search).get('view');
+    if (
+      view === 'dashboard' ||
+      view === 'administrasi' ||
+      view === 'kepegawaian' ||
+      view === 'keuangan' ||
+      view === 'pengaturan'
+    ) {
+      return view;
+    }
+    return 'dashboard';
+  });
+  const [administrasiTab, setAdministrasiTab] = useState<AdministrasiTab>(() => {
+    if (typeof window === 'undefined') return 'surat';
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    return tab === 'daftar-1' ? 'daftar-1' : 'surat';
+  });
   const [daftar1Category, setDaftar1Category] = useState<Daftar1Category>('siswa');
-  const [kepegawaianTab, setKepegawaianTab] =
-    useState<KepegawaianTab>('profil-sekolah');
-  const [keuanganTab, setKeuanganTab] = useState<KeuanganTab>('buku-kas');
+  const [kepegawaianTab, setKepegawaianTab] = useState<KepegawaianTab>(() => {
+    if (typeof window === 'undefined') return 'profil-sekolah';
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab === 'profil-guru' || tab === 'profil-tendik') return tab;
+    return 'profil-sekolah';
+  });
+  const [keuanganTab, setKeuanganTab] = useState<KeuanganTab>(() => {
+    if (typeof window === 'undefined') return 'buku-kas';
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab === 'ringkasan' || tab === 'laporan' || tab === 'kategori-transaksi') {
+      return tab;
+    }
+    return 'buku-kas';
+  });
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
 

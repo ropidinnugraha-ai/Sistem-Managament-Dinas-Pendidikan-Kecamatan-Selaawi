@@ -1,4 +1,6 @@
-import { Moon, Sun } from 'lucide-react';
+import { CheckCircle2, Moon, Smartphone, Sun, Wifi, WifiOff } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 import type { ThemeMode } from '../types/finance';
 import type {
   ExcelImportMode,
@@ -7,6 +9,7 @@ import type {
 } from '../utils/excelImport';
 import { DatabaseStorageSection } from './DatabaseStorageSection';
 import { ExcelImportSection } from './ExcelImportSection';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsViewProps {
   theme: ThemeMode;
@@ -55,6 +58,30 @@ export function SettingsView({
   onNavigateAfterImport,
   onNotify,
 }: SettingsViewProps) {
+  const { isInstalled } = usePWAInstall();
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [swReady, setSwReady] = useState(false);
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.ready
+        .then(() => setSwReady(true))
+        .catch(() => setSwReady(false));
+    }
+
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Tampilan Aplikasi */}
@@ -143,6 +170,60 @@ export function SettingsView({
               </p>
             </div>
           </button>
+        </div>
+      </section>
+
+      {/* Status WebApp & Pemasangan (PWA) */}
+      <section
+        aria-label="Aplikasi WebApp dan Mode Offline"
+        className="lg:col-span-12 glass-panel rounded-2xl p-6 transition-colors"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <span className="w-10 h-10 rounded-xl glass-btn-primary text-white flex items-center justify-center shrink-0">
+              <Smartphone className="w-5 h-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="font-display font-bold text-base sm:text-lg text-black dark:text-white">
+                Aplikasi WebApp &amp; Dukungan Offline
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 mt-0.5">
+                Pasang aplikasi ke layar utama ponsel atau desktop agar berjalan mandiri tanpa bilah browser.
+              </p>
+              <div className="flex flex-wrap items-center gap-3 mt-3 text-xs font-medium">
+                <span className="inline-flex items-center gap-1.5 text-slate-800 dark:text-slate-200">
+                  <CheckCircle2
+                    className={`w-3.5 h-3.5 ${
+                      isInstalled || swReady
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-blue-600 dark:text-blue-400'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {isInstalled
+                      ? 'Berjalan sebagai WebApp Terpasang'
+                      : swReady
+                        ? 'Service Worker Offline Aktif'
+                        : 'Siap Dipasang sebagai WebApp'}
+                  </span>
+                </span>
+                <span className="text-slate-400">·</span>
+                <span className="inline-flex items-center gap-1.5 text-slate-800 dark:text-slate-200">
+                  {isOnline ? (
+                    <Wifi className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  ) : (
+                    <WifiOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                  )}
+                  <span>{isOnline ? 'Terhubung ke Jaringan' : 'Mode Offline'}</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="shrink-0">
+            <PWAInstallButton />
+          </div>
         </div>
       </section>
 

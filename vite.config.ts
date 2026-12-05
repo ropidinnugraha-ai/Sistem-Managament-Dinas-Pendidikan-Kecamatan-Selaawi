@@ -27,14 +27,16 @@ export default defineConfig(() => {
           id: '/',
           lang: 'id',
           name: 'Sistem Management Dinas Pendidikan Kecamatan Selaawi',
-          short_name: 'Disdik Selaawi',
+          short_name: 'Disdik SLW',
           description:
             'Sistem manajemen administrasi, keuangan, dan kepegawaian Dinas Pendidikan Kecamatan Selaawi.',
           theme_color: '#2563eb',
           background_color: '#EAF1FA',
           display: 'standalone',
+          orientation: 'any',
           start_url: '/',
           scope: '/',
+          categories: ['education', 'finance', 'productivity'],
           icons: [
             {
               src: '/pwa-192x192.png',
@@ -53,6 +55,29 @@ export default defineConfig(() => {
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
+            },
+          ],
+          shortcuts: [
+            {
+              name: 'Buku Kas',
+              short_name: 'Buku Kas',
+              description: 'Catat pemasukan dan pengeluaran kas',
+              url: '/?view=keuangan&tab=buku-kas',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Daftar 1',
+              short_name: 'Daftar 1',
+              description: 'Kelola data Daftar 1 Siswa, Guru, dan Tendik',
+              url: '/?view=administrasi&tab=daftar-1',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Profil Sekolah',
+              short_name: 'Sekolah',
+              description: 'Lihat data Profil Sekolah Kecamatan Selaawi',
+              url: '/?view=kepegawaian&tab=profil-sekolah',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
             },
           ],
         },
