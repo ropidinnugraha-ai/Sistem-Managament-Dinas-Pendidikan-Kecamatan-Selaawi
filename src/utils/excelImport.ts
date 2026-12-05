@@ -134,6 +134,19 @@ function parseProfilSekolahRows(rows: unknown[][]): Omit<ProfilSekolahItem, 'id'
     'nip kepsek',
     'nip',
   ]);
+  const idxGolJabatan = findColumnIndex(headers, [
+    'golongan jabatan',
+    'golongan/jabatan',
+    'golongan',
+    'pangkat golongan',
+    'jabatan',
+  ]);
+  const idxGugus = findColumnIndex(headers, ['gugus']);
+  const idxNamaPengawas = findColumnIndex(headers, [
+    'nama pengawas',
+    'pengawas',
+    'pengawas sekolah',
+  ]);
   const idxAlamat = findColumnIndex(headers, ['alamat', 'lokasi']);
 
   const colNama = idxNama >= 0 ? idxNama : 1;
@@ -141,6 +154,9 @@ function parseProfilSekolahRows(rows: unknown[][]): Omit<ProfilSekolahItem, 'id'
   const colStatus = idxStatus >= 0 ? idxStatus : 3;
   const colKepsek = idxKepsek >= 0 ? idxKepsek : 4;
   const colNipKepsek = idxNipKepsek >= 0 ? idxNipKepsek : 5;
+  const colGolJabatan = idxGolJabatan >= 0 ? idxGolJabatan : -1;
+  const colGugus = idxGugus >= 0 ? idxGugus : -1;
+  const colNamaPengawas = idxNamaPengawas >= 0 ? idxNamaPengawas : -1;
   const colAlamat = idxAlamat >= 0 ? idxAlamat : 6;
 
   const result: Omit<ProfilSekolahItem, 'id'>[] = [];
@@ -170,6 +186,9 @@ function parseProfilSekolahRows(rows: unknown[][]): Omit<ProfilSekolahItem, 'id'
       status,
       namaKepalaSekolah: cellStr(row, colKepsek),
       nipKepalaSekolah: cellStr(row, colNipKepsek),
+      golonganJabatan: colGolJabatan >= 0 ? cellStr(row, colGolJabatan) : '',
+      gugus: colGugus >= 0 ? cellStr(row, colGugus) : '',
+      namaPengawas: colNamaPengawas >= 0 ? cellStr(row, colNamaPengawas) : '',
       alamat: cellStr(row, colAlamat),
     });
   }
@@ -809,9 +828,9 @@ export function downloadExcelTemplateForTarget(target: ExcelImportTarget): void 
       sheetTitle = 'Profil Sekolah';
       filename = 'template-profil-sekolah.xlsx';
       sheetData = [
-        ['No', 'Nama Sekolah', 'NPSN', 'Status', 'Nama Kepala Sekolah', 'NIP Kepala Sekolah', 'Alamat'],
-        [1, 'SDN 1 SELAAWI', '20226702', 'Negeri', 'Contoh Kepala Sekolah, S.Pd.', '197501012000031001', 'Jl. Raya Selaawi No. 1'],
-        [2, 'SD LINZANI', '20270427', 'Swasta', 'Contoh Kepala Sekolah, M.Pd.', '', 'Kec. Selaawi Kab. Garut'],
+        ['No', 'Nama Sekolah', 'NPSN', 'Status', 'Nama Kepala Sekolah', 'NIP Kepala Sekolah', 'Golongan/Jabatan', 'Gugus', 'Nama Pengawas', 'Alamat'],
+        [1, 'SDN 1 SELAAWI', '20226702', 'Negeri', 'Contoh Kepala Sekolah, S.Pd.', '197501012000031001', 'Pembina Tk. I / IV.b', 'Gugus I', 'Contoh Pengawas, M.Pd.', 'Jl. Raya Selaawi No. 1'],
+        [2, 'SD LINZANI', '20270427', 'Swasta', 'Contoh Kepala Sekolah, M.Pd.', '', 'Kepala Sekolah', 'Gugus II', 'Contoh Pengawas, M.Pd.', 'Kec. Selaawi Kab. Garut'],
       ];
       break;
 

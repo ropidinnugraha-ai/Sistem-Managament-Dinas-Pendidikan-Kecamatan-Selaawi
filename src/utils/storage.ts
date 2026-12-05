@@ -23,6 +23,7 @@ import {
   normalizeDaftar1Item,
   normalizeDaftar1SiswaItem,
 } from './daftar1Template';
+import { cloneMasterKoranSekolah } from './masterKoranSekolah';
 
 export const STORAGE_KEY = 'catatan_keuangan_v2';
 export const THEME_STORAGE_KEY = 'catatan_keuangan_theme';
@@ -38,6 +39,7 @@ export const PROFIL_GURU_STORAGE_KEY = 'catatan_keuangan_profil_guru';
 export const PROFIL_TENDIK_STORAGE_KEY = 'catatan_keuangan_profil_tendik';
 export const AGENDA_STORAGE_KEY = 'catatan_keuangan_agenda';
 export const ACTIVITY_LOG_STORAGE_KEY = 'catatan_keuangan_activity_log';
+const MASTER_KORAN_SEEDED_KEY = 'catatan_keuangan_master_koran_seeded_v1';
 const LEGACY_KORAN_STORAGE_KEY = 'catatan_keuangan_koran';
 
 function cloneDefaults(): CategoryConfig {
@@ -182,7 +184,12 @@ export function saveCategories(categories: CategoryConfig): void {
 export function loadSchools(): SchoolItem[] {
   try {
     const raw = localStorage.getItem(SCHOOLS_STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw) {
+      const seeded = cloneMasterKoranSekolah();
+      saveSchools(seeded);
+      localStorage.setItem(MASTER_KORAN_SEEDED_KEY, '1');
+      return seeded;
+    }
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     const result: SchoolItem[] = [];
@@ -201,6 +208,12 @@ export function loadSchools(): SchoolItem[] {
           result.push({ nama: obj.nama.trim(), nominal: obj.nominal });
         }
       }
+    }
+    if (result.length === 0 && localStorage.getItem(MASTER_KORAN_SEEDED_KEY) !== '1') {
+      const seeded = cloneMasterKoranSekolah();
+      saveSchools(seeded);
+      localStorage.setItem(MASTER_KORAN_SEEDED_KEY, '1');
+      return seeded;
     }
     return result;
   } catch {
@@ -494,6 +507,11 @@ export function normalizeProfilSekolahItem(raw: unknown): ProfilSekolahItem | nu
       typeof obj.namaKepalaSekolah === 'string' ? obj.namaKepalaSekolah.trim() : '',
     nipKepalaSekolah:
       typeof obj.nipKepalaSekolah === 'string' ? obj.nipKepalaSekolah.trim() : '',
+    golonganJabatan:
+      typeof obj.golonganJabatan === 'string' ? obj.golonganJabatan.trim() : '',
+    gugus: typeof obj.gugus === 'string' ? obj.gugus.trim() : '',
+    namaPengawas:
+      typeof obj.namaPengawas === 'string' ? obj.namaPengawas.trim() : '',
     alamat: typeof obj.alamat === 'string' ? obj.alamat.trim() : '',
   };
 }

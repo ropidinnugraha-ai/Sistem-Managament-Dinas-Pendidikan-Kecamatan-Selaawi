@@ -22,6 +22,7 @@ import { formatRupiah, getTodayIso } from '../utils/formatters';
 interface TransactionFormProps {
   categories: CategoryConfig;
   schools: SchoolItem[];
+  daftar1SchoolNames: string[];
   mediaList: MediaItem[];
   editingTransaction: Transaction | null;
   descriptionInputRef: React.RefObject<HTMLInputElement | null>;
@@ -50,6 +51,7 @@ const MONTH_OPTIONS = [
 export function TransactionForm({
   categories,
   schools,
+  daftar1SchoolNames,
   mediaList,
   editingTransaction,
   descriptionInputRef,
@@ -93,20 +95,23 @@ export function TransactionForm({
     return typeList;
   }, [categories, jenis, editingTransaction]);
 
-  const availableSchools = useMemo(() => {
+  const availableSchoolNames = useMemo(() => {
+    const names = [...daftar1SchoolNames];
     if (
       editingTransaction &&
       editingTransaction.jenis === 'masuk' &&
-      editingTransaction.sekolah &&
-      !schools.some((item) => item.nama === editingTransaction.sekolah)
+      editingTransaction.sekolah
     ) {
-      return [
-        { nama: editingTransaction.sekolah, nominal: editingTransaction.nominal },
-        ...schools,
-      ];
+      const editName = editingTransaction.sekolah.trim();
+      if (
+        editName &&
+        !names.some((name) => name.toLowerCase() === editName.toLowerCase())
+      ) {
+        return [editName, ...names];
+      }
     }
-    return schools;
-  }, [schools, editingTransaction]);
+    return names;
+  }, [daftar1SchoolNames, editingTransaction]);
 
   const availableMedia = useMemo(() => {
     if (
@@ -262,7 +267,9 @@ export function TransactionForm({
     setSekolah(selectedName);
     if (!selectedName) return;
     setKategori('Pembayaran Sekolah');
-    const found = availableSchools.find((item) => item.nama === selectedName);
+    const found = schools.find(
+      (item) => item.nama.trim().toLowerCase() === selectedName.trim().toLowerCase()
+    );
     if (found && found.nominal > 0) {
       setNominalRaw(String(found.nominal));
     }
@@ -499,13 +506,13 @@ export function TransactionForm({
                 className="w-full min-h-[42px] appearance-none px-3.5 py-2 pr-9 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-colors"
               >
                 <option value="">
-                  {availableSchools.length > 0
+                  {availableSchoolNames.length > 0
                     ? 'Pilih nama sekolah...'
-                    : 'Belum ada data sekolah (tambah di Pengaturan)'}
+                    : 'Belum ada data sekolah di Daftar 1'}
                 </option>
-                {availableSchools.map((item) => (
-                  <option key={item.nama} value={item.nama}>
-                    {item.nama}
+                {availableSchoolNames.map((namaSekolah) => (
+                  <option key={namaSekolah} value={namaSekolah}>
+                    {namaSekolah}
                   </option>
                 ))}
               </select>

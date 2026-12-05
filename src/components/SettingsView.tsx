@@ -89,87 +89,84 @@ export function SettingsView({
         aria-label="Pengaturan Tema Tampilan"
         className="lg:col-span-12 glass-panel rounded-2xl p-6 transition-colors"
       >
-        <div className="mb-5">
-          <h2 className="font-display font-bold text-base sm:text-lg text-black dark:text-white">
-            Tampilan Aplikasi
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 mt-1">
-            Pilih mode warna layar sesuai kenyamanan Anda.
-          </p>
-        </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <span className="w-10 h-10 rounded-xl glass-btn-primary text-white flex items-center justify-center shrink-0">
+              {theme === 'dark' ? (
+                <Moon className="w-5 h-5" aria-hidden="true" />
+              ) : (
+                <Sun className="w-5 h-5" aria-hidden="true" />
+              )}
+            </span>
+            <div>
+              <h2 className="font-display font-bold text-base sm:text-lg text-black dark:text-white">
+                Tampilan Aplikasi
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 mt-0.5">
+                {theme === 'dark'
+                  ? 'Mode Gelap aktif — latar gelap dengan teks putih.'
+                  : 'Mode Terang aktif — latar putih dengan teks hitam.'}
+              </p>
+            </div>
+          </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <button
-            type="button"
-            aria-pressed={theme === 'light'}
-            onClick={() => onThemeChange('light')}
-            className={`w-full text-left p-4 rounded-xl border transition-all flex items-start gap-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-              theme === 'light'
-                ? 'border-blue-500/70 bg-blue-500/12 dark:bg-blue-500/20 ring-1 ring-blue-500/60 backdrop-blur-md'
-                : 'glass-inset hover:bg-white/65 dark:hover:bg-white/10'
-            }`}
-          >
-            <span
-              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+          <div className="flex items-center gap-3 self-start sm:self-center glass-inset px-3.5 py-2 rounded-xl">
+            <button
+              type="button"
+              onClick={() => onThemeChange('light')}
+              className={`inline-flex items-center gap-1.5 text-xs font-semibold transition-colors ${
                 theme === 'light'
-                  ? 'glass-btn-primary text-white'
-                  : 'glass-inset text-slate-700 dark:text-slate-200'
+                  ? 'text-blue-700 dark:text-blue-300'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white'
               }`}
             >
-              <Sun className="w-5 h-5" aria-hidden="true" />
-            </span>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-display font-semibold text-sm text-black dark:text-white">
-                  Mode Terang
-                </span>
-                {theme === 'light' && (
-                  <span className="text-xs font-semibold text-blue-700 dark:text-blue-400">
-                    Aktif
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-700 dark:text-slate-300 mt-0.5 leading-relaxed">
-                Latar putih dengan teks hitam.
-              </p>
-            </div>
-          </button>
+              <Sun className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Terang</span>
+            </button>
 
-          <button
-            type="button"
-            aria-pressed={theme === 'dark'}
-            onClick={() => onThemeChange('dark')}
-            className={`w-full text-left p-4 rounded-xl border transition-all flex items-start gap-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-              theme === 'dark'
-                ? 'border-blue-400/70 bg-blue-500/18 ring-1 ring-blue-400/60 backdrop-blur-md'
-                : 'glass-inset hover:bg-white/65 dark:hover:bg-white/10'
-            }`}
-          >
-            <span
-              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+            <button
+              type="button"
+              role="switch"
+              aria-checked={theme === 'dark'}
+              aria-label={
                 theme === 'dark'
-                  ? 'glass-btn-primary text-white'
-                  : 'glass-inset text-slate-700 dark:text-slate-200'
+                  ? 'Geser untuk mengaktifkan Mode Terang'
+                  : 'Geser untuk mengaktifkan Mode Gelap'
+              }
+              onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
+              className={`relative inline-flex h-8 w-16 shrink-0 cursor-pointer items-center rounded-full p-1 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 ${
+                theme === 'dark'
+                  ? 'bg-blue-600 shadow-inner'
+                  : 'bg-slate-300 dark:bg-slate-600 shadow-inner'
               }`}
             >
-              <Moon className="w-5 h-5" aria-hidden="true" />
-            </span>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-display font-semibold text-sm text-black dark:text-white">
-                  Mode Gelap
-                </span>
-                {theme === 'dark' && (
-                  <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
-                    Aktif
-                  </span>
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none inline-flex h-6 w-6 transform items-center justify-center rounded-full bg-white shadow-md transition-transform duration-200 ease-out ${
+                  theme === 'dark' ? 'translate-x-8' : 'translate-x-0'
+                }`}
+              >
+                {theme === 'dark' ? (
+                  <Moon className="w-3.5 h-3.5 text-blue-600" />
+                ) : (
+                  <Sun className="w-3.5 h-3.5 text-amber-500" />
                 )}
-              </div>
-              <p className="text-xs text-slate-700 dark:text-slate-300 mt-0.5 leading-relaxed">
-                Latar gelap dengan teks putih.
-              </p>
-            </div>
-          </button>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onThemeChange('dark')}
+              className={`inline-flex items-center gap-1.5 text-xs font-semibold transition-colors ${
+                theme === 'dark'
+                  ? 'text-blue-600 dark:text-blue-400'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white'
+              }`}
+            >
+              <Moon className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Gelap</span>
+            </button>
+          </div>
         </div>
       </section>
 

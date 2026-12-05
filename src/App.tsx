@@ -70,6 +70,7 @@ import {
   syncSnapshotToBoundFile,
   unbindLocalDatabaseFile,
 } from './utils/localDatabase';
+import { MASTER_KORAN_SEKOLAH } from './utils/masterKoranSekolah';
 import {
   loadActivityLogs,
   loadAgendaList,
@@ -509,6 +510,19 @@ export default function App() {
     },
     [appendActivityLog, pushToast]
   );
+
+  const daftar1SchoolNames = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const item of [...daftar1SiswaList, ...daftar1GuruList, ...daftar1List]) {
+      const trimmed = item.namaSekolah.trim();
+      if (!trimmed) continue;
+      const key = trimmed.toLowerCase();
+      if (!seen.has(key)) {
+        seen.set(key, trimmed);
+      }
+    }
+    return Array.from(seen.values());
+  }, [daftar1SiswaList, daftar1GuruList, daftar1List]);
 
   const filteredTransactions = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -1035,6 +1049,9 @@ export default function App() {
       status: preset.statusSekolah === 'S' ? 'Swasta' : 'Negeri',
       namaKepalaSekolah: '',
       nipKepalaSekolah: '',
+      golonganJabatan: '',
+      gugus: '',
+      namaPengawas: '',
       alamat: '',
     }));
 
@@ -1601,6 +1618,42 @@ export default function App() {
     [pushToast]
   );
 
+  const handleSyncMasterSchools = useCallback(() => {
+    const byKey = new Map<string, number>();
+    const nextList = schools.map((item, idx) => {
+      byKey.set(item.nama.trim().toLowerCase(), idx);
+      return { ...item };
+    });
+
+    let added = 0;
+    let updated = 0;
+
+    for (const refItem of MASTER_KORAN_SEKOLAH) {
+      const key = refItem.nama.trim().toLowerCase();
+      const existingIdx = byKey.get(key);
+      if (existingIdx !== undefined) {
+        if (nextList[existingIdx].nominal !== refItem.nominal) {
+          nextList[existingIdx] = { nama: refItem.nama, nominal: refItem.nominal };
+          updated++;
+        }
+      } else {
+        byKey.set(key, nextList.length);
+        nextList.push({ ...refItem });
+        added++;
+      }
+    }
+
+    if (added === 0 && updated === 0) {
+      pushToast('Data sekolah dan besaran koran sudah sesuai referensi.');
+      return;
+    }
+
+    setSchools(nextList);
+    pushToast(
+      `Data referensi sekolah dimuat (${added} ditambahkan, ${updated} diperbarui).`
+    );
+  }, [schools, pushToast]);
+
   const handleAddMedia = useCallback(
     (rawName: string, nominal: number): boolean => {
       const cleaned = rawName.trim();
@@ -1805,6 +1858,7 @@ export default function App() {
               filteredTransactions={filteredTransactions}
               categories={categories}
               schools={schools}
+              daftar1SchoolNames={daftar1SchoolNames}
               mediaList={mediaList}
               editingTransaction={editingTransaction}
               descriptionInputRef={descriptionInputRef}
@@ -1838,6 +1892,7 @@ export default function App() {
               onAddSchool={handleAddSchool}
               onUpdateSchool={handleUpdateSchool}
               onDeleteSchool={handleDeleteSchool}
+              onSyncMasterSchools={handleSyncMasterSchools}
               onAddMedia={handleAddMedia}
               onUpdateMedia={handleUpdateMedia}
               onDeleteMedia={handleDeleteMedia}

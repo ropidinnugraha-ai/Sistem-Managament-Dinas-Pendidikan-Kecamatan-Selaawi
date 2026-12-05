@@ -23,6 +23,7 @@ interface KeuanganViewProps {
   filteredTransactions: Transaction[];
   categories: CategoryConfig;
   schools: SchoolItem[];
+  daftar1SchoolNames: string[];
   mediaList: MediaItem[];
   editingTransaction: Transaction | null;
   descriptionInputRef: React.RefObject<HTMLInputElement | null>;
@@ -52,6 +53,7 @@ interface KeuanganViewProps {
   onAddSchool: (nama: string, nominal: number) => boolean;
   onUpdateSchool: (oldName: string, newName: string, newNominal: number) => boolean;
   onDeleteSchool: (nama: string) => void;
+  onSyncMasterSchools: () => void;
   onAddMedia: (nama: string, nominal: number) => boolean;
   onUpdateMedia: (oldName: string, newName: string, newNominal: number) => boolean;
   onDeleteMedia: (nama: string) => void;
@@ -64,6 +66,7 @@ export function KeuanganView({
   filteredTransactions,
   categories,
   schools,
+  daftar1SchoolNames,
   mediaList,
   editingTransaction,
   descriptionInputRef,
@@ -89,6 +92,7 @@ export function KeuanganView({
   onAddSchool,
   onUpdateSchool,
   onDeleteSchool,
+  onSyncMasterSchools,
   onAddMedia,
   onUpdateMedia,
   onDeleteMedia,
@@ -192,6 +196,7 @@ export function KeuanganView({
             <TransactionForm
               categories={categories}
               schools={schools}
+              daftar1SchoolNames={daftar1SchoolNames}
               mediaList={mediaList}
               editingTransaction={editingTransaction}
               descriptionInputRef={descriptionInputRef}
@@ -244,6 +249,7 @@ export function KeuanganView({
         <KategoriTransaksiPanel
           categories={categories}
           schools={schools}
+          daftar1SchoolNames={daftar1SchoolNames}
           mediaList={mediaList}
           onAddCategory={onAddCategory}
           onRenameCategory={onRenameCategory}
@@ -252,6 +258,7 @@ export function KeuanganView({
           onAddSchool={onAddSchool}
           onUpdateSchool={onUpdateSchool}
           onDeleteSchool={onDeleteSchool}
+          onSyncMasterSchools={onSyncMasterSchools}
           onAddMedia={onAddMedia}
           onUpdateMedia={onUpdateMedia}
           onDeleteMedia={onDeleteMedia}

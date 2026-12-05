@@ -20,6 +20,7 @@ import {
   normalizeDaftar1Item,
   normalizeDaftar1SiswaItem,
 } from './daftar1Template';
+import { cloneMasterKoranSekolah } from './masterKoranSekolah';
 import {
   loadActivityLogs,
   loadAgendaList,
@@ -244,6 +245,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
         writeMetaValue(db, 'activityLogs', legacyActivityLogs),
         writeMetaValue(db, 'theme', legacyTheme),
         writeMetaValue(db, 'migratedV1', true),
+        writeMetaValue(db, 'masterKoranSchoolsSeededV1', true),
       ]);
 
       const syncMeta = await readMetaValue<LocalFileSyncStatus>(db, 'lastLocalFileSync');
@@ -285,6 +287,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       theme,
       handle,
       syncMeta,
+      masterKoranSeeded,
     ] = await Promise.all([
       readAllFromStore<Transaction>(db, STORE_TRANSACTIONS),
       readAllFromStore<SchoolItem>(db, STORE_SCHOOLS),
@@ -302,7 +305,17 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       readMetaValue<ThemeMode>(db, 'theme'),
       readMetaValue<LocalFileHandleLike>(db, 'localFileHandle'),
       readMetaValue<LocalFileSyncStatus>(db, 'lastLocalFileSync'),
+      readMetaValue<boolean>(db, 'masterKoranSchoolsSeededV1'),
     ]);
+
+    let safeSchools = schools;
+    if (!masterKoranSeeded) {
+      if (safeSchools.length === 0) {
+        safeSchools = cloneMasterKoranSekolah();
+        await replaceStoreItems(db, STORE_SCHOOLS, safeSchools);
+      }
+      await writeMetaValue(db, 'masterKoranSchoolsSeededV1', true);
+    }
 
     db.close();
 
@@ -362,7 +375,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
     // Keep fallback cache aligned
     saveTransactions(transactions);
     saveCategories(safeCategories);
-    saveSchools(schools);
+    saveSchools(safeSchools);
     saveMedia(mediaList);
     saveSuratList(safeSuratList);
     saveDaftar1List(safeDaftar1List);
@@ -378,7 +391,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
     return {
       transactions,
       categories: safeCategories,
-      schools,
+      schools: safeSchools,
       mediaList,
       suratList: safeSuratList,
       daftar1List: safeDaftar1List,

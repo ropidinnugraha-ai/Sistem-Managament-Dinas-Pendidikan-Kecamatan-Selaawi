@@ -273,6 +273,9 @@ export interface ProfilSekolahItem {
   status: 'Negeri' | 'Swasta';
   namaKepalaSekolah: string;
   nipKepalaSekolah: string;
+  golonganJabatan: string;
+  gugus: string;
+  namaPengawas: string;
   alamat: string;
 }
 
