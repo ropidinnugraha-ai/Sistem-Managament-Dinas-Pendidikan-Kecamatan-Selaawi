@@ -81,8 +81,8 @@ export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-between p-4 sm:p-6 bg-[#0B1410] relative overflow-hidden">
-      <BambooBackdrop forceDark />
+    <div className="min-h-screen w-full flex flex-col items-center justify-between p-4 sm:p-6 relative overflow-hidden">
+      <BambooBackdrop forceDark target="login" />
 
       {/* Spacer for vertical balance */}
       <div className="w-full h-1 shrink-0 pointer-events-none" aria-hidden="true" />

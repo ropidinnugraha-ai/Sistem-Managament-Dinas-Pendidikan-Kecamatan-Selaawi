@@ -1771,9 +1771,9 @@ export default function App() {
   }
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-[#F5F7F0] dark:bg-[#0B1410] text-[#18261E] dark:text-[#ECF4EF] transition-colors overflow-x-clip">
+    <div className="relative min-h-screen flex flex-col text-[#18261E] dark:text-[#ECF4EF] transition-colors overflow-x-clip">
       {/* Latar Belakang Atmosferik Bambu Elegan */}
-      <BambooBackdrop />
+      <BambooBackdrop target="page" />
 
       <TopBar
         theme={theme}
@@ -1803,7 +1803,7 @@ export default function App() {
         onNotify={pushToast}
       />
 
-      <div className="flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print-container">
+      <div className="relative flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print-container">
         {/* Drawer Navigasi Seluler (< lg) */}
         <LeftSidebar
           activeView={activeView}

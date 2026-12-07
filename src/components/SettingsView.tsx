@@ -1,4 +1,33 @@
-import { Award, BookOpen, Building2, Clock, Edit3, GraduationCap, Image, KeyRound, Landmark, Mail, Moon, Phone, Shield, Sun, Trash2, Upload, User } from 'lucide-react';
+import {
+  Award,
+  BookOpen,
+  Building2,
+  Check,
+  Clock,
+  Copy,
+  Edit3,
+  Eye,
+  GraduationCap,
+  Image,
+  KeyRound,
+  Landmark,
+  Mail,
+  Maximize2,
+  Minimize2,
+  Moon,
+  Move,
+  Phone,
+  RotateCcw,
+  Shield,
+  Sliders,
+  Sun,
+  Trash2,
+  Upload,
+  User,
+  Wallpaper,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import type { ThemeMode } from '../types/finance';
@@ -8,6 +37,16 @@ import type {
   ExcelImportTarget,
 } from '../utils/excelImport';
 import { loadAuthConfig, processImageFile, saveAuthConfig } from '../utils/authStorage';
+import {
+  createDefaultLayerConfig,
+  loadBackgroundSettings,
+  processBackgroundImageFile,
+  saveBackgroundSettings,
+  type AppBackgroundSettings,
+  type BackgroundFitMode,
+  type BackgroundLayerConfig,
+  type BackgroundTarget,
+} from '../utils/backgroundStorage';
 import {
   loadClockFormat,
   loadCustomIcon,
@@ -94,6 +133,25 @@ export function SettingsView({
   const [newPassword, setNewPassword] = useState('');
   const [hpInput, setHpInput] = useState(authConfig.hp);
   const [emailInput, setEmailInput] = useState(authConfig.email);
+
+  // --- Background Halaman & Layar Login State ---
+  const [bgSettings, setBgSettings] = useState<AppBackgroundSettings>(() =>
+    loadBackgroundSettings()
+  );
+  const [bgTarget, setBgTarget] = useState<BackgroundTarget>('page');
+  const [showSampleOverlay, setShowSampleOverlay] = useState(true);
+  const [isUploadingBg, setIsUploadingBg] = useState(false);
+  const [isDraggingBg, setIsDraggingBg] = useState(false);
+  const bgFileInputRef = useRef<HTMLInputElement | null>(null);
+  const bgPreviewBoxRef = useRef<HTMLDivElement | null>(null);
+  const bgSaveTimerRef = useRef<number | null>(null);
+  const dragOriginRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    origOffsetX: number;
+    origOffsetY: number;
+  } | null>(null);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -182,6 +240,181 @@ export function SettingsView({
     setNewPassword('');
     onNotify('Informasi akun (username, password, nomor HP & email) berhasil diperbarui!', 'success');
   };
+
+  // --- Background Handlers ---
+  useEffect(() => {
+    return () => {
+      if (bgSaveTimerRef.current !== null) {
+        window.clearTimeout(bgSaveTimerRef.current);
+      }
+    };
+  }, []);
+
+  const persistBgSettings = (next: AppBackgroundSettings, showQuotaError = true) => {
+    const ok = saveBackgroundSettings(next);
+    if (!ok && showQuotaError) {
+      onNotify(
+        'Ukuran foto terlalu besar untuk penyimpanan browser. Gunakan foto beresolusi lebih kecil.',
+        'error'
+      );
+    }
+    return ok;
+  };
+
+  const schedulePersistBg = (next: AppBackgroundSettings) => {
+    if (bgSaveTimerRef.current !== null) {
+      window.clearTimeout(bgSaveTimerRef.current);
+    }
+    bgSaveTimerRef.current = window.setTimeout(() => {
+      persistBgSettings(next, false);
+    }, 120);
+  };
+
+  const updateActiveBgLayer = (
+    patch: Partial<BackgroundLayerConfig>,
+    immediateSave = false
+  ) => {
+    setBgSettings((prev) => {
+      const next: AppBackgroundSettings = {
+        ...prev,
+        [bgTarget]: {
+          ...prev[bgTarget],
+          ...patch,
+        },
+      };
+      if (immediateSave) {
+        if (bgSaveTimerRef.current !== null) {
+          window.clearTimeout(bgSaveTimerRef.current);
+        }
+        persistBgSettings(next);
+      } else {
+        schedulePersistBg(next);
+      }
+      return next;
+    });
+  };
+
+  const handleUploadBgFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploadingBg(true);
+    try {
+      const dataUrl = await processBackgroundImageFile(file);
+      const nextLayer: BackgroundLayerConfig = {
+        ...bgSettings[bgTarget],
+        imageDataUrl: dataUrl,
+        zoom: 100,
+        offsetX: 0,
+        offsetY: 0,
+      };
+      const nextSettings: AppBackgroundSettings = {
+        ...bgSettings,
+        [bgTarget]: nextLayer,
+      };
+      if (persistBgSettings(nextSettings)) {
+        setBgSettings(nextSettings);
+        onNotify(
+          `Background ${bgTarget === 'page' ? 'Halaman' : 'Layar Login'} berhasil diunggah dan diterapkan!`,
+          'success'
+        );
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto background.';
+      onNotify(msg, 'error');
+    } finally {
+      setIsUploadingBg(false);
+      if (e.target) e.target.value = '';
+    }
+  };
+
+  const handleSaveBgExplicit = () => {
+    if (bgSaveTimerRef.current !== null) {
+      window.clearTimeout(bgSaveTimerRef.current);
+    }
+    if (persistBgSettings(bgSettings)) {
+      onNotify(
+        `Pengaturan background ${bgTarget === 'page' ? 'Halaman' : 'Layar Login'} berhasil disimpan.`,
+        'success'
+      );
+    }
+  };
+
+  const handleApplyBgToBoth = () => {
+    const active = bgSettings[bgTarget];
+    const nextSettings: AppBackgroundSettings = {
+      page: { ...active },
+      login: { ...active },
+    };
+    if (persistBgSettings(nextSettings)) {
+      setBgSettings(nextSettings);
+      onNotify(
+        'Pengaturan background berhasil diterapkan untuk Halaman dan Layar Login sekaligus.',
+        'success'
+      );
+    }
+  };
+
+  const handleResetBgPosition = () => {
+    updateActiveBgLayer({ zoom: 100, offsetX: 0, offsetY: 0 }, true);
+    onNotify('Posisi dan ukuran foto background dikembalikan ke tengah (100%).', 'success');
+  };
+
+  const handleResetBgDefault = () => {
+    const nextSettings: AppBackgroundSettings = {
+      ...bgSettings,
+      [bgTarget]: createDefaultLayerConfig(bgTarget),
+    };
+    if (persistBgSettings(nextSettings)) {
+      setBgSettings(nextSettings);
+      onNotify(
+        `Background ${bgTarget === 'page' ? 'Halaman' : 'Layar Login'} dikembalikan ke tema bawaan Bambu Elegan.`,
+        'success'
+      );
+    }
+  };
+
+  const handleBgPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const activeLayer = bgSettings[bgTarget];
+    if (!activeLayer.imageDataUrl) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragOriginRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      origOffsetX: activeLayer.offsetX,
+      origOffsetY: activeLayer.offsetY,
+    };
+    setIsDraggingBg(true);
+  };
+
+  const handleBgPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const origin = dragOriginRef.current;
+    const box = bgPreviewBoxRef.current;
+    if (!origin || origin.pointerId !== e.pointerId || !box) return;
+
+    const rect = box.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const deltaXPct = ((e.clientX - origin.startX) / rect.width) * 100;
+    const deltaYPct = ((e.clientY - origin.startY) / rect.height) * 100;
+
+    const nextOffsetX = Math.max(-50, Math.min(50, Math.round(origin.origOffsetX + deltaXPct)));
+    const nextOffsetY = Math.max(-50, Math.min(50, Math.round(origin.origOffsetY + deltaYPct)));
+
+    updateActiveBgLayer({ offsetX: nextOffsetX, offsetY: nextOffsetY }, false);
+  };
+
+  const handleBgPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragOriginRef.current && dragOriginRef.current.pointerId === e.pointerId) {
+      dragOriginRef.current = null;
+      setIsDraggingBg(false);
+      persistBgSettings(bgSettings, false);
+    }
+  };
+
+  const activeBg = bgSettings[bgTarget];
+  const isLoginPreviewDark = bgTarget === 'login' || theme === 'dark';
 
   const appStatusLabel = isInstalled
     ? 'Terpasang sebagai WebApp'
@@ -449,6 +682,432 @@ export function SettingsView({
                   </button>
                 );
               })}
+            </div>
+          </div>
+        </section>
+
+        {/* Ganti Background Halaman & Layar Login */}
+        <section aria-label="Background Halaman dan Layar Login" className="px-6 py-5 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
+                <Wallpaper className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <span>Background Halaman &amp; Layar Login</span>
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                Unggah foto latar belakang (JPG, JPEG, PNG), lalu atur posisi, zoom, penyesuaian, dan transparansinya
+              </p>
+            </div>
+
+            {/* Pemilih Target Background */}
+            <div className="inline-flex items-center p-1 glass-inset rounded-xl shrink-0 self-start sm:self-center">
+              <button
+                type="button"
+                onClick={() => setBgTarget('page')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  bgTarget === 'page'
+                    ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
+                }`}
+              >
+                Background Halaman
+              </button>
+              <button
+                type="button"
+                onClick={() => setBgTarget('login')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  bgTarget === 'login'
+                    ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
+                }`}
+              >
+                Background Layar Login
+              </button>
+            </div>
+          </div>
+
+          <input
+            ref={bgFileInputRef}
+            type="file"
+            accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+            onChange={handleUploadBgFile}
+            className="hidden"
+          />
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Kolom Pratinjau Interaktif (Drag to Pan) */}
+            <div className="lg:col-span-7 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5">
+                  <Move className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <span>
+                    Pratinjau {bgTarget === 'page' ? 'Halaman Utama' : 'Layar Login'}
+                    {activeBg.imageDataUrl ? ' (Klik & geser foto untuk memposisikan)' : ''}
+                  </span>
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => setShowSampleOverlay((prev) => !prev)}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold glass-btn-secondary text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
+                >
+                  <Eye className="w-3 h-3" aria-hidden="true" />
+                  <span>{showSampleOverlay ? 'Sembunyikan Kartu' : 'Tampilkan Kartu'}</span>
+                </button>
+              </div>
+
+              <div
+                ref={bgPreviewBoxRef}
+                onPointerDown={handleBgPointerDown}
+                onPointerMove={handleBgPointerMove}
+                onPointerUp={handleBgPointerUp}
+                onPointerCancel={handleBgPointerUp}
+                className={`relative aspect-video w-full rounded-2xl overflow-hidden border border-black/10 dark:border-white/15 shadow-inner select-none touch-none ${
+                  isLoginPreviewDark ? 'bg-[#0B1410]' : 'bg-[#F5F7F0]'
+                } ${
+                  activeBg.imageDataUrl
+                    ? isDraggingBg
+                      ? 'cursor-grabbing'
+                      : 'cursor-grab'
+                    : 'cursor-default'
+                }`}
+              >
+                {/* Aura lembut dasar */}
+                <div
+                  className={`pointer-events-none absolute -top-12 -left-10 w-48 h-48 rounded-full blur-2xl ${
+                    isLoginPreviewDark ? 'bg-[#1B4332]/45' : 'bg-[#D8F3DC]/70'
+                  }`}
+                />
+                <div
+                  className={`pointer-events-none absolute -bottom-12 -right-10 w-48 h-48 rounded-full blur-2xl ${
+                    isLoginPreviewDark ? 'bg-[#2D6A4F]/35' : 'bg-[#E9EDC9]/75'
+                  }`}
+                />
+
+                {activeBg.imageDataUrl ? (
+                  <img
+                    src={activeBg.imageDataUrl}
+                    alt={`Pratinjau background ${bgTarget === 'page' ? 'halaman' : 'layar login'}`}
+                    draggable={false}
+                    className={`pointer-events-none absolute inset-0 w-full h-full ${
+                      activeBg.fitMode === 'contain' ? 'object-contain' : 'object-cover'
+                    }`}
+                    style={{
+                      opacity: activeBg.opacity / 100,
+                      transform: `translate(${activeBg.offsetX}%, ${activeBg.offsetY}%) scale(${activeBg.zoom / 100})`,
+                      transformOrigin: 'center center',
+                    }}
+                  />
+                ) : (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
+                    <div className="w-11 h-11 rounded-2xl glass-inset flex items-center justify-center mb-2.5 text-emerald-700 dark:text-emerald-300">
+                      <Wallpaper className="w-5 h-5" />
+                    </div>
+                    <p
+                      className={`text-xs sm:text-sm font-semibold ${
+                        isLoginPreviewDark ? 'text-white' : 'text-[#18261E]'
+                      }`}
+                    >
+                      Menggunakan Latar Bawaan Bambu Elegan
+                    </p>
+                    <p
+                      className={`text-[11px] mt-1 max-w-xs ${
+                        isLoginPreviewDark ? 'text-slate-300' : 'text-slate-600'
+                      }`}
+                    >
+                      Klik tombol Upload Foto untuk mengganti dengan gambar JPG, JPEG, atau PNG
+                    </p>
+                  </div>
+                )}
+
+                {/* Simulasi Kartu Kaca di atas Background */}
+                {showSampleOverlay && activeBg.imageDataUrl && (
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
+                    {bgTarget === 'login' ? (
+                      <div className="w-44 rounded-2xl bg-[#0F1E17]/75 backdrop-blur-md border border-white/15 p-3 shadow-lg text-center space-y-2">
+                        <div className="w-7 h-7 rounded-lg bg-[#2D6A4F] mx-auto" />
+                        <div className="h-2 w-24 rounded-full bg-white/80 mx-auto" />
+                        <div className="h-5 rounded-lg bg-white/10 border border-white/10" />
+                        <div className="h-5 rounded-lg bg-[#2D6A4F]/90" />
+                      </div>
+                    ) : (
+                      <div className="w-64 rounded-2xl bg-white/75 dark:bg-[#101C16]/75 backdrop-blur-md border border-black/10 dark:border-white/15 p-3 shadow-lg space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="h-2.5 w-24 rounded-full bg-emerald-800/75 dark:bg-emerald-300/80" />
+                          <div className="h-2.5 w-10 rounded-full bg-slate-400/50" />
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          <div className="h-8 rounded-lg bg-emerald-500/15 border border-emerald-600/20" />
+                          <div className="h-8 rounded-lg bg-emerald-500/15 border border-emerald-600/20" />
+                          <div className="h-8 rounded-lg bg-emerald-500/15 border border-emerald-600/20" />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Badge Status Ringkas */}
+                {activeBg.imageDataUrl && (
+                  <div className="pointer-events-none absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-black/55 backdrop-blur-sm text-[10px] font-medium text-white flex items-center gap-2">
+                    <span>Zoom {activeBg.zoom}%</span>
+                    <span>·</span>
+                    <span>Transparansi {activeBg.opacity}%</span>
+                    <span>·</span>
+                    <span>
+                      Posisi ({activeBg.offsetX}%, {activeBg.offsetY}%)
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Tombol Upload & Hapus */}
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  disabled={isUploadingBg}
+                  onClick={() => bgFileInputRef.current?.click()}
+                  className="min-h-[38px] px-3.5 py-2 glass-btn-primary text-white rounded-xl text-xs font-semibold inline-flex items-center gap-2 shadow-xs disabled:opacity-60"
+                >
+                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>
+                    {isUploadingBg
+                      ? 'Memproses Foto...'
+                      : activeBg.imageDataUrl
+                        ? 'Ganti Foto (JPG, JPEG, PNG)'
+                        : 'Upload Foto (JPG, JPEG, PNG)'}
+                  </span>
+                </button>
+
+                {activeBg.imageDataUrl && (
+                  <button
+                    type="button"
+                    onClick={handleResetBgDefault}
+                    className="min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 border border-rose-500/30 hover:bg-rose-500/10 inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Hapus &amp; Pakai Default Bambu</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Kolom Kontrol Penyesuaian, Zoom, Posisi & Transparansi */}
+            <div className="lg:col-span-5 glass-inset rounded-2xl p-4 space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5">
+                  <Sliders className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <span>Penyesuaian Foto</span>
+                </span>
+                {activeBg.imageDataUrl && (
+                  <button
+                    type="button"
+                    onClick={handleResetBgPosition}
+                    className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:underline inline-flex items-center gap-1"
+                  >
+                    <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                    <span>Pusatkan</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Mode Menyesuaikan (Cover / Contain) */}
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                  Mode Penyesuaian Layar
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { id: 'cover', label: 'Penuhi Layar', icon: Maximize2 },
+                      { id: 'contain', label: 'Sesuaikan Utuh', icon: Minimize2 },
+                    ] as const
+                  ).map(({ id, label, icon: ModeIcon }) => {
+                    const selected = activeBg.fitMode === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        disabled={!activeBg.imageDataUrl}
+                        onClick={() => updateActiveBgLayer({ fitMode: id as BackgroundFitMode }, true)}
+                        className={`px-3 py-2 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-45 ${
+                          selected
+                            ? 'bg-emerald-500/15 border-emerald-600 text-emerald-800 dark:text-emerald-300'
+                            : 'border-black/[0.08] dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5'
+                        }`}
+                      >
+                        <ModeIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Zoom (Memperbesar & Mengecilkan Foto) */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <label
+                    htmlFor="bg-zoom-slider"
+                    className="font-semibold text-slate-700 dark:text-slate-300"
+                  >
+                    Ukuran / Zoom Foto
+                  </label>
+                  <span className="font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+                    {activeBg.zoom}%
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!activeBg.imageDataUrl || activeBg.zoom <= 50}
+                    onClick={() =>
+                      updateActiveBgLayer(
+                        { zoom: Math.max(50, activeBg.zoom - 10) },
+                        true
+                      )
+                    }
+                    className="p-1.5 rounded-lg glass-btn-secondary text-slate-700 dark:text-slate-200 disabled:opacity-40"
+                    title="Perkecil foto"
+                    aria-label="Perkecil foto"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" />
+                  </button>
+                  <input
+                    id="bg-zoom-slider"
+                    type="range"
+                    min={50}
+                    max={250}
+                    step={1}
+                    disabled={!activeBg.imageDataUrl}
+                    value={activeBg.zoom}
+                    onChange={(e) =>
+                      updateActiveBgLayer({ zoom: Number(e.target.value) }, false)
+                    }
+                    className="flex-1 accent-[#2D6A4F] cursor-pointer disabled:opacity-45"
+                  />
+                  <button
+                    type="button"
+                    disabled={!activeBg.imageDataUrl || activeBg.zoom >= 250}
+                    onClick={() =>
+                      updateActiveBgLayer(
+                        { zoom: Math.min(250, activeBg.zoom + 10) },
+                        true
+                      )
+                    }
+                    className="p-1.5 rounded-lg glass-btn-secondary text-slate-700 dark:text-slate-200 disabled:opacity-40"
+                    title="Perbesar foto"
+                    aria-label="Perbesar foto"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Transparansi Foto */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <label
+                    htmlFor="bg-opacity-slider"
+                    className="font-semibold text-slate-700 dark:text-slate-300"
+                  >
+                    Transparansi Foto
+                  </label>
+                  <span className="font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+                    {activeBg.opacity}%
+                  </span>
+                </div>
+                <input
+                  id="bg-opacity-slider"
+                  type="range"
+                  min={5}
+                  max={100}
+                  step={1}
+                  disabled={!activeBg.imageDataUrl}
+                  value={activeBg.opacity}
+                  onChange={(e) =>
+                    updateActiveBgLayer({ opacity: Number(e.target.value) }, false)
+                  }
+                  className="w-full accent-[#2D6A4F] cursor-pointer disabled:opacity-45"
+                />
+              </div>
+
+              {/* Geser Posisi Horizontal & Vertikal */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 pt-1 border-t border-black/[0.06] dark:border-white/10">
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <label
+                      htmlFor="bg-offset-x"
+                      className="font-semibold text-slate-700 dark:text-slate-300"
+                    >
+                      Geser Kiri / Kanan
+                    </label>
+                    <span className="font-semibold tabular-nums text-slate-600 dark:text-slate-300">
+                      {activeBg.offsetX > 0 ? `+${activeBg.offsetX}%` : `${activeBg.offsetX}%`}
+                    </span>
+                  </div>
+                  <input
+                    id="bg-offset-x"
+                    type="range"
+                    min={-50}
+                    max={50}
+                    step={1}
+                    disabled={!activeBg.imageDataUrl}
+                    value={activeBg.offsetX}
+                    onChange={(e) =>
+                      updateActiveBgLayer({ offsetX: Number(e.target.value) }, false)
+                    }
+                    className="w-full accent-[#2D6A4F] cursor-pointer disabled:opacity-45"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <label
+                      htmlFor="bg-offset-y"
+                      className="font-semibold text-slate-700 dark:text-slate-300"
+                    >
+                      Geser Atas / Bawah
+                    </label>
+                    <span className="font-semibold tabular-nums text-slate-600 dark:text-slate-300">
+                      {activeBg.offsetY > 0 ? `+${activeBg.offsetY}%` : `${activeBg.offsetY}%`}
+                    </span>
+                  </div>
+                  <input
+                    id="bg-offset-y"
+                    type="range"
+                    min={-50}
+                    max={50}
+                    step={1}
+                    disabled={!activeBg.imageDataUrl}
+                    value={activeBg.offsetY}
+                    onChange={(e) =>
+                      updateActiveBgLayer({ offsetY: Number(e.target.value) }, false)
+                    }
+                    className="w-full accent-[#2D6A4F] cursor-pointer disabled:opacity-45"
+                  />
+                </div>
+              </div>
+
+              {/* Tombol Simpan & Terapkan */}
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-black/[0.06] dark:border-white/10">
+                <button
+                  type="button"
+                  disabled={!activeBg.imageDataUrl}
+                  onClick={handleApplyBgToBoth}
+                  className="flex-1 min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold glass-btn-secondary text-black dark:text-white inline-flex items-center justify-center gap-1.5 disabled:opacity-45"
+                >
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Terapkan ke Keduanya</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveBgExplicit}
+                  className="min-h-[36px] px-4 py-1.5 rounded-xl text-xs font-semibold glass-btn-primary text-white inline-flex items-center justify-center gap-1.5 shadow-xs"
+                >
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Simpan</span>
+                </button>
+              </div>
             </div>
           </div>
         </section>
