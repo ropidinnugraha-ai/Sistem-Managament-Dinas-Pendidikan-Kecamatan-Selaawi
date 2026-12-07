@@ -1255,8 +1255,8 @@ export function RekapKeseluruhanPanel({
         </div>
       </section>
 
-      {/* Stacked Full-Width Tables: RINCIAN PEMASUKAN (Atas) & RINCIAN PENGELUARAN (Bawah) */}
-      <div className="flex flex-col gap-5">
+      {/* Side-by-Side Grid Layout: RINCIAN PEMASUKAN (Kiri) & RINCIAN PENGELUARAN (Kanan) */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
         {/* TOP FULL-WIDTH TABLE: RINCIAN PEMASUKAN */}
         <section className="glass-panel rounded-2xl overflow-hidden w-full">
           <div className="px-5 py-4 border-b border-white/50 dark:border-white/10 space-y-3">
