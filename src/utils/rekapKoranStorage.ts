@@ -4,6 +4,7 @@ import { MASTER_KORAN_SEKOLAH } from './masterKoranSekolah';
 
 export const REKAP_KORAN_STORAGE_KEY = 'catatan_keuangan_rekap_koran_v1';
 export const REKAP_KORAN_YEAR_MAP_KEY = 'catatan_keuangan_rekap_koran_by_year_v1';
+export const REKAP_KORAN_UPDATED_EVENT = 'rekap-koran-updated';
 
 export const AVAILABLE_REKAP_YEARS = [2024, 2025, 2026, 2027, 2028, 2029, 2030] as const;
 
@@ -599,6 +600,9 @@ export function saveRekapKoranState(state: RekapKoranState): void {
     const map = loadYearMap();
     map[String(state.tahun)] = state;
     saveYearMap(map);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(REKAP_KORAN_UPDATED_EVENT));
+    }
   } catch {
     // Ignore quota error
   }

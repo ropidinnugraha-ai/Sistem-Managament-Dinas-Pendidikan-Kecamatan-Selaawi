@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ArrowRight,
   Calendar as CalendarIcon,
@@ -37,6 +37,12 @@ import {
 } from '../utils/daftar1Template';
 import { formatRupiah, formatTanggalIndo, getTodayIso } from '../utils/formatters';
 import { getCutiBersamaMap, getHolidayMap } from '../utils/nationalHolidays';
+import {
+  computeRekapKoranSummary,
+  loadRekapKoranState,
+  REKAP_KORAN_UPDATED_EVENT,
+  type RekapKoranState,
+} from '../utils/rekapKoranStorage';
 
 interface DashboardViewProps {
   transactions: Transaction[];
@@ -130,6 +136,28 @@ function toIsoDate(year: number, monthZeroBased: number, day: number): string {
   return `${year}-${mm}-${dd}`;
 }
 
+function formatSignedRupiah(value: number): string {
+  if (value < 0) {
+    return `-${formatRupiah(Math.abs(value))}`;
+  }
+  return formatRupiah(value);
+}
+
+function buildPieSlicePath(
+  cx: number,
+  cy: number,
+  r: number,
+  startAngle: number,
+  endAngle: number
+): string {
+  const x1 = cx + r * Math.cos(startAngle);
+  const y1 = cy + r * Math.sin(startAngle);
+  const x2 = cx + r * Math.cos(endAngle);
+  const y2 = cy + r * Math.sin(endAngle);
+  const largeArcFlag = endAngle - startAngle > Math.PI ? 1 : 0;
+  return `M ${cx} ${cy} L ${x1.toFixed(3)} ${y1.toFixed(3)} A ${r} ${r} 0 ${largeArcFlag} 1 ${x2.toFixed(3)} ${y2.toFixed(3)} Z`;
+}
+
 export function DashboardView({
   transactions,
   schools,
@@ -168,6 +196,21 @@ export function DashboardView({
   const [agendaNotes, setAgendaNotes] = useState('');
 
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>('semua');
+  const [rekapState, setRekapState] = useState<RekapKoranState>(() => loadRekapKoranState());
+  const [hoveredPieSlice, setHoveredPieSlice] = useState<'penerimaan' | 'pembayaran' | null>(null);
+
+  useEffect(() => {
+    const syncRekap = () => setRekapState(loadRekapKoranState());
+    syncRekap();
+    window.addEventListener(REKAP_KORAN_UPDATED_EVENT, syncRekap);
+    window.addEventListener('storage', syncRekap);
+    window.addEventListener('focus', syncRekap);
+    return () => {
+      window.removeEventListener(REKAP_KORAN_UPDATED_EVENT, syncRekap);
+      window.removeEventListener('storage', syncRekap);
+      window.removeEventListener('focus', syncRekap);
+    };
+  }, []);
 
   // --- Rekap Surat ---
   const suratRecap = useMemo(() => {
@@ -220,27 +263,31 @@ export function DashboardView({
     };
   }, [daftar1SiswaList, daftar1GuruList, daftar1List]);
 
-  // --- Rekap Keuangan ---
+  // --- Rekap Keuangan (Tersinkron dengan Submenu Rekap Keseluruhan) ---
   const keuanganRecap = useMemo(() => {
-    let totalMasuk = 0;
-    let totalKeluar = 0;
-    for (const tx of transactions) {
-      if (tx.jenis === 'masuk') totalMasuk += tx.nominal;
-      else totalKeluar += tx.nominal;
-    }
-    const totalVolume = totalMasuk + totalKeluar;
-    const masukShare = totalVolume > 0 ? (totalMasuk / totalVolume) * 100 : 0;
-    const keluarShare = totalVolume > 0 ? (totalKeluar / totalVolume) * 100 : 0;
+    const summary = computeRekapKoranSummary(rekapState);
+    const totalVolume = summary.totalPenerimaanSd + summary.totalPembayaranKoran;
+    const penerimaanShare =
+      totalVolume > 0 ? (summary.totalPenerimaanSd / totalVolume) * 100 : 0;
+    const pembayaranShare =
+      totalVolume > 0 ? (summary.totalPembayaranKoran / totalVolume) * 100 : 0;
+    const penerimaanAngle =
+      totalVolume > 0 ? (summary.totalPenerimaanSd / totalVolume) * Math.PI * 2 : 0;
+
     return {
-      totalMasuk,
-      totalKeluar,
-      saldo: totalMasuk - totalKeluar,
-      count: transactions.length,
+      tahun: rekapState.tahun,
+      totalPenerimaan: summary.totalPenerimaanSd,
+      totalPembayaran: summary.totalPembayaranKoran,
+      selisihSdKoran: summary.selisihKeseluruhan,
+      saldoRincianHarian: summary.selisihRincian,
       totalVolume,
-      masukShare,
-      keluarShare,
+      penerimaanShare,
+      pembayaranShare,
+      penerimaanAngle,
+      sdCount: rekapState.penerimaanSd.length,
+      koranCount: rekapState.pembayaranKoran.length,
     };
-  }, [transactions]);
+  }, [rekapState]);
 
   // --- Kalender Matrix & Penanda Tanggal ---
   const holidayMap = useMemo(() => getHolidayMap(calendarMonth.year), [calendarMonth.year]);
@@ -540,105 +587,211 @@ export function DashboardView({
           </div>
         </article>
 
-        {/* Rekap Keuangan */}
+        {/* Rekap Keuangan (Tersinkron dengan Rekap Keseluruhan + Pie Chart) */}
         <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
           <div className="space-y-3">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                  Keuangan · Saldo Kas
+                  Keuangan · Rekap Keseluruhan
                 </p>
-                <div
-                  className={`mt-1 font-display font-bold text-xl sm:text-2xl truncate tabular-nums ${
-                    keuanganRecap.saldo >= 0
-                      ? 'text-black dark:text-white'
-                      : 'text-rose-700 dark:text-rose-400'
-                  }`}
-                >
-                  {formatRupiah(keuanganRecap.saldo)}
-                </div>
-              </div>
-              {/* Pie / Donut Chart Miniature */}
-              <div
-                className="relative w-12 h-12 flex items-center justify-center shrink-0 cursor-pointer"
-                title={`Pemasukan: ${keuanganRecap.masukShare.toFixed(1)}% | Pengeluaran: ${keuanganRecap.keluarShare.toFixed(1)}%`}
-              >
-                <svg className="w-12 h-12 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
-                  <path
-                    className="text-slate-200 dark:text-slate-700"
-                    strokeWidth="3.8"
-                    stroke="currentColor"
-                    fill="none"
-                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                  />
-                  {keuanganRecap.totalVolume > 0 && (
-                    <path
-                      className="text-emerald-600 dark:text-emerald-500 transition-all duration-500"
-                      strokeDasharray={`${keuanganRecap.masukShare}, 100`}
-                      strokeWidth="3.8"
-                      strokeLinecap="round"
-                      stroke="currentColor"
-                      fill="none"
-                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                    />
-                  )}
-                  {keuanganRecap.totalVolume > 0 && keuanganRecap.keluarShare > 0 && (
-                    <path
-                      className="text-rose-600 dark:text-rose-500 transition-all duration-500"
-                      strokeDasharray={`${keuanganRecap.keluarShare}, 100`}
-                      strokeDashoffset={`-${keuanganRecap.masukShare}`}
-                      strokeWidth="3.8"
-                      strokeLinecap="round"
-                      stroke="currentColor"
-                      fill="none"
-                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                    />
-                  )}
-                </svg>
-                <div className="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-black dark:text-white tabular-nums">
-                  {keuanganRecap.totalVolume > 0 ? `${Math.round(keuanganRecap.masukShare)}%` : '0%'}
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-white/50 dark:border-white/10 grid grid-cols-2 gap-3 text-xs">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-                  <span className="w-2 h-2 rounded-xs bg-emerald-600 shrink-0" />
-                  <span>Pemasukan</span>
-                </div>
-                <p className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums truncate mt-0.5">
-                  {formatRupiah(keuanganRecap.totalMasuk)}
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                  Tahun {keuanganRecap.tahun} · {keuanganRecap.sdCount} SD · {keuanganRecap.koranCount || mediaList.length} media
                 </p>
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-                  <span className="w-2 h-2 rounded-xs bg-rose-600 shrink-0" />
-                  <span>Pengeluaran</span>
-                </div>
-                <p className="font-mono font-semibold text-rose-700 dark:text-rose-400 tabular-nums truncate mt-0.5">
-                  {formatRupiah(keuanganRecap.totalKeluar)}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 pt-1">
-              <div className="h-2 w-full glass-inset rounded-full overflow-hidden flex">
-                {keuanganRecap.totalVolume > 0 && (
-                  <>
-                    <div style={{ width: `${keuanganRecap.masukShare}%` }} className="bg-emerald-600 h-full transition-all" title={`Pemasukan: ${keuanganRecap.masukShare.toFixed(1)}%`} />
-                    <div style={{ width: `${keuanganRecap.keluarShare}%` }} className="bg-rose-600 h-full transition-all" title={`Pengeluaran: ${keuanganRecap.keluarShare.toFixed(1)}%`} />
-                  </>
-                )}
-              </div>
-              <span className="text-[10px] font-mono text-slate-600 dark:text-slate-400 shrink-0 tabular-nums">
-                {keuanganRecap.totalVolume > 0 ? `${keuanganRecap.masukShare.toFixed(0)}% / ${keuanganRecap.keluarShare.toFixed(0)}%` : '0%'}
+              <span className="w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0">
+                <Wallet className="w-4 h-4 text-[#2D6A4F] dark:text-emerald-400" aria-hidden="true" />
               </span>
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums truncate">
-              {keuanganRecap.count} transaksi · {schools.length} sekolah · {mediaList.length} media
-            </p>
+            {/* Pie Chart + Legenda */}
+            <div className="flex items-center gap-3.5 pt-1">
+              <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
+                <svg
+                  viewBox="0 0 100 100"
+                  className="w-24 h-24 overflow-visible drop-shadow-xs"
+                  role="img"
+                  aria-label={`Pie chart perbandingan Total Penerimaan ${keuanganRecap.penerimaanShare.toFixed(1)}% dan Total Pembayaran ${keuanganRecap.pembayaranShare.toFixed(1)}%`}
+                >
+                  {keuanganRecap.totalVolume <= 0 ? (
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r="44"
+                      className="fill-slate-200 dark:fill-slate-700"
+                    />
+                  ) : keuanganRecap.totalPembayaran <= 0 ? (
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r="44"
+                      className="fill-emerald-600 dark:fill-emerald-500 cursor-pointer transition-transform duration-200"
+                      style={{
+                        transform: hoveredPieSlice === 'penerimaan' ? 'scale(1.04)' : 'scale(1)',
+                        transformOrigin: '50px 50px',
+                      }}
+                      onMouseEnter={() => setHoveredPieSlice('penerimaan')}
+                      onMouseLeave={() => setHoveredPieSlice(null)}
+                    >
+                      <title>{`Total Penerimaan: ${formatRupiah(keuanganRecap.totalPenerimaan)} (100%)`}</title>
+                    </circle>
+                  ) : keuanganRecap.totalPenerimaan <= 0 ? (
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r="44"
+                      className="fill-rose-600 dark:fill-rose-500 cursor-pointer transition-transform duration-200"
+                      style={{
+                        transform: hoveredPieSlice === 'pembayaran' ? 'scale(1.04)' : 'scale(1)',
+                        transformOrigin: '50px 50px',
+                      }}
+                      onMouseEnter={() => setHoveredPieSlice('pembayaran')}
+                      onMouseLeave={() => setHoveredPieSlice(null)}
+                    >
+                      <title>{`Total Pembayaran: ${formatRupiah(keuanganRecap.totalPembayaran)} (100%)`}</title>
+                    </circle>
+                  ) : (
+                    <>
+                      <path
+                        d={buildPieSlicePath(
+                          50,
+                          50,
+                          44,
+                          -Math.PI / 2,
+                          -Math.PI / 2 + keuanganRecap.penerimaanAngle
+                        )}
+                        className="fill-emerald-600 dark:fill-emerald-500 stroke-white/80 dark:stroke-[#0F1E17] stroke-[1.5] cursor-pointer transition-all duration-200"
+                        style={{
+                          transform: hoveredPieSlice === 'penerimaan' ? 'scale(1.05)' : 'scale(1)',
+                          transformOrigin: '50px 50px',
+                          opacity: hoveredPieSlice === 'pembayaran' ? 0.72 : 1,
+                        }}
+                        onMouseEnter={() => setHoveredPieSlice('penerimaan')}
+                        onMouseLeave={() => setHoveredPieSlice(null)}
+                      >
+                        <title>{`Total Penerimaan: ${formatRupiah(keuanganRecap.totalPenerimaan)} (${keuanganRecap.penerimaanShare.toFixed(1)}%)`}</title>
+                      </path>
+                      <path
+                        d={buildPieSlicePath(
+                          50,
+                          50,
+                          44,
+                          -Math.PI / 2 + keuanganRecap.penerimaanAngle,
+                          Math.PI * 1.5
+                        )}
+                        className="fill-rose-600 dark:fill-rose-500 stroke-white/80 dark:stroke-[#0F1E17] stroke-[1.5] cursor-pointer transition-all duration-200"
+                        style={{
+                          transform: hoveredPieSlice === 'pembayaran' ? 'scale(1.05)' : 'scale(1)',
+                          transformOrigin: '50px 50px',
+                          opacity: hoveredPieSlice === 'penerimaan' ? 0.72 : 1,
+                        }}
+                        onMouseEnter={() => setHoveredPieSlice('pembayaran')}
+                        onMouseLeave={() => setHoveredPieSlice(null)}
+                      >
+                        <title>{`Total Pembayaran: ${formatRupiah(keuanganRecap.totalPembayaran)} (${keuanganRecap.pembayaranShare.toFixed(1)}%)`}</title>
+                      </path>
+                    </>
+                  )}
+                </svg>
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-2 text-xs">
+                <div
+                  onMouseEnter={() => setHoveredPieSlice('penerimaan')}
+                  onMouseLeave={() => setHoveredPieSlice(null)}
+                  className={`flex items-center justify-between gap-2 px-2 py-1 rounded-lg transition-colors cursor-default ${
+                    hoveredPieSlice === 'penerimaan'
+                      ? 'bg-emerald-500/15'
+                      : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200 truncate">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 dark:bg-emerald-500 shrink-0" />
+                    <span className="truncate">Penerimaan</span>
+                  </span>
+                  <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums shrink-0">
+                    {keuanganRecap.penerimaanShare.toFixed(1)}%
+                  </span>
+                </div>
+
+                <div
+                  onMouseEnter={() => setHoveredPieSlice('pembayaran')}
+                  onMouseLeave={() => setHoveredPieSlice(null)}
+                  className={`flex items-center justify-between gap-2 px-2 py-1 rounded-lg transition-colors cursor-default ${
+                    hoveredPieSlice === 'pembayaran'
+                      ? 'bg-rose-500/15'
+                      : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200 truncate">
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-600 dark:bg-rose-500 shrink-0" />
+                    <span className="truncate">Pembayaran</span>
+                  </span>
+                  <span className="font-mono font-bold text-rose-700 dark:text-rose-300 tabular-nums shrink-0">
+                    {keuanganRecap.pembayaranShare.toFixed(1)}%
+                  </span>
+                </div>
+
+                {hoveredPieSlice && (
+                  <p className="px-2 text-[11px] font-mono font-semibold text-black dark:text-white truncate tabular-nums">
+                    {hoveredPieSlice === 'penerimaan'
+                      ? formatRupiah(keuanganRecap.totalPenerimaan)
+                      : formatRupiah(keuanganRecap.totalPembayaran)}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* 4 Nilai Tersinkron dengan Rekap Keseluruhan */}
+            <div className="pt-3 border-t border-white/50 dark:border-white/10 grid grid-cols-2 gap-2 text-xs">
+              <div className="glass-inset rounded-xl p-2.5 min-w-0">
+                <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate">
+                  Total Penerimaan
+                </span>
+                <p className="font-mono font-bold text-xs sm:text-[13px] text-emerald-700 dark:text-emerald-400 tabular-nums truncate mt-0.5">
+                  {formatRupiah(keuanganRecap.totalPenerimaan)}
+                </p>
+              </div>
+
+              <div className="glass-inset rounded-xl p-2.5 min-w-0">
+                <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate">
+                  Total Pembayaran
+                </span>
+                <p className="font-mono font-bold text-xs sm:text-[13px] text-rose-700 dark:text-rose-400 tabular-nums truncate mt-0.5">
+                  {formatRupiah(keuanganRecap.totalPembayaran)}
+                </p>
+              </div>
+
+              <div className="glass-inset rounded-xl p-2.5 min-w-0">
+                <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate" title="Jumlah (Selisih SD - Koran)">
+                  Jumlah (Selisih SD - Koran)
+                </span>
+                <p
+                  className={`font-mono font-bold text-xs sm:text-[13px] tabular-nums truncate mt-0.5 ${
+                    keuanganRecap.selisihSdKoran >= 0
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-rose-700 dark:text-rose-400'
+                  }`}
+                >
+                  {formatSignedRupiah(keuanganRecap.selisihSdKoran)}
+                </p>
+              </div>
+
+              <div className="glass-inset rounded-xl p-2.5 min-w-0">
+                <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate" title="Jumlah (Saldo Rincian Harian)">
+                  Jumlah (Saldo Rincian Harian)
+                </span>
+                <p
+                  className={`font-mono font-bold text-xs sm:text-[13px] tabular-nums truncate mt-0.5 ${
+                    keuanganRecap.saldoRincianHarian >= 0
+                      ? 'text-blue-700 dark:text-blue-300'
+                      : 'text-rose-700 dark:text-rose-400'
+                  }`}
+                >
+                  {formatSignedRupiah(keuanganRecap.saldoRincianHarian)}
+                </p>
+              </div>
+            </div>
           </div>
 
           <div className="pt-3 border-t border-white/50 dark:border-white/10 flex items-center justify-between gap-2">
