@@ -55,6 +55,10 @@ import {
   saveCustomIcon,
   saveCustomTitle,
 } from '../utils/storage';
+import type {
+  BackupReminderIntervalDays,
+  LocalStorageUsageStats,
+} from '../utils/backupReminder';
 import { DatabaseStorageSection } from './DatabaseStorageSection';
 import { ExcelImportSection } from './ExcelImportSection';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -67,6 +71,10 @@ interface SettingsViewProps {
   transactionCount: number;
   boundFileName: string | null;
   lastFileSyncAt: string | null;
+  lastManualBackupAt?: string | null;
+  backupReminderInterval?: BackupReminderIntervalDays;
+  onChangeBackupReminderInterval?: (days: BackupReminderIntervalDays) => void;
+  storageUsage?: LocalStorageUsageStats;
   onBindLocalFile: () => Promise<void>;
   onSyncNow: () => Promise<void>;
   onUnbindLocalFile: () => Promise<void>;
@@ -105,6 +113,10 @@ export function SettingsView({
   transactionCount,
   boundFileName,
   lastFileSyncAt,
+  lastManualBackupAt,
+  backupReminderInterval,
+  onChangeBackupReminderInterval,
+  storageUsage,
   onBindLocalFile,
   onSyncNow,
   onUnbindLocalFile,
@@ -1264,6 +1276,10 @@ export function SettingsView({
         mediaCount={mediaCount}
         boundFileName={boundFileName}
         lastFileSyncAt={lastFileSyncAt}
+        lastManualBackupAt={lastManualBackupAt}
+        backupReminderInterval={backupReminderInterval}
+        onChangeBackupReminderInterval={onChangeBackupReminderInterval}
+        storageUsage={storageUsage}
         onBindLocalFile={onBindLocalFile}
         onSyncNow={onSyncNow}
         onUnbindLocalFile={onUnbindLocalFile}

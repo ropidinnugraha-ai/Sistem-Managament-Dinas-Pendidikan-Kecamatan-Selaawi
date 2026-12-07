@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  AlertCircle,
   ArrowRight,
   Calendar as CalendarIcon,
   Check,
@@ -38,6 +39,7 @@ import {
 import { formatRupiah, formatTanggalIndo, getTodayIso } from '../utils/formatters';
 import { getCutiBersamaMap, getHolidayMap } from '../utils/nationalHolidays';
 import {
+  computeRekapArrearsSummary,
   computeRekapKoranSummary,
   loadRekapKoranState,
   REKAP_KORAN_UPDATED_EVENT,
@@ -266,6 +268,8 @@ export function DashboardView({
   // --- Rekap Keuangan (Tersinkron dengan Submenu Rekap Keseluruhan) ---
   const keuanganRecap = useMemo(() => {
     const summary = computeRekapKoranSummary(rekapState);
+    const sdArrears = computeRekapArrearsSummary(rekapState.penerimaanSd, rekapState.tahun);
+    const koranArrears = computeRekapArrearsSummary(rekapState.pembayaranKoran, rekapState.tahun);
     const totalVolume = summary.totalPenerimaanSd + summary.totalPembayaranKoran;
     const penerimaanShare =
       totalVolume > 0 ? (summary.totalPenerimaanSd / totalVolume) * 100 : 0;
@@ -286,6 +290,10 @@ export function DashboardView({
       penerimaanAngle,
       sdCount: rekapState.penerimaanSd.length,
       koranCount: rekapState.pembayaranKoran.length,
+      sdArrearsCount: sdArrears.arrearsRowCount,
+      sdArrearsTotal: sdArrears.totalTunggakan,
+      koranArrearsCount: koranArrears.arrearsRowCount,
+      koranArrearsTotal: koranArrears.totalTunggakan,
     };
   }, [rekapState]);
 
@@ -792,6 +800,41 @@ export function DashboardView({
                 </p>
               </div>
             </div>
+
+            {(keuanganRecap.sdArrearsCount > 0 || keuanganRecap.koranArrearsCount > 0) && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
+                {keuanganRecap.sdArrearsCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenKeuangan('rekap-penerimaan-sd')}
+                    className="flex-1 min-w-[140px] flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300 hover:bg-rose-500/15 transition-colors text-left"
+                  >
+                    <span className="inline-flex items-center gap-1 font-semibold truncate">
+                      <AlertCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{keuanganRecap.sdArrearsCount} SD Tunggakan</span>
+                    </span>
+                    <span className="font-mono font-bold tabular-nums shrink-0">
+                      {formatRupiah(keuanganRecap.sdArrearsTotal)}
+                    </span>
+                  </button>
+                )}
+                {keuanganRecap.koranArrearsCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenKeuangan('rekap-pembayaran-koran')}
+                    className="flex-1 min-w-[140px] flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/12 border border-amber-500/25 text-amber-800 dark:text-amber-300 hover:bg-amber-500/20 transition-colors text-left"
+                  >
+                    <span className="inline-flex items-center gap-1 font-semibold truncate">
+                      <AlertCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{keuanganRecap.koranArrearsCount} Media Belum</span>
+                    </span>
+                    <span className="font-mono font-bold tabular-nums shrink-0">
+                      {formatRupiah(keuanganRecap.koranArrearsTotal)}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="pt-3 border-t border-white/50 dark:border-white/10 flex items-center justify-between gap-2">

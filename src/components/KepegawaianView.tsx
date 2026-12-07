@@ -2,16 +2,20 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Check,
-  Download,
   Eye,
+  FileSpreadsheet,
+  FileText,
   Pencil,
   Plus,
+  Printer,
   RotateCcw,
   Search,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import * as XLSX from 'xlsx';
 import type {
   KepegawaianStatus,
   KepegawaianTab,
@@ -21,6 +25,9 @@ import type {
   SchoolItem,
 } from '../types/finance';
 import { DAFTAR1_SCHOOL_PRESETS } from '../utils/daftar1Template';
+import { formatRibuan, getTodayIso } from '../utils/formatters';
+import { findMasterKoranNominal } from '../utils/masterKoranSekolah';
+import { normalizeSchoolKey } from '../utils/schoolMasterSync';
 import {
   KepegawaianDetailModal,
   type KepegawaianDetailTarget,
@@ -35,9 +42,13 @@ interface KepegawaianViewProps {
   profilSekolahList: ProfilSekolahItem[];
   profilGuruList: ProfilGuruItem[];
   profilTendikList: ProfilTendikItem[];
-  onSaveProfilSekolah: (payload: Omit<ProfilSekolahItem, 'id'>, editId?: string) => void;
+  onSaveProfilSekolah: (
+    payload: Omit<ProfilSekolahItem, 'id'>,
+    editId?: string,
+    extra?: { nominalKoran?: number }
+  ) => void;
   onDeleteProfilSekolah: (id: string) => void;
-  onLoadPresetSekolah: () => void;
+  onLoadPresetSekolah?: () => void;
   onSaveProfilGuru: (payload: Omit<ProfilGuruItem, 'id'>, editId?: string) => void;
   onDeleteProfilGuru: (id: string) => void;
   onSaveProfilTendik: (payload: Omit<ProfilTendikItem, 'id'>, editId?: string) => void;
@@ -83,27 +94,84 @@ const PENDIDIKAN_TENDIK_OPTIONS = [
   'S3',
 ];
 
-function escapeCsvCell(value: string): string {
-  const safe = String(value ?? '').replace(/"/g, '""');
-  return `"${safe}"`;
+function downloadKepegawaianExcel(
+  filename: string,
+  sheetName: string,
+  title: string,
+  headers: string[],
+  rows: string[][],
+  colWidths: number[]
+) {
+  const sheetData: (string | number)[][] = [
+    [title],
+    ['KORWIL BIDANG PENDIDIKAN KECAMATAN SELAAWI'],
+    [],
+    headers,
+    ...rows,
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(sheetData);
+  ws['!merges'] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(0, headers.length - 1) } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: Math.max(0, headers.length - 1) } },
+  ];
+  ws['!cols'] = colWidths.map((wch) => ({ wch }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  XLSX.writeFile(wb, filename);
 }
 
-function downloadCsvFile(filename: string, headers: string[], rows: string[][]) {
-  const lines = [
-    headers.map(escapeCsvCell).join(','),
-    ...rows.map((r) => r.map(escapeCsvCell).join(',')),
-  ];
-  const blob = new Blob([`\uFEFF${lines.join('\n')}`], {
-    type: 'text/csv;charset=utf-8;',
+function downloadKepegawaianPdf(
+  filename: string,
+  title: string,
+  subtitle: string,
+  headers: string[],
+  rows: string[][],
+  leftAlignCols: number[] = []
+) {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(15, 23, 42);
+  doc.text(title, 14, 14);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(71, 85, 105);
+  doc.text(subtitle, 14, 19.5);
+
+  const columnStyles: Record<number, { halign: 'left' | 'center' }> = {
+    0: { halign: 'center' },
+  };
+  for (const colIdx of leftAlignCols) {
+    columnStyles[colIdx] = { halign: 'left' };
+  }
+
+  autoTable(doc, {
+    startY: 24,
+    margin: { left: 10, right: 10 },
+    head: [headers],
+    body: rows,
+    theme: 'grid',
+    styles: {
+      fontSize: 7.5,
+      cellPadding: 2,
+      textColor: [15, 23, 42],
+      lineColor: [203, 213, 225],
+      lineWidth: 0.2,
+      halign: 'left',
+      valign: 'middle',
+    },
+    columnStyles,
+    headStyles: {
+      fillColor: [27, 67, 50],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      halign: 'center',
+    },
   });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+
+  doc.save(filename);
 }
 
 export function KepegawaianView({
@@ -115,7 +183,6 @@ export function KepegawaianView({
   profilTendikList,
   onSaveProfilSekolah,
   onDeleteProfilSekolah,
-  onLoadPresetSekolah,
   onSaveProfilGuru,
   onDeleteProfilGuru,
   onSaveProfilTendik,
@@ -138,6 +205,7 @@ export function KepegawaianView({
   const [skNamaPengawas, setSkNamaPengawas] = useState('');
   const [skNipPengawas, setSkNipPengawas] = useState('');
   const [skAlamat, setSkAlamat] = useState('');
+  const [skNominalKoran, setSkNominalKoran] = useState('');
   const [skSearch, setSkSearch] = useState('');
   const [skStatusFilter, setSkStatusFilter] = useState<'semua' | 'Negeri' | 'Swasta'>('semua');
   const [skGolonganFilter, setSkGolonganFilter] = useState<string>('semua');
@@ -198,6 +266,7 @@ export function KepegawaianView({
     setSkNamaPengawas('');
     setSkNipPengawas('');
     setSkAlamat('');
+    setSkNominalKoran('');
   };
 
   const openAddSekolahModal = () => {
@@ -212,12 +281,20 @@ export function KepegawaianView({
 
   const handleSekolahNameChange = (value: string) => {
     setSkNama(value);
+    const norm = normalizeSchoolKey(value);
     const preset = DAFTAR1_SCHOOL_PRESETS.find(
-      (p) => p.namaSekolah.toLowerCase() === value.trim().toLowerCase()
+      (p) => normalizeSchoolKey(p.namaSekolah) === norm
     );
     if (preset && !editingSekolahId) {
       if (!skNpsn.trim()) setSkNpsn(preset.npsn);
       setSkStatus(preset.statusSekolah === 'S' ? 'Swasta' : 'Negeri');
+    }
+    if (!editingSekolahId && !skNominalKoran.trim()) {
+      const matchedSchool = schools.find((s) => normalizeSchoolKey(s.nama) === norm);
+      const suggestedNominal = matchedSchool?.nominal ?? findMasterKoranNominal(value);
+      if (suggestedNominal && suggestedNominal > 0) {
+        setSkNominalKoran(formatRibuan(suggestedNominal));
+      }
     }
   };
 
@@ -227,6 +304,7 @@ export function KepegawaianView({
       onNotify('Nama sekolah tidak boleh kosong.', 'error');
       return;
     }
+    const parsedNominal = Number(skNominalKoran.replace(/[^\d]/g, '')) || 0;
     onSaveProfilSekolah(
       {
         namaSekolah: skNama.trim(),
@@ -240,7 +318,8 @@ export function KepegawaianView({
         nipPengawas: skNipPengawas.trim(),
         alamat: skAlamat.trim(),
       },
-      editingSekolahId ?? undefined
+      editingSekolahId ?? undefined,
+      parsedNominal > 0 ? { nominalKoran: parsedNominal } : undefined
     );
     closeSekolahModal();
   };
@@ -257,6 +336,10 @@ export function KepegawaianView({
     setSkNamaPengawas(item.namaPengawas);
     setSkNipPengawas(item.nipPengawas);
     setSkAlamat(item.alamat);
+    const norm = normalizeSchoolKey(item.namaSekolah);
+    const matchedSchool = schools.find((s) => normalizeSchoolKey(s.nama) === norm);
+    const nominal = matchedSchool?.nominal ?? findMasterKoranNominal(item.namaSekolah) ?? 0;
+    setSkNominalKoran(nominal > 0 ? formatRibuan(nominal) : '');
     setSekolahModalOpen(true);
   };
 
@@ -647,18 +730,10 @@ export function KepegawaianView({
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>Tambah Profil Sekolah</span>
               </button>
-              <button
-                type="button"
-                onClick={onLoadPresetSekolah}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-                <span>Muat 29 Sekolah Kecamatan</span>
-              </button>
             </div>
           </div>
 
-          <section className="glass-panel rounded-2xl overflow-hidden">
+          <section className="glass-panel rounded-2xl overflow-hidden print-surface">
             <div className="px-6 py-4 border-b border-white/50 dark:border-white/10 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -670,7 +745,7 @@ export function KepegawaianView({
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 no-print">
                   <div className="relative">
                     <Search
                       className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -687,8 +762,10 @@ export function KepegawaianView({
                   <button
                     type="button"
                     onClick={() =>
-                      downloadCsvFile(
-                        'profil-sekolah-selaawi.csv',
+                      downloadKepegawaianExcel(
+                        `profil-sekolah-selaawi-${getTodayIso()}.xlsx`,
+                        'PROFIL SEKOLAH',
+                        'DAFTAR PROFIL SEKOLAH — KECAMATAN SELAAWI',
                         [
                           'No',
                           'Nama Sekolah',
@@ -714,19 +791,80 @@ export function KepegawaianView({
                           s.namaPengawas,
                           s.nipPengawas,
                           s.alamat,
-                        ])
+                        ]),
+                        [5, 26, 12, 10, 26, 20, 20, 10, 24, 20, 32]
                       )
                     }
                     disabled={filteredSekolah.length === 0}
-                    className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5 disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
                   >
-                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Ekspor CSV</span>
+                    <FileSpreadsheet
+                      className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"
+                      aria-hidden="true"
+                    />
+                    <span>Excel</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadKepegawaianPdf(
+                        `profil-sekolah-selaawi-${getTodayIso()}.pdf`,
+                        'DAFTAR PROFIL SEKOLAH',
+                        `KORWIL BIDANG PENDIDIKAN KECAMATAN SELAAWI · ${filteredSekolah.length} sekolah`,
+                        [
+                          'No',
+                          'Nama Sekolah',
+                          'NPSN',
+                          'Status',
+                          'Kepala Sekolah',
+                          'NIP Kepsek',
+                          'Gol/Jabatan',
+                          'Gugus',
+                          'Pengawas',
+                          'NIP Pengawas',
+                          'Alamat',
+                        ],
+                        filteredSekolah.map((s, idx) => [
+                          String(idx + 1),
+                          s.namaSekolah,
+                          s.npsn || '-',
+                          s.status,
+                          s.namaKepalaSekolah || '-',
+                          s.nipKepalaSekolah || '-',
+                          s.golonganJabatan || '-',
+                          s.gugus || '-',
+                          s.namaPengawas || '-',
+                          s.nipPengawas || '-',
+                          s.alamat || '-',
+                        ]),
+                        [1, 4, 8, 10]
+                      )
+                    }
+                    disabled={filteredSekolah.length === 0}
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
+                  >
+                    <FileText
+                      className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400"
+                      aria-hidden="true"
+                    />
+                    <span>PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    disabled={filteredSekolah.length === 0}
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
+                  >
+                    <Printer
+                      className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"
+                      aria-hidden="true"
+                    />
+                    <span>Cetak</span>
                   </button>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-1 no-print">
                 <div className="inline-flex items-center p-1 glass-inset rounded-xl">
                   {(['semua', 'Negeri', 'Swasta'] as const).map((st) => (
                     <button
@@ -815,7 +953,7 @@ export function KepegawaianView({
                       <th className="py-3 px-4 font-semibold">Nama Pengawas</th>
                       <th className="py-3 px-4 font-semibold">NIP Pengawas</th>
                       <th className="py-3 px-4 font-semibold">Alamat</th>
-                      <th className="py-3 px-4 font-semibold text-right">Aksi</th>
+                      <th className="py-3 px-4 font-semibold text-right no-print">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/50 dark:divide-white/10">
@@ -857,7 +995,7 @@ export function KepegawaianView({
                         <td className="py-3 px-4 text-slate-700 dark:text-slate-300 max-w-xs">
                           {item.alamat || '—'}
                         </td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <td className="py-3 px-4 text-right whitespace-nowrap no-print">
                           <button
                             type="button"
                             onClick={() => setDetailTarget({ type: 'sekolah', item })}
@@ -895,7 +1033,7 @@ export function KepegawaianView({
               <div className="py-12 px-6 text-center text-xs sm:text-sm text-slate-600 dark:text-slate-400">
                 {profilSekolahList.length > 0
                   ? 'Tidak ada data profil sekolah yang sesuai dengan filter.'
-                  : 'Belum ada data profil sekolah tersimpan. Silakan tambahkan data atau klik "Muat 29 Sekolah Kecamatan".'}
+                  : 'Belum ada data profil sekolah tersimpan. Silakan klik "Tambah Profil Sekolah" untuk menambahkan data.'}
               </div>
             )}
           </section>
@@ -916,7 +1054,7 @@ export function KepegawaianView({
             </button>
           </div>
 
-          <section className="glass-panel rounded-2xl overflow-hidden">
+          <section className="glass-panel rounded-2xl overflow-hidden print-surface">
             <div className="px-6 py-4 border-b border-white/50 dark:border-white/10 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -928,7 +1066,7 @@ export function KepegawaianView({
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 no-print">
                   <div className="relative">
                     <Search
                       className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -946,8 +1084,10 @@ export function KepegawaianView({
                   <button
                     type="button"
                     onClick={() =>
-                      downloadCsvFile(
-                        'profil-guru-selaawi.csv',
+                      downloadKepegawaianExcel(
+                        `profil-guru-selaawi-${getTodayIso()}.xlsx`,
+                        'PROFIL GURU',
+                        'DAFTAR PROFIL GURU — KECAMATAN SELAAWI',
                         [
                           'No',
                           'Nama',
@@ -969,19 +1109,76 @@ export function KepegawaianView({
                           g.jenisPtk,
                           g.pendidikanTerakhir,
                           g.tahunSertifikasi,
-                        ])
+                        ]),
+                        [5, 28, 22, 24, 12, 12, 22, 18, 16]
                       )
                     }
                     disabled={filteredGuru.length === 0}
-                    className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5 disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
                   >
-                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Ekspor CSV</span>
+                    <FileSpreadsheet
+                      className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"
+                      aria-hidden="true"
+                    />
+                    <span>Excel</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadKepegawaianPdf(
+                        `profil-guru-selaawi-${getTodayIso()}.pdf`,
+                        'DAFTAR PROFIL GURU',
+                        `KORWIL BIDANG PENDIDIKAN KECAMATAN SELAAWI · ${filteredGuru.length} guru`,
+                        [
+                          'No',
+                          'Nama',
+                          'NIP',
+                          'Tempat Tanggal Lahir',
+                          'Status',
+                          'Agama',
+                          'Jenis PTK',
+                          'Pendidikan',
+                          'Th. Sertifikasi',
+                        ],
+                        filteredGuru.map((g, idx) => [
+                          String(idx + 1),
+                          g.nama,
+                          g.nip || '-',
+                          g.tempatTanggalLahir || '-',
+                          g.status,
+                          g.agama,
+                          g.jenisPtk,
+                          g.pendidikanTerakhir,
+                          g.tahunSertifikasi || '-',
+                        ]),
+                        [1, 3, 6]
+                      )
+                    }
+                    disabled={filteredGuru.length === 0}
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
+                  >
+                    <FileText
+                      className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400"
+                      aria-hidden="true"
+                    />
+                    <span>PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    disabled={filteredGuru.length === 0}
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
+                  >
+                    <Printer
+                      className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"
+                      aria-hidden="true"
+                    />
+                    <span>Cetak</span>
                   </button>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-1 no-print">
                 <div className="inline-flex items-center p-1 glass-inset rounded-xl">
                   {(['semua', 'ASN', 'Non ASN'] as const).map((st) => (
                     <button
@@ -1084,7 +1281,7 @@ export function KepegawaianView({
                       <th className="py-3 px-4 font-semibold">Jenis PTK</th>
                       <th className="py-3 px-4 font-semibold">Pendidikan Terakhir</th>
                       <th className="py-3 px-4 font-semibold">Th. Sertifikasi</th>
-                      <th className="py-3 px-4 font-semibold text-right">Aksi</th>
+                      <th className="py-3 px-4 font-semibold text-right no-print">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/50 dark:divide-white/10">
@@ -1120,7 +1317,7 @@ export function KepegawaianView({
                         <td className="py-3 px-4 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
                           {item.tahunSertifikasi || '—'}
                         </td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <td className="py-3 px-4 text-right whitespace-nowrap no-print">
                           <button
                             type="button"
                             onClick={() => setDetailTarget({ type: 'guru', item })}
@@ -1179,7 +1376,7 @@ export function KepegawaianView({
             </button>
           </div>
 
-          <section className="glass-panel rounded-2xl overflow-hidden">
+          <section className="glass-panel rounded-2xl overflow-hidden print-surface">
             <div className="px-6 py-4 border-b border-white/50 dark:border-white/10 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -1191,7 +1388,7 @@ export function KepegawaianView({
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 no-print">
                   <div className="relative">
                     <Search
                       className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -1209,8 +1406,10 @@ export function KepegawaianView({
                   <button
                     type="button"
                     onClick={() =>
-                      downloadCsvFile(
-                        'profil-tendik-selaawi.csv',
+                      downloadKepegawaianExcel(
+                        `profil-tendik-selaawi-${getTodayIso()}.xlsx`,
+                        'PROFIL TENDIK',
+                        'DAFTAR PROFIL TENAGA KEPENDIDIKAN — KECAMATAN SELAAWI',
                         [
                           'No',
                           'Nama',
@@ -1230,19 +1429,74 @@ export function KepegawaianView({
                           t.agama,
                           t.jenisPtk,
                           t.pendidikanTerakhir,
-                        ])
+                        ]),
+                        [5, 28, 22, 24, 12, 12, 24, 18]
                       )
                     }
                     disabled={filteredTendik.length === 0}
-                    className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5 disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
                   >
-                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Ekspor CSV</span>
+                    <FileSpreadsheet
+                      className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"
+                      aria-hidden="true"
+                    />
+                    <span>Excel</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadKepegawaianPdf(
+                        `profil-tendik-selaawi-${getTodayIso()}.pdf`,
+                        'DAFTAR PROFIL TENAGA KEPENDIDIKAN',
+                        `KORWIL BIDANG PENDIDIKAN KECAMATAN SELAAWI · ${filteredTendik.length} tendik`,
+                        [
+                          'No',
+                          'Nama',
+                          'NIP',
+                          'Tempat Tanggal Lahir',
+                          'Status',
+                          'Agama',
+                          'Jenis PTK',
+                          'Pendidikan Terakhir',
+                        ],
+                        filteredTendik.map((t, idx) => [
+                          String(idx + 1),
+                          t.nama,
+                          t.nip || '-',
+                          t.tempatTanggalLahir || '-',
+                          t.status,
+                          t.agama,
+                          t.jenisPtk,
+                          t.pendidikanTerakhir,
+                        ]),
+                        [1, 3, 6]
+                      )
+                    }
+                    disabled={filteredTendik.length === 0}
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
+                  >
+                    <FileText
+                      className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400"
+                      aria-hidden="true"
+                    />
+                    <span>PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    disabled={filteredTendik.length === 0}
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
+                  >
+                    <Printer
+                      className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"
+                      aria-hidden="true"
+                    />
+                    <span>Cetak</span>
                   </button>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-1 no-print">
                 <div className="inline-flex items-center p-1 glass-inset rounded-xl">
                   {(['semua', 'ASN', 'Non ASN'] as const).map((st) => (
                     <button
@@ -1328,7 +1582,7 @@ export function KepegawaianView({
                       <th className="py-3 px-4 font-semibold">Agama</th>
                       <th className="py-3 px-4 font-semibold">Jenis PTK</th>
                       <th className="py-3 px-4 font-semibold">Pendidikan Terakhir</th>
-                      <th className="py-3 px-4 font-semibold text-right">Aksi</th>
+                      <th className="py-3 px-4 font-semibold text-right no-print">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/50 dark:divide-white/10">
@@ -1361,7 +1615,7 @@ export function KepegawaianView({
                         <td className="py-3 px-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">
                           {item.pendidikanTerakhir}
                         </td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <td className="py-3 px-4 text-right whitespace-nowrap no-print">
                           <button
                             type="button"
                             onClick={() => setDetailTarget({ type: 'tendik', item })}
@@ -1620,6 +1874,36 @@ export function KepegawaianView({
                     placeholder="Alamat lengkap sekolah"
                     className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                   />
+                </div>
+
+                <div className="md:col-span-4">
+                  <label
+                    htmlFor="sk-nominal-koran"
+                    className="block text-xs font-semibold text-black dark:text-white mb-1.5"
+                  >
+                    Besaran Koran / Bulan (Rp)
+                  </label>
+                  <input
+                    id="sk-nominal-koran"
+                    type="text"
+                    inputMode="numeric"
+                    value={skNominalKoran}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/[^\d]/g, '');
+                      setSkNominalKoran(digits ? formatRibuan(Number(digits)) : '');
+                    }}
+                    placeholder="Contoh: 185.000"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  />
+                </div>
+
+                <div className="md:col-span-8 flex items-end">
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 glass-inset rounded-xl px-3 py-2 w-full">
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                      Satu Data Induk:
+                    </span>{' '}
+                    Perubahan nama, status, NPSN, dan tarif koran otomatis tersinkron ke Daftar 1 &amp; Rekap Penerimaan SD.
+                  </p>
                 </div>
 
                 <div className="md:col-span-12 flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/40 dark:border-white/10">

@@ -45,8 +45,21 @@ interface AdministrasiViewProps {
   onDeleteDaftar1Siswa: (id: string) => void;
   onSaveDaftar1Guru: (payload: Omit<Daftar1GuruItem, 'id'>, editId?: string) => void;
   onDeleteDaftar1Guru: (id: string) => void;
-  onImportSchoolsToDaftar1: (category: Daftar1Category) => void;
-  onLoadDaftar1Template: (category: Daftar1Category) => void;
+  onImportSchoolsToDaftar1: (
+    category: Daftar1Category,
+    targetBulan?: string,
+    targetTahun?: string
+  ) => void;
+  onLoadDaftar1Template: (
+    category: Daftar1Category,
+    targetBulan?: string,
+    targetTahun?: string
+  ) => void;
+  onCopyDaftar1PreviousMonth: (
+    category: Daftar1Category,
+    targetBulan: string,
+    targetTahun: string
+  ) => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
   daftar1Category?: Daftar1Category;
   onDaftar1CategoryChange?: (category: Daftar1Category) => void;
@@ -183,6 +196,7 @@ export function AdministrasiView({
   onDeleteDaftar1Guru,
   onImportSchoolsToDaftar1,
   onLoadDaftar1Template,
+  onCopyDaftar1PreviousMonth,
   onNotify,
   daftar1Category,
   onDaftar1CategoryChange,
@@ -690,6 +704,7 @@ export function AdministrasiView({
           onDeleteDaftar1Guru={onDeleteDaftar1Guru}
           onImportSchoolsToDaftar1={onImportSchoolsToDaftar1}
           onLoadDaftar1Template={onLoadDaftar1Template}
+          onCopyDaftar1PreviousMonth={onCopyDaftar1PreviousMonth}
           onNotify={onNotify}
           activeCategory={daftar1Category}
           onCategoryChange={onDaftar1CategoryChange}

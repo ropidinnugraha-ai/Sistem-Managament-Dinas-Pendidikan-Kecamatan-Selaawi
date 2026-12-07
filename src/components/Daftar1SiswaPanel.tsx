@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import {
   Check,
+  Copy,
   Eye,
   FileSpreadsheet,
   FileText,
@@ -17,20 +18,23 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import type {
-  Daftar1SchoolStatus,
   Daftar1SiswaItem,
   GenderCount,
   PengawasSigner,
+  ProfilSekolahItem,
   SchoolItem,
 } from '../types/finance';
 import {
   computeDaftar1SiswaGrandMetrics,
   computeDaftar1SiswaSubtotals,
-  DAFTAR1_SCHOOL_PRESETS,
   flattenDaftar1SiswaMetrics,
+  getDaftar1YearOptions,
   getDefaultBulanTahun,
+  getPreviousBulanTahun,
+  matchesDaftar1Period,
 } from '../utils/daftar1Template';
 import { getTodayIso } from '../utils/formatters';
+import { buildUnifiedSchoolOptions } from '../utils/schoolMasterSync';
 import { TopScrollArea } from './TopScrollArea';
 
 export const SISWA_BULAN_OPTIONS = [
@@ -705,51 +709,48 @@ function GenderInputCard({ label, value, onChange }: GenderInputCardProps) {
 
 interface Daftar1SiswaFormProps {
   schools: SchoolItem[];
+  profilSekolahList?: ProfilSekolahItem[];
   editingId: string | null;
   formData: Omit<Daftar1SiswaItem, 'id'>;
   onChangeFormData: React.Dispatch<React.SetStateAction<Omit<Daftar1SiswaItem, 'id'>>>;
   onResetForm: () => void;
   onSave: (payload: Omit<Daftar1SiswaItem, 'id'>, editId?: string) => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
+  idPrefix?: string;
 }
 
 export function Daftar1SiswaForm({
   schools,
+  profilSekolahList = [],
   editingId,
   formData,
   onChangeFormData,
   onResetForm,
   onSave,
   onNotify,
+  idPrefix = 'd1s',
 }: Daftar1SiswaFormProps) {
   const [formTab, setFormTab] = useState<SiswaFormTab>('kelas');
 
-  const schoolOptions = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        namaSekolah: string;
-        statusSekolah: Daftar1SchoolStatus;
-        npsn: string;
-        thPendirian: string;
-      }
-    >();
-    for (const p of DAFTAR1_SCHOOL_PRESETS) {
-      map.set(p.namaSekolah.toLowerCase(), p);
-    }
-    for (const s of schools) {
-      const key = s.nama.trim().toLowerCase();
-      if (!map.has(key)) {
-        map.set(key, {
-          namaSekolah: s.nama.trim(),
-          statusSekolah: 'N',
-          npsn: '',
-          thPendirian: '',
-        });
-      }
-    }
-    return Array.from(map.values());
-  }, [schools]);
+  const schoolOptions = useMemo(
+    () =>
+      buildUnifiedSchoolOptions(profilSekolahList, schools, [
+        {
+          namaSekolah: formData.namaSekolah,
+          statusSekolah: formData.statusSekolah,
+          npsn: formData.npsn,
+          thPendirian: formData.thPendirian,
+        },
+      ]),
+    [
+      profilSekolahList,
+      schools,
+      formData.namaSekolah,
+      formData.statusSekolah,
+      formData.npsn,
+      formData.thPendirian,
+    ]
+  );
 
   const currentSubtotals = useMemo(
     () => computeDaftar1SiswaSubtotals(formData),
@@ -809,15 +810,16 @@ export function Daftar1SiswaForm({
     <form onSubmit={handleSubmit} className="space-y-5">
       {/* Baris Identitas Sekolah Format Daftar 1 Siswa */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-        <div className="lg:col-span-3">
+        <div className="lg:col-span-6">
           <label
-            htmlFor="d1s-preset-select"
+            htmlFor={`${idPrefix}-preset-select`}
             className="block text-xs font-semibold text-black dark:text-white mb-1"
           >
             Pilihan Sekolah (Format Daftar 1)
           </label>
           <select
-            id="d1s-preset-select"
+            id={`${idPrefix}-preset-select`}
+            required
             value={
               schoolOptions.some(
                 (opt) => opt.namaSekolah.toLowerCase() === formData.namaSekolah.toLowerCase()
@@ -831,34 +833,13 @@ export function Daftar1SiswaForm({
             onChange={(e) => handleSelectSchoolPreset(e.target.value)}
             className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
           >
-            <option value="">-- Pilih dari 29 Sekolah --</option>
+            <option value="">-- Pilih Sekolah --</option>
             {schoolOptions.map((opt) => (
               <option key={opt.namaSekolah} value={opt.namaSekolah}>
                 {opt.namaSekolah} ({opt.statusSekolah})
               </option>
             ))}
           </select>
-        </div>
-
-        <div className="lg:col-span-3">
-          <label
-            htmlFor="d1s-sekolah"
-            className="block text-xs font-semibold text-black dark:text-white mb-1"
-          >
-            NAMA SEKOLAH
-          </label>
-          <input
-            id="d1s-sekolah"
-            type="text"
-            required
-            maxLength={100}
-            placeholder="Contoh: SDN 1 SELAAWI"
-            value={formData.namaSekolah}
-            onChange={(e) =>
-              onChangeFormData((prev) => ({ ...prev, namaSekolah: e.target.value }))
-            }
-            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-          />
         </div>
 
         <div className="lg:col-span-2">
@@ -893,13 +874,13 @@ export function Daftar1SiswaForm({
 
         <div className="lg:col-span-2">
           <label
-            htmlFor="d1s-npsn"
+            htmlFor={`${idPrefix}-npsn`}
             className="block text-xs font-semibold text-black dark:text-white mb-1"
           >
             NPSN
           </label>
           <input
-            id="d1s-npsn"
+            id={`${idPrefix}-npsn`}
             type="text"
             maxLength={20}
             placeholder="20226702"
@@ -913,13 +894,13 @@ export function Daftar1SiswaForm({
 
         <div className="lg:col-span-2">
           <label
-            htmlFor="d1s-thpendirian"
+            htmlFor={`${idPrefix}-thpendirian`}
             className="block text-xs font-semibold text-black dark:text-white mb-1"
           >
             TH PENDIRIAN
           </label>
           <input
-            id="d1s-thpendirian"
+            id={`${idPrefix}-thpendirian`}
             type="text"
             maxLength={30}
             placeholder="DD/MM/YYYY atau Tahun"
@@ -933,13 +914,13 @@ export function Daftar1SiswaForm({
 
         <div className="sm:col-span-2 lg:col-span-6">
           <label
-            htmlFor="d1s-izin"
+            htmlFor={`${idPrefix}-izin`}
             className="block text-xs font-semibold text-black dark:text-white mb-1"
           >
             NO IZIN OPERASIONAL
           </label>
           <input
-            id="d1s-izin"
+            id={`${idPrefix}-izin`}
             type="text"
             maxLength={80}
             placeholder="Nomor izin operasional sekolah (opsional untuk sekolah negeri)..."
@@ -956,13 +937,13 @@ export function Daftar1SiswaForm({
 
         <div className="lg:col-span-3">
           <label
-            htmlFor="d1s-bulan"
+            htmlFor={`${idPrefix}-bulan`}
             className="block text-xs font-semibold text-black dark:text-white mb-1"
           >
             BULAN DATA
           </label>
           <select
-            id="d1s-bulan"
+            id={`${idPrefix}-bulan`}
             value={formData.bulan || getDefaultBulanTahun().bulan}
             onChange={(e) =>
               onChangeFormData((prev) => ({ ...prev, bulan: e.target.value }))
@@ -979,13 +960,13 @@ export function Daftar1SiswaForm({
 
         <div className="lg:col-span-3">
           <label
-            htmlFor="d1s-tahun"
+            htmlFor={`${idPrefix}-tahun`}
             className="block text-xs font-semibold text-black dark:text-white mb-1"
           >
             TAHUN
           </label>
           <input
-            id="d1s-tahun"
+            id={`${idPrefix}-tahun`}
             type="number"
             min={2020}
             max={2100}
@@ -1319,6 +1300,7 @@ interface Daftar1SiswaTableProps {
   onEditRow: (item: Daftar1SiswaItem) => void;
   onDeleteRow: (id: string) => void;
   onLoadTemplate: () => void;
+  onCopyPreviousMonth: () => void;
 }
 
 export function Daftar1SiswaTable({
@@ -1335,19 +1317,37 @@ export function Daftar1SiswaTable({
   onEditRow,
   onDeleteRow,
   onLoadTemplate,
+  onCopyPreviousMonth,
 }: Daftar1SiswaTableProps) {
   const [tableSearch, setTableSearch] = useState('');
   const [tableViewMode, setTableViewMode] = useState<SiswaTableViewMode>('lengkap');
 
+  const yearOptions = useMemo(
+    () => getDaftar1YearOptions(items.map((item) => item.tahun), tahunLabel),
+    [items, tahunLabel]
+  );
+
+  const defaultPeriod = getDefaultBulanTahun();
+  const exportBulan = bulanLabel === 'SEMUA' ? defaultPeriod.bulan : bulanLabel;
+  const exportTahun = tahunLabel === 'SEMUA' ? defaultPeriod.tahun : tahunLabel;
+  const periodHeading = `${bulanLabel === 'SEMUA' ? 'SEMUA BULAN' : `BULAN ${bulanLabel.toUpperCase()}`} · ${tahunLabel === 'SEMUA' ? 'SEMUA TAHUN' : `TAHUN ${tahunLabel}`}`;
+  const prevPeriod =
+    bulanLabel !== 'SEMUA' && tahunLabel !== 'SEMUA'
+      ? getPreviousBulanTahun(bulanLabel, tahunLabel)
+      : null;
+
   const filteredRows = useMemo(() => {
     const q = tableSearch.toLowerCase().trim();
-    if (!q) return items;
-    return items.filter((item) =>
-      `${item.namaSekolah} ${item.npsn} ${item.noIzinOperasional} ${item.thPendirian} ${item.bulan ?? ''} ${item.tahun ?? ''} ${item.statusSekolah === 'N' ? 'negeri n' : 'swasta s'}`
+    return items.filter((item) => {
+      if (!matchesDaftar1Period(item.bulan, item.tahun, bulanLabel, tahunLabel)) {
+        return false;
+      }
+      if (!q) return true;
+      return `${item.namaSekolah} ${item.npsn} ${item.noIzinOperasional} ${item.thPendirian} ${item.bulan ?? ''} ${item.tahun ?? ''} ${item.statusSekolah === 'N' ? 'negeri n' : 'swasta s'}`
         .toLowerCase()
-        .includes(q)
-    );
-  }, [items, tableSearch]);
+        .includes(q);
+    });
+  }, [items, bulanLabel, tahunLabel, tableSearch]);
 
   const grandMetrics = useMemo(
     () => computeDaftar1SiswaGrandMetrics(filteredRows),
@@ -1365,7 +1365,7 @@ export function Daftar1SiswaTable({
     tableViewMode === 'lengkap' || tableViewMode === 'abk-rombel';
 
   const renderPair = (a: number, b: number, keyPrefix: string) => (
-    <>
+    <Fragment key={keyPrefix}>
       <td
         key={`${keyPrefix}-l`}
         className="py-2 px-1.5 text-center font-mono text-[11px] tabular-nums border-l border-sky-200/70 dark:border-sky-500/20 bg-sky-50/60 dark:bg-sky-950/25 text-sky-800 dark:text-sky-200"
@@ -1378,11 +1378,11 @@ export function Daftar1SiswaTable({
       >
         {b}
       </td>
-    </>
+    </Fragment>
   );
 
   const renderSubtotalPair = (a: number, b: number, keyPrefix: string) => (
-    <>
+    <Fragment key={keyPrefix}>
       <td
         key={`${keyPrefix}-l`}
         className="py-2 px-1.5 text-center font-mono text-[11px] font-bold tabular-nums border-l border-sky-300/70 dark:border-sky-500/35 bg-sky-100/80 dark:bg-sky-900/40 text-sky-900 dark:text-sky-200"
@@ -1395,7 +1395,7 @@ export function Daftar1SiswaTable({
       >
         {b}
       </td>
-    </>
+    </Fragment>
   );
 
   return (
@@ -1407,8 +1407,7 @@ export function Daftar1SiswaTable({
               LAPORAN BULANAN KEADAAN SISWA — KORWIL BIDANG PENDIDIKAN KECAMATAN SELAAWI
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
-              BULAN {bulanLabel.toUpperCase()} TAHUN {tahunLabel} · {filteredRows.length}{' '}
-              sekolah · Total Siswa:{' '}
+              {periodHeading} · {filteredRows.length} sekolah · Total Siswa:{' '}
               <span className="font-semibold text-black dark:text-white">
                 {totalSiswaSemua}
               </span>{' '}
@@ -1421,30 +1420,48 @@ export function Daftar1SiswaTable({
 
           <div className="flex flex-wrap items-center gap-2 no-print">
             <select
-              aria-label="Pilih Bulan Laporan Siswa"
+              aria-label="Filter Bulan Laporan Siswa"
               value={bulanLabel}
               onChange={(e) => onBulanChange(e.target.value)}
               className="min-h-[36px] px-2.5 py-1 text-xs glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
             >
+              <option value="SEMUA">Semua Bulan</option>
               {SISWA_BULAN_OPTIONS.map((b) => (
                 <option key={b} value={b}>
                   {b}
                 </option>
               ))}
             </select>
-            <input
-              type="number"
-              aria-label="Tahun Laporan Siswa"
-              min={2020}
-              max={2100}
+            <select
+              aria-label="Filter Tahun Laporan Siswa"
               value={tahunLabel}
               onChange={(e) => onTahunChange(e.target.value)}
-              className="min-h-[36px] w-20 px-2.5 py-1 text-xs font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-            />
+              className="min-h-[36px] px-2.5 py-1 text-xs font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+            >
+              <option value="SEMUA">Semua Tahun</option>
+              {yearOptions.map((y) => (
+                <option key={y} value={y}>
+                  Tahun {y}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={onCopyPreviousMonth}
+              title={
+                prevPeriod
+                  ? `Salin data dari ${prevPeriod.bulan} ${prevPeriod.tahun} ke ${bulanLabel} ${tahunLabel}`
+                  : 'Pilih bulan dan tahun tertentu untuk menyalin data bulan sebelumnya'
+              }
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold glass-btn-secondary text-indigo-700 dark:text-indigo-300 rounded-xl whitespace-nowrap"
+            >
+              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Salin Bulan Sebelumnya</span>
+            </button>
             <button
               type="button"
               onClick={() =>
-                downloadDaftar1SiswaOfficialExcel(filteredRows, bulanLabel, tahunLabel, signer)
+                downloadDaftar1SiswaOfficialExcel(filteredRows, exportBulan, exportTahun, signer)
               }
               className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
             >
@@ -1457,7 +1474,7 @@ export function Daftar1SiswaTable({
             <button
               type="button"
               onClick={() =>
-                downloadDaftar1SiswaOfficialPdf(filteredRows, bulanLabel, tahunLabel, signer)
+                downloadDaftar1SiswaOfficialPdf(filteredRows, exportBulan, exportTahun, signer)
               }
               className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
             >
@@ -2239,7 +2256,7 @@ export function Daftar1SiswaTable({
             </div>
             <div className="sm:text-left sm:min-w-[240px]">
               <p>
-                Selaawi, {bulanLabel} {tahunLabel}
+                Selaawi, {exportBulan} {exportTahun}
               </p>
               <p className="font-medium text-black dark:text-white">
                 Kelompok Kerja Pengawas Sekolah
@@ -2262,19 +2279,28 @@ export function Daftar1SiswaTable({
             <ListChecks className="w-5 h-5" aria-hidden="true" />
           </div>
           <h4 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white">
-            Belum ada data pada Daftar 1 Siswa
+            Belum ada data Daftar 1 Siswa untuk {bulanLabel === 'SEMUA' ? 'Semua Bulan' : bulanLabel}{' '}
+            {tahunLabel === 'SEMUA' ? 'Semua Tahun' : tahunLabel}
           </h4>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 max-w-md mx-auto">
-            Klik tombol &ldquo;Muat 29 Sekolah Format Daftar 1&rdquo; untuk langsung mengisi daftar sekolah Kecamatan Selaawi beserta NPSN dan Tahun Pendirian.
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 max-w-lg mx-auto">
+            {prevPeriod
+              ? `Anda dapat menyalin data dari ${prevPeriod.bulan} ${prevPeriod.tahun} ke periode ini, atau menambahkan data baru melalui formulir di atas.`
+              : 'Silakan tambahkan data sekolah melalui formulir Format Daftar 1 di atas.'}
           </p>
-          <button
-            type="button"
-            onClick={onLoadTemplate}
-            className="mt-4 inline-flex items-center gap-1.5 min-h-[38px] px-4 py-2 glass-btn-primary text-white text-xs sm:text-sm font-semibold rounded-xl no-print"
-          >
-            <ListChecks className="w-4 h-4" aria-hidden="true" />
-            <span>Muat 29 Sekolah Format Daftar 1</span>
-          </button>
+          {prevPeriod && (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 no-print">
+              <button
+                type="button"
+                onClick={onCopyPreviousMonth}
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-2 glass-btn-secondary text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm font-semibold rounded-xl"
+              >
+                <Copy className="w-4 h-4" aria-hidden="true" />
+                <span>
+                  Salin Data {prevPeriod.bulan} {prevPeriod.tahun}
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       )}
     </section>

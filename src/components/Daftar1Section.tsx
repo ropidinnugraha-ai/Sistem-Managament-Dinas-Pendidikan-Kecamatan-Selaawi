@@ -1,21 +1,17 @@
 import { Fragment, useMemo, useState } from 'react';
 import {
-  Check,
+  Copy,
   Eye,
   FileSpreadsheet,
   FileText,
   GraduationCap,
   ListChecks,
   Pencil,
-  Plus,
   Printer,
-  RotateCcw,
   Search,
-  Sparkles,
   Trash2,
   UserCheck,
   Users,
-  X,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -27,7 +23,6 @@ import type {
   Daftar1Item,
   Daftar1SchoolStatus,
   Daftar1SiswaItem,
-  GenderCount,
   PengawasSigner,
   ProfilSekolahItem,
   SchoolItem,
@@ -40,16 +35,28 @@ import {
   createEmptyDaftar1SiswaPayload,
   DAFTAR1_SCHOOL_PRESETS,
   flattenDaftar1Metrics,
+  getDaftar1YearOptions,
   getDefaultBulanTahun,
+  getPreviousBulanTahun,
+  matchesDaftar1Period,
 } from '../utils/daftar1Template';
 import { getTodayIso } from '../utils/formatters';
 import { Daftar1DetailModal, type Daftar1DetailTarget } from './Daftar1DetailModal';
+import { Daftar1EditModal } from './Daftar1EditModal';
 import { Daftar1GuruForm, Daftar1GuruTable } from './Daftar1GuruPanel';
 import {
   Daftar1SiswaForm,
   Daftar1SiswaTable,
   SISWA_BULAN_OPTIONS,
 } from './Daftar1SiswaPanel';
+import {
+  AGAMA_ROWS,
+  Daftar1TendikForm,
+  JENIS_PTK_ROWS,
+  PENDIDIKAN_ROWS,
+  STATUS_ASN_ROWS,
+  STATUS_NON_ASN_ROWS,
+} from './Daftar1TendikForm';
 import { TopScrollArea } from './TopScrollArea';
 
 interface Daftar1SectionProps {
@@ -64,72 +71,27 @@ interface Daftar1SectionProps {
   onDeleteDaftar1Siswa: (id: string) => void;
   onSaveDaftar1Guru: (payload: Omit<Daftar1GuruItem, 'id'>, editId?: string) => void;
   onDeleteDaftar1Guru: (id: string) => void;
-  onImportSchoolsToDaftar1: (category: Daftar1Category) => void;
-  onLoadDaftar1Template: (category: Daftar1Category) => void;
+  onImportSchoolsToDaftar1: (
+    category: Daftar1Category,
+    targetBulan?: string,
+    targetTahun?: string
+  ) => void;
+  onLoadDaftar1Template: (
+    category: Daftar1Category,
+    targetBulan?: string,
+    targetTahun?: string
+  ) => void;
+  onCopyDaftar1PreviousMonth: (
+    category: Daftar1Category,
+    targetBulan: string,
+    targetTahun: string
+  ) => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
   activeCategory?: Daftar1Category;
   onCategoryChange?: (category: Daftar1Category) => void;
 }
 
-type FormSectionTab = 'status' | 'agama' | 'jenis-ptk' | 'pendidikan';
 type TableViewMode = 'lengkap' | 'ringkas' | 'status-agama' | 'jenis-ptk' | 'pendidikan';
-
-const STATUS_ASN_ROWS: {
-  key: keyof Daftar1Item['statusAsn'];
-  label: string;
-}[] = [
-  { key: 'paruhWaktu', label: 'Paruh Waktu' },
-  { key: 'gol1', label: 'GOL I' },
-  { key: 'gol2', label: 'GOL II' },
-  { key: 'gol3', label: 'GOL III' },
-  { key: 'gol4', label: 'GOL IV' },
-];
-
-const STATUS_NON_ASN_ROWS: {
-  key: keyof Daftar1Item['statusNonAsn'];
-  label: string;
-}[] = [
-  { key: 'tkk', label: 'TKK' },
-  { key: 'pty', label: 'PTY' },
-  { key: 'pttHonorer', label: 'PTT/HONORER' },
-];
-
-const AGAMA_ROWS: {
-  key: keyof Daftar1Item['agama'];
-  label: string;
-}[] = [
-  { key: 'islam', label: 'ISLAM' },
-  { key: 'kristen', label: 'KRISTEN' },
-  { key: 'katolik', label: 'KATOLIK' },
-  { key: 'hindu', label: 'HINDU' },
-  { key: 'budha', label: 'BUDHA' },
-  { key: 'konghucu', label: 'KONGHUCU' },
-  { key: 'lainnya', label: 'LAINNYA' },
-];
-
-const JENIS_PTK_ROWS: {
-  key: keyof Daftar1Item['jenisPtk'];
-  label: string;
-}[] = [
-  { key: 'tenagaAdministrasi', label: 'TENAGA ADMINISTRASI' },
-  { key: 'penjaga', label: 'PENJAGA' },
-  { key: 'pustakawan', label: 'PUSTAKAWAN' },
-  { key: 'operator', label: 'OPERATOR *' },
-];
-
-const PENDIDIKAN_ROWS: {
-  key: keyof Daftar1Item['pendidikan'];
-  label: string;
-}[] = [
-  { key: 'sd', label: 'SD SEDERAJAT' },
-  { key: 'smp', label: 'SMP SEDERAJAT' },
-  { key: 'sma', label: 'SMA SEDERAJAT' },
-  { key: 'd2', label: 'D II' },
-  { key: 'd3', label: 'D III' },
-  { key: 'd4s1', label: 'D IV/S1' },
-  { key: 's2', label: 'S2' },
-  { key: 's3', label: 'S3' },
-];
 
 function downloadDaftar1OfficialExcel(
   items: Daftar1Item[],
@@ -641,145 +603,6 @@ function downloadDaftar1OfficialPdf(
   doc.save(`format-daftar-1-${category}-selaawi-${getTodayIso()}.pdf`);
 }
 
-interface GenderInputRowProps {
-  label: string;
-  value: GenderCount;
-  onChange: (next: GenderCount) => void;
-}
-
-function GenderInputRow({ label, value, onChange }: GenderInputRowProps) {
-  const handleNum = (field: 'l' | 'p', raw: string) => {
-    const parsed = raw === '' ? 0 : Math.max(0, Math.floor(Number(raw) || 0));
-    onChange({ ...value, [field]: parsed });
-  };
-
-  return (
-    <div className="glass-inset rounded-xl p-3 flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-black dark:text-white">{label}</span>
-        <span className="text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
-          Total: {value.l + value.p}
-        </span>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="block rounded-lg bg-sky-50/85 dark:bg-sky-950/35 border border-sky-200/80 dark:border-sky-500/30 p-1.5">
-          <span className="block text-[10px] font-bold text-sky-700 dark:text-sky-300 mb-0.5">
-            L (Laki-laki)
-          </span>
-          <input
-            type="number"
-            min={0}
-            step={1}
-            value={value.l}
-            onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => handleNum('l', e.target.value)}
-            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-slate-900/70 border border-sky-200 dark:border-sky-500/30 rounded-md text-sky-800 dark:text-sky-200 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
-          />
-        </label>
-        <label className="block rounded-lg bg-rose-50/85 dark:bg-rose-950/35 border border-rose-200/80 dark:border-rose-500/30 p-1.5">
-          <span className="block text-[10px] font-bold text-rose-700 dark:text-rose-300 mb-0.5">
-            P (Perempuan)
-          </span>
-          <input
-            type="number"
-            min={0}
-            step={1}
-            value={value.p}
-            onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => handleNum('p', e.target.value)}
-            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-slate-900/70 border border-rose-200 dark:border-rose-500/30 rounded-md text-rose-800 dark:text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-500/35"
-          />
-        </label>
-      </div>
-    </div>
-  );
-}
-
-interface AsnNonAsnInputRowProps {
-  label: string;
-  value: AsnNonAsnCount;
-  onChange: (next: AsnNonAsnCount) => void;
-}
-
-function AsnNonAsnInputRow({ label, value, onChange }: AsnNonAsnInputRowProps) {
-  const handleNum = (group: 'asn' | 'nonAsn', field: 'l' | 'p', raw: string) => {
-    const parsed = raw === '' ? 0 : Math.max(0, Math.floor(Number(raw) || 0));
-    onChange({
-      ...value,
-      [group]: { ...value[group], [field]: parsed },
-    });
-  };
-
-  return (
-    <div className="glass-inset rounded-xl p-3 space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-black dark:text-white">{label}</span>
-        <span className="text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
-          ASN {value.asn.l + value.asn.p} · Non ASN {value.nonAsn.l + value.nonAsn.p}
-        </span>
-      </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <label className="block rounded-lg bg-sky-50/85 dark:bg-sky-950/35 border border-sky-200/80 dark:border-sky-500/30 p-1.5">
-          <span className="block text-[10px] font-bold text-sky-700 dark:text-sky-300 mb-0.5">
-            ASN (L)
-          </span>
-          <input
-            type="number"
-            min={0}
-            step={1}
-            value={value.asn.l}
-            onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => handleNum('asn', 'l', e.target.value)}
-            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-slate-900/70 border border-sky-200 dark:border-sky-500/30 rounded-md text-sky-800 dark:text-sky-200 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
-          />
-        </label>
-        <label className="block rounded-lg bg-rose-50/85 dark:bg-rose-950/35 border border-rose-200/80 dark:border-rose-500/30 p-1.5">
-          <span className="block text-[10px] font-bold text-rose-700 dark:text-rose-300 mb-0.5">
-            ASN (P)
-          </span>
-          <input
-            type="number"
-            min={0}
-            step={1}
-            value={value.asn.p}
-            onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => handleNum('asn', 'p', e.target.value)}
-            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-slate-900/70 border border-rose-200 dark:border-rose-500/30 rounded-md text-rose-800 dark:text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-500/35"
-          />
-        </label>
-        <label className="block rounded-lg bg-sky-50/85 dark:bg-sky-950/35 border border-sky-200/80 dark:border-sky-500/30 p-1.5">
-          <span className="block text-[10px] font-bold text-sky-700 dark:text-sky-300 mb-0.5">
-            NON ASN (L)
-          </span>
-          <input
-            type="number"
-            min={0}
-            step={1}
-            value={value.nonAsn.l}
-            onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => handleNum('nonAsn', 'l', e.target.value)}
-            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-slate-900/70 border border-sky-200 dark:border-sky-500/30 rounded-md text-sky-800 dark:text-sky-200 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
-          />
-        </label>
-        <label className="block rounded-lg bg-rose-50/85 dark:bg-rose-950/35 border border-rose-200/80 dark:border-rose-500/30 p-1.5">
-          <span className="block text-[10px] font-bold text-rose-700 dark:text-rose-300 mb-0.5">
-            NON ASN (P)
-          </span>
-          <input
-            type="number"
-            min={0}
-            step={1}
-            value={value.nonAsn.p}
-            onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => handleNum('nonAsn', 'p', e.target.value)}
-            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-slate-900/70 border border-rose-200 dark:border-rose-500/30 rounded-md text-rose-800 dark:text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-500/35"
-          />
-        </label>
-      </div>
-    </div>
-  );
-}
-
 export function Daftar1Section({
   schools,
   profilSekolahList = [],
@@ -794,6 +617,7 @@ export function Daftar1Section({
   onDeleteDaftar1Guru,
   onImportSchoolsToDaftar1,
   onLoadDaftar1Template,
+  onCopyDaftar1PreviousMonth,
   onNotify,
   activeCategory,
   onCategoryChange,
@@ -807,6 +631,11 @@ export function Daftar1Section({
   const [tahunLabel, setTahunLabel] = useState(String(now.getFullYear()));
   const [selectedPengawasIdx, setSelectedPengawasIdx] = useState(0);
   const [detailTarget, setDetailTarget] = useState<Daftar1DetailTarget | null>(null);
+  const [editTarget, setEditTarget] = useState<Daftar1DetailTarget | null>(null);
+
+  const defaultPeriod = getDefaultBulanTahun();
+  const activeTargetBulan = bulanLabel === 'SEMUA' ? defaultPeriod.bulan : bulanLabel;
+  const activeTargetTahun = tahunLabel === 'SEMUA' ? defaultPeriod.tahun : tahunLabel;
 
   const pengawasList = useMemo<PengawasSigner[]>(() => {
     const map = new Map<string, PengawasSigner>();
@@ -837,21 +666,17 @@ export function Daftar1Section({
       nip: 'NIP. -',
     };
 
-  // State form Siswa
-  const [editingSiswaId, setEditingSiswaId] = useState<string | null>(null);
+  // State form input baru Siswa (edit ditangani lewat popup modal)
   const [siswaFormData, setSiswaFormData] = useState<Omit<Daftar1SiswaItem, 'id'>>(() =>
     createEmptyDaftar1SiswaPayload()
   );
 
-  // State form Guru / Tenaga Pendidik (113 kolom)
-  const [editingGuruId, setEditingGuruId] = useState<string | null>(null);
+  // State form input baru Guru / Tenaga Pendidik (113 kolom)
   const [guruFormData, setGuruFormData] = useState<Omit<Daftar1GuruItem, 'id'>>(() =>
     createEmptyDaftar1GuruPayload()
   );
 
-  // State form Non Guru / Tendik (97 kolom)
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [formTab, setFormTab] = useState<FormSectionTab>('status');
+  // State form input baru Non Guru / Tendik (97 kolom)
   const [formData, setFormData] = useState<Omit<Daftar1Item, 'id'>>(() =>
     createEmptyDaftar1Payload()
   );
@@ -859,123 +684,76 @@ export function Daftar1Section({
   const [tableSearch, setTableSearch] = useState('');
   const [tableViewMode, setTableViewMode] = useState<TableViewMode>('lengkap');
 
-  const schoolOptions = useMemo(() => {
-    const map = new Map<
-      string,
-      { namaSekolah: string; statusSekolah: Daftar1SchoolStatus; npsn: string }
-    >();
-    for (const p of DAFTAR1_SCHOOL_PRESETS) {
-      map.set(p.namaSekolah.toLowerCase(), p);
+  const handlePeriodBulanChange = (nextBulan: string) => {
+    setBulanLabel(nextBulan);
+    if (nextBulan !== 'SEMUA') {
+      setSiswaFormData((prev) => ({ ...prev, bulan: nextBulan }));
+      setGuruFormData((prev) => ({ ...prev, bulan: nextBulan }));
+      setFormData((prev) => ({ ...prev, bulan: nextBulan }));
     }
-    for (const s of schools) {
-      const key = s.nama.trim().toLowerCase();
-      if (!map.has(key)) {
-        map.set(key, { namaSekolah: s.nama.trim(), statusSekolah: 'N', npsn: '' });
-      }
-    }
-    return Array.from(map.values());
-  }, [schools]);
+  };
 
-  const currentSubtotals = useMemo(() => computeDaftar1RowSubtotals(formData), [formData]);
+  const handlePeriodTahunChange = (nextTahun: string) => {
+    setTahunLabel(nextTahun);
+    if (nextTahun !== 'SEMUA') {
+      setSiswaFormData((prev) => ({ ...prev, tahun: nextTahun }));
+      setGuruFormData((prev) => ({ ...prev, tahun: nextTahun }));
+      setFormData((prev) => ({ ...prev, tahun: nextTahun }));
+    }
+  };
 
   const resetForm = () => {
-    setEditingId(null);
-    setFormData(createEmptyDaftar1Payload());
+    setFormData(createEmptyDaftar1Payload('', 'N', '', activeTargetBulan, activeTargetTahun));
   };
 
   const resetSiswaForm = () => {
-    setEditingSiswaId(null);
-    setSiswaFormData(createEmptyDaftar1SiswaPayload());
+    setSiswaFormData(
+      createEmptyDaftar1SiswaPayload('', 'N', '', '', '', activeTargetBulan, activeTargetTahun)
+    );
   };
 
   const resetGuruForm = () => {
-    setEditingGuruId(null);
-    setGuruFormData(createEmptyDaftar1GuruPayload());
+    setGuruFormData(
+      createEmptyDaftar1GuruPayload('', 'N', '', activeTargetBulan, activeTargetTahun)
+    );
   };
 
   const handleCategorySwitch = (nextCategory: Daftar1Category) => {
     setInternalCategory(nextCategory);
     onCategoryChange?.(nextCategory);
-    setEditingId(null);
-    setFormData(createEmptyDaftar1Payload());
-    setEditingSiswaId(null);
-    setSiswaFormData(createEmptyDaftar1SiswaPayload());
-    setEditingGuruId(null);
-    setGuruFormData(createEmptyDaftar1GuruPayload());
+    setFormData(createEmptyDaftar1Payload('', 'N', '', activeTargetBulan, activeTargetTahun));
+    setSiswaFormData(
+      createEmptyDaftar1SiswaPayload('', 'N', '', '', '', activeTargetBulan, activeTargetTahun)
+    );
+    setGuruFormData(
+      createEmptyDaftar1GuruPayload('', 'N', '', activeTargetBulan, activeTargetTahun)
+    );
     setTableSearch('');
   };
 
-  const handleSelectSchoolPreset = (selectedName: string) => {
-    if (!selectedName) {
-      setFormData((prev) => ({ ...prev, namaSekolah: '', npsn: '' }));
-      return;
-    }
-    const found = schoolOptions.find(
-      (opt) => opt.namaSekolah.toLowerCase() === selectedName.toLowerCase()
-    );
-    if (found) {
-      setFormData((prev) => ({
-        ...prev,
-        namaSekolah: found.namaSekolah,
-        statusSekolah: found.statusSekolah,
-        npsn: found.npsn || prev.npsn,
-      }));
-    } else {
-      setFormData((prev) => ({ ...prev, namaSekolah: selectedName }));
-    }
-  };
+  const tendikYearOptions = useMemo(
+    () => getDaftar1YearOptions(daftar1List.map((item) => item.tahun), tahunLabel),
+    [daftar1List, tahunLabel]
+  );
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const cleanedName = formData.namaSekolah.trim();
-    if (!cleanedName) {
-      onNotify('Nama sekolah pada Format Daftar 1 wajib diisi.', 'error');
-      return;
-    }
-    const defaultPeriode = getDefaultBulanTahun();
-    onSaveDaftar1(
-      {
-        ...formData,
-        namaSekolah: cleanedName,
-        npsn: formData.npsn.trim(),
-        bulan: formData.bulan?.trim() || defaultPeriode.bulan,
-        tahun: formData.tahun?.trim() || defaultPeriode.tahun,
-      },
-      editingId ?? undefined
-    );
-    resetForm();
-  };
-
-  const handleEditRow = (item: Daftar1Item) => {
-    setEditingId(item.id);
-    const { id: _ignored, ...rest } = item;
-    setFormData(rest);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleEditSiswaRow = (item: Daftar1SiswaItem) => {
-    setEditingSiswaId(item.id);
-    const { id: _ignored, ...rest } = item;
-    setSiswaFormData(rest);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleEditGuruRow = (item: Daftar1GuruItem) => {
-    setEditingGuruId(item.id);
-    const { id: _ignored, ...rest } = item;
-    setGuruFormData(rest);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const tendikPeriodHeading = `${bulanLabel === 'SEMUA' ? 'SEMUA BULAN' : `BULAN ${bulanLabel.toUpperCase()}`} · ${tahunLabel === 'SEMUA' ? 'SEMUA TAHUN' : `TAHUN ${tahunLabel}`}`;
+  const tendikPrevPeriod =
+    bulanLabel !== 'SEMUA' && tahunLabel !== 'SEMUA'
+      ? getPreviousBulanTahun(bulanLabel, tahunLabel)
+      : null;
 
   const filteredRows = useMemo(() => {
     const q = tableSearch.toLowerCase().trim();
-    if (!q) return daftar1List;
-    return daftar1List.filter((item) =>
-      `${item.namaSekolah} ${item.npsn} ${item.bulan ?? ''} ${item.tahun ?? ''} ${item.statusSekolah === 'N' ? 'negeri n' : 'swasta s'}`
+    return daftar1List.filter((item) => {
+      if (!matchesDaftar1Period(item.bulan, item.tahun, bulanLabel, tahunLabel)) {
+        return false;
+      }
+      if (!q) return true;
+      return `${item.namaSekolah} ${item.npsn} ${item.bulan ?? ''} ${item.tahun ?? ''} ${item.statusSekolah === 'N' ? 'negeri n' : 'swasta s'}`
         .toLowerCase()
-        .includes(q)
-    );
-  }, [daftar1List, tableSearch]);
+        .includes(q);
+    });
+  }, [daftar1List, bulanLabel, tahunLabel, tableSearch]);
 
   const grandMetrics = useMemo(
     () => computeDaftar1GrandMetrics(filteredRows),
@@ -986,7 +764,7 @@ export function Daftar1Section({
     grandMetrics[10] + grandMetrics[11] + grandMetrics[18] + grandMetrics[19];
 
   const renderMetricPairCells = (a: number, b: number, keyPrefix: string) => (
-    <>
+    <Fragment key={keyPrefix}>
       <td
         key={`${keyPrefix}-l`}
         className="py-2 px-1.5 text-center font-mono text-[11px] tabular-nums border-l border-sky-200/70 dark:border-sky-500/20 bg-sky-50/60 dark:bg-sky-950/25 text-sky-800 dark:text-sky-200"
@@ -999,11 +777,11 @@ export function Daftar1Section({
       >
         {b}
       </td>
-    </>
+    </Fragment>
   );
 
   const renderSubtotalPairCells = (a: number, b: number, keyPrefix: string) => (
-    <>
+    <Fragment key={keyPrefix}>
       <td
         key={`${keyPrefix}-l`}
         className="py-2 px-1.5 text-center font-mono text-[11px] font-bold tabular-nums border-l border-sky-300/70 dark:border-sky-500/35 bg-sky-100/80 dark:bg-sky-900/40 text-sky-900 dark:text-sky-200"
@@ -1016,7 +794,7 @@ export function Daftar1Section({
       >
         {b}
       </td>
-    </>
+    </Fragment>
   );
 
   const showStatusAgamaCols =
@@ -1028,16 +806,10 @@ export function Daftar1Section({
 
   const headerTitle =
     category === 'siswa'
-      ? editingSiswaId
-        ? `Edit Data Daftar 1 Siswa — ${siswaFormData.namaSekolah}`
-        : 'Formulir Format Daftar 1 — Siswa'
+      ? 'Formulir Format Daftar 1 — Siswa'
       : category === 'guru'
-        ? editingGuruId
-          ? `Edit Data Daftar 1 Guru — ${guruFormData.namaSekolah}`
-          : 'Formulir Format Daftar 1 — Guru / Tenaga Pendidik'
-        : editingId
-          ? `Edit Data Daftar 1 Tendik — ${formData.namaSekolah}`
-          : 'Formulir Format Daftar 1 — Non Guru / Tenaga Kependidikan';
+        ? 'Formulir Format Daftar 1 — Guru / Tenaga Pendidik'
+        : 'Formulir Format Daftar 1 — Non Guru / Tenaga Kependidikan';
 
   const headerSubtitle =
     category === 'siswa'
@@ -1113,7 +885,7 @@ export function Daftar1Section({
           </div>
         </div>
 
-        {/* Tombol Cepat Muat 29 Sekolah / Impor Data Sekolah sesuai kategori aktif */}
+        {/* Keterangan kolom Format Daftar 1 sesuai kategori aktif */}
         <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
           <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
             {category === 'siswa'
@@ -1122,33 +894,13 @@ export function Daftar1Section({
                 ? 'Format Daftar 1 Guru / Tenaga Pendidik (113 kolom: Status ASN/Non ASN, Agama, Jenis PTK, Pendidikan, Sertifikasi)'
                 : 'Format Daftar 1 Non Guru / Tenaga Kependidikan (97 kolom: Status ASN/Non ASN, Agama, Jenis PTK, Pendidikan)'}
           </span>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onLoadDaftar1Template(category)}
-              className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 glass-btn-secondary text-blue-700 dark:text-blue-300 text-xs font-semibold rounded-xl whitespace-nowrap"
-            >
-              <ListChecks className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Muat 29 Sekolah Format Daftar 1</span>
-            </button>
-            {schools.length > 0 && (
-              <button
-                type="button"
-                onClick={() => onImportSchoolsToDaftar1(category)}
-                className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 glass-btn-secondary text-emerald-700 dark:text-emerald-300 text-xs font-semibold rounded-xl whitespace-nowrap"
-              >
-                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Isi dari Data Sekolah ({schools.length})</span>
-              </button>
-            )}
-          </div>
         </div>
 
         {category === 'siswa' ? (
           <Daftar1SiswaForm
             schools={schools}
-            editingId={editingSiswaId}
+            profilSekolahList={profilSekolahList}
+            editingId={null}
             formData={siswaFormData}
             onChangeFormData={setSiswaFormData}
             onResetForm={resetSiswaForm}
@@ -1158,7 +910,8 @@ export function Daftar1Section({
         ) : category === 'guru' ? (
           <Daftar1GuruForm
             schools={schools}
-            editingId={editingGuruId}
+            profilSekolahList={profilSekolahList}
+            editingId={null}
             formData={guruFormData}
             onChangeFormData={setGuruFormData}
             onResetForm={resetGuruForm}
@@ -1166,393 +919,16 @@ export function Daftar1Section({
             onNotify={onNotify}
           />
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Baris Identitas Sekolah */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-              <div className="lg:col-span-3">
-                <label
-                  htmlFor="d1-preset-select"
-                  className="block text-xs font-semibold text-black dark:text-white mb-1"
-                >
-                  Pilihan Sekolah (Format Daftar 1)
-                </label>
-                <select
-                  id="d1-preset-select"
-                  value={
-                    schoolOptions.some(
-                      (opt) => opt.namaSekolah.toLowerCase() === formData.namaSekolah.toLowerCase()
-                    )
-                      ? schoolOptions.find(
-                          (opt) =>
-                            opt.namaSekolah.toLowerCase() === formData.namaSekolah.toLowerCase()
-                        )?.namaSekolah ?? ''
-                      : ''
-                  }
-                  onChange={(e) => handleSelectSchoolPreset(e.target.value)}
-                  className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                >
-                  <option value="">-- Pilih dari 29 Sekolah --</option>
-                  {schoolOptions.map((opt) => (
-                    <option key={opt.namaSekolah} value={opt.namaSekolah}>
-                      {opt.namaSekolah} ({opt.statusSekolah})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="lg:col-span-3">
-                <label
-                  htmlFor="d1-sekolah"
-                  className="block text-xs font-semibold text-black dark:text-white mb-1"
-                >
-                  NAMA SEKOLAH
-                </label>
-                <input
-                  id="d1-sekolah"
-                  type="text"
-                  required
-                  maxLength={100}
-                  placeholder="Contoh: SDN 1 SELAAWI"
-                  value={formData.namaSekolah}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, namaSekolah: e.target.value }))
-                  }
-                  className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                />
-              </div>
-
-              <div className="lg:col-span-2">
-                <span className="block text-xs font-semibold text-black dark:text-white mb-1">
-                  STATUS (N / S)
-                </span>
-                <div className="grid grid-cols-2 gap-1 p-1 glass-inset rounded-xl min-h-[40px]">
-                  <button
-                    type="button"
-                    onClick={() => setFormData((prev) => ({ ...prev, statusSekolah: 'N' }))}
-                    className={`rounded-lg text-xs font-semibold transition-all ${
-                      formData.statusSekolah === 'N'
-                        ? 'glass-tab-active text-blue-700 dark:text-blue-300'
-                        : 'text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    N
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFormData((prev) => ({ ...prev, statusSekolah: 'S' }))}
-                    className={`rounded-lg text-xs font-semibold transition-all ${
-                      formData.statusSekolah === 'S'
-                        ? 'glass-tab-active text-blue-700 dark:text-blue-300'
-                        : 'text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    S
-                  </button>
-                </div>
-              </div>
-
-              <div className="lg:col-span-2">
-                <label
-                  htmlFor="d1-npsn"
-                  className="block text-xs font-semibold text-black dark:text-white mb-1"
-                >
-                  NPSN
-                </label>
-                <input
-                  id="d1-npsn"
-                  type="text"
-                  maxLength={20}
-                  placeholder="20226702"
-                  value={formData.npsn}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, npsn: e.target.value }))
-                  }
-                  className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                />
-              </div>
-
-              <div className="lg:col-span-1">
-                <label
-                  htmlFor="d1-bulan"
-                  className="block text-xs font-semibold text-black dark:text-white mb-1"
-                >
-                  BULAN DATA
-                </label>
-                <select
-                  id="d1-bulan"
-                  value={formData.bulan || getDefaultBulanTahun().bulan}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, bulan: e.target.value }))
-                  }
-                  className="w-full min-h-[40px] px-2 py-2 text-xs glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                >
-                  {SISWA_BULAN_OPTIONS.map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="lg:col-span-1">
-                <label
-                  htmlFor="d1-tahun"
-                  className="block text-xs font-semibold text-black dark:text-white mb-1"
-                >
-                  TAHUN
-                </label>
-                <input
-                  id="d1-tahun"
-                  type="number"
-                  min={2020}
-                  max={2100}
-                  value={formData.tahun || getDefaultBulanTahun().tahun}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, tahun: e.target.value }))
-                  }
-                  className="w-full min-h-[40px] px-2 py-2 text-xs font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                />
-              </div>
-            </div>
-
-            {/* Pilihan Kategori Isian Guru / Tendik (4 Bagian Format Daftar 1) */}
-            <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div
-                  role="tablist"
-                  aria-label="Bagian Isian Daftar 1"
-                  className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
-                >
-                  {(
-                    [
-                      {
-                        id: 'status',
-                        label: `1. Status (ASN ${currentSubtotals.asnJml.l + currentSubtotals.asnJml.p} · Non ASN ${currentSubtotals.nonAsnJml.l + currentSubtotals.nonAsnJml.p})`,
-                      },
-                      {
-                        id: 'agama',
-                        label: `2. Agama (${currentSubtotals.agamaJml.l + currentSubtotals.agamaJml.p})`,
-                      },
-                      {
-                        id: 'jenis-ptk',
-                        label: `3. Jenis PTK (${currentSubtotals.jenisPtkJml.asn.l + currentSubtotals.jenisPtkJml.asn.p + currentSubtotals.jenisPtkJml.nonAsn.l + currentSubtotals.jenisPtkJml.nonAsn.p})`,
-                      },
-                      {
-                        id: 'pendidikan',
-                        label: `4. Pendidikan Terakhir (${currentSubtotals.pendidikanJml.asn.l + currentSubtotals.pendidikanJml.asn.p + currentSubtotals.pendidikanJml.nonAsn.l + currentSubtotals.pendidikanJml.nonAsn.p})`,
-                      },
-                    ] as const
-                  ).map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={formTab === tab.id}
-                      onClick={() => setFormTab(tab.id)}
-                      className={`min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                        formTab === tab.id
-                          ? 'glass-tab-active text-blue-700 dark:text-blue-300 font-semibold'
-                          : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums">
-                  Total Tendik Sekolah Ini:{' '}
-                  <span className="font-mono font-bold text-blue-700 dark:text-blue-400">
-                    {currentSubtotals.totalTendik}
-                  </span>
-                </div>
-              </div>
-
-              {formTab === 'status' && (
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-bold uppercase tracking-wide text-blue-700 dark:text-blue-400">
-                        STATUS — ASN
-                      </h4>
-                      <span className="text-xs font-mono font-semibold text-black dark:text-white tabular-nums">
-                        JML ASN: L {currentSubtotals.asnJml.l} · P {currentSubtotals.asnJml.p}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                      {STATUS_ASN_ROWS.map((field) => (
-                        <GenderInputRow
-                          key={field.key}
-                          label={field.label}
-                          value={formData.statusAsn[field.key]}
-                          onChange={(next) =>
-                            setFormData((prev) => ({
-                              ...prev,
-                              statusAsn: { ...prev.statusAsn, [field.key]: next },
-                            }))
-                          }
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                        STATUS — NON ASN
-                      </h4>
-                      <span className="text-xs font-mono font-semibold text-black dark:text-white tabular-nums">
-                        JML NON ASN: L {currentSubtotals.nonAsnJml.l} · P{' '}
-                        {currentSubtotals.nonAsnJml.p}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {STATUS_NON_ASN_ROWS.map((field) => (
-                        <GenderInputRow
-                          key={field.key}
-                          label={field.label}
-                          value={formData.statusNonAsn[field.key]}
-                          onChange={(next) =>
-                            setFormData((prev) => ({
-                              ...prev,
-                              statusNonAsn: { ...prev.statusNonAsn, [field.key]: next },
-                            }))
-                          }
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {formTab === 'agama' && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold uppercase tracking-wide text-blue-700 dark:text-blue-400">
-                      TENAGA KEPENDIDIKAN — AGAMA
-                    </h4>
-                    <span className="text-xs font-mono font-semibold text-black dark:text-white tabular-nums">
-                      JUMLAH AGAMA: L {currentSubtotals.agamaJml.l} · P{' '}
-                      {currentSubtotals.agamaJml.p}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                    {AGAMA_ROWS.map((field) => (
-                      <GenderInputRow
-                        key={field.key}
-                        label={field.label}
-                        value={formData.agama[field.key]}
-                        onChange={(next) =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            agama: { ...prev.agama, [field.key]: next },
-                          }))
-                        }
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {formTab === 'jenis-ptk' && (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="text-xs font-bold uppercase tracking-wide text-blue-700 dark:text-blue-400">
-                      TENAGA KEPENDIDIKAN — JENIS PTK
-                    </h4>
-                    <span className="text-xs font-mono font-semibold text-black dark:text-white tabular-nums">
-                      JUMLAH: ASN (L {currentSubtotals.jenisPtkJml.asn.l} / P{' '}
-                      {currentSubtotals.jenisPtkJml.asn.p}) · NON ASN (L{' '}
-                      {currentSubtotals.jenisPtkJml.nonAsn.l} / P{' '}
-                      {currentSubtotals.jenisPtkJml.nonAsn.p})
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                    {JENIS_PTK_ROWS.map((field) => (
-                      <AsnNonAsnInputRow
-                        key={field.key}
-                        label={field.label}
-                        value={formData.jenisPtk[field.key]}
-                        onChange={(next) =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            jenisPtk: { ...prev.jenisPtk, [field.key]: next },
-                          }))
-                        }
-                      />
-                    ))}
-                  </div>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400 italic">
-                    * Operator yang tidak merangkap dengan guru
-                  </p>
-                </div>
-              )}
-
-              {formTab === 'pendidikan' && (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="text-xs font-bold uppercase tracking-wide text-blue-700 dark:text-blue-400">
-                      TENAGA KEPENDIDIKAN — PENDIDIKAN TERAKHIR
-                    </h4>
-                    <span className="text-xs font-mono font-semibold text-black dark:text-white tabular-nums">
-                      JUMLAH: ASN (L {currentSubtotals.pendidikanJml.asn.l} / P{' '}
-                      {currentSubtotals.pendidikanJml.asn.p}) · NON ASN (L{' '}
-                      {currentSubtotals.pendidikanJml.nonAsn.l} / P{' '}
-                      {currentSubtotals.pendidikanJml.nonAsn.p})
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                    {PENDIDIKAN_ROWS.map((field) => (
-                      <AsnNonAsnInputRow
-                        key={field.key}
-                        label={field.label}
-                        value={formData.pendidikan[field.key]}
-                        onChange={(next) =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            pendidikan: { ...prev.pendidikan, [field.key]: next },
-                          }))
-                        }
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="pt-2 flex flex-wrap items-center justify-end gap-2 border-t border-white/50 dark:border-white/10">
-              <button
-                type="button"
-                onClick={resetForm}
-                className="min-h-[40px] px-4 py-2 glass-btn-secondary text-black dark:text-white text-xs sm:text-sm font-medium rounded-xl inline-flex items-center gap-1.5"
-              >
-                {editingId ? (
-                  <>
-                    <X className="w-4 h-4" aria-hidden="true" />
-                    <span>Batalkan Edit</span>
-                  </>
-                ) : (
-                  <>
-                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Reset Isian</span>
-                  </>
-                )}
-              </button>
-              <button
-                type="submit"
-                className="min-h-[40px] px-5 py-2 glass-btn-primary text-white text-xs sm:text-sm font-semibold rounded-xl inline-flex items-center gap-1.5"
-              >
-                {editingId ? (
-                  <Check className="w-4 h-4" aria-hidden="true" />
-                ) : (
-                  <Plus className="w-4 h-4" aria-hidden="true" />
-                )}
-                <span>
-                  {editingId ? 'Simpan Perubahan' : 'Simpan ke Daftar 1 Tendik'}
-                </span>
-              </button>
-            </div>
-          </form>
+          <Daftar1TendikForm
+            schools={schools}
+            profilSekolahList={profilSekolahList}
+            editingId={null}
+            formData={formData}
+            onChangeFormData={setFormData}
+            onResetForm={resetForm}
+            onSave={onSaveDaftar1}
+            onNotify={onNotify}
+          />
         )}
       </section>
 
@@ -1566,12 +942,17 @@ export function Daftar1Section({
           pengawasList={pengawasList}
           selectedPengawasIdx={safePengawasIdx}
           onChangePengawasIdx={setSelectedPengawasIdx}
-          onBulanChange={setBulanLabel}
-          onTahunChange={setTahunLabel}
+          onBulanChange={handlePeriodBulanChange}
+          onTahunChange={handlePeriodTahunChange}
           onViewRow={(item) => setDetailTarget({ type: 'siswa', item })}
-          onEditRow={handleEditSiswaRow}
+          onEditRow={(item) => setEditTarget({ type: 'siswa', item })}
           onDeleteRow={onDeleteDaftar1Siswa}
-          onLoadTemplate={() => onLoadDaftar1Template('siswa')}
+          onLoadTemplate={() =>
+            onLoadDaftar1Template('siswa', activeTargetBulan, activeTargetTahun)
+          }
+          onCopyPreviousMonth={() =>
+            onCopyDaftar1PreviousMonth('siswa', bulanLabel, tahunLabel)
+          }
         />
       ) : category === 'guru' ? (
         <Daftar1GuruTable
@@ -1582,12 +963,17 @@ export function Daftar1Section({
           pengawasList={pengawasList}
           selectedPengawasIdx={safePengawasIdx}
           onChangePengawasIdx={setSelectedPengawasIdx}
-          onBulanChange={setBulanLabel}
-          onTahunChange={setTahunLabel}
+          onBulanChange={handlePeriodBulanChange}
+          onTahunChange={handlePeriodTahunChange}
           onViewRow={(item) => setDetailTarget({ type: 'guru', item })}
-          onEditRow={handleEditGuruRow}
+          onEditRow={(item) => setEditTarget({ type: 'guru', item })}
           onDeleteRow={onDeleteDaftar1Guru}
-          onLoadTemplate={() => onLoadDaftar1Template('guru')}
+          onLoadTemplate={() =>
+            onLoadDaftar1Template('guru', activeTargetBulan, activeTargetTahun)
+          }
+          onCopyPreviousMonth={() =>
+            onCopyDaftar1PreviousMonth('guru', bulanLabel, tahunLabel)
+          }
         />
       ) : (
         <section className="glass-panel rounded-2xl overflow-hidden print-surface">
@@ -1598,8 +984,7 @@ export function Daftar1Section({
                   LAPORAN BULANAN KEADAAN TENDIK — KORWIL BIDANG PENDIDIKAN KECAMATAN SELAAWI
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
-                  BULAN {bulanLabel.toUpperCase()} TAHUN {tahunLabel} · {filteredRows.length}{' '}
-                  sekolah · Total Tendik:{' '}
+                  {tendikPeriodHeading} · {filteredRows.length} sekolah · Total Tendik:{' '}
                   <span className="font-semibold text-black dark:text-white">
                     {totalTendikSemua}
                   </span>
@@ -1608,33 +993,51 @@ export function Daftar1Section({
 
               <div className="flex flex-wrap items-center gap-2 no-print">
                 <select
-                  aria-label="Pilih Bulan Laporan"
+                  aria-label="Filter Bulan Laporan Tendik"
                   value={bulanLabel}
-                  onChange={(e) => setBulanLabel(e.target.value)}
+                  onChange={(e) => handlePeriodBulanChange(e.target.value)}
                   className="min-h-[36px] px-2.5 py-1 text-xs glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                 >
+                  <option value="SEMUA">Semua Bulan</option>
                   {SISWA_BULAN_OPTIONS.map((b) => (
                     <option key={b} value={b}>
                       {b}
                     </option>
                   ))}
                 </select>
-                <input
-                  type="number"
-                  aria-label="Tahun Laporan"
-                  min={2020}
-                  max={2100}
+                <select
+                  aria-label="Filter Tahun Laporan Tendik"
                   value={tahunLabel}
-                  onChange={(e) => setTahunLabel(e.target.value)}
-                  className="min-h-[36px] w-20 px-2.5 py-1 text-xs font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                />
+                  onChange={(e) => handlePeriodTahunChange(e.target.value)}
+                  className="min-h-[36px] px-2.5 py-1 text-xs font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                >
+                  <option value="SEMUA">Semua Tahun</option>
+                  {tendikYearOptions.map((y) => (
+                    <option key={y} value={y}>
+                      Tahun {y}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => onCopyDaftar1PreviousMonth('tendik', bulanLabel, tahunLabel)}
+                  title={
+                    tendikPrevPeriod
+                      ? `Salin data dari ${tendikPrevPeriod.bulan} ${tendikPrevPeriod.tahun} ke ${bulanLabel} ${tahunLabel}`
+                      : 'Pilih bulan dan tahun tertentu untuk menyalin data bulan sebelumnya'
+                  }
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold glass-btn-secondary text-indigo-700 dark:text-indigo-300 rounded-xl whitespace-nowrap"
+                >
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Salin Bulan Sebelumnya</span>
+                </button>
                 <button
                   type="button"
                   onClick={() =>
                     downloadDaftar1OfficialExcel(
                       filteredRows,
-                      bulanLabel,
-                      tahunLabel,
+                      activeTargetBulan,
+                      activeTargetTahun,
                       'tendik',
                       activeSigner
                     )
@@ -1652,8 +1055,8 @@ export function Daftar1Section({
                   onClick={() =>
                     downloadDaftar1OfficialPdf(
                       filteredRows,
-                      bulanLabel,
-                      tahunLabel,
+                      activeTargetBulan,
+                      activeTargetTahun,
                       'tendik',
                       activeSigner
                     )
@@ -1806,7 +1209,7 @@ export function Daftar1Section({
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handleEditRow(item)}
+                                  onClick={() => setEditTarget({ type: 'tendik', item })}
                                   aria-label={`Edit ${item.namaSekolah}`}
                                   title="Edit"
                                   className="min-w-[30px] min-h-[30px] inline-flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400 rounded-lg"
@@ -2248,7 +1651,7 @@ export function Daftar1Section({
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handleEditRow(item)}
+                                  onClick={() => setEditTarget({ type: 'tendik', item })}
                                   aria-label={`Edit ${item.namaSekolah}`}
                                   title="Edit"
                                   className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400 rounded-lg"
@@ -2351,7 +1754,7 @@ export function Daftar1Section({
                 </div>
                 <div className="sm:text-left sm:min-w-[240px]">
                   <p>
-                    Selaawi, {bulanLabel} {tahunLabel}
+                    Selaawi, {activeTargetBulan} {activeTargetTahun}
                   </p>
                   <p className="font-medium text-black dark:text-white">
                     Kelompok Kerja Pengawas Sekolah
@@ -2374,19 +1777,31 @@ export function Daftar1Section({
                 <ListChecks className="w-5 h-5" aria-hidden="true" />
               </div>
               <h4 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white">
-                Belum ada data pada Daftar 1 Non Guru / Tenaga Kependidikan
+                Belum ada data Daftar 1 Tendik untuk{' '}
+                {bulanLabel === 'SEMUA' ? 'Semua Bulan' : bulanLabel}{' '}
+                {tahunLabel === 'SEMUA' ? 'Semua Tahun' : tahunLabel}
               </h4>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 max-w-md mx-auto">
-                Klik tombol &ldquo;Muat 29 Sekolah Format Daftar 1&rdquo; untuk langsung mengisi daftar sekolah Kecamatan Selaawi beserta NPSN sesuai format resmi.
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 max-w-lg mx-auto">
+                {tendikPrevPeriod
+                  ? `Anda dapat menyalin data dari ${tendikPrevPeriod.bulan} ${tendikPrevPeriod.tahun} ke periode ini, atau menambahkan data baru melalui formulir di atas.`
+                  : 'Silakan tambahkan data sekolah melalui formulir Format Daftar 1 di atas.'}
               </p>
-              <button
-                type="button"
-                onClick={() => onLoadDaftar1Template(category)}
-                className="mt-4 inline-flex items-center gap-1.5 min-h-[38px] px-4 py-2 glass-btn-primary text-white text-xs sm:text-sm font-semibold rounded-xl no-print"
-              >
-                <ListChecks className="w-4 h-4" aria-hidden="true" />
-                <span>Muat 29 Sekolah Format Daftar 1</span>
-              </button>
+              {tendikPrevPeriod && (
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 no-print">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onCopyDaftar1PreviousMonth('tendik', bulanLabel, tahunLabel)
+                    }
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-2 glass-btn-secondary text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm font-semibold rounded-xl"
+                  >
+                    <Copy className="w-4 h-4" aria-hidden="true" />
+                    <span>
+                      Salin Data {tendikPrevPeriod.bulan} {tendikPrevPeriod.tahun}
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -2396,14 +1811,19 @@ export function Daftar1Section({
         detail={detailTarget}
         onClose={() => setDetailTarget(null)}
         onEdit={(target) => {
-          if (target.type === 'siswa') {
-            handleEditSiswaRow(target.item);
-          } else if (target.type === 'guru') {
-            handleEditGuruRow(target.item);
-          } else {
-            handleEditRow(target.item);
-          }
+          setEditTarget(target);
         }}
+      />
+
+      <Daftar1EditModal
+        target={editTarget}
+        schools={schools}
+        profilSekolahList={profilSekolahList}
+        onClose={() => setEditTarget(null)}
+        onSaveSiswa={onSaveDaftar1Siswa}
+        onSaveGuru={onSaveDaftar1Guru}
+        onSaveTendik={onSaveDaftar1}
+        onNotify={onNotify}
       />
     </div>
   );

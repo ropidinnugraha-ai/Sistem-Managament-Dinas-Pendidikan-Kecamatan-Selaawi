@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import type { MediaItem, SchoolItem, Transaction } from '../types/finance';
 import { MASTER_KORAN_SEKOLAH } from './masterKoranSekolah';
+import { normalizeSchoolKey } from './schoolMasterSync';
 
 export const REKAP_KORAN_STORAGE_KEY = 'catatan_keuangan_rekap_koran_v1';
 export const REKAP_KORAN_YEAR_MAP_KEY = 'catatan_keuangan_rekap_koran_by_year_v1';
@@ -168,6 +169,142 @@ export function computeRekapKoranSummary(state: RekapKoranState): RekapKoranSumm
     subtotalPemasukan,
     subtotalPengeluaran,
     selisihRincian,
+  };
+}
+
+export type ArrearsStatus = 'lunas' | 'belum' | 'kurang';
+
+export interface RowArrearsInfo {
+  status: ArrearsStatus;
+  tunggakan: number;
+  unpaidMonths: MonthKey[];
+  partialMonths: MonthKey[];
+  paidMonths: MonthKey[];
+}
+
+export interface RekapArrearsSummary {
+  checkMonthKeys: MonthKey[];
+  unpaidRowCount: number;
+  partialRowCount: number;
+  arrearsRowCount: number;
+  paidRowCount: number;
+  totalTunggakan: number;
+  byRowId: Record<string, RowArrearsInfo>;
+}
+
+export function getRekapDueMonthKeys(
+  rows: Array<{ bulan: MonthlyAmounts }>,
+  tahun: number,
+  filterBulan: 'semua' | MonthKey = 'semua'
+): MonthKey[] {
+  if (filterBulan !== 'semua') {
+    return [filterBulan];
+  }
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonthIdx = now.getMonth();
+
+  let latestActiveIdx = -1;
+  MONTH_KEYS.forEach((key, idx) => {
+    if (rows.some((r) => (Number(r.bulan[key]) || 0) > 0)) {
+      latestActiveIdx = idx;
+    }
+  });
+
+  if (tahun === currentYear) {
+    latestActiveIdx = Math.max(latestActiveIdx, currentMonthIdx);
+  } else if (latestActiveIdx < 0) {
+    if (tahun < currentYear) {
+      latestActiveIdx = MONTH_KEYS.length - 1;
+    } else {
+      return [];
+    }
+  }
+
+  return MONTH_KEYS.slice(0, latestActiveIdx + 1);
+}
+
+export function computeRowArrears(
+  row: { tarifBulanan: number; bulan: MonthlyAmounts },
+  checkMonthKeys: MonthKey[]
+): RowArrearsInfo {
+  const tarif = Math.max(0, Number(row.tarifBulanan) || 0);
+  const unpaidMonths: MonthKey[] = [];
+  const partialMonths: MonthKey[] = [];
+  const paidMonths: MonthKey[] = [];
+
+  if (checkMonthKeys.length === 0 || tarif <= 0) {
+    for (const k of checkMonthKeys) {
+      if ((Number(row.bulan[k]) || 0) > 0) paidMonths.push(k);
+    }
+    return {
+      status: 'lunas',
+      tunggakan: 0,
+      unpaidMonths,
+      partialMonths,
+      paidMonths,
+    };
+  }
+
+  let tunggakan = 0;
+  for (const key of checkMonthKeys) {
+    const paid = Math.max(0, Number(row.bulan[key]) || 0);
+    if (paid === 0) {
+      unpaidMonths.push(key);
+      tunggakan += tarif;
+    } else if (paid < tarif) {
+      partialMonths.push(key);
+      tunggakan += tarif - paid;
+    } else {
+      paidMonths.push(key);
+    }
+  }
+
+  let status: ArrearsStatus = 'lunas';
+  if (tunggakan > 0) {
+    status = unpaidMonths.length === checkMonthKeys.length ? 'belum' : 'kurang';
+  }
+
+  return {
+    status,
+    tunggakan,
+    unpaidMonths,
+    partialMonths,
+    paidMonths,
+  };
+}
+
+export function computeRekapArrearsSummary<
+  T extends { id: string; tarifBulanan: number; bulan: MonthlyAmounts },
+>(
+  rows: T[],
+  tahun: number,
+  filterBulan: 'semua' | MonthKey = 'semua'
+): RekapArrearsSummary {
+  const checkMonthKeys = getRekapDueMonthKeys(rows, tahun, filterBulan);
+  const byRowId: Record<string, RowArrearsInfo> = {};
+  let unpaidRowCount = 0;
+  let partialRowCount = 0;
+  let paidRowCount = 0;
+  let totalTunggakan = 0;
+
+  for (const row of rows) {
+    const info = computeRowArrears(row, checkMonthKeys);
+    byRowId[row.id] = info;
+    if (info.status === 'belum') unpaidRowCount += 1;
+    else if (info.status === 'kurang') partialRowCount += 1;
+    else paidRowCount += 1;
+    totalTunggakan += info.tunggakan;
+  }
+
+  return {
+    checkMonthKeys,
+    unpaidRowCount,
+    partialRowCount,
+    arrearsRowCount: unpaidRowCount + partialRowCount,
+    paidRowCount,
+    totalTunggakan,
+    byRowId,
   };
 }
 
@@ -605,6 +742,99 @@ export function saveRekapKoranState(state: RekapKoranState): void {
     }
   } catch {
     // Ignore quota error
+  }
+}
+
+export function syncSchoolInRekapKoranStorage(
+  oldName: string,
+  newName: string,
+  nominal?: number,
+  upsertIfMissing: boolean = false
+): void {
+  const cleanedNew = newName.trim();
+  const newKey = normalizeSchoolKey(cleanedNew);
+  const oldKey = normalizeSchoolKey(oldName || cleanedNew);
+  if (!newKey) return;
+
+  const updateStateRowList = (
+    state: RekapKoranState,
+    allowInsert: boolean
+  ): { next: RekapKoranState; changed: boolean } => {
+    let changed = false;
+    let matched = false;
+    const nextSd = state.penerimaanSd.map((row) => {
+      const rowKey = normalizeSchoolKey(row.namaSekolah);
+      if (rowKey !== oldKey && rowKey !== newKey) return row;
+      matched = true;
+      let rowChanged = false;
+      const nextRow: RekapPenerimaanSdRow = { ...row };
+      if (row.namaSekolah !== cleanedNew) {
+        nextRow.namaSekolah = cleanedNew;
+        rowChanged = true;
+      }
+      if (typeof nominal === 'number' && Number.isFinite(nominal) && nominal > 0) {
+        if (nextRow.tarifBulanan !== nominal) {
+          nextRow.tarifBulanan = nominal;
+          if (!nextRow.keterangan || /^Tarif Rp[\d.]+\/bln$/i.test(nextRow.keterangan.trim())) {
+            nextRow.keterangan = `Tarif Rp${nominal.toLocaleString('id-ID')}/bln`;
+          }
+          rowChanged = true;
+        }
+      }
+      if (rowChanged) changed = true;
+      return nextRow;
+    });
+
+    if (!matched && allowInsert) {
+      const tarif = typeof nominal === 'number' && nominal > 0 ? nominal : 185000;
+      nextSd.push({
+        id: `sd-sync-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        namaSekolah: cleanedNew,
+        tarifBulanan: tarif,
+        bulan: createEmptyMonthlyAmounts(),
+        keterangan: `Tarif Rp${tarif.toLocaleString('id-ID')}/bln`,
+      });
+      changed = true;
+    }
+
+    return {
+      next: changed ? { ...state, penerimaanSd: nextSd } : state,
+      changed,
+    };
+  };
+
+  try {
+    let anyChanged = false;
+    const active = loadRekapKoranState();
+    const activeResult = updateStateRowList(active, upsertIfMissing);
+    if (activeResult.changed) {
+      localStorage.setItem(REKAP_KORAN_STORAGE_KEY, JSON.stringify(activeResult.next));
+      anyChanged = true;
+    }
+
+    const map = loadYearMap();
+    let mapChanged = false;
+    for (const [yearKey, yearState] of Object.entries(map)) {
+      const res = updateStateRowList(yearState, false);
+      if (res.changed) {
+        map[yearKey] = res.next;
+        mapChanged = true;
+        anyChanged = true;
+      }
+    }
+    if (activeResult.changed) {
+      map[String(activeResult.next.tahun)] = activeResult.next;
+      mapChanged = true;
+    }
+    if (mapChanged) {
+      saveYearMap(map);
+    }
+
+    if (anyChanged && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(REKAP_KORAN_UPDATED_EVENT));
+    }
+  } catch {
+    // Ignore storage quota errors
   }
 }
 

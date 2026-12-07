@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, BellRing, Clock, Download } from 'lucide-react';
 import { AdministrasiView } from './components/AdministrasiView';
 import { BambooBackdrop } from './components/BambooBackdrop';
 import { ConfirmDialog } from './components/ConfirmDialog';
@@ -12,6 +13,15 @@ import { ToastRegion, type ToastItem } from './components/ToastRegion';
 import { TopBar } from './components/TopBar';
 import { LoginScreen } from './components/LoginScreen';
 import { isUserLoggedIn, setUserLoggedIn } from './utils/authStorage';
+import {
+  evaluateBackupReminder,
+  loadBackupReminderMeta,
+  recordManualBackupNow,
+  snoozeBackupReminderHours,
+  updateBackupReminderInterval,
+  type BackupReminderIntervalDays,
+  type BackupReminderMeta,
+} from './utils/backupReminder';
 import {
   DEFAULT_CATEGORIES,
   type ActiveView,
@@ -43,6 +53,9 @@ import {
   createEmptyDaftar1Payload,
   createEmptyDaftar1SiswaPayload,
   DAFTAR1_SCHOOL_PRESETS,
+  getDefaultBulanTahun,
+  getPreviousBulanTahun,
+  matchesDaftar1Period,
 } from './utils/daftar1Template';
 import type {
   ExcelImportMode,
@@ -73,7 +86,19 @@ import {
   syncSnapshotToBoundFile,
   unbindLocalDatabaseFile,
 } from './utils/localDatabase';
-import { MASTER_KORAN_SEKOLAH } from './utils/masterKoranSekolah';
+import {
+  findMasterKoranNominal,
+  MASTER_KORAN_SEKOLAH,
+} from './utils/masterKoranSekolah';
+import {
+  REKAP_KORAN_UPDATED_EVENT,
+  syncSchoolInRekapKoranStorage,
+} from './utils/rekapKoranStorage';
+import {
+  normalizeSchoolKey,
+  toDaftar1Status,
+  toProfilStatus,
+} from './utils/schoolMasterSync';
 import {
   loadActivityLogs,
   loadAgendaList,
@@ -174,8 +199,22 @@ export default function App() {
   const [dbHydrated, setDbHydrated] = useState(false);
   const [boundFileName, setBoundFileName] = useState<string | null>(null);
   const [lastFileSyncAt, setLastFileSyncAt] = useState<string | null>(null);
+  const [backupMeta, setBackupMeta] = useState<BackupReminderMeta>(() =>
+    loadBackupReminderMeta()
+  );
+  const [storageTick, setStorageTick] = useState(0);
 
   const descriptionInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const bumpStorage = () => setStorageTick((t) => t + 1);
+    window.addEventListener(REKAP_KORAN_UPDATED_EVENT, bumpStorage);
+    window.addEventListener('storage', bumpStorage);
+    return () => {
+      window.removeEventListener(REKAP_KORAN_UPDATED_EVENT, bumpStorage);
+      window.removeEventListener('storage', bumpStorage);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -464,6 +503,39 @@ export default function App() {
     pushToast('Tautan file database laptop dilepas.');
   }, [pushToast]);
 
+  const totalPersistedRecords =
+    transactions.length +
+    suratList.length +
+    daftar1List.length +
+    daftar1SiswaList.length +
+    daftar1GuruList.length +
+    profilSekolahList.length +
+    profilGuruList.length +
+    profilTendikList.length +
+    agendaList.length;
+
+  const backupEvaluation = useMemo(() => {
+    void storageTick;
+    return evaluateBackupReminder(backupMeta, lastFileSyncAt, totalPersistedRecords);
+  }, [backupMeta, lastFileSyncAt, totalPersistedRecords, storageTick]);
+
+  const handleChangeBackupReminderInterval = useCallback(
+    (days: BackupReminderIntervalDays) => {
+      setBackupMeta(updateBackupReminderInterval(days));
+      pushToast(
+        days === 0
+          ? 'Pengingat cadangan otomatis dinonaktifkan.'
+          : `Pengingat cadangan diatur setiap ${days} hari.`
+      );
+    },
+    [pushToast]
+  );
+
+  const handleSnoozeBackupReminder = useCallback(() => {
+    setBackupMeta(snoozeBackupReminderHours(24));
+    pushToast('Pengingat cadangan ditunda selama 24 jam.');
+  }, [pushToast]);
+
   const handleExportDatabaseBackup = useCallback(() => {
     const snapshot = buildDatabaseSnapshot({
       transactions,
@@ -482,6 +554,7 @@ export default function App() {
       theme,
     });
     exportDatabaseToJsonFile(snapshot);
+    setBackupMeta(recordManualBackupNow());
     appendActivityLog('pengaturan', 'Ekspor Cadangan', `${transactions.length} transaksi dicadangkan`);
     pushToast('Cadangan database (.json) berhasil diunduh.');
   }, [
@@ -802,107 +875,171 @@ export default function App() {
   );
 
   const handleImportSchoolsToDaftar1 = useCallback(
-    (category: Daftar1Category) => {
-      if (schools.length === 0) {
+    (category: Daftar1Category, targetBulan?: string, targetTahun?: string) => {
+      if (schools.length === 0 && profilSekolahList.length === 0) {
         pushToast('Belum ada data sekolah yang terdaftar.', 'error');
         return;
       }
+      const fallback = getDefaultBulanTahun();
+      const bulan = targetBulan && targetBulan !== 'SEMUA' ? targetBulan : fallback.bulan;
+      const tahun = targetTahun && targetTahun !== 'SEMUA' ? targetTahun : fallback.tahun;
+
+      const sourceSchoolNames = Array.from(
+        new Map(
+          [
+            ...profilSekolahList.map((p) => p.namaSekolah.trim()),
+            ...schools.map((s) => s.nama.trim()),
+          ]
+            .filter(Boolean)
+            .map((nama) => [normalizeSchoolKey(nama), nama])
+        ).values()
+      );
+
+      const resolveSchoolMeta = (nama: string) => {
+        const key = normalizeSchoolKey(nama);
+        const profil = profilSekolahList.find(
+          (p) => normalizeSchoolKey(p.namaSekolah) === key
+        );
+        const preset = DAFTAR1_SCHOOL_PRESETS.find(
+          (p) => normalizeSchoolKey(p.namaSekolah) === key
+        );
+        return {
+          statusSekolah: profil
+            ? toDaftar1Status(profil.status)
+            : (preset?.statusSekolah ?? 'N'),
+          npsn: profil?.npsn.trim() || preset?.npsn || '',
+          thPendirian: preset?.thPendirian ?? '',
+        };
+      };
+
       if (category === 'siswa') {
         const existingNames = new Set(
-          daftar1SiswaList.map((item) => item.namaSekolah.toLowerCase().trim())
+          daftar1SiswaList
+            .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, bulan, tahun))
+            .map((item) => normalizeSchoolKey(item.namaSekolah))
         );
-        const toAdd: Daftar1SiswaItem[] = schools
-          .filter((s) => !existingNames.has(s.nama.toLowerCase().trim()))
-          .map((s, idx) => {
-            const preset = DAFTAR1_SCHOOL_PRESETS.find(
-              (p) => p.namaSekolah.toLowerCase() === s.nama.toLowerCase().trim()
-            );
+        const toAdd: Daftar1SiswaItem[] = sourceSchoolNames
+          .filter((nama) => !existingNames.has(normalizeSchoolKey(nama)))
+          .map((nama, idx) => {
+            const meta = resolveSchoolMeta(nama);
             return {
               id: `d1s-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`,
               ...createEmptyDaftar1SiswaPayload(
-                s.nama,
-                preset?.statusSekolah ?? 'N',
-                preset?.npsn ?? '',
+                nama,
+                meta.statusSekolah,
+                meta.npsn,
                 '',
-                preset?.thPendirian ?? ''
+                meta.thPendirian,
+                bulan,
+                tahun
               ),
             };
           });
         if (toAdd.length === 0) {
-          pushToast('Semua sekolah terdaftar sudah ada di Daftar 1 Siswa.');
+          pushToast(`Semua sekolah terdaftar sudah ada di Daftar 1 Siswa (${bulan} ${tahun}).`);
           return;
         }
         setDaftar1SiswaList((prev) => [...prev, ...toAdd]);
-        appendActivityLog('daftar-1', 'Impor Sekolah ke Daftar 1 Siswa', `${toAdd.length} sekolah`);
-        pushToast(`${toAdd.length} sekolah berhasil ditambahkan ke Daftar 1 Siswa.`);
+        appendActivityLog(
+          'daftar-1',
+          'Impor Sekolah ke Daftar 1 Siswa',
+          `${toAdd.length} sekolah (${bulan} ${tahun})`
+        );
+        pushToast(`${toAdd.length} sekolah berhasil ditambahkan ke Daftar 1 Siswa (${bulan} ${tahun}).`);
         return;
       }
 
       if (category === 'guru') {
         const existingNames = new Set(
-          daftar1GuruList.map((item) => item.namaSekolah.toLowerCase().trim())
+          daftar1GuruList
+            .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, bulan, tahun))
+            .map((item) => normalizeSchoolKey(item.namaSekolah))
         );
-        const toAdd: Daftar1GuruItem[] = schools
-          .filter((s) => !existingNames.has(s.nama.toLowerCase().trim()))
-          .map((s, idx) => {
-            const preset = DAFTAR1_SCHOOL_PRESETS.find(
-              (p) => p.namaSekolah.toLowerCase() === s.nama.toLowerCase().trim()
-            );
+        const toAdd: Daftar1GuruItem[] = sourceSchoolNames
+          .filter((nama) => !existingNames.has(normalizeSchoolKey(nama)))
+          .map((nama, idx) => {
+            const meta = resolveSchoolMeta(nama);
             return {
               id: `d1-guru-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`,
               ...createEmptyDaftar1GuruPayload(
-                s.nama,
-                preset?.statusSekolah ?? 'N',
-                preset?.npsn ?? ''
+                nama,
+                meta.statusSekolah,
+                meta.npsn,
+                bulan,
+                tahun
               ),
             };
           });
         if (toAdd.length === 0) {
-          pushToast('Semua sekolah terdaftar sudah ada di Daftar 1 Guru.');
+          pushToast(`Semua sekolah terdaftar sudah ada di Daftar 1 Guru (${bulan} ${tahun}).`);
           return;
         }
         setDaftar1GuruList((prev) => [...prev, ...toAdd]);
-        appendActivityLog('daftar-1', 'Impor Sekolah ke Daftar 1 Guru', `${toAdd.length} sekolah`);
-        pushToast(`${toAdd.length} sekolah berhasil ditambahkan ke Daftar 1 Guru.`);
+        appendActivityLog(
+          'daftar-1',
+          'Impor Sekolah ke Daftar 1 Guru',
+          `${toAdd.length} sekolah (${bulan} ${tahun})`
+        );
+        pushToast(`${toAdd.length} sekolah berhasil ditambahkan ke Daftar 1 Guru (${bulan} ${tahun}).`);
         return;
       }
 
       const existingNames = new Set(
-        daftar1List.map((item) => item.namaSekolah.toLowerCase().trim())
+        daftar1List
+          .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, bulan, tahun))
+          .map((item) => normalizeSchoolKey(item.namaSekolah))
       );
-      const toAdd: Daftar1Item[] = schools
-        .filter((s) => !existingNames.has(s.nama.toLowerCase().trim()))
-        .map((s, idx) => {
-          const preset = DAFTAR1_SCHOOL_PRESETS.find(
-            (p) => p.namaSekolah.toLowerCase() === s.nama.toLowerCase().trim()
-          );
+      const toAdd: Daftar1Item[] = sourceSchoolNames
+        .filter((nama) => !existingNames.has(normalizeSchoolKey(nama)))
+        .map((nama, idx) => {
+          const meta = resolveSchoolMeta(nama);
           return {
             id: `d1-tendik-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`,
             ...createEmptyDaftar1Payload(
-              s.nama,
-              preset?.statusSekolah ?? 'N',
-              preset?.npsn ?? ''
+              nama,
+              meta.statusSekolah,
+              meta.npsn,
+              bulan,
+              tahun
             ),
           };
         });
 
       if (toAdd.length === 0) {
-        pushToast('Semua sekolah terdaftar sudah ada di tabel.');
+        pushToast(`Semua sekolah terdaftar sudah ada di Daftar 1 Tendik (${bulan} ${tahun}).`);
         return;
       }
 
       setDaftar1List((prev) => [...prev, ...toAdd]);
-      appendActivityLog('daftar-1', 'Impor Sekolah ke Daftar 1 Tendik', `${toAdd.length} sekolah`);
-      pushToast(`${toAdd.length} sekolah berhasil ditambahkan ke Daftar 1.`);
+      appendActivityLog(
+        'daftar-1',
+        'Impor Sekolah ke Daftar 1 Tendik',
+        `${toAdd.length} sekolah (${bulan} ${tahun})`
+      );
+      pushToast(`${toAdd.length} sekolah berhasil ditambahkan ke Daftar 1 Tendik (${bulan} ${tahun}).`);
     },
-    [schools, daftar1SiswaList, daftar1GuruList, daftar1List, appendActivityLog, pushToast]
+    [
+      schools,
+      profilSekolahList,
+      daftar1SiswaList,
+      daftar1GuruList,
+      daftar1List,
+      appendActivityLog,
+      pushToast,
+    ]
   );
 
   const handleLoadDaftar1Template = useCallback(
-    (category: Daftar1Category) => {
+    (category: Daftar1Category, targetBulan?: string, targetTahun?: string) => {
+      const fallback = getDefaultBulanTahun();
+      const bulan = targetBulan && targetBulan !== 'SEMUA' ? targetBulan : fallback.bulan;
+      const tahun = targetTahun && targetTahun !== 'SEMUA' ? targetTahun : fallback.tahun;
+
       if (category === 'siswa') {
         const existingNames = new Set(
-          daftar1SiswaList.map((item) => item.namaSekolah.toLowerCase().trim())
+          daftar1SiswaList
+            .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, bulan, tahun))
+            .map((item) => item.namaSekolah.toLowerCase().trim())
         );
         const toAdd: Daftar1SiswaItem[] = DAFTAR1_SCHOOL_PRESETS.filter(
           (preset) => !existingNames.has(preset.namaSekolah.toLowerCase())
@@ -913,22 +1050,30 @@ export default function App() {
             preset.statusSekolah,
             preset.npsn,
             '',
-            preset.thPendirian
+            preset.thPendirian,
+            bulan,
+            tahun
           ),
         }));
         if (toAdd.length === 0) {
-          pushToast('Seluruh 29 sekolah sesuai Format Daftar 1 Siswa sudah ada di tabel.');
+          pushToast(`Seluruh 29 sekolah Format Daftar 1 Siswa sudah ada pada ${bulan} ${tahun}.`);
           return;
         }
         setDaftar1SiswaList((prev) => [...prev, ...toAdd]);
-        appendActivityLog('daftar-1', 'Muat Template Daftar 1 Siswa', `${toAdd.length} sekolah`);
-        pushToast(`${toAdd.length} sekolah Format Daftar 1 Siswa berhasil dimuat.`);
+        appendActivityLog(
+          'daftar-1',
+          'Muat Template Daftar 1 Siswa',
+          `${toAdd.length} sekolah (${bulan} ${tahun})`
+        );
+        pushToast(`${toAdd.length} sekolah Format Daftar 1 Siswa (${bulan} ${tahun}) berhasil dimuat.`);
         return;
       }
 
       if (category === 'guru') {
         const existingNames = new Set(
-          daftar1GuruList.map((item) => item.namaSekolah.toLowerCase().trim())
+          daftar1GuruList
+            .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, bulan, tahun))
+            .map((item) => item.namaSekolah.toLowerCase().trim())
         );
         const toAdd: Daftar1GuruItem[] = DAFTAR1_SCHOOL_PRESETS.filter(
           (preset) => !existingNames.has(preset.namaSekolah.toLowerCase())
@@ -937,21 +1082,29 @@ export default function App() {
           ...createEmptyDaftar1GuruPayload(
             preset.namaSekolah,
             preset.statusSekolah,
-            preset.npsn
+            preset.npsn,
+            bulan,
+            tahun
           ),
         }));
         if (toAdd.length === 0) {
-          pushToast('Seluruh 29 sekolah sesuai Format Daftar 1 Guru sudah ada di tabel.');
+          pushToast(`Seluruh 29 sekolah Format Daftar 1 Guru sudah ada pada ${bulan} ${tahun}.`);
           return;
         }
         setDaftar1GuruList((prev) => [...prev, ...toAdd]);
-        appendActivityLog('daftar-1', 'Muat Template Daftar 1 Guru', `${toAdd.length} sekolah`);
-        pushToast(`${toAdd.length} sekolah Format Daftar 1 Guru berhasil dimuat.`);
+        appendActivityLog(
+          'daftar-1',
+          'Muat Template Daftar 1 Guru',
+          `${toAdd.length} sekolah (${bulan} ${tahun})`
+        );
+        pushToast(`${toAdd.length} sekolah Format Daftar 1 Guru (${bulan} ${tahun}) berhasil dimuat.`);
         return;
       }
 
       const existingNames = new Set(
-        daftar1List.map((item) => item.namaSekolah.toLowerCase().trim())
+        daftar1List
+          .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, bulan, tahun))
+          .map((item) => item.namaSekolah.toLowerCase().trim())
       );
       const toAdd: Daftar1Item[] = DAFTAR1_SCHOOL_PRESETS.filter(
         (preset) => !existingNames.has(preset.namaSekolah.toLowerCase())
@@ -960,18 +1113,171 @@ export default function App() {
         ...createEmptyDaftar1Payload(
           preset.namaSekolah,
           preset.statusSekolah,
-          preset.npsn
+          preset.npsn,
+          bulan,
+          tahun
         ),
       }));
 
       if (toAdd.length === 0) {
-        pushToast('Seluruh 29 sekolah sesuai Format Daftar 1 sudah ada di tabel.');
+        pushToast(`Seluruh 29 sekolah Format Daftar 1 Tendik sudah ada pada ${bulan} ${tahun}.`);
         return;
       }
 
       setDaftar1List((prev) => [...prev, ...toAdd]);
-      appendActivityLog('daftar-1', 'Muat Template Daftar 1 Tendik', `${toAdd.length} sekolah`);
-      pushToast(`${toAdd.length} sekolah sesuai Format Daftar 1 berhasil dimuat.`);
+      appendActivityLog(
+        'daftar-1',
+        'Muat Template Daftar 1 Tendik',
+        `${toAdd.length} sekolah (${bulan} ${tahun})`
+      );
+      pushToast(`${toAdd.length} sekolah Format Daftar 1 Tendik (${bulan} ${tahun}) berhasil dimuat.`);
+    },
+    [daftar1SiswaList, daftar1GuruList, daftar1List, appendActivityLog, pushToast]
+  );
+
+  const handleCopyDaftar1PreviousMonth = useCallback(
+    (category: Daftar1Category, targetBulan: string, targetTahun: string) => {
+      if (!targetBulan || targetBulan === 'SEMUA' || !targetTahun || targetTahun === 'SEMUA') {
+        pushToast(
+          'Pilih bulan dan tahun tujuan tertentu terlebih dahulu sebelum menyalin data bulan sebelumnya.',
+          'error'
+        );
+        return;
+      }
+
+      const prevPeriod = getPreviousBulanTahun(targetBulan, targetTahun);
+
+      if (category === 'siswa') {
+        const sourceRows = daftar1SiswaList.filter((item) =>
+          matchesDaftar1Period(item.bulan, item.tahun, prevPeriod.bulan, prevPeriod.tahun)
+        );
+        if (sourceRows.length === 0) {
+          pushToast(
+            `Tidak ada data Siswa pada ${prevPeriod.bulan} ${prevPeriod.tahun} untuk disalin.`,
+            'error'
+          );
+          return;
+        }
+        const existingInTarget = new Set(
+          daftar1SiswaList
+            .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, targetBulan, targetTahun))
+            .map((item) => item.namaSekolah.toLowerCase().trim())
+        );
+        const copied: Daftar1SiswaItem[] = sourceRows
+          .filter((item) => !existingInTarget.has(item.namaSekolah.toLowerCase().trim()))
+          .map((item, idx) => {
+            const cloned = JSON.parse(JSON.stringify(item)) as Daftar1SiswaItem;
+            return {
+              ...cloned,
+              id: `d1s-copy-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`,
+              bulan: targetBulan,
+              tahun: targetTahun,
+            };
+          });
+        if (copied.length === 0) {
+          pushToast(
+            `Semua data sekolah Siswa dari ${prevPeriod.bulan} ${prevPeriod.tahun} sudah ada di ${targetBulan} ${targetTahun}.`
+          );
+          return;
+        }
+        setDaftar1SiswaList((prev) => [...prev, ...copied]);
+        appendActivityLog(
+          'daftar-1',
+          'Salin Daftar 1 Siswa',
+          `${copied.length} sekolah (${prevPeriod.bulan} ${prevPeriod.tahun} → ${targetBulan} ${targetTahun})`
+        );
+        pushToast(
+          `${copied.length} data Siswa berhasil disalin dari ${prevPeriod.bulan} ${prevPeriod.tahun} ke ${targetBulan} ${targetTahun}.`
+        );
+        return;
+      }
+
+      if (category === 'guru') {
+        const sourceRows = daftar1GuruList.filter((item) =>
+          matchesDaftar1Period(item.bulan, item.tahun, prevPeriod.bulan, prevPeriod.tahun)
+        );
+        if (sourceRows.length === 0) {
+          pushToast(
+            `Tidak ada data Guru pada ${prevPeriod.bulan} ${prevPeriod.tahun} untuk disalin.`,
+            'error'
+          );
+          return;
+        }
+        const existingInTarget = new Set(
+          daftar1GuruList
+            .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, targetBulan, targetTahun))
+            .map((item) => item.namaSekolah.toLowerCase().trim())
+        );
+        const copied: Daftar1GuruItem[] = sourceRows
+          .filter((item) => !existingInTarget.has(item.namaSekolah.toLowerCase().trim()))
+          .map((item, idx) => {
+            const cloned = JSON.parse(JSON.stringify(item)) as Daftar1GuruItem;
+            return {
+              ...cloned,
+              id: `d1g-copy-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`,
+              bulan: targetBulan,
+              tahun: targetTahun,
+            };
+          });
+        if (copied.length === 0) {
+          pushToast(
+            `Semua data sekolah Guru dari ${prevPeriod.bulan} ${prevPeriod.tahun} sudah ada di ${targetBulan} ${targetTahun}.`
+          );
+          return;
+        }
+        setDaftar1GuruList((prev) => [...prev, ...copied]);
+        appendActivityLog(
+          'daftar-1',
+          'Salin Daftar 1 Guru',
+          `${copied.length} sekolah (${prevPeriod.bulan} ${prevPeriod.tahun} → ${targetBulan} ${targetTahun})`
+        );
+        pushToast(
+          `${copied.length} data Guru berhasil disalin dari ${prevPeriod.bulan} ${prevPeriod.tahun} ke ${targetBulan} ${targetTahun}.`
+        );
+        return;
+      }
+
+      const sourceRows = daftar1List.filter((item) =>
+        matchesDaftar1Period(item.bulan, item.tahun, prevPeriod.bulan, prevPeriod.tahun)
+      );
+      if (sourceRows.length === 0) {
+        pushToast(
+          `Tidak ada data Tendik pada ${prevPeriod.bulan} ${prevPeriod.tahun} untuk disalin.`,
+          'error'
+        );
+        return;
+      }
+      const existingInTarget = new Set(
+        daftar1List
+          .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, targetBulan, targetTahun))
+          .map((item) => item.namaSekolah.toLowerCase().trim())
+      );
+      const copied: Daftar1Item[] = sourceRows
+        .filter((item) => !existingInTarget.has(item.namaSekolah.toLowerCase().trim()))
+        .map((item, idx) => {
+          const cloned = JSON.parse(JSON.stringify(item)) as Daftar1Item;
+          return {
+            ...cloned,
+            id: `d1-copy-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`,
+            bulan: targetBulan,
+            tahun: targetTahun,
+          };
+        });
+      if (copied.length === 0) {
+        pushToast(
+          `Semua data sekolah Tendik dari ${prevPeriod.bulan} ${prevPeriod.tahun} sudah ada di ${targetBulan} ${targetTahun}.`
+        );
+        return;
+      }
+      setDaftar1List((prev) => [...prev, ...copied]);
+      appendActivityLog(
+        'daftar-1',
+        'Salin Daftar 1 Tendik',
+        `${copied.length} sekolah (${prevPeriod.bulan} ${prevPeriod.tahun} → ${targetBulan} ${targetTahun})`
+      );
+      pushToast(
+        `${copied.length} data Tendik berhasil disalin dari ${prevPeriod.bulan} ${prevPeriod.tahun} ke ${targetBulan} ${targetTahun}.`
+      );
     },
     [daftar1SiswaList, daftar1GuruList, daftar1List, appendActivityLog, pushToast]
   );
@@ -1027,25 +1333,165 @@ export default function App() {
     pushToast('Riwayat aktivitas dibersihkan.');
   }, [pushToast]);
 
+  const syncUnifiedSchoolMaster = useCallback(
+    (params: {
+      oldName?: string;
+      namaSekolah: string;
+      nominal?: number;
+      status?: 'Negeri' | 'Swasta' | 'N' | 'S';
+      npsn?: string;
+    }) => {
+      const cleanedNew = params.namaSekolah.trim();
+      if (!cleanedNew) return;
+      const newKey = normalizeSchoolKey(cleanedNew);
+      const oldKey = normalizeSchoolKey(params.oldName || cleanedNew);
+      const nextNominal =
+        typeof params.nominal === 'number' && Number.isFinite(params.nominal) && params.nominal > 0
+          ? Math.round(params.nominal)
+          : undefined;
+
+      setSchools((prev) => {
+        let found = false;
+        const next = prev.map((item) => {
+          const key = normalizeSchoolKey(item.nama);
+          if (key !== oldKey && key !== newKey) return item;
+          found = true;
+          return {
+            nama: cleanedNew,
+            nominal: nextNominal ?? item.nominal,
+          };
+        });
+        if (!found) {
+          next.push({
+            nama: cleanedNew,
+            nominal: nextNominal ?? findMasterKoranNominal(cleanedNew) ?? 185000,
+          });
+        }
+        return next;
+      });
+
+      if (params.oldName && oldKey !== newKey) {
+        setTransactions((prev) =>
+          prev.map((tx) =>
+            tx.jenis === 'masuk' && tx.sekolah && normalizeSchoolKey(tx.sekolah) === oldKey
+              ? { ...tx, sekolah: cleanedNew }
+              : tx
+          )
+        );
+        setEditingTransaction((prev) =>
+          prev &&
+          prev.jenis === 'masuk' &&
+          prev.sekolah &&
+          normalizeSchoolKey(prev.sekolah) === oldKey
+            ? { ...prev, sekolah: cleanedNew }
+            : prev
+        );
+      }
+
+      const d1Status = params.status ? toDaftar1Status(params.status) : undefined;
+      const cleanedNpsn = params.npsn?.trim();
+
+      setDaftar1SiswaList((prev) =>
+        prev.map((item) => {
+          const key = normalizeSchoolKey(item.namaSekolah);
+          if (key !== oldKey && key !== newKey) return item;
+          return {
+            ...item,
+            namaSekolah: cleanedNew,
+            statusSekolah: d1Status ?? item.statusSekolah,
+            npsn: cleanedNpsn || item.npsn,
+          };
+        })
+      );
+      setDaftar1GuruList((prev) =>
+        prev.map((item) => {
+          const key = normalizeSchoolKey(item.namaSekolah);
+          if (key !== oldKey && key !== newKey) return item;
+          return {
+            ...item,
+            namaSekolah: cleanedNew,
+            statusSekolah: d1Status ?? item.statusSekolah,
+            npsn: cleanedNpsn || item.npsn,
+          };
+        })
+      );
+      setDaftar1List((prev) =>
+        prev.map((item) => {
+          const key = normalizeSchoolKey(item.namaSekolah);
+          if (key !== oldKey && key !== newKey) return item;
+          return {
+            ...item,
+            namaSekolah: cleanedNew,
+            statusSekolah: d1Status ?? item.statusSekolah,
+            npsn: cleanedNpsn || item.npsn,
+          };
+        })
+      );
+
+      syncSchoolInRekapKoranStorage(
+        params.oldName || cleanedNew,
+        cleanedNew,
+        nextNominal,
+        true
+      );
+    },
+    []
+  );
+
   const handleSaveProfilSekolah = useCallback(
-    (payload: Omit<ProfilSekolahItem, 'id'>, editId?: string) => {
+    (
+      payload: Omit<ProfilSekolahItem, 'id'>,
+      editId?: string,
+      extra?: { nominalKoran?: number }
+    ) => {
+      const previousItem = editId
+        ? profilSekolahList.find((item) => item.id === editId)
+        : undefined;
+      const oldName = previousItem?.namaSekolah;
+      const lookupKeys = [
+        normalizeSchoolKey(oldName || ''),
+        normalizeSchoolKey(payload.namaSekolah),
+      ].filter(Boolean);
+      const existingSchool = schools.find((s) =>
+        lookupKeys.includes(normalizeSchoolKey(s.nama))
+      );
+      const resolvedNominal =
+        extra?.nominalKoran && extra.nominalKoran > 0
+          ? extra.nominalKoran
+          : (existingSchool?.nominal ??
+            findMasterKoranNominal(payload.namaSekolah) ??
+            185000);
+
       if (editId) {
         setProfilSekolahList((prev) =>
           prev.map((item) => (item.id === editId ? { ...payload, id: editId } : item))
         );
+        syncUnifiedSchoolMaster({
+          oldName,
+          namaSekolah: payload.namaSekolah,
+          nominal: resolvedNominal,
+          status: payload.status,
+          npsn: payload.npsn,
+        });
         appendActivityLog('kepegawaian', 'Perbarui Profil Sekolah', payload.namaSekolah);
-        pushToast('Profil sekolah berhasil diperbarui.');
+        pushToast('Profil sekolah diperbarui & tersinkron ke Satu Data Induk.');
       } else {
         const created: ProfilSekolahItem = {
           ...payload,
           id: `ps-${Date.now()}-${Math.random().toString(16).slice(2)}`,
         };
         setProfilSekolahList((prev) => [...prev, created]);
+        syncUnifiedSchoolMaster({
+          namaSekolah: payload.namaSekolah,
+          nominal: resolvedNominal,
+          status: payload.status,
+          npsn: payload.npsn,
+        });
         appendActivityLog('kepegawaian', 'Tambah Profil Sekolah', payload.namaSekolah);
-        pushToast('Profil sekolah berhasil ditambahkan.');
+        pushToast('Profil sekolah ditambahkan & tersinkron ke Satu Data Induk.');
       }
     },
-    [appendActivityLog, pushToast]
+    [profilSekolahList, schools, syncUnifiedSchoolMaster, appendActivityLog, pushToast]
   );
 
   const handleDeleteProfilSekolah = useCallback(
@@ -1579,15 +2025,37 @@ export default function App() {
         pushToast('Besaran pembayaran koran harus lebih dari nol.', 'error');
         return false;
       }
-      const exists = schools.some(
-        (item) => item.nama.toLowerCase() === cleaned.toLowerCase()
-      );
+      const key = normalizeSchoolKey(cleaned);
+      const exists = schools.some((item) => normalizeSchoolKey(item.nama) === key);
       if (exists) {
         pushToast(`Sekolah "${cleaned}" sudah terdaftar.`, 'error');
         return false;
       }
       setSchools((prev) => [...prev, { nama: cleaned, nominal }]);
-      pushToast(`Data sekolah "${cleaned}" berhasil ditambahkan.`);
+      setProfilSekolahList((prev) => {
+        if (prev.some((p) => normalizeSchoolKey(p.namaSekolah) === key)) return prev;
+        const preset = DAFTAR1_SCHOOL_PRESETS.find(
+          (p) => normalizeSchoolKey(p.namaSekolah) === key
+        );
+        return [
+          ...prev,
+          {
+            id: `ps-sync-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+            namaSekolah: cleaned,
+            npsn: preset?.npsn ?? '',
+            status: toProfilStatus(preset?.statusSekolah ?? 'N'),
+            namaKepalaSekolah: '',
+            nipKepalaSekolah: '',
+            golonganJabatan: '',
+            gugus: '',
+            namaPengawas: '',
+            nipPengawas: '',
+            alamat: '',
+          },
+        ];
+      });
+      syncSchoolInRekapKoranStorage(cleaned, cleaned, nominal, true);
+      pushToast(`Data sekolah "${cleaned}" ditambahkan & disinkronkan.`);
       return true;
     },
     [schools, pushToast]
@@ -1604,9 +2072,11 @@ export default function App() {
         pushToast('Besaran pembayaran koran harus lebih dari nol.', 'error');
         return false;
       }
+      const newKey = normalizeSchoolKey(cleaned);
+      const oldKey = normalizeSchoolKey(oldName);
       const duplicate = schools.some(
         (item) =>
-          item.nama !== oldName && item.nama.toLowerCase() === cleaned.toLowerCase()
+          item.nama !== oldName && normalizeSchoolKey(item.nama) === newKey
       );
       if (duplicate) {
         pushToast(`Sekolah "${cleaned}" sudah terdaftar.`, 'error');
@@ -1615,6 +2085,13 @@ export default function App() {
       setSchools((prev) =>
         prev.map((item) =>
           item.nama === oldName ? { nama: cleaned, nominal: newNominal } : item
+        )
+      );
+      setProfilSekolahList((prev) =>
+        prev.map((item) =>
+          normalizeSchoolKey(item.namaSekolah) === oldKey
+            ? { ...item, namaSekolah: cleaned }
+            : item
         )
       );
       if (cleaned !== oldName) {
@@ -1630,11 +2107,110 @@ export default function App() {
             ? { ...prev, sekolah: cleaned }
             : prev
         );
+        setDaftar1SiswaList((prev) =>
+          prev.map((item) =>
+            normalizeSchoolKey(item.namaSekolah) === oldKey
+              ? { ...item, namaSekolah: cleaned }
+              : item
+          )
+        );
+        setDaftar1GuruList((prev) =>
+          prev.map((item) =>
+            normalizeSchoolKey(item.namaSekolah) === oldKey
+              ? { ...item, namaSekolah: cleaned }
+              : item
+          )
+        );
+        setDaftar1List((prev) =>
+          prev.map((item) =>
+            normalizeSchoolKey(item.namaSekolah) === oldKey
+              ? { ...item, namaSekolah: cleaned }
+              : item
+          )
+        );
       }
-      pushToast(`Data sekolah "${cleaned}" berhasil diperbarui.`);
+      syncSchoolInRekapKoranStorage(oldName, cleaned, newNominal, true);
+      pushToast(`Data sekolah "${cleaned}" diperbarui & tersinkron.`);
       return true;
     },
     [schools, pushToast]
+  );
+
+  const handleSyncSchoolFromRekap = useCallback(
+    (payload: { oldName?: string; namaSekolah: string; tarifBulanan: number }) => {
+      const cleaned = payload.namaSekolah.trim();
+      if (!cleaned) return;
+      const oldKey = normalizeSchoolKey(payload.oldName || cleaned);
+      const newKey = normalizeSchoolKey(cleaned);
+
+      setSchools((prev) => {
+        let found = false;
+        const next = prev.map((item) => {
+          const key = normalizeSchoolKey(item.nama);
+          if (key !== oldKey && key !== newKey) return item;
+          found = true;
+          return { nama: cleaned, nominal: payload.tarifBulanan };
+        });
+        if (!found) {
+          next.push({ nama: cleaned, nominal: payload.tarifBulanan });
+        }
+        return next;
+      });
+
+      setProfilSekolahList((prev) => {
+        let found = false;
+        const next = prev.map((item) => {
+          const key = normalizeSchoolKey(item.namaSekolah);
+          if (key !== oldKey && key !== newKey) return item;
+          found = true;
+          return { ...item, namaSekolah: cleaned };
+        });
+        if (!found) {
+          const preset = DAFTAR1_SCHOOL_PRESETS.find(
+            (p) => normalizeSchoolKey(p.namaSekolah) === newKey
+          );
+          next.push({
+            id: `ps-sync-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+            namaSekolah: cleaned,
+            npsn: preset?.npsn ?? '',
+            status: toProfilStatus(preset?.statusSekolah ?? 'N'),
+            namaKepalaSekolah: '',
+            nipKepalaSekolah: '',
+            golonganJabatan: '',
+            gugus: '',
+            namaPengawas: '',
+            nipPengawas: '',
+            alamat: '',
+          });
+        }
+        return next;
+      });
+
+      if (payload.oldName && oldKey !== newKey) {
+        setDaftar1SiswaList((prev) =>
+          prev.map((item) =>
+            normalizeSchoolKey(item.namaSekolah) === oldKey
+              ? { ...item, namaSekolah: cleaned }
+              : item
+          )
+        );
+        setDaftar1GuruList((prev) =>
+          prev.map((item) =>
+            normalizeSchoolKey(item.namaSekolah) === oldKey
+              ? { ...item, namaSekolah: cleaned }
+              : item
+          )
+        );
+        setDaftar1List((prev) =>
+          prev.map((item) =>
+            normalizeSchoolKey(item.namaSekolah) === oldKey
+              ? { ...item, namaSekolah: cleaned }
+              : item
+          )
+        );
+      }
+    },
+    []
   );
 
   const handleDeleteSchool = useCallback(
@@ -1830,6 +2406,74 @@ export default function App() {
         />
 
         <main className="w-full min-w-0 space-y-6 print-container">
+          {backupEvaluation.shouldShowBanner && (
+            <section
+              aria-label="Pengingat Cadangan Data"
+              className={`no-print glass-panel rounded-2xl px-4 sm:px-5 py-3.5 border flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+                backupEvaluation.storage.isCritical
+                  ? 'border-rose-300/80 dark:border-rose-500/40 bg-rose-50/70 dark:bg-rose-950/35'
+                  : 'border-amber-300/80 dark:border-amber-500/40 bg-amber-50/70 dark:bg-amber-950/30'
+              }`}
+            >
+              <div className="flex items-start gap-3 min-w-0">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                    backupEvaluation.storage.isCritical
+                      ? 'bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300'
+                      : 'bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300'
+                  }`}
+                >
+                  {backupEvaluation.storage.isCritical ? (
+                    <AlertTriangle className="w-4.5 h-4.5" aria-hidden="true" />
+                  ) : (
+                    <BellRing className="w-4.5 h-4.5" aria-hidden="true" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-bold text-black dark:text-white">
+                    {backupEvaluation.isStorageHigh
+                      ? `Kapasitas penyimpanan browser mencapai ${backupEvaluation.storage.percent}% (${backupEvaluation.storage.usedKb} KB / ${backupEvaluation.storage.quotaKb} KB)`
+                      : backupEvaluation.daysSinceLastBackup === null
+                        ? 'Anda belum pernah membuat cadangan data (.json)'
+                        : `Sudah ${backupEvaluation.daysSinceLastBackup} hari sejak cadangan data terakhir`}
+                  </p>
+                  <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                    {backupEvaluation.lastBackupAt
+                      ? `Cadangan terakhir: ${new Date(backupEvaluation.lastBackupAt).toLocaleString('id-ID')}. `
+                      : ''}
+                    Ekspor file JSON ke penyimpanan laptop agar seluruh data keuangan, kepegawaian, dan Daftar 1 tetap aman.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleExportDatabaseBackup}
+                  className="min-h-[36px] px-3.5 py-1.5 glass-btn-primary text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Unduh Cadangan (.json)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('pengaturan')}
+                  className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-medium text-black dark:text-white"
+                >
+                  Atur Pengingat
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSnoozeBackupReminder}
+                  className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 inline-flex items-center gap-1"
+                >
+                  <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Nanti (24 Jam)</span>
+                </button>
+              </div>
+            </section>
+          )}
+
           {activeView === 'dashboard' && (
             <DashboardView
               transactions={transactions}
@@ -1879,6 +2523,7 @@ export default function App() {
               onDeleteDaftar1Guru={handleDeleteDaftar1Guru}
               onImportSchoolsToDaftar1={handleImportSchoolsToDaftar1}
               onLoadDaftar1Template={handleLoadDaftar1Template}
+              onCopyDaftar1PreviousMonth={handleCopyDaftar1PreviousMonth}
               onNotify={pushToast}
               daftar1Category={daftar1Category}
               onDaftar1CategoryChange={setDaftar1Category}
@@ -1912,6 +2557,7 @@ export default function App() {
               filteredTransactions={filteredTransactions}
               categories={categories}
               schools={schools}
+              profilSekolahList={profilSekolahList}
               daftar1SchoolNames={daftar1SchoolNames}
               mediaList={mediaList}
               editingTransaction={editingTransaction}
@@ -1948,6 +2594,7 @@ export default function App() {
               onUpdateSchool={handleUpdateSchool}
               onDeleteSchool={handleDeleteSchool}
               onSyncMasterSchools={handleSyncMasterSchools}
+              onSyncSchoolMaster={handleSyncSchoolFromRekap}
               onAddMedia={handleAddMedia}
               onUpdateMedia={handleUpdateMedia}
               onDeleteMedia={handleDeleteMedia}
@@ -1963,6 +2610,10 @@ export default function App() {
               transactionCount={transactions.length}
               boundFileName={boundFileName}
               lastFileSyncAt={lastFileSyncAt}
+              lastManualBackupAt={backupMeta.lastManualBackupAt}
+              backupReminderInterval={backupMeta.intervalDays}
+              onChangeBackupReminderInterval={handleChangeBackupReminderInterval}
+              storageUsage={backupEvaluation.storage}
               onBindLocalFile={handleBindLocalFile}
               onSyncNow={handleSyncLocalFileNow}
               onUnbindLocalFile={handleUnbindLocalFile}

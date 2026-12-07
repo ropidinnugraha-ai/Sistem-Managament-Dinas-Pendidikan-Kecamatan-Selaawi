@@ -68,6 +68,8 @@ const MONTH_NAMES_ID = [
   'Desember',
 ];
 
+export const DAFTAR1_BULAN_LIST = [...MONTH_NAMES_ID];
+
 export const getDefaultBulanTahun = () => {
   const now = new Date();
   return {
@@ -75,6 +77,67 @@ export const getDefaultBulanTahun = () => {
     tahun: String(now.getFullYear()),
   };
 };
+
+export function getPreviousBulanTahun(
+  bulan: string,
+  tahun: string
+): { bulan: string; tahun: string } {
+  const cleanBulan = bulan.trim().toLowerCase();
+  const idx = MONTH_NAMES_ID.findIndex((m) => m.toLowerCase() === cleanBulan);
+  const parsedYear = Number.parseInt(tahun.trim(), 10);
+  const safeYear = Number.isFinite(parsedYear) ? parsedYear : new Date().getFullYear();
+
+  if (idx <= 0) {
+    return {
+      bulan: 'Desember',
+      tahun: String(safeYear - 1),
+    };
+  }
+  return {
+    bulan: MONTH_NAMES_ID[idx - 1],
+    tahun: String(safeYear),
+  };
+}
+
+export function getDaftar1YearOptions(
+  itemYears: Array<string | undefined>,
+  selectedYear?: string
+): string[] {
+  const currentYear = new Date().getFullYear();
+  const yearSet = new Set<string>();
+  for (let y = currentYear - 3; y <= currentYear + 2; y++) {
+    yearSet.add(String(y));
+  }
+  for (const raw of itemYears) {
+    const trimmed = raw?.trim();
+    if (trimmed && /^\d{4}$/.test(trimmed)) {
+      yearSet.add(trimmed);
+    }
+  }
+  if (selectedYear && selectedYear !== 'SEMUA' && /^\d{4}$/.test(selectedYear.trim())) {
+    yearSet.add(selectedYear.trim());
+  }
+  return Array.from(yearSet).sort((a, b) => Number(a) - Number(b));
+}
+
+export function matchesDaftar1Period(
+  itemBulan: string | undefined,
+  itemTahun: string | undefined,
+  filterBulan: string,
+  filterTahun: string
+): boolean {
+  const fallback = getDefaultBulanTahun();
+  const normalizedBulan = (itemBulan?.trim() || fallback.bulan).toLowerCase();
+  const normalizedTahun = itemTahun?.trim() || fallback.tahun;
+
+  if (filterBulan !== 'SEMUA' && normalizedBulan !== filterBulan.trim().toLowerCase()) {
+    return false;
+  }
+  if (filterTahun !== 'SEMUA' && normalizedTahun !== filterTahun.trim()) {
+    return false;
+  }
+  return true;
+}
 
 export function createEmptyDaftar1Payload(
   namaSekolah = '',

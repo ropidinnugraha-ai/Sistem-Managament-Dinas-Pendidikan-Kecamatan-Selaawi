@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   CategoryConfig,
   KeuanganTab,
   MediaItem,
+  ProfilSekolahItem,
   SchoolItem,
   Transaction,
   TransactionType,
@@ -11,9 +12,11 @@ import type {
 import {
   loadRekapKoranState,
   loadRekapKoranStateForYear,
+  REKAP_KORAN_UPDATED_EVENT,
   saveRekapKoranState,
   type RekapKoranState,
 } from '../utils/rekapKoranStorage';
+import { buildUnifiedSchoolOptions } from '../utils/schoolMasterSync';
 import { RekapKeseluruhanPanel } from './RekapKeseluruhanPanel';
 import { RekapPembayaranKoranPanel } from './RekapPembayaranKoranPanel';
 import { RekapPenerimaanSdPanel } from './RekapPenerimaanSdPanel';
@@ -25,6 +28,7 @@ interface KeuanganViewProps {
   filteredTransactions: Transaction[];
   categories: CategoryConfig;
   schools: SchoolItem[];
+  profilSekolahList?: ProfilSekolahItem[];
   daftar1SchoolNames: string[];
   mediaList: MediaItem[];
   editingTransaction: Transaction | null;
@@ -57,6 +61,11 @@ interface KeuanganViewProps {
   onUpdateSchool: (oldName: string, newName: string, newNominal: number) => boolean;
   onDeleteSchool: (nama: string) => void;
   onSyncMasterSchools: () => void;
+  onSyncSchoolMaster?: (payload: {
+    oldName?: string;
+    namaSekolah: string;
+    tarifBulanan: number;
+  }) => void;
   onAddMedia: (nama: string, nominal: number) => boolean;
   onUpdateMedia: (oldName: string, newName: string, newNominal: number) => boolean;
   onDeleteMedia: (nama: string) => void;
@@ -65,10 +74,24 @@ interface KeuanganViewProps {
 export function KeuanganView({
   activeTab,
   onTabChange,
+  schools,
+  profilSekolahList = [],
   onValidationError,
   onNotify,
+  onSyncSchoolMaster,
 }: KeuanganViewProps) {
   const [rekapState, setRekapState] = useState<RekapKoranState>(() => loadRekapKoranState());
+
+  useEffect(() => {
+    const syncExternal = () => setRekapState(loadRekapKoranState());
+    window.addEventListener(REKAP_KORAN_UPDATED_EVENT, syncExternal);
+    return () => window.removeEventListener(REKAP_KORAN_UPDATED_EVENT, syncExternal);
+  }, []);
+
+  const unifiedSchools = useMemo(
+    () => buildUnifiedSchoolOptions(profilSekolahList, schools),
+    [profilSekolahList, schools]
+  );
 
   const notify = useCallback(
     (msg: string, variant: 'success' | 'error' = 'success') => {
@@ -148,8 +171,10 @@ export function KeuanganView({
       {activeTab === 'rekap-penerimaan-sd' && (
         <RekapPenerimaanSdPanel
           state={rekapState}
+          unifiedSchools={unifiedSchools}
           onChangeState={handleRekapStateChange}
           onChangeYear={handleChangeRekapYear}
+          onSyncSchoolMaster={onSyncSchoolMaster}
           onBackToRekap={() => onTabChange?.('rekap-keseluruhan')}
           onNotify={notify}
         />

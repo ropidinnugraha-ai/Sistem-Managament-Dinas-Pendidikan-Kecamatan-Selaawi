@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  AlertCircle,
   ArrowLeft,
   CalendarDays,
   Check,
+  CheckCircle2,
   FileSpreadsheet,
   Pencil,
   Plus,
@@ -16,6 +18,7 @@ import { formatRibuan, formatRupiah } from '../utils/formatters';
 import {
   AVAILABLE_REKAP_YEARS,
   computeMonthlyColumnTotals,
+  computeRekapArrearsSummary,
   createEmptyMonthlyAmounts,
   exportRekapKoranWorkbook,
   MONTH_FULL_LABELS,
@@ -46,6 +49,7 @@ export function RekapPembayaranKoranPanel({
 }: RekapPembayaranKoranPanelProps) {
   const [search, setSearch] = useState('');
   const [filterBulan, setFilterBulan] = useState<'semua' | MonthKey>('semua');
+  const [paymentFilter, setPaymentFilter] = useState<'semua' | 'tunggakan' | 'lunas'>('semua');
   const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
   const [addingRow, setAddingRow] = useState(false);
   const [newNamaMedia, setNewNamaMedia] = useState('');
@@ -68,13 +72,26 @@ export function RekapPembayaranKoranPanel({
     return () => window.removeEventListener('keydown', handleKey);
   }, [editingRowId]);
 
+  const arrearsSummary = useMemo(
+    () => computeRekapArrearsSummary(state.pembayaranKoran, state.tahun, filterBulan),
+    [state.pembayaranKoran, state.tahun, filterBulan]
+  );
+
+  const dueMonthSet = useMemo(
+    () => new Set<MonthKey>(arrearsSummary.checkMonthKeys),
+    [arrearsSummary.checkMonthKeys]
+  );
+
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return state.pembayaranKoran;
-    return state.pembayaranKoran.filter((r) =>
-      `${r.namaMedia} ${r.keterangan}`.toLowerCase().includes(q)
-    );
-  }, [state.pembayaranKoran, search]);
+    return state.pembayaranKoran.filter((r) => {
+      const info = arrearsSummary.byRowId[r.id];
+      if (paymentFilter === 'tunggakan' && info?.status === 'lunas') return false;
+      if (paymentFilter === 'lunas' && info?.status !== 'lunas') return false;
+      if (!q) return true;
+      return `${r.namaMedia} ${r.keterangan}`.toLowerCase().includes(q);
+    });
+  }, [state.pembayaranKoran, search, paymentFilter, arrearsSummary.byRowId]);
 
   const totals = useMemo(
     () => computeMonthlyColumnTotals(state.pembayaranKoran),
@@ -270,20 +287,106 @@ export function RekapPembayaranKoranPanel({
             </button>
           </div>
 
-          <div className="glass-inset rounded-xl px-4 py-2 flex items-center gap-3">
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-              {filterBulan === 'semua'
-                ? `TOTAL PEMBAYARAN (${state.tahun}):`
-                : `TOTAL ${MONTH_FULL_LABELS[filterBulan].toUpperCase()} ${state.tahun}:`}
-            </span>
-            <span className="font-mono font-bold text-sm sm:text-base tabular-nums text-rose-700 dark:text-rose-300">
-              {formatRupiah(
-                filterBulan === 'semua'
-                  ? totals.grandTotal
-                  : totals.perMonth[filterBulan]
-              )}
-            </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="glass-inset rounded-xl px-3.5 py-2 flex items-center gap-2.5">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                {filterBulan === 'semua'
+                  ? `TOTAL PEMBAYARAN (${state.tahun}):`
+                  : `TOTAL ${MONTH_FULL_LABELS[filterBulan].toUpperCase()} ${state.tahun}:`}
+              </span>
+              <span className="font-mono font-bold text-sm sm:text-base tabular-nums text-rose-700 dark:text-rose-300">
+                {formatRupiah(
+                  filterBulan === 'semua'
+                    ? totals.grandTotal
+                    : totals.perMonth[filterBulan]
+                )}
+              </span>
+            </div>
+
+            {arrearsSummary.totalTunggakan > 0 ? (
+              <div className="rounded-xl px-3.5 py-2 flex items-center gap-2 bg-rose-500/10 border border-rose-500/25">
+                <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" aria-hidden="true" />
+                <span className="text-xs font-semibold text-rose-800 dark:text-rose-200">
+                  Belum Dibayar ({arrearsSummary.arrearsRowCount} media):
+                </span>
+                <span className="font-mono font-bold text-xs sm:text-sm tabular-nums text-rose-700 dark:text-rose-300">
+                  {formatRupiah(arrearsSummary.totalTunggakan)}
+                </span>
+              </div>
+            ) : (
+              <div className="rounded-xl px-3.5 py-2 flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/25">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+                  Semua Media Lunas
+                </span>
+              </div>
+            )}
           </div>
+        </div>
+
+        {/* Filter Status Pembayaran Media */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 no-print">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl">
+            <button
+              type="button"
+              onClick={() => setPaymentFilter('semua')}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                paymentFilter === 'semua'
+                  ? 'glass-tab-active text-black dark:text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
+              }`}
+            >
+              Semua ({state.pembayaranKoran.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaymentFilter('tunggakan')}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
+                paymentFilter === 'tunggakan'
+                  ? 'bg-rose-600 text-white shadow-sm'
+                  : 'text-rose-700 dark:text-rose-300 hover:bg-rose-500/10'
+              }`}
+            >
+              <span>Belum Dibayar / Kurang</span>
+              <span
+                className={`px-1.5 py-0.2 rounded-md font-mono text-[10px] ${
+                  paymentFilter === 'tunggakan'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                }`}
+              >
+                {arrearsSummary.arrearsRowCount}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaymentFilter('lunas')}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
+                paymentFilter === 'lunas'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10'
+              }`}
+            >
+              <span>Lunas</span>
+              <span
+                className={`px-1.5 py-0.2 rounded-md font-mono text-[10px] ${
+                  paymentFilter === 'lunas'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                }`}
+              >
+                {arrearsSummary.paidRowCount}
+              </span>
+            </button>
+          </div>
+
+          <span className="text-[11px] text-slate-600 dark:text-slate-400">
+            Sel merah = belum dibayar · Sel kuning = kurang bayar (
+            {arrearsSummary.checkMonthKeys.length > 0
+              ? `acuan ${arrearsSummary.checkMonthKeys.map((k) => MONTH_LABELS[k]).join('–')}`
+              : 'belum ada tagihan aktif'}
+            )
+          </span>
         </div>
 
         {addingRow && (
@@ -376,6 +479,9 @@ export function RekapPembayaranKoranPanel({
               <th className="py-2 px-1.5 font-semibold text-right w-[82px] min-w-[82px] sticky top-0 bg-[#F7E5E8] dark:bg-[#2F1920] text-rose-800 dark:text-rose-200 z-30">
                 {filterBulan === 'semua' ? 'Jumlah' : `Total ${state.tahun}`}
               </th>
+              <th className="py-2 px-1.5 font-semibold text-center w-[108px] min-w-[108px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                Status
+              </th>
               <th className="py-2 px-1.5 font-semibold w-[76px] min-w-[76px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
                 Keterangan
               </th>
@@ -385,106 +491,166 @@ export function RekapPembayaranKoranPanel({
             </tr>
           </thead>
           <tbody className="divide-y divide-[#D7E2D0]/70 dark:divide-white/10">
-            {filteredRows.map((row, idx) => {
-              const rowTotal = sumMonthlyAmounts(row.bulan);
-              const visibleMonths = filterBulan === 'semua' ? MONTH_KEYS : [filterBulan];
-              const isSelected = selectedRowId === row.id;
-              const stickyBg = isSelected
-                ? 'bg-slate-200 dark:bg-slate-700'
-                : 'bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920]';
-              const rowCellBg = isSelected
-                ? 'bg-slate-200/85 dark:bg-slate-700/80'
-                : '';
-              return (
-                <tr
-                  key={row.id}
-                  className={`group transition-colors ${
-                    isSelected
-                      ? 'bg-slate-200/85 dark:bg-slate-700/80'
-                      : 'hover:bg-[#F0F5EA]/80 dark:hover:bg-white/[0.04]'
-                  }`}
+            {filteredRows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={
+                    (filterBulan === 'semua' ? MONTH_KEYS.length : 1) + 7
+                  }
+                  className="py-10 px-4 text-center text-xs text-slate-500 dark:text-slate-400"
                 >
-                  <td
-                    className={`py-1.5 px-1 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] min-w-[30px] max-w-[30px] sticky left-0 z-20 ${stickyBg} ${
-                      isSelected ? 'border-l-[3px] border-l-slate-500 dark:border-l-slate-400' : ''
+                  {paymentFilter === 'tunggakan'
+                    ? 'Tidak ada media yang belum dibayar pada periode ini.'
+                    : 'Tidak ada data media yang sesuai filter.'}
+                </td>
+              </tr>
+            ) : (
+              filteredRows.map((row, idx) => {
+                const rowTotal = sumMonthlyAmounts(row.bulan);
+                const visibleMonths = filterBulan === 'semua' ? MONTH_KEYS : [filterBulan];
+                const isSelected = selectedRowId === row.id;
+                const rowArrears = arrearsSummary.byRowId[row.id];
+                const stickyBg = isSelected
+                  ? 'bg-slate-200 dark:bg-slate-700'
+                  : 'bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920]';
+                const rowCellBg = isSelected
+                  ? 'bg-slate-200/85 dark:bg-slate-700/80'
+                  : '';
+                return (
+                  <tr
+                    key={row.id}
+                    className={`group transition-colors ${
+                      isSelected
+                        ? 'bg-slate-200/85 dark:bg-slate-700/80'
+                        : 'hover:bg-[#F0F5EA]/80 dark:hover:bg-white/[0.04]'
                     }`}
                   >
-                    {idx + 1}
-                  </td>
-                  <td
-                    title={`${row.namaMedia} — Klik untuk menyorot baris`}
-                    className={`py-1.5 px-1.5 font-semibold text-[#18261E] dark:text-[#ECF4EF] w-[136px] min-w-[136px] max-w-[136px] sticky left-[30px] z-20 ${stickyBg}`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelectedRowId((prev) => (prev === row.id ? null : row.id))
-                      }
-                      aria-pressed={isSelected}
-                      className="w-full text-left block truncate cursor-pointer focus:outline-none"
-                    >
-                      {row.namaMedia}
-                    </button>
-                  </td>
-                  <td
-                    title="Gunakan tombol Edit di kolom Aksi untuk mengubah besaran"
-                    className={`py-1.5 px-1.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap w-[72px] min-w-[72px] max-w-[72px] sticky left-[166px] z-20 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)] ${stickyBg}`}
-                  >
-                    {row.tarifBulanan > 0 ? formatRibuan(row.tarifBulanan) : '0'}
-                  </td>
-                  {visibleMonths.map((mKey) => (
                     <td
-                      key={mKey}
-                      title="Nominal terkunci. Klik tombol Edit di kolom Aksi untuk mengubah."
-                      className={`py-1.5 px-1 text-right font-mono tabular-nums whitespace-nowrap w-[63px] min-w-[63px] ${rowCellBg} ${
-                        row.bulan[mKey] > 0
-                          ? 'text-[#18261E] dark:text-[#ECF4EF] font-medium'
-                          : 'text-slate-400 dark:text-slate-500'
+                      className={`py-1.5 px-1 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] min-w-[30px] max-w-[30px] sticky left-0 z-20 ${stickyBg} ${
+                        isSelected ? 'border-l-[3px] border-l-slate-500 dark:border-l-slate-400' : ''
                       }`}
                     >
-                      {row.bulan[mKey] > 0 ? formatRibuan(row.bulan[mKey]) : '0'}
+                      {idx + 1}
                     </td>
-                  ))}
-                  <td
-                    className={`py-1.5 px-1.5 text-right font-mono tabular-nums font-bold text-rose-700 dark:text-rose-300 whitespace-nowrap w-[82px] min-w-[82px] ${
-                      isSelected ? 'bg-slate-200/95 dark:bg-slate-700/90' : 'bg-rose-500/5'
-                    }`}
-                  >
-                    {formatRibuan(rowTotal)}
-                  </td>
-                  <td className={`py-1 px-1 w-[76px] min-w-[76px] ${rowCellBg}`}>
-                    <input
-                      type="text"
-                      aria-label={`Keterangan ${row.namaMedia}`}
-                      value={row.keterangan}
-                      onChange={(e) => handleUpdateKeterangan(row.id, e.target.value)}
-                      placeholder="—"
-                      className="w-full px-1.5 py-0.5 text-[11px] glass-input rounded-md text-slate-700 dark:text-slate-200"
-                    />
-                  </td>
-                  <td className={`py-1.5 px-1.5 text-right whitespace-nowrap w-[44px] min-w-[44px] no-print ${rowCellBg}`}>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenEditModal(row)}
-                      aria-label={`Edit ${row.namaMedia}`}
-                      title={`Edit ${row.namaMedia}`}
-                      className="p-0.5 text-slate-500 hover:text-[#2D6A4F] dark:text-slate-300 dark:hover:text-emerald-400"
+                    <td
+                      title={`${row.namaMedia} — Klik untuk menyorot baris`}
+                      className={`py-1.5 px-1.5 font-semibold text-[#18261E] dark:text-[#ECF4EF] w-[136px] min-w-[136px] max-w-[136px] sticky left-[30px] z-20 ${stickyBg}`}
                     >
-                      <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteRow(row)}
-                      aria-label={`Hapus ${row.namaMedia}`}
-                      title={`Hapus ${row.namaMedia}`}
-                      className="p-0.5 text-slate-500 hover:text-rose-600 dark:text-slate-300 dark:hover:text-rose-400 ml-0.5"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedRowId((prev) => (prev === row.id ? null : row.id))
+                        }
+                        aria-pressed={isSelected}
+                        className="w-full text-left block truncate cursor-pointer focus:outline-none"
+                      >
+                        {row.namaMedia}
+                      </button>
+                    </td>
+                    <td
+                      title="Gunakan tombol Edit di kolom Aksi untuk mengubah besaran"
+                      className={`py-1.5 px-1.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap w-[72px] min-w-[72px] max-w-[72px] sticky left-[166px] z-20 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)] ${stickyBg}`}
                     >
-                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
+                      {row.tarifBulanan > 0 ? formatRibuan(row.tarifBulanan) : '0'}
+                    </td>
+                    {visibleMonths.map((mKey) => {
+                      const paid = Number(row.bulan[mKey]) || 0;
+                      const isDue = dueMonthSet.has(mKey) && row.tarifBulanan > 0;
+                      const isUnpaid = isDue && paid === 0;
+                      const isUnderpaid = isDue && paid > 0 && paid < row.tarifBulanan;
+                      const cellTooltip = isUnpaid
+                        ? `Belum dibayar ${MONTH_FULL_LABELS[mKey]} (${formatRupiah(row.tarifBulanan)}). Klik Edit di kolom Aksi untuk mencatat.`
+                        : isUnderpaid
+                          ? `Kurang bayar ${MONTH_FULL_LABELS[mKey]} sebesar ${formatRupiah(row.tarifBulanan - paid)}.`
+                          : 'Nominal terkunci. Klik tombol Edit di kolom Aksi untuk mengubah.';
+
+                      return (
+                        <td
+                          key={mKey}
+                          title={cellTooltip}
+                          className={`py-1.5 px-1 text-right font-mono tabular-nums whitespace-nowrap w-[63px] min-w-[63px] ${
+                            isUnpaid
+                              ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 font-semibold'
+                              : isUnderpaid
+                                ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold'
+                                : `${rowCellBg} ${
+                                    paid > 0
+                                      ? 'text-[#18261E] dark:text-[#ECF4EF] font-medium'
+                                      : 'text-slate-400 dark:text-slate-500'
+                                  }`
+                          }`}
+                        >
+                          {paid > 0 ? formatRibuan(paid) : '0'}
+                        </td>
+                      );
+                    })}
+                    <td
+                      className={`py-1.5 px-1.5 text-right font-mono tabular-nums font-bold text-rose-700 dark:text-rose-300 whitespace-nowrap w-[82px] min-w-[82px] ${
+                        isSelected ? 'bg-slate-200/95 dark:bg-slate-700/90' : 'bg-rose-500/5'
+                      }`}
+                    >
+                      {formatRibuan(rowTotal)}
+                    </td>
+                    <td
+                      className={`py-1 px-1.5 text-center whitespace-nowrap w-[108px] min-w-[108px] ${rowCellBg}`}
+                    >
+                      {!rowArrears || rowArrears.status === 'lunas' ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
+                          <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>Lunas</span>
+                        </span>
+                      ) : (
+                        <div className="inline-flex flex-col items-center leading-tight">
+                          <span
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold ${
+                              rowArrears.status === 'belum'
+                                ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                            }`}
+                          >
+                            {rowArrears.status === 'belum' ? 'Belum' : 'Kurang'}{' '}
+                            ({rowArrears.unpaidMonths.length + rowArrears.partialMonths.length} bln)
+                          </span>
+                          <span className="font-mono text-[10px] font-bold text-rose-700 dark:text-rose-300 tabular-nums mt-0.5">
+                            -{formatRibuan(rowArrears.tunggakan)}
+                          </span>
+                        </div>
+                      )}
+                    </td>
+                    <td className={`py-1 px-1 w-[76px] min-w-[76px] ${rowCellBg}`}>
+                      <input
+                        type="text"
+                        aria-label={`Keterangan ${row.namaMedia}`}
+                        value={row.keterangan}
+                        onChange={(e) => handleUpdateKeterangan(row.id, e.target.value)}
+                        placeholder="—"
+                        className="w-full px-1.5 py-0.5 text-[11px] glass-input rounded-md text-slate-700 dark:text-slate-200"
+                      />
+                    </td>
+                    <td className={`py-1.5 px-1.5 text-right whitespace-nowrap w-[44px] min-w-[44px] no-print ${rowCellBg}`}>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditModal(row)}
+                        aria-label={`Edit ${row.namaMedia}`}
+                        title={`Edit ${row.namaMedia}`}
+                        className="p-0.5 text-slate-500 hover:text-[#2D6A4F] dark:text-slate-300 dark:hover:text-emerald-400"
+                      >
+                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteRow(row)}
+                        aria-label={`Hapus ${row.namaMedia}`}
+                        title={`Hapus ${row.namaMedia}`}
+                        className="p-0.5 text-slate-500 hover:text-rose-600 dark:text-slate-300 dark:hover:text-rose-400 ml-0.5"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
           <tfoot className="sticky bottom-0 z-30 bg-[#FDF0F2] dark:bg-[#2B141A] border-t-2 border-rose-200/80 dark:border-rose-500/30 font-bold text-[11px]">
             <tr>
@@ -506,6 +672,11 @@ export function RekapPembayaranKoranPanel({
               ))}
               <td className="py-2.5 px-1.5 text-right font-mono tabular-nums text-rose-800 dark:text-rose-200 bg-[#F9DFE4] dark:bg-[#381B22] whitespace-nowrap">
                 {formatRibuan(totals.grandTotal)}
+              </td>
+              <td className="py-2.5 px-1.5 text-center font-mono tabular-nums text-rose-700 dark:text-rose-300 whitespace-nowrap bg-[#FDF0F2] dark:bg-[#2B141A]">
+                {arrearsSummary.totalTunggakan > 0
+                  ? `-${formatRibuan(arrearsSummary.totalTunggakan)}`
+                  : 'Lunas'}
               </td>
               <td colSpan={2} className="py-2.5 px-1.5 text-[10px] font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap bg-[#FDF0F2] dark:bg-[#2B141A]">
                 =SUM(Pembayaran)

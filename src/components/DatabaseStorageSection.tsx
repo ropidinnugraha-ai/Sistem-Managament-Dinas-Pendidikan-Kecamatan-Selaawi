@@ -1,12 +1,18 @@
 import { useRef, useState } from 'react';
 import {
+  BellRing,
   CheckCircle2,
   Download,
   FolderSync,
+  HardDrive,
   RefreshCw,
   Unlink,
   Upload,
 } from 'lucide-react';
+import type {
+  BackupReminderIntervalDays,
+  LocalStorageUsageStats,
+} from '../utils/backupReminder';
 import { isFileSystemAccessSupported } from '../utils/localDatabase';
 
 interface DatabaseStorageSectionProps {
@@ -15,6 +21,10 @@ interface DatabaseStorageSectionProps {
   mediaCount: number;
   boundFileName: string | null;
   lastFileSyncAt: string | null;
+  lastManualBackupAt?: string | null;
+  backupReminderInterval?: BackupReminderIntervalDays;
+  onChangeBackupReminderInterval?: (days: BackupReminderIntervalDays) => void;
+  storageUsage?: LocalStorageUsageStats;
   onBindLocalFile: () => Promise<void>;
   onSyncNow: () => Promise<void>;
   onUnbindLocalFile: () => Promise<void>;
@@ -28,6 +38,10 @@ export function DatabaseStorageSection({
   mediaCount,
   boundFileName,
   lastFileSyncAt,
+  lastManualBackupAt = null,
+  backupReminderInterval = 7,
+  onChangeBackupReminderInterval,
+  storageUsage,
   onBindLocalFile,
   onSyncNow,
   onUnbindLocalFile,
@@ -67,6 +81,18 @@ export function DatabaseStorageSection({
       setBusyAction(null);
     }
   };
+
+  const usagePercent = storageUsage?.percent ?? 0;
+  const usageBarClass = storageUsage?.isCritical
+    ? 'bg-rose-500'
+    : storageUsage?.isWarning
+      ? 'bg-amber-500'
+      : 'bg-emerald-500';
+  const usageTextClass = storageUsage?.isCritical
+    ? 'text-rose-700 dark:text-rose-300'
+    : storageUsage?.isWarning
+      ? 'text-amber-700 dark:text-amber-300'
+      : 'text-emerald-700 dark:text-emerald-400';
 
   return (
     <section
@@ -169,6 +195,14 @@ export function DatabaseStorageSection({
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
             Ekspor seluruh data ke file cadangan atau pulihkan dari file sebelumnya
           </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+            Terakhir ekspor manual:{' '}
+            <span className="font-medium text-black dark:text-white">
+              {lastManualBackupAt
+                ? new Date(lastManualBackupAt).toLocaleString('id-ID')
+                : 'Belum pernah ekspor manual'}
+            </span>
+          </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
@@ -200,6 +234,66 @@ export function DatabaseStorageSection({
             <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
             <span>{busyAction === 'restore' ? 'Memulihkan...' : 'Pulihkan'}</span>
           </button>
+        </div>
+      </div>
+
+      {/* Baris 3: Pengingat Cadangan & Kapasitas Browser */}
+      <div className="px-6 py-5 grid grid-cols-1 md:grid-cols-2 gap-5 items-center">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-black dark:text-white inline-flex items-center gap-1.5">
+              <BellRing className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+              <span>Pengingat Cadangan</span>
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              Tampilkan pengingat berkala agar data aman jika cache browser dibersihkan
+            </p>
+          </div>
+          {onChangeBackupReminderInterval && (
+            <select
+              aria-label="Jadwal pengingat cadangan"
+              value={backupReminderInterval}
+              onChange={(e) =>
+                onChangeBackupReminderInterval(
+                  Number(e.target.value) as BackupReminderIntervalDays
+                )
+              }
+              className="min-h-[38px] px-3 py-1.5 text-xs font-semibold glass-input rounded-xl text-black dark:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+            >
+              <option value={0}>Nonaktif</option>
+              <option value={3}>Setiap 3 Hari</option>
+              <option value={7}>Setiap 7 Hari</option>
+              <option value={14}>Setiap 14 Hari</option>
+              <option value={30}>Setiap 30 Hari</option>
+            </select>
+          )}
+        </div>
+
+        <div className="glass-inset rounded-xl p-3.5 space-y-2">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-black dark:text-white inline-flex items-center gap-1.5">
+              <HardDrive className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" aria-hidden="true" />
+              <span>Penyimpanan Browser</span>
+            </span>
+            <span className={`font-mono font-bold tabular-nums ${usageTextClass}`}>
+              {storageUsage
+                ? `${storageUsage.usedKb} KB / ${storageUsage.quotaKb} KB (${storageUsage.percent}%)`
+                : '-'}
+            </span>
+          </div>
+          <div className="w-full h-2 rounded-full bg-slate-200/80 dark:bg-slate-800/80 overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${usageBarClass}`}
+              style={{ width: `${Math.min(100, Math.max(2, usagePercent))}%` }}
+            />
+          </div>
+          <p className="text-[11px] text-slate-600 dark:text-slate-400">
+            {storageUsage?.isCritical
+              ? 'Kapasitas hampir penuh. Segera ekspor cadangan JSON ke perangkat.'
+              : storageUsage?.isWarning
+                ? 'Penggunaan mulai tinggi. Disarankan ekspor cadangan secara berkala.'
+                : 'Kapasitas penyimpanan lokal masih lega.'}
+          </p>
         </div>
       </div>
     </section>
