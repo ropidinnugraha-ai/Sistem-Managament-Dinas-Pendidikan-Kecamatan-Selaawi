@@ -12,7 +12,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { formatRupiah } from '../utils/formatters';
+import { formatRibuan, formatRupiah } from '../utils/formatters';
 import {
   AVAILABLE_REKAP_YEARS,
   computeMonthlyColumnTotals,
@@ -48,7 +48,7 @@ export function RekapPembayaranKoranPanel({
   const [filterBulan, setFilterBulan] = useState<'semua' | MonthKey>('semua');
   const [addingRow, setAddingRow] = useState(false);
   const [newNamaMedia, setNewNamaMedia] = useState('');
-  const [newTarif, setNewTarif] = useState('400000');
+  const [newTarif, setNewTarif] = useState('400.000');
   const [newKeterangan, setNewKeterangan] = useState('');
 
   // Modal Edit Baris Media
@@ -130,7 +130,7 @@ export function RekapPembayaranKoranPanel({
       pembayaranKoran: [...state.pembayaranKoran, row],
     });
     setNewNamaMedia('');
-    setNewTarif('400000');
+    setNewTarif('400.000');
     setNewKeterangan('');
     setAddingRow(false);
     onNotify(`Media "${row.namaMedia}" ditambahkan ke Rekap Pembayaran Koran.`);
@@ -139,7 +139,7 @@ export function RekapPembayaranKoranPanel({
   const handleOpenEditModal = (row: RekapPembayaranKoranRow) => {
     setEditingRowId(row.id);
     setEditNamaMedia(row.namaMedia);
-    setEditTarif(String(row.tarifBulanan));
+    setEditTarif(row.tarifBulanan > 0 ? formatRibuan(row.tarifBulanan) : '');
     setEditKeterangan(row.keterangan);
     setEditBulan({ ...row.bulan });
   };
@@ -238,7 +238,7 @@ export function RekapPembayaranKoranPanel({
             </div>
 
             <div className="inline-flex items-center gap-1.5 glass-inset rounded-xl px-2.5 py-1">
-              <CalendarDays className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
+              <CalendarDays className="w-3.5 h-3.5 text-[#2D6A4F] dark:text-emerald-400 shrink-0" aria-hidden="true" />
               <select
                 aria-label="Filter Rekap Tahunan Koran"
                 value={state.tahun}
@@ -273,7 +273,7 @@ export function RekapPembayaranKoranPanel({
               <button
                 type="button"
                 onClick={() => setFilterBulan('semua')}
-                className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-blue-700 dark:text-blue-300"
+                className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-[#1B4332] dark:text-emerald-300"
               >
                 Tampilkan 12 Bulan
               </button>
@@ -325,14 +325,18 @@ export function RekapPembayaranKoranPanel({
             </div>
             <div className="sm:col-span-3">
               <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                Tarif / Bulan (Rp)
+                Besaran (Rp)
               </label>
               <input
-                type="number"
-                min={0}
+                type="text"
+                inputMode="numeric"
                 value={newTarif}
-                onChange={(e) => setNewTarif(e.target.value)}
-                className="w-full min-h-[34px] px-2.5 py-1 text-xs font-mono glass-input rounded-lg text-black dark:text-white"
+                onChange={(e) => {
+                  const num = Number(e.target.value.replace(/[^\d]/g, '')) || 0;
+                  setNewTarif(num > 0 ? formatRibuan(num) : '');
+                }}
+                placeholder="0"
+                className="w-full min-h-[34px] px-2.5 py-1 text-xs font-mono glass-input rounded-lg text-black dark:text-white text-right"
               />
             </div>
             <div className="sm:col-span-3">
@@ -368,60 +372,71 @@ export function RekapPembayaranKoranPanel({
       </div>
 
       <TopScrollArea>
-        <table className="w-full text-left border-collapse text-xs">
+        <table className="w-full text-left border-collapse text-[11px]">
           <thead>
-            <tr className="border-b border-white/50 dark:border-white/10 text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300 bg-white/30 dark:bg-white/[0.03]">
-              <th className="py-2.5 px-3 font-semibold w-10">No</th>
-              <th className="py-2.5 px-3 font-semibold min-w-[200px] sticky left-0 bg-slate-100/95 dark:bg-slate-900/95 z-10">
+            <tr className="border-b border-white/50 dark:border-white/10 text-[10px] uppercase tracking-wider text-slate-700 dark:text-emerald-100/80 bg-[#EDF3E6] dark:bg-[#14251D]">
+              <th className="py-2 px-1 font-semibold text-center w-[30px] min-w-[30px] max-w-[30px] sticky left-0 bg-[#EDF3E6] dark:bg-[#14251D] z-20">
+                No
+              </th>
+              <th className="py-2 px-1.5 font-semibold w-[136px] min-w-[136px] max-w-[136px] sticky left-[30px] bg-[#EDF3E6] dark:bg-[#14251D] z-20">
                 Nama Media / Koran
               </th>
-              <th className="py-2.5 px-2.5 font-semibold text-right min-w-[105px]">Tarif/Bln</th>
+              <th className="py-2 px-1.5 font-semibold text-right w-[72px] min-w-[72px] max-w-[72px] sticky left-[166px] bg-[#EDF3E6] dark:bg-[#14251D] z-20 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)]">
+                Besaran
+              </th>
               {(filterBulan === 'semua' ? MONTH_KEYS : [filterBulan]).map((key) => (
-                <th key={key} className="py-2.5 px-2 font-semibold text-right min-w-[104px]">
+                <th
+                  key={key}
+                  className="py-2 px-1 font-semibold text-right w-[63px] min-w-[63px]"
+                >
                   {filterBulan === 'semua' ? MONTH_LABELS[key] : MONTH_FULL_LABELS[key]}
                 </th>
               ))}
-              <th className="py-2.5 px-3 font-semibold text-right min-w-[125px] bg-rose-500/10 text-rose-800 dark:text-rose-200">
+              <th className="py-2 px-1.5 font-semibold text-right w-[82px] min-w-[82px] bg-rose-500/10 text-rose-800 dark:text-rose-200">
                 {filterBulan === 'semua' ? 'Jumlah' : `Total ${state.tahun}`}
               </th>
-              <th className="py-2.5 px-3 font-semibold min-w-[160px]">Keterangan</th>
-              <th className="py-2.5 px-2.5 font-semibold text-right no-print">Aksi</th>
+              <th className="py-2 px-1.5 font-semibold w-[76px] min-w-[76px]">Keterangan</th>
+              <th className="py-2 px-1.5 font-semibold text-right w-[44px] min-w-[44px] no-print">
+                Aksi
+              </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/50 dark:divide-white/10">
+          <tbody className="divide-y divide-[#D7E2D0]/70 dark:divide-white/10">
             {filteredRows.map((row, idx) => {
               const rowTotal = sumMonthlyAmounts(row.bulan);
               const visibleMonths = filterBulan === 'semua' ? MONTH_KEYS : [filterBulan];
               return (
                 <tr
                   key={row.id}
-                  className="hover:bg-white/45 dark:hover:bg-white/[0.04] transition-colors"
+                  className="group hover:bg-[#F0F5EA]/80 dark:hover:bg-white/[0.04] transition-colors"
                 >
-                  <td className="py-2 px-3 font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  <td className="py-1.5 px-1 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] min-w-[30px] max-w-[30px] sticky left-0 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920] z-20">
                     {idx + 1}
                   </td>
-                  <td className="py-2 px-3 font-semibold text-black dark:text-white whitespace-nowrap sticky left-0 bg-white/80 dark:bg-slate-900/85 backdrop-blur-sm z-10">
-                    {row.namaMedia}
+                  <td
+                    title={row.namaMedia}
+                    className="py-1.5 px-1.5 font-semibold text-[#18261E] dark:text-[#ECF4EF] w-[136px] min-w-[136px] max-w-[136px] sticky left-[30px] bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920] z-20"
+                  >
+                    <span className="block truncate">{row.namaMedia}</span>
                   </td>
-                  <td className="py-1.5 px-2 text-right">
+                  <td className="py-1 px-1 text-right w-[72px] min-w-[72px] max-w-[72px] sticky left-[166px] bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920] z-20 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)]">
                     <input
-                      type="number"
-                      min={0}
-                      step={5000}
-                      aria-label={`Tarif bulanan ${row.namaMedia}`}
-                      value={row.tarifBulanan || ''}
+                      type="text"
+                      inputMode="numeric"
+                      aria-label={`Besaran ${row.namaMedia}`}
+                      value={row.tarifBulanan > 0 ? formatRibuan(row.tarifBulanan) : ''}
+                      placeholder="0"
                       onChange={(e) => handleUpdateField(row.id, 'tarifBulanan', e.target.value)}
-                      className="w-24 px-2 py-1 text-right font-mono tabular-nums text-xs glass-input rounded-lg text-slate-700 dark:text-slate-200"
+                      className="w-full px-1 py-0.5 text-right font-mono tabular-nums text-[11px] glass-input rounded-md text-slate-700 dark:text-slate-200 placeholder:text-slate-400"
                     />
                   </td>
                   {visibleMonths.map((mKey) => (
-                    <td key={mKey} className="py-1.5 px-1.5 text-right">
+                    <td key={mKey} className="py-1 px-0.5 text-right w-[63px] min-w-[63px]">
                       <input
-                        type="number"
-                        min={0}
-                        step={5000}
+                        type="text"
+                        inputMode="numeric"
                         aria-label={`${row.namaMedia} ${MONTH_LABELS[mKey]}`}
-                        value={row.bulan[mKey] || ''}
+                        value={row.bulan[mKey] > 0 ? formatRibuan(row.bulan[mKey]) : ''}
                         placeholder="0"
                         onChange={(e) => handleUpdateCell(row.id, mKey, e.target.value)}
                         onDoubleClick={() => {
@@ -429,31 +444,31 @@ export function RekapPembayaranKoranPanel({
                             handleUpdateCell(row.id, mKey, String(row.tarifBulanan));
                           }
                         }}
-                        title="Ketik nominal atau klik ganda untuk isi sesuai tarif"
-                        className="w-[86px] px-1.5 py-1 text-right font-mono tabular-nums text-xs glass-input rounded-lg text-black dark:text-white placeholder:text-slate-400"
+                        title="Ketik nominal atau klik ganda untuk isi sesuai besaran"
+                        className="w-full px-1 py-0.5 text-right font-mono tabular-nums text-[11px] glass-input rounded-md text-[#18261E] dark:text-[#ECF4EF] placeholder:text-slate-400"
                       />
                     </td>
                   ))}
-                  <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-rose-700 dark:text-rose-300 bg-rose-500/5 whitespace-nowrap">
-                    {formatRupiah(rowTotal)}
+                  <td className="py-1.5 px-1.5 text-right font-mono tabular-nums font-bold text-rose-700 dark:text-rose-300 bg-rose-500/5 whitespace-nowrap w-[82px] min-w-[82px]">
+                    {formatRibuan(rowTotal)}
                   </td>
-                  <td className="py-1.5 px-2">
+                  <td className="py-1 px-1 w-[76px] min-w-[76px]">
                     <input
                       type="text"
                       aria-label={`Keterangan ${row.namaMedia}`}
                       value={row.keterangan}
                       onChange={(e) => handleUpdateField(row.id, 'keterangan', e.target.value)}
                       placeholder="—"
-                      className="w-full min-w-[140px] px-2 py-1 text-xs glass-input rounded-lg text-slate-700 dark:text-slate-200"
+                      className="w-full px-1.5 py-0.5 text-[11px] glass-input rounded-md text-slate-700 dark:text-slate-200"
                     />
                   </td>
-                  <td className="py-2 px-2.5 text-right whitespace-nowrap no-print">
+                  <td className="py-1.5 px-1.5 text-right whitespace-nowrap w-[44px] min-w-[44px] no-print">
                     <button
                       type="button"
                       onClick={() => handleOpenEditModal(row)}
                       aria-label={`Edit ${row.namaMedia}`}
                       title={`Edit ${row.namaMedia}`}
-                      className="p-1 text-slate-500 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400"
+                      className="p-0.5 text-slate-500 hover:text-[#2D6A4F] dark:text-slate-300 dark:hover:text-emerald-400"
                     >
                       <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
@@ -462,7 +477,7 @@ export function RekapPembayaranKoranPanel({
                       onClick={() => handleDeleteRow(row)}
                       aria-label={`Hapus ${row.namaMedia}`}
                       title={`Hapus ${row.namaMedia}`}
-                      className="p-1 text-slate-500 hover:text-rose-600 dark:text-slate-300 dark:hover:text-rose-400 ml-1"
+                      className="p-0.5 text-slate-500 hover:text-rose-600 dark:text-slate-300 dark:hover:text-rose-400 ml-0.5"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
@@ -471,26 +486,29 @@ export function RekapPembayaranKoranPanel({
               );
             })}
           </tbody>
-          <tfoot className="bg-rose-50/90 dark:bg-rose-950/60 border-t-2 border-rose-200/80 dark:border-rose-500/30 font-bold">
+          <tfoot className="bg-[#FDF0F2] dark:bg-[#2B141A] border-t-2 border-rose-200/80 dark:border-rose-500/30 font-bold text-[11px]">
             <tr>
-              <td colSpan={3} className="py-3 px-3 text-black dark:text-white sticky left-0 bg-rose-50/95 dark:bg-rose-950/90 z-10">
+              <td
+                colSpan={3}
+                className="py-2.5 px-2 text-[#18261E] dark:text-white sticky left-0 bg-[#FDF0F2] dark:bg-[#2B141A] z-20 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)]"
+              >
                 {filterBulan === 'semua'
                   ? `TOTAL PEMBAYARAN (${state.tahun})`
-                  : `TOTAL BULAN ${MONTH_FULL_LABELS[filterBulan].toUpperCase()} (${state.tahun})`}
+                  : `TOTAL ${MONTH_FULL_LABELS[filterBulan].toUpperCase()} (${state.tahun})`}
               </td>
               {(filterBulan === 'semua' ? MONTH_KEYS : [filterBulan]).map((key) => (
                 <td
                   key={key}
-                  className="py-3 px-2 text-right font-mono tabular-nums text-rose-800 dark:text-rose-200 whitespace-nowrap"
+                  className="py-2.5 px-1 text-right font-mono tabular-nums text-rose-800 dark:text-rose-200 whitespace-nowrap"
                 >
-                  {formatRupiah(totals.perMonth[key])}
+                  {formatRibuan(totals.perMonth[key])}
                 </td>
               ))}
-              <td className="py-3 px-3 text-right font-mono tabular-nums text-rose-800 dark:text-rose-200 bg-rose-500/15 whitespace-nowrap">
-                {formatRupiah(totals.grandTotal)}
+              <td className="py-2.5 px-1.5 text-right font-mono tabular-nums text-rose-800 dark:text-rose-200 bg-rose-500/15 whitespace-nowrap">
+                {formatRibuan(totals.grandTotal)}
               </td>
-              <td colSpan={2} className="py-3 px-3 text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                fx =SUM(Pembayaran)
+              <td colSpan={2} className="py-2.5 px-1.5 text-[10px] font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                =SUM(Pembayaran)
               </td>
             </tr>
           </tfoot>
@@ -518,7 +536,7 @@ export function RekapPembayaranKoranPanel({
                     Edit Data Rekap Pembayaran Koran
                   </h4>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                    Perbarui nama media/koran, tarif bulanan, rincian per bulan, atau keterangan.
+                    Perbarui nama media/koran, besaran bulanan, rincian per bulan, atau keterangan.
                   </p>
                 </div>
                 <button
@@ -547,15 +565,18 @@ export function RekapPembayaranKoranPanel({
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                      Tarif / Bulan (Rp)
+                      Besaran (Rp)
                     </label>
                     <input
-                      type="number"
-                      min={0}
-                      step={5000}
+                      type="text"
+                      inputMode="numeric"
                       value={editTarif}
-                      onChange={(e) => setEditTarif(e.target.value)}
-                      className="w-full min-h-[36px] px-3 py-1.5 text-xs font-mono glass-input rounded-lg text-black dark:text-white"
+                      onChange={(e) => {
+                        const num = Number(e.target.value.replace(/[^\d]/g, '')) || 0;
+                        setEditTarif(num > 0 ? formatRibuan(num) : '');
+                      }}
+                      placeholder="0"
+                      className="w-full min-h-[36px] px-3 py-1.5 text-xs font-mono glass-input rounded-lg text-black dark:text-white text-right"
                     />
                   </div>
                 </div>
@@ -584,7 +605,7 @@ export function RekapPembayaranKoranPanel({
                       }}
                       className="px-2.5 py-1 text-[11px] font-semibold rounded-lg glass-btn-secondary text-rose-700 dark:text-rose-300"
                     >
-                      Isi Bulan Kosong sesuai Tarif
+                      Isi Bulan Kosong sesuai Besaran
                     </button>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
@@ -594,10 +615,9 @@ export function RekapPembayaranKoranPanel({
                           {MONTH_LABELS[mKey]}
                         </label>
                         <input
-                          type="number"
-                          min={0}
-                          step={5000}
-                          value={editBulan[mKey] || ''}
+                          type="text"
+                          inputMode="numeric"
+                          value={editBulan[mKey] > 0 ? formatRibuan(editBulan[mKey]) : ''}
                           placeholder="0"
                           onChange={(e) => {
                             const val = Number(e.target.value.replace(/[^\d]/g, '')) || 0;

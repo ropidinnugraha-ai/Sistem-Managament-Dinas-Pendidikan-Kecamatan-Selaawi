@@ -36,6 +36,13 @@ export function formatRupiah(amount: number): string {
   }).format(amount);
 }
 
+export function formatRibuan(amount: number): string {
+  if (!Number.isFinite(amount)) return '0';
+  return new Intl.NumberFormat('id-ID', {
+    maximumFractionDigits: 0,
+  }).format(Math.round(amount));
+}
+
 export function formatTanggalIndo(isoDate: string): string {
   if (!isoDate) return '';
   const parts = isoDate.split('-');
