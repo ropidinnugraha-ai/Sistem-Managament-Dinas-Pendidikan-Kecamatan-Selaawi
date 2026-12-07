@@ -1,4 +1,4 @@
-import { Award, BookOpen, Building2, Check, Clock, Edit3, Fingerprint, GraduationCap, Image, KeyRound, Landmark, Mail, Moon, Phone, Shield, Sun, Trash2, Upload, User } from 'lucide-react';
+import { Award, BookOpen, Building2, Clock, Edit3, GraduationCap, Image, KeyRound, Landmark, Mail, Moon, Phone, Shield, Sun, Trash2, Upload, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import type { ThemeMode } from '../types/finance';
@@ -8,7 +8,6 @@ import type {
   ExcelImportTarget,
 } from '../utils/excelImport';
 import { loadAuthConfig, processImageFile, saveAuthConfig } from '../utils/authStorage';
-import { registerDeviceBiometric } from '../utils/biometricAuth';
 import {
   loadClockFormat,
   loadCustomIcon,
@@ -184,29 +183,6 @@ export function SettingsView({
     onNotify('Informasi akun (username, password, nomor HP & email) berhasil diperbarui!', 'success');
   };
 
-  const handleToggleFingerprint = async () => {
-    if (authConfig.hasFingerprint) {
-      const updated = {
-        ...authConfig,
-        hasFingerprint: false,
-        fingerprintCredentialId: undefined,
-      };
-      saveAuthConfig(updated);
-      setAuthConfig(updated);
-      onNotify('Login sidik jari perangkat dinonaktifkan.', 'success');
-      return;
-    }
-
-    onNotify('Mempersiapkan sensor... Sentuh sensor sidik jari perangkat Anda saat dialog sistem muncul.', 'success');
-    const res = await registerDeviceBiometric(authConfig.username);
-    if (res.success) {
-      setAuthConfig(loadAuthConfig());
-      onNotify(res.message, 'success');
-    } else {
-      onNotify(res.message, 'error');
-    }
-  };
-
   const appStatusLabel = isInstalled
     ? 'Terpasang sebagai WebApp'
     : swReady
@@ -221,21 +197,21 @@ export function SettingsView({
           Pengaturan
         </h2>
         <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-          Preferensi tampilan, akun login, fingerprint, nama headbar, icon, format jam, dan data lokal
+          Preferensi tampilan, akun login, nama headbar, icon, format jam, dan data lokal
         </p>
       </header>
 
       {/* Panel Preferensi Kustomisasi */}
       <div className="glass-panel rounded-2xl divide-y divide-black/[0.06] dark:divide-white/10 transition-colors">
-        {/* Akun Login (Username, Password, Fingerprint, HP, Email) */}
+        {/* Akun Login (Username, Password, HP, Email) */}
         <section aria-label="Pengaturan Akun & Login" className="px-6 py-5 space-y-4">
           <div>
             <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
               <KeyRound className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-              <span>Akun Login, Keamanan &amp; Fingerprint</span>
+              <span>Akun Login &amp; Keamanan</span>
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-              Kelola username, password, nomor HP dan email untuk pemulihan, serta aktifkan login sidik jari
+              Kelola username, password, serta nomor HP dan email untuk pemulihan akun
             </p>
           </div>
 
@@ -312,34 +288,6 @@ export function SettingsView({
                 placeholder="Kosongkan jika tetap menggunakan password lama"
                 className="w-full min-h-[40px] px-3.5 py-2 text-xs sm:text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none"
               />
-            </div>
-
-            <div className="md:col-span-2 flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl glass-inset flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
-                  <Fingerprint className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-xs sm:text-sm font-semibold text-black dark:text-white">
-                    Login Biometrik Fingerprint (Sidik Jari)
-                  </p>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                    {authConfig.hasFingerprint ? 'Aktif · Dapat digunakan pada halaman login' : 'Nonaktif'}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleToggleFingerprint}
-                className={`min-h-[38px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                  authConfig.hasFingerprint
-                    ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 hover:bg-rose-500/25'
-                    : 'glass-btn-primary text-white'
-                }`}
-              >
-                {authConfig.hasFingerprint ? 'Nonaktifkan Fingerprint' : 'Tambah / Aktifkan Fingerprint'}
-              </button>
             </div>
 
             <div className="md:col-span-2 flex justify-end pt-3">
@@ -523,7 +471,7 @@ export function SettingsView({
               onClick={() => handleClockChange('24h')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 clockFormat === '24h'
-                  ? 'glass-tab-active text-blue-700 dark:text-blue-300'
+                  ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -534,7 +482,7 @@ export function SettingsView({
               onClick={() => handleClockChange('12h')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 clockFormat === '12h'
-                  ? 'glass-tab-active text-blue-700 dark:text-blue-300'
+                  ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -583,9 +531,9 @@ export function SettingsView({
                   : 'Geser untuk mengaktifkan Mode Gelap'
               }
               onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
-              className={`relative inline-flex h-7 w-13 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 ${
+              className={`relative inline-flex h-7 w-13 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D6A4F] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0B1410] ${
                 theme === 'dark'
-                  ? 'bg-blue-600'
+                  ? 'bg-[#2D6A4F]'
                   : 'bg-slate-300 dark:bg-slate-600'
               }`}
             >
@@ -596,7 +544,7 @@ export function SettingsView({
                 }`}
               >
                 {theme === 'dark' ? (
-                  <Moon className="w-3 h-3 text-blue-600" />
+                  <Moon className="w-3 h-3 text-[#2D6A4F]" />
                 ) : (
                   <Sun className="w-3 h-3 text-amber-500" />
                 )}
@@ -608,7 +556,7 @@ export function SettingsView({
               onClick={() => onThemeChange('dark')}
               className={`inline-flex items-center gap-1.5 px-1.5 py-1 text-xs font-medium transition-colors ${
                 theme === 'dark'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold'
+                  ? 'text-[#2D6A4F] dark:text-emerald-300 font-semibold'
                   : 'text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white'
               }`}
             >

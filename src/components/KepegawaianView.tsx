@@ -26,6 +26,7 @@ import {
   type KepegawaianDetailTarget,
 } from './KepegawaianDetailModal';
 import { KEPEGAWAIAN_SUBMENUS } from './navItems';
+import { TopScrollArea } from './TopScrollArea';
 
 interface KepegawaianViewProps {
   activeTab: KepegawaianTab;
@@ -622,7 +623,7 @@ export function KepegawaianView({
                 onClick={() => onTabChange(item.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   activeTab === item.id
-                    ? 'glass-tab-active text-blue-700 dark:text-blue-300'
+                    ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -799,7 +800,7 @@ export function KepegawaianView({
             </div>
 
             {filteredSekolah.length > 0 ? (
-              <div className="overflow-x-auto">
+              <TopScrollArea>
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr className="border-b border-white/50 dark:border-white/10 text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300 bg-white/30 dark:bg-white/[0.03]">
@@ -889,7 +890,7 @@ export function KepegawaianView({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TopScrollArea>
             ) : (
               <div className="py-12 px-6 text-center text-xs sm:text-sm text-slate-600 dark:text-slate-400">
                 {profilSekolahList.length > 0
@@ -1070,7 +1071,7 @@ export function KepegawaianView({
             </div>
 
             {filteredGuru.length > 0 ? (
-              <div className="overflow-x-auto">
+              <TopScrollArea>
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr className="border-b border-white/50 dark:border-white/10 text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300 bg-white/30 dark:bg-white/[0.03]">
@@ -1152,7 +1153,7 @@ export function KepegawaianView({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TopScrollArea>
             ) : (
               <div className="py-12 px-6 text-center text-xs sm:text-sm text-slate-600 dark:text-slate-400">
                 {profilGuruList.length > 0
@@ -1315,7 +1316,7 @@ export function KepegawaianView({
             </div>
 
             {filteredTendik.length > 0 ? (
-              <div className="overflow-x-auto">
+              <TopScrollArea>
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr className="border-b border-white/50 dark:border-white/10 text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300 bg-white/30 dark:bg-white/[0.03]">
@@ -1393,7 +1394,7 @@ export function KepegawaianView({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TopScrollArea>
             ) : (
               <div className="py-12 px-6 text-center text-xs sm:text-sm text-slate-600 dark:text-slate-400">
                 {profilTendikList.length > 0

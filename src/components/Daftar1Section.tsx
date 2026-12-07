@@ -50,6 +50,7 @@ import {
   Daftar1SiswaTable,
   SISWA_BULAN_OPTIONS,
 } from './Daftar1SiswaPanel';
+import { TopScrollArea } from './TopScrollArea';
 
 interface Daftar1SectionProps {
   schools: SchoolItem[];
@@ -1072,7 +1073,7 @@ export function Daftar1Section({
               onClick={() => handleCategorySwitch('siswa')}
               className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
                 category === 'siswa'
-                  ? 'glass-tab-active text-blue-700 dark:text-blue-300'
+                  ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
                   : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -1087,7 +1088,7 @@ export function Daftar1Section({
               onClick={() => handleCategorySwitch('guru')}
               className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
                 category === 'guru'
-                  ? 'glass-tab-active text-blue-700 dark:text-blue-300'
+                  ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
                   : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -1102,7 +1103,7 @@ export function Daftar1Section({
               onClick={() => handleCategorySwitch('tendik')}
               className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
                 category === 'tendik'
-                  ? 'glass-tab-active text-blue-700 dark:text-blue-300'
+                  ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
                   : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -1724,7 +1725,7 @@ export function Daftar1Section({
           {filteredRows.length > 0 ? (
             <>
               {tableViewMode === 'ringkas' ? (
-                <div className="overflow-x-auto">
+                <TopScrollArea>
                   <table className="w-full text-left border-collapse min-w-[760px]">
                     <thead>
                       <tr className="bg-white/40 dark:bg-white/[0.04] border-b border-white/60 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -1862,9 +1863,9 @@ export function Daftar1Section({
                       </tr>
                     </tfoot>
                   </table>
-                </div>
+                </TopScrollArea>
               ) : (
-                <div className="overflow-x-auto">
+                <TopScrollArea>
                   <table className="w-full text-left border-collapse text-[11px]">
                     <thead className="bg-white/45 dark:bg-white/[0.05] text-slate-800 dark:text-slate-200 font-semibold">
                       <tr className="border-b border-white/60 dark:border-white/15">
@@ -2321,7 +2322,7 @@ export function Daftar1Section({
                       </tr>
                     </tfoot>
                   </table>
-                </div>
+                </TopScrollArea>
               )}
 
               {/* Footer Keterangan & Penandatangan Resmi Format Daftar 1 */}

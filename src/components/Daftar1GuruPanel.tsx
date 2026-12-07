@@ -33,6 +33,7 @@ import {
 } from '../utils/daftar1Template';
 import { getTodayIso } from '../utils/formatters';
 import { SISWA_BULAN_OPTIONS } from './Daftar1SiswaPanel';
+import { TopScrollArea } from './TopScrollArea';
 
 type GuruFormTab = 'status' | 'agama' | 'jenis-ptk' | 'pendidikan' | 'sertifikasi';
 
@@ -1522,7 +1523,7 @@ export function Daftar1GuruTable({
       {filteredRows.length > 0 ? (
         <>
           {tableViewMode === 'ringkas' ? (
-            <div className="overflow-x-auto">
+            <TopScrollArea>
               <table className="w-full text-left border-collapse min-w-[820px]">
                 <thead>
                   <tr className="bg-white/40 dark:bg-white/[0.04] border-b border-white/60 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -1671,9 +1672,9 @@ export function Daftar1GuruTable({
                   </tr>
                 </tfoot>
               </table>
-            </div>
+            </TopScrollArea>
           ) : (
-            <div className="overflow-x-auto">
+            <TopScrollArea>
               <table className="w-full text-left border-collapse text-[11px]">
                 <thead className="bg-white/45 dark:bg-white/[0.05] text-slate-800 dark:text-slate-200 font-semibold">
                   {/* Row 1 Header: Fixed Identity + TENAGA PENDIDIK blocks */}
@@ -2202,7 +2203,7 @@ export function Daftar1GuruTable({
                   </tr>
                 </tfoot>
               </table>
-            </div>
+            </TopScrollArea>
           )}
 
           {/* Footer Penandatangan Resmi Format Daftar 1 */}

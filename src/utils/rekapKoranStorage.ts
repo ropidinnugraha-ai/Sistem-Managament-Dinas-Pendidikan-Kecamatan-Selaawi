@@ -3,6 +3,9 @@ import type { MediaItem, SchoolItem, Transaction } from '../types/finance';
 import { MASTER_KORAN_SEKOLAH } from './masterKoranSekolah';
 
 export const REKAP_KORAN_STORAGE_KEY = 'catatan_keuangan_rekap_koran_v1';
+export const REKAP_KORAN_YEAR_MAP_KEY = 'catatan_keuangan_rekap_koran_by_year_v1';
+
+export const AVAILABLE_REKAP_YEARS = [2024, 2025, 2026, 2027, 2028, 2029, 2030] as const;
 
 export const MONTH_KEYS = [
   'jan',
@@ -34,6 +37,21 @@ export const MONTH_LABELS: Record<MonthKey, string> = {
   okt: 'Okt',
   nov: 'Nov',
   des: 'Des',
+};
+
+export const MONTH_FULL_LABELS: Record<MonthKey, string> = {
+  jan: 'Januari',
+  feb: 'Februari',
+  mar: 'Maret',
+  apr: 'April',
+  mei: 'Mei',
+  jun: 'Juni',
+  jul: 'Juli',
+  agu: 'Agustus',
+  sep: 'September',
+  okt: 'Oktober',
+  nov: 'November',
+  des: 'Desember',
 };
 
 export type MonthlyAmounts = Record<MonthKey, number>;
@@ -400,6 +418,110 @@ function normalizeMonthly(raw: unknown): MonthlyAmounts {
   return out;
 }
 
+function normalizeRekapKoranState(
+  parsed: Partial<RekapKoranState>,
+  fallbackYear: number = 2026
+): RekapKoranState {
+  const seed = createSeedRekapKoranState();
+  const tahun =
+    typeof parsed.tahun === 'number' && Number.isFinite(parsed.tahun)
+      ? parsed.tahun
+      : fallbackYear;
+
+  const rincianPemasukan: RekapPemasukanItem[] = Array.isArray(parsed.rincianPemasukan)
+    ? parsed.rincianPemasukan
+        .filter((i): i is RekapPemasukanItem => Boolean(i && typeof i === 'object'))
+        .map((i, idx) => ({
+          id: typeof i.id === 'string' ? i.id : `in-${idx}`,
+          tanggal: typeof i.tanggal === 'string' ? i.tanggal : '',
+          category: typeof i.category === 'string' ? i.category : '',
+          pemasukan: Number.isFinite(Number(i.pemasukan)) ? Math.max(0, Number(i.pemasukan)) : 0,
+          keterangan: typeof i.keterangan === 'string' ? i.keterangan : '',
+        }))
+    : tahun === 2026
+      ? seed.rincianPemasukan
+      : [];
+
+  const rincianPengeluaran: RekapPengeluaranItem[] = Array.isArray(parsed.rincianPengeluaran)
+    ? parsed.rincianPengeluaran
+        .filter((i): i is RekapPengeluaranItem => Boolean(i && typeof i === 'object'))
+        .map((i, idx) => ({
+          id: typeof i.id === 'string' ? i.id : `out-${idx}`,
+          tanggal: typeof i.tanggal === 'string' ? i.tanggal : '',
+          category: typeof i.category === 'string' ? i.category : '',
+          pengeluaran: Number.isFinite(Number(i.pengeluaran))
+            ? Math.max(0, Number(i.pengeluaran))
+            : 0,
+          keterangan: typeof i.keterangan === 'string' ? i.keterangan : '',
+        }))
+    : tahun === 2026
+      ? seed.rincianPengeluaran
+      : [];
+
+  const penerimaanSd: RekapPenerimaanSdRow[] = Array.isArray(parsed.penerimaanSd)
+    ? parsed.penerimaanSd
+        .filter((i): i is RekapPenerimaanSdRow => Boolean(i && typeof i === 'object'))
+        .map((i, idx) => ({
+          id: typeof i.id === 'string' ? i.id : `sd-${idx}`,
+          namaSekolah: typeof i.namaSekolah === 'string' ? i.namaSekolah : '',
+          tarifBulanan: Number.isFinite(Number(i.tarifBulanan))
+            ? Math.max(0, Number(i.tarifBulanan))
+            : 0,
+          bulan: normalizeMonthly(i.bulan),
+          keterangan: typeof i.keterangan === 'string' ? i.keterangan : '',
+        }))
+    : seed.penerimaanSd.map((r) => ({ ...r, bulan: createEmptyMonthlyAmounts() }));
+
+  const pembayaranKoran: RekapPembayaranKoranRow[] = Array.isArray(parsed.pembayaranKoran)
+    ? parsed.pembayaranKoran
+        .filter((i): i is RekapPembayaranKoranRow => Boolean(i && typeof i === 'object'))
+        .map((i, idx) => ({
+          id: typeof i.id === 'string' ? i.id : `koran-${idx}`,
+          namaMedia: typeof i.namaMedia === 'string' ? i.namaMedia : '',
+          tarifBulanan: Number.isFinite(Number(i.tarifBulanan))
+            ? Math.max(0, Number(i.tarifBulanan))
+            : 0,
+          bulan: normalizeMonthly(i.bulan),
+          keterangan: typeof i.keterangan === 'string' ? i.keterangan : '',
+        }))
+    : seed.pembayaranKoran.map((r) => ({ ...r, bulan: createEmptyMonthlyAmounts() }));
+
+  return {
+    tahun,
+    rincianPemasukan,
+    rincianPengeluaran,
+    penerimaanSd,
+    pembayaranKoran,
+  };
+}
+
+function loadYearMap(): Record<string, RekapKoranState> {
+  try {
+    const raw = localStorage.getItem(REKAP_KORAN_YEAR_MAP_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, Partial<RekapKoranState>> | null;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out: Record<string, RekapKoranState> = {};
+    for (const [key, val] of Object.entries(parsed)) {
+      const y = Number(key);
+      if (val && typeof val === 'object' && Number.isFinite(y)) {
+        out[key] = normalizeRekapKoranState(val, y);
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function saveYearMap(map: Record<string, RekapKoranState>): void {
+  try {
+    localStorage.setItem(REKAP_KORAN_YEAR_MAP_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore quota error
+  }
+}
+
 export function loadRekapKoranState(): RekapKoranState {
   try {
     const raw = localStorage.getItem(REKAP_KORAN_STORAGE_KEY);
@@ -415,81 +537,68 @@ export function loadRekapKoranState(): RekapKoranState {
       return seed;
     }
 
-    const seed = createSeedRekapKoranState();
-    const tahun =
-      typeof parsed.tahun === 'number' && Number.isFinite(parsed.tahun)
-        ? parsed.tahun
-        : 2026;
-
-    const rincianPemasukan: RekapPemasukanItem[] = Array.isArray(parsed.rincianPemasukan)
-      ? parsed.rincianPemasukan
-          .filter((i): i is RekapPemasukanItem => Boolean(i && typeof i === 'object'))
-          .map((i, idx) => ({
-            id: typeof i.id === 'string' ? i.id : `in-${idx}`,
-            tanggal: typeof i.tanggal === 'string' ? i.tanggal : '',
-            category: typeof i.category === 'string' ? i.category : '',
-            pemasukan: Number.isFinite(Number(i.pemasukan)) ? Math.max(0, Number(i.pemasukan)) : 0,
-            keterangan: typeof i.keterangan === 'string' ? i.keterangan : '',
-          }))
-      : seed.rincianPemasukan;
-
-    const rincianPengeluaran: RekapPengeluaranItem[] = Array.isArray(parsed.rincianPengeluaran)
-      ? parsed.rincianPengeluaran
-          .filter((i): i is RekapPengeluaranItem => Boolean(i && typeof i === 'object'))
-          .map((i, idx) => ({
-            id: typeof i.id === 'string' ? i.id : `out-${idx}`,
-            tanggal: typeof i.tanggal === 'string' ? i.tanggal : '',
-            category: typeof i.category === 'string' ? i.category : '',
-            pengeluaran: Number.isFinite(Number(i.pengeluaran))
-              ? Math.max(0, Number(i.pengeluaran))
-              : 0,
-            keterangan: typeof i.keterangan === 'string' ? i.keterangan : '',
-          }))
-      : seed.rincianPengeluaran;
-
-    const penerimaanSd: RekapPenerimaanSdRow[] = Array.isArray(parsed.penerimaanSd)
-      ? parsed.penerimaanSd
-          .filter((i): i is RekapPenerimaanSdRow => Boolean(i && typeof i === 'object'))
-          .map((i, idx) => ({
-            id: typeof i.id === 'string' ? i.id : `sd-${idx}`,
-            namaSekolah: typeof i.namaSekolah === 'string' ? i.namaSekolah : '',
-            tarifBulanan: Number.isFinite(Number(i.tarifBulanan))
-              ? Math.max(0, Number(i.tarifBulanan))
-              : 0,
-            bulan: normalizeMonthly(i.bulan),
-            keterangan: typeof i.keterangan === 'string' ? i.keterangan : '',
-          }))
-      : seed.penerimaanSd;
-
-    const pembayaranKoran: RekapPembayaranKoranRow[] = Array.isArray(parsed.pembayaranKoran)
-      ? parsed.pembayaranKoran
-          .filter((i): i is RekapPembayaranKoranRow => Boolean(i && typeof i === 'object'))
-          .map((i, idx) => ({
-            id: typeof i.id === 'string' ? i.id : `koran-${idx}`,
-            namaMedia: typeof i.namaMedia === 'string' ? i.namaMedia : '',
-            tarifBulanan: Number.isFinite(Number(i.tarifBulanan))
-              ? Math.max(0, Number(i.tarifBulanan))
-              : 0,
-            bulan: normalizeMonthly(i.bulan),
-            keterangan: typeof i.keterangan === 'string' ? i.keterangan : '',
-          }))
-      : seed.pembayaranKoran;
-
-    return {
-      tahun,
-      rincianPemasukan,
-      rincianPengeluaran,
-      penerimaanSd,
-      pembayaranKoran,
-    };
+    const normalized = normalizeRekapKoranState(parsed, 2026);
+    const map = loadYearMap();
+    if (!map[String(normalized.tahun)]) {
+      map[String(normalized.tahun)] = normalized;
+      saveYearMap(map);
+    }
+    return normalized;
   } catch {
     return createSeedRekapKoranState();
   }
 }
 
+export function loadRekapKoranStateForYear(
+  year: number,
+  template?: RekapKoranState
+): RekapKoranState {
+  const active = loadRekapKoranState();
+  const map = loadYearMap();
+  map[String(active.tahun)] = active;
+
+  const existing = map[String(year)];
+  if (existing) {
+    saveRekapKoranState(existing);
+    return existing;
+  }
+
+  let fresh: RekapKoranState;
+  if (year === 2026) {
+    fresh = createSeedRekapKoranState();
+  } else {
+    const base = template ?? active;
+    fresh = {
+      tahun: year,
+      rincianPemasukan: [],
+      rincianPengeluaran: [],
+      penerimaanSd: base.penerimaanSd.map((row, idx) => ({
+        id: `sd-${year}-${idx + 1}`,
+        namaSekolah: row.namaSekolah,
+        tarifBulanan: row.tarifBulanan,
+        bulan: createEmptyMonthlyAmounts(),
+        keterangan: row.keterangan,
+      })),
+      pembayaranKoran: base.pembayaranKoran.map((row, idx) => ({
+        id: `koran-${year}-${idx + 1}`,
+        namaMedia: row.namaMedia,
+        tarifBulanan: row.tarifBulanan,
+        bulan: createEmptyMonthlyAmounts(),
+        keterangan: row.keterangan,
+      })),
+    };
+  }
+
+  saveRekapKoranState(fresh);
+  return fresh;
+}
+
 export function saveRekapKoranState(state: RekapKoranState): void {
   try {
     localStorage.setItem(REKAP_KORAN_STORAGE_KEY, JSON.stringify(state));
+    const map = loadYearMap();
+    map[String(state.tahun)] = state;
+    saveYearMap(map);
   } catch {
     // Ignore quota error
   }

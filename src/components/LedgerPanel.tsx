@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { Transaction, TypeFilter } from '../types/finance';
 import { formatBulanIndo, formatRupiah, formatTanggalIndo } from '../utils/formatters';
+import { TopScrollArea } from './TopScrollArea';
 
 interface LedgerPanelProps {
   allTransactions: Transaction[];
@@ -189,7 +190,7 @@ export function LedgerPanel({
 
       {/* Tabel Data */}
       {filteredTransactions.length > 0 ? (
-        <div className="overflow-x-auto">
+        <TopScrollArea>
           <table className="w-full text-left border-collapse min-w-[640px]">
             <thead>
               <tr className="bg-white/35 dark:bg-white/[0.04] border-b border-white/60 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -327,7 +328,7 @@ export function LedgerPanel({
               </tr>
             </tfoot>
           </table>
-        </div>
+        </TopScrollArea>
       ) : (
         <div className="py-16 px-6 text-center">
           <div className="w-11 h-11 rounded-xl glass-inset text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-3.5">

@@ -287,7 +287,7 @@ export function AdministrasiView({
                 onClick={() => onTabChange(item.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   activeTab === item.id
-                    ? 'glass-tab-active text-blue-700 dark:text-blue-300'
+                    ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >

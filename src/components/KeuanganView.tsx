@@ -9,10 +9,9 @@ import type {
   TypeFilter,
 } from '../types/finance';
 import {
-  createSeedRekapKoranState,
   loadRekapKoranState,
+  loadRekapKoranStateForYear,
   saveRekapKoranState,
-  syncBukuKasToRekapState,
   type RekapKoranState,
 } from '../utils/rekapKoranStorage';
 import { RekapKeseluruhanPanel } from './RekapKeseluruhanPanel';
@@ -66,9 +65,6 @@ interface KeuanganViewProps {
 export function KeuanganView({
   activeTab,
   onTabChange,
-  transactions,
-  schools,
-  mediaList,
   onValidationError,
   onNotify,
 }: KeuanganViewProps) {
@@ -90,28 +86,16 @@ export function KeuanganView({
     saveRekapKoranState(next);
   }, []);
 
-  const handleSyncBukuKasToRekap = useCallback(() => {
-    const { nextState, syncedCount } = syncBukuKasToRekapState(
-      rekapState,
-      transactions,
-      schools,
-      mediaList
-    );
-    setRekapState(nextState);
-    saveRekapKoranState(nextState);
-    if (syncedCount > 0) {
-      notify(`${syncedCount} data transaksi berhasil disinkronkan ke Rekap Koran.`);
-    } else {
-      notify('Data sekolah & media sudah tersinkron.');
-    }
-  }, [rekapState, transactions, schools, mediaList, notify]);
-
-  const handleResetRekapToReference = useCallback(() => {
-    const seed = createSeedRekapKoranState();
-    setRekapState(seed);
-    saveRekapKoranState(seed);
-    notify('Data Rekap Keseluruhan, SD, dan Koran dikembalikan sesuai referensi CSV.');
-  }, [notify]);
+  const handleChangeRekapYear = useCallback(
+    (year: number) => {
+      if (year === rekapState.tahun) return;
+      const next = loadRekapKoranStateForYear(year, rekapState);
+      setRekapState(next);
+      saveRekapKoranState(next);
+      notify(`Menampilkan data rekap tahun ${year}.`);
+    },
+    [rekapState, notify]
+  );
 
   return (
     <div className="space-y-6">
@@ -141,7 +125,7 @@ export function KeuanganView({
                 onClick={() => onTabChange(item.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   activeTab === item.id
-                    ? 'glass-tab-active text-blue-700 dark:text-blue-300'
+                    ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -156,8 +140,6 @@ export function KeuanganView({
         <RekapKeseluruhanPanel
           state={rekapState}
           onChangeState={handleRekapStateChange}
-          onSyncBukuKas={handleSyncBukuKasToRekap}
-          onResetToReference={handleResetRekapToReference}
           onOpenSheet={(tab) => onTabChange?.(tab)}
           onNotify={notify}
         />
@@ -167,7 +149,7 @@ export function KeuanganView({
         <RekapPenerimaanSdPanel
           state={rekapState}
           onChangeState={handleRekapStateChange}
-          onSyncBukuKas={handleSyncBukuKasToRekap}
+          onChangeYear={handleChangeRekapYear}
           onBackToRekap={() => onTabChange?.('rekap-keseluruhan')}
           onNotify={notify}
         />
@@ -177,7 +159,7 @@ export function KeuanganView({
         <RekapPembayaranKoranPanel
           state={rekapState}
           onChangeState={handleRekapStateChange}
-          onSyncBukuKas={handleSyncBukuKasToRekap}
+          onChangeYear={handleChangeRekapYear}
           onBackToRekap={() => onTabChange?.('rekap-keseluruhan')}
           onNotify={notify}
         />

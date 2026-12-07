@@ -36,7 +36,7 @@ import {
   computeDaftar1SiswaSubtotals,
 } from '../utils/daftar1Template';
 import { formatRupiah, formatTanggalIndo, getTodayIso } from '../utils/formatters';
-import { getHolidayMap } from '../utils/nationalHolidays';
+import { getCutiBersamaMap, getHolidayMap } from '../utils/nationalHolidays';
 
 interface DashboardViewProps {
   transactions: Transaction[];
@@ -244,6 +244,21 @@ export function DashboardView({
 
   // --- Kalender Matrix & Penanda Tanggal ---
   const holidayMap = useMemo(() => getHolidayMap(calendarMonth.year), [calendarMonth.year]);
+  const cutiBersamaMap = useMemo(
+    () => getCutiBersamaMap(calendarMonth.year),
+    [calendarMonth.year]
+  );
+
+  const selectedDateInfo = useMemo(() => {
+    const parsedYear = Number.parseInt(selectedDate.slice(0, 4), 10);
+    const year = Number.isFinite(parsedYear) ? parsedYear : calendarMonth.year;
+    const hMap = year === calendarMonth.year ? holidayMap : getHolidayMap(year);
+    const cMap = year === calendarMonth.year ? cutiBersamaMap : getCutiBersamaMap(year);
+    return {
+      holidayName: hMap.get(selectedDate) ?? null,
+      cutiName: cMap.get(selectedDate) ?? null,
+    };
+  }, [selectedDate, calendarMonth.year, holidayMap, cutiBersamaMap]);
 
   const dateMarkers = useMemo(() => {
     const agendaDates = new Set<string>();
@@ -466,7 +481,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onOpenAdministrasi('surat')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#2D6A4F] dark:text-emerald-300 hover:underline"
             >
               <span>Kelola Surat</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -517,7 +532,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onOpenAdministrasi('daftar-1')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#2D6A4F] dark:text-emerald-300 hover:underline"
             >
               <span>Buka Daftar 1</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -630,7 +645,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={onStartRecording}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-black dark:text-white hover:text-blue-700 dark:hover:text-blue-400"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#18261E] dark:text-[#ECF4EF] hover:text-[#2D6A4F] dark:hover:text-emerald-300"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Catat Kas</span>
@@ -638,7 +653,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onOpenKeuangan('rekap-keseluruhan')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#2D6A4F] dark:text-emerald-300 hover:underline"
             >
               <span>Rekap Keuangan</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -715,28 +730,48 @@ export function DashboardView({
                   const hasAgenda = dateMarkers.agendaDates.has(cell.iso);
                   const hasRecord = dateMarkers.recordDates.has(cell.iso);
                   const holidayName = holidayMap.get(cell.iso);
+                  const cutiName = cutiBersamaMap.get(cell.iso);
                   const isHoliday = Boolean(holidayName);
+                  const isCutiBersama = Boolean(cutiName);
                   const isSunday = idx % 7 === 0;
+                  const tooltipText =
+                    [
+                      holidayName ? `Libur Nasional: ${holidayName}` : null,
+                      cutiName ?? null,
+                    ]
+                      .filter(Boolean)
+                      .join(' • ') || undefined;
 
                   return (
                     <button
                       key={cell.iso}
                       type="button"
                       onClick={() => handleSelectCalendarDate(cell.iso!)}
-                      title={holidayName ? `Libur Nasional: ${holidayName}` : undefined}
+                      title={tooltipText}
                       className={`h-9 rounded-lg flex flex-col items-center justify-center transition-colors relative tabular-nums ${
                         isSelected
-                          ? 'bg-blue-600 text-white font-semibold shadow-sm'
-                          : isToday
-                            ? 'ring-1 ring-blue-500/60 dark:ring-blue-400/60 text-blue-700 dark:text-blue-300 font-semibold hover:bg-white/50 dark:hover:bg-white/10'
-                            : isHoliday || isSunday
-                              ? 'text-rose-700 dark:text-rose-400 font-semibold hover:bg-white/50 dark:hover:bg-white/10'
-                              : 'text-black dark:text-white hover:bg-white/50 dark:hover:bg-white/10'
+                          ? 'bg-[#2D6A4F] dark:bg-emerald-600 text-white font-semibold shadow-sm'
+                          : isToday && isCutiBersama
+                            ? 'ring-1 ring-violet-500/70 dark:ring-violet-400/70 bg-violet-500/12 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 font-semibold hover:bg-violet-500/20'
+                            : isToday
+                              ? 'ring-1 ring-[#2D6A4F]/60 dark:ring-emerald-400/60 text-[#1B4332] dark:text-emerald-300 font-semibold hover:bg-white/50 dark:hover:bg-white/10'
+                              : isHoliday || isSunday
+                                ? 'text-rose-700 dark:text-rose-400 font-semibold hover:bg-white/50 dark:hover:bg-white/10'
+                                : isCutiBersama
+                                  ? 'bg-violet-500/12 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 font-semibold hover:bg-violet-500/20 dark:hover:bg-violet-500/25'
+                                  : 'text-black dark:text-white hover:bg-white/50 dark:hover:bg-white/10'
                       }`}
                     >
                       <span className="text-xs leading-none">{cell.day}</span>
-                      {(hasAgenda || hasRecord) && (
+                      {(isCutiBersama || hasAgenda || hasRecord) && (
                         <span className="mt-1 flex items-center gap-0.5">
+                          {isCutiBersama && (
+                            <span
+                              className={`w-1 h-1 rounded-full ${
+                                isSelected ? 'bg-violet-200' : 'bg-violet-600 dark:bg-violet-400'
+                              }`}
+                            />
+                          )}
                           {hasAgenda && (
                             <span
                               className={`w-1 h-1 rounded-full ${
@@ -763,10 +798,14 @@ export function DashboardView({
               </div>
 
               <div className="pt-3 border-t border-white/50 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
                     <span>Hari Libur Nasional</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-violet-600 dark:bg-violet-400" />
+                    <span>Cuti Bersama</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
@@ -895,17 +934,52 @@ export function DashboardView({
               {/* 3 Keterangan Utama dalam Panel Agenda */}
               <div className="space-y-3">
                 
-                {/* 1. Keterangan Hari Libur Nasional */}
-                <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40 flex items-start gap-2.5">
-                  <span className="w-2 h-2 mt-1 rounded-full bg-rose-600 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-300">
-                      1. Keterangan Hari Libur Nasional
-                    </p>
-                    <p className="text-xs font-medium text-rose-900 dark:text-rose-200 mt-0.5">
-                      {holidayMap.get(selectedDate) || `Tidak ada hari libur nasional pada ${formatTanggalIndo(selectedDate)}`}
-                    </p>
-                  </div>
+                {/* 1. Keterangan Hari Libur Nasional & Cuti Bersama */}
+                <div className="space-y-2">
+                  {selectedDateInfo.holidayName && (
+                    <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40 flex items-start gap-2.5">
+                      <span className="w-2 h-2 mt-1 rounded-full bg-rose-600 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                          1. Keterangan Hari Libur Nasional
+                        </p>
+                        <p className="text-xs font-medium text-rose-900 dark:text-rose-200 mt-0.5">
+                          {selectedDateInfo.holidayName}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedDateInfo.cutiName && (
+                    <div className="p-3 rounded-xl bg-violet-50/75 dark:bg-violet-950/30 border border-violet-200/70 dark:border-violet-800/50 flex items-start gap-2.5">
+                      <span className="w-2 h-2 mt-1 rounded-full bg-violet-600 dark:bg-violet-400 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-300">
+                          {selectedDateInfo.holidayName
+                            ? 'Cuti Bersama'
+                            : '1. Keterangan Cuti Bersama'}
+                        </p>
+                        <p className="text-xs font-medium text-violet-900 dark:text-violet-200 mt-0.5">
+                          {selectedDateInfo.cutiName}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {!selectedDateInfo.holidayName && !selectedDateInfo.cutiName && (
+                    <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40 flex items-start gap-2.5">
+                      <span className="w-2 h-2 mt-1 rounded-full bg-rose-600 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                          1. Keterangan Hari Libur Nasional & Cuti Bersama
+                        </p>
+                        <p className="text-xs font-medium text-rose-900 dark:text-rose-200 mt-0.5">
+                          Tidak ada hari libur nasional atau cuti bersama pada{' '}
+                          {formatTanggalIndo(selectedDate)}
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* 2. Agenda yang Dibuat */}
@@ -981,7 +1055,7 @@ export function DashboardView({
 
                 {/* 3. Catatan Keuangan & Surat */}
                 <div className="p-3.5 rounded-xl glass-inset space-y-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#2D6A4F] dark:text-emerald-300">
                     3. Catatan Keuangan & Surat ({selectedDateRecords.suratOnDate.length + selectedDateRecords.txOnDate.length})
                   </p>
                   {(selectedDateRecords.suratOnDate.length > 0 ||
@@ -992,7 +1066,7 @@ export function DashboardView({
                           key={s.id}
                           type="button"
                           onClick={() => onOpenAdministrasi('surat')}
-                          className="w-full text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400"
+                          className="w-full text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300 hover:text-[#2D6A4F] dark:hover:text-emerald-300"
                         >
                           <span className="truncate">
                             Surat {s.jenis === 'masuk' ? 'Masuk' : 'Keluar'}: {s.perihal}
@@ -1007,7 +1081,7 @@ export function DashboardView({
                           key={tx.id}
                           type="button"
                           onClick={() => onOpenKeuangan('rekap-keseluruhan')}
-                          className="w-full text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400"
+                          className="w-full text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300 hover:text-[#2D6A4F] dark:hover:text-emerald-300"
                         >
                           <span className="truncate">{tx.keterangan}</span>
                           <span

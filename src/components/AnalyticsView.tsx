@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { BarChart3, Building2, Newspaper } from 'lucide-react';
 import type { MediaItem, SchoolItem, Transaction } from '../types/finance';
 import { formatBulanIndo, formatRupiah } from '../utils/formatters';
+import { TopScrollArea } from './TopScrollArea';
 
 interface AnalyticsViewProps {
   transactions: Transaction[];
@@ -529,7 +530,7 @@ export function AnalyticsView({
             </div>
 
             {schoolAnnualRecap.rows.length > 0 ? (
-              <div className="overflow-x-auto">
+              <TopScrollArea>
                 <table className="w-full text-left border-collapse min-w-[980px]">
                   <thead>
                     <tr className="bg-white/35 dark:bg-white/[0.04] border-b border-white/60 dark:border-white/10 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
@@ -595,7 +596,7 @@ export function AnalyticsView({
                     </tr>
                   </tfoot>
                 </table>
-              </div>
+              </TopScrollArea>
             ) : (
               <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 px-5 py-8 text-center">
                 Belum ada data uang masuk dari sekolah pada tahun {activeYear}.
@@ -625,7 +626,7 @@ export function AnalyticsView({
             </div>
 
             {mediaAnnualRecap.rows.length > 0 ? (
-              <div className="overflow-x-auto">
+              <TopScrollArea>
                 <table className="w-full text-left border-collapse min-w-[980px]">
                   <thead>
                     <tr className="bg-white/35 dark:bg-white/[0.04] border-b border-white/60 dark:border-white/10 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
@@ -691,7 +692,7 @@ export function AnalyticsView({
                     </tr>
                   </tfoot>
                 </table>
-              </div>
+              </TopScrollArea>
             ) : (
               <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 px-5 py-8 text-center">
                 Belum ada data uang keluar untuk media pada tahun {activeYear}.
@@ -711,7 +712,7 @@ export function AnalyticsView({
             Ikhtisar pemasukan, pengeluaran, dan selisih bersih hingga 6 bulan terakhir
           </p>
         </div>
-        <div className="overflow-x-auto">
+        <TopScrollArea>
           <table className="w-full text-left border-collapse min-w-[560px]">
             <thead>
               <tr className="bg-white/35 dark:bg-white/[0.04] border-b border-white/60 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -764,7 +765,7 @@ export function AnalyticsView({
               ))}
             </tbody>
           </table>
-        </div>
+        </TopScrollArea>
       </section>
     </div>
   );

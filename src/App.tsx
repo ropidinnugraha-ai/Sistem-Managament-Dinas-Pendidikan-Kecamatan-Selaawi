@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdministrasiView } from './components/AdministrasiView';
+import { BambooBackdrop } from './components/BambooBackdrop';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { DashboardView } from './components/DashboardView';
 import { KepegawaianView } from './components/KepegawaianView';
@@ -1770,16 +1771,9 @@ export default function App() {
   }
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-[#EAF1FA] dark:bg-[#060B18] text-black dark:text-white transition-colors overflow-x-clip">
-      {/* Ambient Liquid Glass Atmospheric Backdrop */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden no-print"
-      >
-        <div className="absolute -top-36 -left-32 w-[560px] h-[560px] rounded-full bg-blue-300/40 dark:bg-blue-600/20 blur-[110px]" />
-        <div className="absolute top-1/4 -right-40 w-[520px] h-[520px] rounded-full bg-sky-200/55 dark:bg-indigo-600/18 blur-[120px]" />
-        <div className="absolute -bottom-40 left-1/3 w-[600px] h-[520px] rounded-full bg-indigo-200/40 dark:bg-sky-500/14 blur-[130px]" />
-      </div>
+    <div className="relative min-h-screen flex flex-col bg-[#F5F7F0] dark:bg-[#0B1410] text-[#18261E] dark:text-[#ECF4EF] transition-colors overflow-x-clip">
+      {/* Latar Belakang Atmosferik Bambu Elegan */}
+      <BambooBackdrop />
 
       <TopBar
         theme={theme}

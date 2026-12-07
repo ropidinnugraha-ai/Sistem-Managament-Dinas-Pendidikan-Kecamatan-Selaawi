@@ -26,14 +26,14 @@ export function ToastRegion({ toasts }: ToastRegionProps) {
             key={toast.id}
             className={`pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border backdrop-blur-xl text-xs sm:text-sm font-medium ${
               isError
-                ? 'bg-rose-600/85 dark:bg-rose-900/85 text-white border-rose-300/50 dark:border-rose-400/30 shadow-[0_12px_32px_-8px_rgba(225,29,72,0.4)]'
-                : 'bg-white/85 dark:bg-slate-900/85 text-black dark:text-white border-white/90 dark:border-white/15 shadow-[0_12px_32px_-8px_rgba(30,58,138,0.22)]'
+                ? 'bg-rose-600/90 dark:bg-rose-900/90 text-white border-rose-300/50 dark:border-rose-400/30 shadow-[0_12px_32px_-8px_rgba(225,29,72,0.4)]'
+                : 'bg-[#FCFCF8]/92 dark:bg-[#101E17]/92 text-[#18261E] dark:text-[#ECF4EF] border-[#C3D4BD]/85 dark:border-emerald-400/20 shadow-[0_12px_32px_-8px_rgba(27,67,50,0.2)]'
             }`}
           >
             {isError ? (
               <XCircle className="w-4 h-4 text-rose-100 shrink-0" aria-hidden="true" />
             ) : (
-              <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
+              <CheckCircle2 className="w-4 h-4 text-[#2D6A4F] dark:text-emerald-400 shrink-0" aria-hidden="true" />
             )}
             <span>{toast.message}</span>
           </div>

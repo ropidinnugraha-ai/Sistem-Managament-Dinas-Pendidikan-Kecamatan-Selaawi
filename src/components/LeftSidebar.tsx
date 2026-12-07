@@ -152,17 +152,17 @@ export function LeftSidebar({
                     onClick={handleMainClick}
                     aria-current={isActive ? 'page' : undefined}
                     aria-expanded={hasSubmenu ? isExpanded : undefined}
-                    className={`group w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-3 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                    className={`group w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-3 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D6A4F] ${
                       isActive
-                        ? 'glass-tab-active text-blue-700 dark:text-blue-300'
-                        : 'text-black/85 dark:text-white/85 hover:bg-white/60 dark:hover:bg-white/[0.06] hover:text-black dark:hover:text-white'
+                        ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
+                        : 'text-[#18261E]/85 dark:text-[#ECF4EF]/85 hover:bg-white/60 dark:hover:bg-emerald-500/10 hover:text-[#18261E] dark:hover:text-white'
                     }`}
                   >
                     <span
                       className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                         isActive
-                          ? 'bg-blue-600 text-white shadow-[0_4px_12px_-2px_rgba(37,99,235,0.45)]'
-                          : 'glass-inset text-slate-700 dark:text-slate-300 group-hover:text-blue-700 dark:group-hover:text-blue-300'
+                          ? 'bg-[#2D6A4F] dark:bg-emerald-600 text-white shadow-[0_4px_12px_-2px_rgba(27,67,50,0.45)]'
+                          : 'glass-inset text-[#4A6154] dark:text-emerald-200/80 group-hover:text-[#1B4332] dark:group-hover:text-emerald-300'
                       }`}
                     >
                       <Icon className="w-4 h-4" aria-hidden="true" />
@@ -205,8 +205,8 @@ export function LeftSidebar({
                             }}
                             className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all ${
                               subActive
-                                ? 'bg-blue-500/15 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 font-semibold'
-                                : 'text-slate-700 dark:text-slate-300 hover:bg-white/50 dark:hover:bg-white/[0.06]'
+                                ? 'bg-[#2D6A4F]/15 dark:bg-emerald-500/20 text-[#1B4332] dark:text-emerald-300 font-semibold'
+                                : 'text-[#31453A] dark:text-emerald-100/80 hover:bg-white/55 dark:hover:bg-emerald-500/10'
                             }`}
                           >
                             <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -233,8 +233,8 @@ export function LeftSidebar({
                             }}
                             className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all ${
                               subActive
-                                ? 'bg-blue-500/15 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 font-semibold'
-                                : 'text-slate-700 dark:text-slate-300 hover:bg-white/50 dark:hover:bg-white/[0.06]'
+                                ? 'bg-[#2D6A4F]/15 dark:bg-emerald-500/20 text-[#1B4332] dark:text-emerald-300 font-semibold'
+                                : 'text-[#31453A] dark:text-emerald-100/80 hover:bg-white/55 dark:hover:bg-emerald-500/10'
                             }`}
                           >
                             <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -261,8 +261,8 @@ export function LeftSidebar({
                             }}
                             className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all ${
                               subActive
-                                ? 'bg-blue-500/15 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 font-semibold'
-                                : 'text-slate-700 dark:text-slate-300 hover:bg-white/50 dark:hover:bg-white/[0.06]'
+                                ? 'bg-[#2D6A4F]/15 dark:bg-emerald-500/20 text-[#1B4332] dark:text-emerald-300 font-semibold'
+                                : 'text-[#31453A] dark:text-emerald-100/80 hover:bg-white/55 dark:hover:bg-emerald-500/10'
                             }`}
                           >
                             <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

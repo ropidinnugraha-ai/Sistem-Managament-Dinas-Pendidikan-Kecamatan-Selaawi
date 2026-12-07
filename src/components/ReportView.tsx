@@ -10,6 +10,7 @@ import {
   formatTanggalIndo,
   getTodayIso,
 } from '../utils/formatters';
+import { TopScrollArea } from './TopScrollArea';
 
 interface ReportViewProps {
   transactions: Transaction[];
@@ -426,7 +427,7 @@ export function ReportView({
 
       {/* Tabel Mutasi Kronologis */}
       {statementRows.length > 0 ? (
-        <div className="overflow-x-auto">
+        <TopScrollArea>
           <table className="w-full text-left border-collapse min-w-[680px]">
             <thead>
               <tr className="bg-white/35 dark:bg-white/[0.04] border-b border-white/60 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -486,7 +487,7 @@ export function ReportView({
               ))}
             </tbody>
           </table>
-        </div>
+        </TopScrollArea>
       ) : (
         <div className="py-14 px-6 text-center">
           <p className="text-sm font-medium text-black dark:text-white">

@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
+  CalendarDays,
   Check,
   FileSpreadsheet,
   Pencil,
   Plus,
-  RefreshCw,
   Search,
   Sigma,
   Trash2,
@@ -14,9 +14,11 @@ import {
 } from 'lucide-react';
 import { formatRupiah } from '../utils/formatters';
 import {
+  AVAILABLE_REKAP_YEARS,
   computeMonthlyColumnTotals,
   createEmptyMonthlyAmounts,
   exportRekapKoranWorkbook,
+  MONTH_FULL_LABELS,
   MONTH_KEYS,
   MONTH_LABELS,
   sumMonthlyAmounts,
@@ -25,11 +27,12 @@ import {
   type RekapKoranState,
   type RekapPenerimaanSdRow,
 } from '../utils/rekapKoranStorage';
+import { TopScrollArea } from './TopScrollArea';
 
 interface RekapPenerimaanSdPanelProps {
   state: RekapKoranState;
   onChangeState: (next: RekapKoranState) => void;
-  onSyncBukuKas: () => void;
+  onChangeYear: (year: number) => void;
   onBackToRekap: () => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
 }
@@ -37,11 +40,12 @@ interface RekapPenerimaanSdPanelProps {
 export function RekapPenerimaanSdPanel({
   state,
   onChangeState,
-  onSyncBukuKas,
+  onChangeYear,
   onBackToRekap,
   onNotify,
 }: RekapPenerimaanSdPanelProps) {
   const [search, setSearch] = useState('');
+  const [filterBulan, setFilterBulan] = useState<'semua' | MonthKey>('semua');
   const [addingRow, setAddingRow] = useState(false);
   const [newNamaSekolah, setNewNamaSekolah] = useState('');
   const [newTarif, setNewTarif] = useState('185000');
@@ -205,14 +209,6 @@ export function RekapPenerimaanSdPanel({
             </button>
             <button
               type="button"
-              onClick={onSyncBukuKas}
-              className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5"
-            >
-              <RefreshCw className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-              <span>Sinkronkan Buku Kas</span>
-            </button>
-            <button
-              type="button"
               onClick={() => {
                 exportRekapKoranWorkbook(state);
                 onNotify('Workbook Excel dengan rumus antar-sheet berhasil diunduh.');
@@ -240,6 +236,49 @@ export function RekapPenerimaanSdPanel({
                 className="min-h-[36px] pl-8 pr-3 py-1.5 text-xs glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400"
               />
             </div>
+
+            <div className="inline-flex items-center gap-1.5 glass-inset rounded-xl px-2.5 py-1">
+              <CalendarDays className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
+              <select
+                aria-label="Filter Rekap Tahunan SD"
+                value={state.tahun}
+                onChange={(e) => onChangeYear(Number(e.target.value))}
+                className="min-h-[28px] px-1.5 py-0.5 text-xs font-semibold bg-transparent text-black dark:text-white focus:outline-none cursor-pointer"
+              >
+                {AVAILABLE_REKAP_YEARS.map((yr) => (
+                  <option key={yr} value={yr} className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                    Tahun {yr}
+                  </option>
+                ))}
+              </select>
+              <span className="text-slate-400 dark:text-slate-500 text-xs">·</span>
+              <select
+                aria-label="Filter Rekap Bulanan SD"
+                value={filterBulan}
+                onChange={(e) => setFilterBulan(e.target.value as 'semua' | MonthKey)}
+                className="min-h-[28px] px-1.5 py-0.5 text-xs font-semibold bg-transparent text-black dark:text-white focus:outline-none cursor-pointer"
+              >
+                <option value="semua" className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                  Semua Bulan (Rekap Tahunan)
+                </option>
+                {MONTH_KEYS.map((mKey) => (
+                  <option key={mKey} value={mKey} className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                    Bulan {MONTH_FULL_LABELS[mKey]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {filterBulan !== 'semua' && (
+              <button
+                type="button"
+                onClick={() => setFilterBulan('semua')}
+                className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-blue-700 dark:text-blue-300"
+              >
+                Tampilkan 12 Bulan
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setAddingRow((v) => !v)}
@@ -252,10 +291,16 @@ export function RekapPenerimaanSdPanel({
 
           <div className="glass-inset rounded-xl px-4 py-2 flex items-center gap-3">
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-              TOTAL PENERIMAAN:
+              {filterBulan === 'semua'
+                ? `TOTAL PENERIMAAN (${state.tahun}):`
+                : `TOTAL ${MONTH_FULL_LABELS[filterBulan].toUpperCase()} ${state.tahun}:`}
             </span>
             <span className="font-mono font-bold text-sm sm:text-base tabular-nums text-emerald-700 dark:text-emerald-300">
-              {formatRupiah(totals.grandTotal)}
+              {formatRupiah(
+                filterBulan === 'semua'
+                  ? totals.grandTotal
+                  : totals.perMonth[filterBulan]
+              )}
             </span>
           </div>
         </div>
@@ -322,7 +367,7 @@ export function RekapPenerimaanSdPanel({
         )}
       </div>
 
-      <div className="overflow-x-auto">
+      <TopScrollArea>
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="border-b border-white/50 dark:border-white/10 text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300 bg-white/30 dark:bg-white/[0.03]">
@@ -331,13 +376,13 @@ export function RekapPenerimaanSdPanel({
                 Nama Sekolah
               </th>
               <th className="py-2.5 px-2.5 font-semibold text-right min-w-[105px]">Tarif/Bln</th>
-              {MONTH_KEYS.map((key) => (
-                <th key={key} className="py-2.5 px-2 font-semibold text-right min-w-[96px]">
-                  {MONTH_LABELS[key]}
+              {(filterBulan === 'semua' ? MONTH_KEYS : [filterBulan]).map((key) => (
+                <th key={key} className="py-2.5 px-2 font-semibold text-right min-w-[104px]">
+                  {filterBulan === 'semua' ? MONTH_LABELS[key] : MONTH_FULL_LABELS[key]}
                 </th>
               ))}
               <th className="py-2.5 px-3 font-semibold text-right min-w-[125px] bg-emerald-500/10 text-emerald-800 dark:text-emerald-200">
-                Jumlah
+                {filterBulan === 'semua' ? 'Jumlah' : `Total ${state.tahun}`}
               </th>
               <th className="py-2.5 px-3 font-semibold min-w-[150px]">Keterangan</th>
               <th className="py-2.5 px-2.5 font-semibold text-right no-print">Aksi</th>
@@ -346,6 +391,7 @@ export function RekapPenerimaanSdPanel({
           <tbody className="divide-y divide-white/50 dark:divide-white/10">
             {filteredRows.map((row, idx) => {
               const rowTotal = sumMonthlyAmounts(row.bulan);
+              const visibleMonths = filterBulan === 'semua' ? MONTH_KEYS : [filterBulan];
               return (
                 <tr
                   key={row.id}
@@ -368,7 +414,7 @@ export function RekapPenerimaanSdPanel({
                       className="w-24 px-2 py-1 text-right font-mono tabular-nums text-xs glass-input rounded-lg text-slate-700 dark:text-slate-200"
                     />
                   </td>
-                  {MONTH_KEYS.map((mKey) => (
+                  {visibleMonths.map((mKey) => (
                     <td key={mKey} className="py-1.5 px-1.5 text-right">
                       <input
                         type="number"
@@ -428,9 +474,11 @@ export function RekapPenerimaanSdPanel({
           <tfoot className="bg-emerald-50/90 dark:bg-emerald-950/60 border-t-2 border-emerald-200/80 dark:border-emerald-500/30 font-bold">
             <tr>
               <td colSpan={3} className="py-3 px-3 text-black dark:text-white sticky left-0 bg-emerald-50/95 dark:bg-emerald-950/90 z-10">
-                TOTAL PENERIMAAN (=SUM Jan:Des)
+                {filterBulan === 'semua'
+                  ? `TOTAL PENERIMAAN (${state.tahun})`
+                  : `TOTAL BULAN ${MONTH_FULL_LABELS[filterBulan].toUpperCase()} (${state.tahun})`}
               </td>
-              {MONTH_KEYS.map((key) => (
+              {(filterBulan === 'semua' ? MONTH_KEYS : [filterBulan]).map((key) => (
                 <td
                   key={key}
                   className="py-3 px-2 text-right font-mono tabular-nums text-emerald-800 dark:text-emerald-200 whitespace-nowrap"
@@ -447,7 +495,7 @@ export function RekapPenerimaanSdPanel({
             </tr>
           </tfoot>
         </table>
-      </div>
+      </TopScrollArea>
 
       {editingRowId &&
         createPortal(

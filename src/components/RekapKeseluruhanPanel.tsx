@@ -6,8 +6,6 @@ import {
   FileSpreadsheet,
   Pencil,
   Plus,
-  RefreshCw,
-  RotateCcw,
   Search,
   Sigma,
   Trash2,
@@ -25,12 +23,11 @@ import {
   type RekapPemasukanItem,
   type RekapPengeluaranItem,
 } from '../utils/rekapKoranStorage';
+import { TopScrollArea } from './TopScrollArea';
 
 interface RekapKeseluruhanPanelProps {
   state: RekapKoranState;
   onChangeState: (next: RekapKoranState) => void;
-  onSyncBukuKas: () => void;
-  onResetToReference: () => void;
   onOpenSheet: (tab: 'rekap-penerimaan-sd' | 'rekap-pembayaran-koran') => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
 }
@@ -108,8 +105,6 @@ function formatSignedRupiah(value: number): string {
 export function RekapKeseluruhanPanel({
   state,
   onChangeState,
-  onSyncBukuKas,
-  onResetToReference,
   onOpenSheet,
   onNotify,
 }: RekapKeseluruhanPanelProps) {
@@ -610,22 +605,6 @@ export function RekapKeseluruhanPanel({
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Tambah Pengeluaran</span>
-            </button>
-            <button
-              type="button"
-              onClick={onSyncBukuKas}
-              className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5"
-            >
-              <RefreshCw className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-              <span>Sinkronkan Buku Kas</span>
-            </button>
-            <button
-              type="button"
-              onClick={onResetToReference}
-              className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5"
-            >
-              <RotateCcw className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-              <span>Muat Data Referensi CSV</span>
             </button>
             <button
               type="button"
@@ -1224,7 +1203,7 @@ export function RekapKeseluruhanPanel({
             </div>
           </div>
 
-          <div className="overflow-x-auto max-h-[540px] overflow-y-auto">
+          <TopScrollArea className="max-h-[540px] overflow-y-auto" hasVerticalScroll>
             <table className="w-full text-left border-collapse text-xs">
               <thead className="sticky top-0 z-10 bg-white/90 dark:bg-slate-900/95 backdrop-blur-md">
                 <tr className="border-b border-white/50 dark:border-white/10 text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
@@ -1295,7 +1274,7 @@ export function RekapKeseluruhanPanel({
                 </tr>
               </tfoot>
             </table>
-          </div>
+          </TopScrollArea>
         </section>
 
         {/* BOTTOM FULL-WIDTH TABLE: RINCIAN PENGELUARAN */}
@@ -1330,7 +1309,7 @@ export function RekapKeseluruhanPanel({
             </div>
           </div>
 
-          <div className="overflow-x-auto max-h-[540px] overflow-y-auto">
+          <TopScrollArea className="max-h-[540px] overflow-y-auto" hasVerticalScroll>
             <table className="w-full text-left border-collapse text-xs">
               <thead className="sticky top-0 z-10 bg-white/90 dark:bg-slate-900/95 backdrop-blur-md">
                 <tr className="border-b border-white/50 dark:border-white/10 text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
@@ -1401,7 +1380,7 @@ export function RekapKeseluruhanPanel({
                 </tr>
               </tfoot>
             </table>
-          </div>
+          </TopScrollArea>
         </section>
       </div>
     </div>

@@ -3,8 +3,6 @@ export interface AuthConfig {
   passwordHash: string; // Stored in plain or hashed for simplicity in local storage
   hp: string;
   email: string;
-  hasFingerprint: boolean;
-  fingerprintCredentialId?: string;
 }
 
 const AUTH_STORAGE_KEY = 'catatan_keuangan_auth_config_v1';
@@ -19,7 +17,6 @@ export function loadAuthConfig(): AuthConfig {
         passwordHash: 'admin',
         hp: '081234567890',
         email: 'admin.selaawi@disdik.garut.go.id',
-        hasFingerprint: true,
       };
       saveAuthConfig(defaultCfg);
       return defaultCfg;
@@ -30,8 +27,6 @@ export function loadAuthConfig(): AuthConfig {
       passwordHash: typeof parsed.passwordHash === 'string' && parsed.passwordHash ? parsed.passwordHash : 'admin',
       hp: typeof parsed.hp === 'string' ? parsed.hp : '081234567890',
       email: typeof parsed.email === 'string' ? parsed.email : 'admin.selaawi@disdik.garut.go.id',
-      hasFingerprint: Boolean(parsed.hasFingerprint),
-      fingerprintCredentialId: typeof parsed.fingerprintCredentialId === 'string' ? parsed.fingerprintCredentialId : undefined,
     };
   } catch {
     return {
@@ -39,7 +34,6 @@ export function loadAuthConfig(): AuthConfig {
       passwordHash: 'admin',
       hp: '081234567890',
       email: 'admin.selaawi@disdik.garut.go.id',
-      hasFingerprint: true,
     };
   }
 }
