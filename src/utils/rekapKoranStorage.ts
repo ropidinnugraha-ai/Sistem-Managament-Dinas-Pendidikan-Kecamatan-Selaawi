@@ -851,6 +851,294 @@ export function formatTanggalHariIndo(isoDate: string): string {
   }).format(date);
 }
 
+const INDO_MONTH_TO_NUM: Record<string, string> = {
+  januari: '01',
+  februari: '02',
+  maret: '03',
+  april: '04',
+  mei: '05',
+  juni: '06',
+  juli: '07',
+  agustus: '08',
+  september: '09',
+  oktober: '10',
+  november: '11',
+  desember: '12',
+};
+
+const TEXT_TO_MONTH_KEY: Record<string, MonthKey> = {
+  ...Object.fromEntries(MONTH_KEYS.map((k) => [MONTH_LABELS[k].toLowerCase(), k])),
+  ...Object.fromEntries(MONTH_KEYS.map((k) => [MONTH_FULL_LABELS[k].toLowerCase(), k])),
+};
+
+export function parseIndoTanggalToIso(label: string): string {
+  const trimmed = label.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const cleaned = trimmed.includes(',')
+    ? trimmed.slice(trimmed.indexOf(',') + 1).trim()
+    : trimmed;
+  const match = cleaned.match(/^(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})$/);
+  if (!match) return '';
+  const day = match[1].padStart(2, '0');
+  const monthNum = INDO_MONTH_TO_NUM[match[2].toLowerCase()];
+  if (!monthNum) return '';
+  return `${match[3]}-${monthNum}-${day}`;
+}
+
+export function parseMonthKeysFromText(text: string): MonthKey[] {
+  const matches = Array.from(text.matchAll(/\(([^)]+)\)/g));
+  if (matches.length === 0) return [];
+  const found = new Set<MonthKey>();
+  for (const m of matches) {
+    const parts = m[1].split(/[,:\s-]+/);
+    for (const part of parts) {
+      const k = TEXT_TO_MONTH_KEY[part.trim().toLowerCase()];
+      if (k) found.add(k);
+    }
+  }
+  return MONTH_KEYS.filter((k) => found.has(k));
+}
+
+export function parseItemDateMeta(tanggal: string): {
+  iso: string;
+  year: number | null;
+  monthKey: MonthKey | null;
+} {
+  const iso = parseIndoTanggalToIso(tanggal);
+  if (!iso) return { iso: '', year: null, monthKey: null };
+  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return { iso: '', year: null, monthKey: null };
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1;
+  return {
+    iso,
+    year: Number.isFinite(year) ? year : null,
+    monthKey: MONTH_KEYS[monthIdx] ?? null,
+  };
+}
+
+export function splitAmountAcrossMonths(
+  totalAmount: number,
+  months: MonthKey[],
+  tarifBulanan?: number
+): Partial<Record<MonthKey, number>> {
+  const result: Partial<Record<MonthKey, number>> = {};
+  if (months.length === 0) return result;
+  const cleanTotal = Math.max(0, Math.round(totalAmount));
+  if (tarifBulanan && tarifBulanan > 0 && cleanTotal === tarifBulanan * months.length) {
+    for (const m of months) {
+      result[m] = tarifBulanan;
+    }
+    return result;
+  }
+  const base = Math.floor(cleanTotal / months.length);
+  const rem = cleanTotal - base * months.length;
+  months.forEach((m, idx) => {
+    result[m] = base + (idx < rem ? 1 : 0);
+  });
+  return result;
+}
+
+function findMatchingMediaForCategory(
+  category: string,
+  pembayaranKoran: RekapPembayaranKoranRow[]
+): RekapPembayaranKoranRow | null {
+  const catLower = category.toLowerCase();
+  if (!catLower || /\badm(?:in)?\s*tf\b/i.test(catLower)) return null;
+  const sortedCandidates = [...pembayaranKoran].sort(
+    (a, b) => b.namaMedia.trim().length - a.namaMedia.trim().length
+  );
+  return (
+    sortedCandidates.find((m) => {
+      const mLower = m.namaMedia.trim().toLowerCase();
+      return mLower.length > 0 && catLower.includes(mLower);
+    }) ?? null
+  );
+}
+
+export function applyMediaPaymentTransaction(
+  state: RekapKoranState,
+  params: {
+    editingId?: string | null;
+    tanggalInput: string;
+    mediaId: string;
+    selectedMonths: MonthKey[];
+    manualCategory: string;
+    amount: number;
+    keterangan: string;
+  }
+): RekapKoranState {
+  const formattedTanggal = /^\d{4}-\d{2}-\d{2}$/.test(params.tanggalInput.trim())
+    ? formatTanggalHariIndo(params.tanggalInput.trim())
+    : params.tanggalInput.trim();
+  const val = Math.max(0, Math.round(params.amount));
+  const ketLabel = params.keterangan.trim();
+
+  let nextKoran = state.pembayaranKoran.map((row) => ({
+    ...row,
+    bulan: { ...row.bulan },
+  }));
+
+  // Jika sedang mengedit transaksi yang sebelumnya sudah terakumulasi ke media, kurangi dulu kontribusi lamanya
+  if (params.editingId) {
+    const prevItem = state.rincianPengeluaran.find((i) => i.id === params.editingId);
+    if (prevItem && !prevItem.id.startsWith('out-seed-')) {
+      const prevMedia = findMatchingMediaForCategory(prevItem.category, nextKoran);
+      const prevMonths = parseMonthKeysFromText(prevItem.category);
+      if (prevMedia && prevMonths.length > 0) {
+        const prevAlloc = splitAmountAcrossMonths(
+          prevItem.pengeluaran,
+          prevMonths,
+          prevMedia.tarifBulanan
+        );
+        nextKoran = nextKoran.map((row) => {
+          if (row.id !== prevMedia.id) return row;
+          const nextBulan = { ...row.bulan };
+          for (const mKey of prevMonths) {
+            nextBulan[mKey] = Math.max(0, (nextBulan[mKey] || 0) - (prevAlloc[mKey] || 0));
+          }
+          return { ...row, bulan: nextBulan };
+        });
+      }
+    }
+  }
+
+  let categoryLabel = params.manualCategory.trim();
+
+  if (params.mediaId !== '__manual__') {
+    const targetMedia = nextKoran.find((m) => m.id === params.mediaId);
+    if (targetMedia && params.selectedMonths.length > 0) {
+      const monthNames = params.selectedMonths.map((k) => MONTH_LABELS[k]).join(', ');
+      categoryLabel = `Pembayaran ${targetMedia.namaMedia} (${params.selectedMonths.length} Bln: ${monthNames})`;
+      const addAlloc = splitAmountAcrossMonths(
+        val,
+        params.selectedMonths,
+        targetMedia.tarifBulanan
+      );
+      nextKoran = nextKoran.map((row) => {
+        if (row.id !== targetMedia.id) return row;
+        const nextBulan = { ...row.bulan };
+        for (const mKey of params.selectedMonths) {
+          nextBulan[mKey] = (nextBulan[mKey] || 0) + (addAlloc[mKey] || 0);
+        }
+        return { ...row, bulan: nextBulan };
+      });
+    }
+  }
+
+  const nextRincian: RekapPengeluaranItem[] = params.editingId
+    ? state.rincianPengeluaran.map((item) =>
+        item.id === params.editingId
+          ? {
+              ...item,
+              tanggal: formattedTanggal,
+              category: categoryLabel,
+              pengeluaran: val,
+              keterangan: ketLabel,
+            }
+          : item
+      )
+    : [
+        {
+          id: `out-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          tanggal: formattedTanggal,
+          category: categoryLabel,
+          pengeluaran: val,
+          keterangan: ketLabel,
+        },
+        ...state.rincianPengeluaran,
+      ];
+
+  return {
+    ...state,
+    rincianPengeluaran: nextRincian,
+    pembayaranKoran: nextKoran,
+  };
+}
+
+export function deletePengeluaranTransaction(
+  state: RekapKoranState,
+  id: string
+): RekapKoranState {
+  const targetItem = state.rincianPengeluaran.find((i) => i.id === id);
+  const nextRincian = state.rincianPengeluaran.filter((i) => i.id !== id);
+  let nextKoran = state.pembayaranKoran;
+
+  if (targetItem && !targetItem.id.startsWith('out-seed-')) {
+    const linkedMedia = findMatchingMediaForCategory(
+      targetItem.category,
+      state.pembayaranKoran
+    );
+    const linkedMonths = parseMonthKeysFromText(targetItem.category);
+    if (linkedMedia && linkedMonths.length > 0) {
+      const alloc = splitAmountAcrossMonths(
+        targetItem.pengeluaran,
+        linkedMonths,
+        linkedMedia.tarifBulanan
+      );
+      nextKoran = state.pembayaranKoran.map((row) => {
+        if (row.id !== linkedMedia.id) return row;
+        const nextBulan = { ...row.bulan };
+        for (const mKey of linkedMonths) {
+          nextBulan[mKey] = Math.max(0, (nextBulan[mKey] || 0) - (alloc[mKey] || 0));
+        }
+        return { ...row, bulan: nextBulan };
+      });
+    }
+  }
+
+  return {
+    ...state,
+    rincianPengeluaran: nextRincian,
+    pembayaranKoran: nextKoran,
+  };
+}
+
+export interface MediaMonthTransactionDetail {
+  item: RekapPengeluaranItem;
+  allocatedAmount: number;
+  isoDate: string;
+}
+
+export function buildMediaMonthlyTransactionIndex(
+  state: RekapKoranState
+): Record<string, MediaMonthTransactionDetail[]> {
+  const index: Record<string, MediaMonthTransactionDetail[]> = {};
+
+  for (const item of state.rincianPengeluaran) {
+    const media = findMatchingMediaForCategory(item.category, state.pembayaranKoran);
+    if (!media) continue;
+
+    const dateMeta = parseItemDateMeta(item.tanggal);
+
+    let months = parseMonthKeysFromText(item.category);
+    if (months.length === 0) {
+      months = parseMonthKeysFromText(item.keterangan);
+    }
+    if (months.length === 0 && dateMeta.monthKey) {
+      months = [dateMeta.monthKey];
+    }
+    if (months.length === 0) continue;
+
+    const alloc = splitAmountAcrossMonths(item.pengeluaran, months, media.tarifBulanan);
+    for (const mKey of months) {
+      const key = `${media.id}:${mKey}`;
+      if (!index[key]) index[key] = [];
+      index[key].push({
+        item,
+        allocatedAmount: alloc[mKey] ?? 0,
+        isoDate: dateMeta.iso,
+      });
+    }
+  }
+
+  for (const key of Object.keys(index)) {
+    index[key].sort((a, b) => a.isoDate.localeCompare(b.isoDate));
+  }
+
+  return index;
+}
+
 export function syncBukuKasToRekapState(
   current: RekapKoranState,
   transactions: Transaction[],

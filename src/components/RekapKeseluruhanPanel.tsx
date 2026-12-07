@@ -14,13 +14,18 @@ import {
 } from 'lucide-react';
 import { formatRupiah } from '../utils/formatters';
 import {
+  applyMediaPaymentTransaction,
   AVAILABLE_REKAP_YEARS,
   computeRekapKoranSummary,
+  deletePengeluaranTransaction,
   exportRekapKoranWorkbook,
   formatTanggalHariIndo,
   MONTH_FULL_LABELS,
   MONTH_KEYS,
   MONTH_LABELS,
+  parseIndoTanggalToIso,
+  parseItemDateMeta,
+  parseMonthKeysFromText,
   type MonthKey,
   type RekapKoranState,
   type RekapPemasukanItem,
@@ -35,72 +40,12 @@ interface RekapKeseluruhanPanelProps {
   onNotify: (message: string, variant?: 'success' | 'error') => void;
 }
 
-const INDO_MONTH_TO_NUM: Record<string, string> = {
-  januari: '01',
-  februari: '02',
-  maret: '03',
-  april: '04',
-  mei: '05',
-  juni: '06',
-  juli: '07',
-  agustus: '08',
-  september: '09',
-  oktober: '10',
-  november: '11',
-  desember: '12',
-};
-
-const LABEL_TO_MONTH_KEY = Object.fromEntries(
-  MONTH_KEYS.map((k) => [MONTH_LABELS[k].toLowerCase(), k])
-) as Record<string, MonthKey>;
-
 function getTodayIsoDate(): string {
   const now = new Date();
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
-}
-
-function parseIndoTanggalToIso(label: string): string {
-  const trimmed = label.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
-  const cleaned = trimmed.includes(',')
-    ? trimmed.slice(trimmed.indexOf(',') + 1).trim()
-    : trimmed;
-  const match = cleaned.match(/^(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})$/);
-  if (!match) return '';
-  const day = match[1].padStart(2, '0');
-  const monthNum = INDO_MONTH_TO_NUM[match[2].toLowerCase()];
-  if (!monthNum) return '';
-  return `${match[3]}-${monthNum}-${day}`;
-}
-
-function parseMonthKeysFromCategory(category: string): MonthKey[] {
-  const parenMatch = category.match(/\(([^)]+)\)/);
-  if (!parenMatch) return [];
-  return parenMatch[1]
-    .split(/[,\s-]+/)
-    .map((part) => LABEL_TO_MONTH_KEY[part.trim().toLowerCase()])
-    .filter((k): k is MonthKey => Boolean(k));
-}
-
-function parseItemDateMeta(tanggal: string): {
-  iso: string;
-  year: number | null;
-  monthKey: MonthKey | null;
-} {
-  const iso = parseIndoTanggalToIso(tanggal);
-  if (!iso) return { iso: '', year: null, monthKey: null };
-  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!match) return { iso: '', year: null, monthKey: null };
-  const year = Number(match[1]);
-  const monthIdx = Number(match[2]) - 1;
-  return {
-    iso,
-    year: Number.isFinite(year) ? year : null,
-    monthKey: MONTH_KEYS[monthIdx] ?? null,
-  };
 }
 
 function extractItemRecency(id: string): number {
@@ -471,7 +416,7 @@ export function RekapKeseluruhanPanel({
 
     if (matchedSchool) {
       setInSchoolId(matchedSchool.id);
-      const parsedMonths = parseMonthKeysFromCategory(item.category);
+      const parsedMonths = parseMonthKeysFromText(item.category);
       setInSelectedMonths(parsedMonths);
       setInManualCategory('');
     } else {
@@ -501,10 +446,6 @@ export function RekapKeseluruhanPanel({
       return;
     }
 
-    const formattedTanggal = /^\d{4}-\d{2}-\d{2}$/.test(outTanggal.trim())
-      ? formatTanggalHariIndo(outTanggal.trim())
-      : outTanggal.trim();
-
     const val = Number(outNominal.replace(/[^\d]/g, ''));
 
     if (outMediaId !== '__manual__') {
@@ -522,54 +463,19 @@ export function RekapKeseluruhanPanel({
       }
 
       const monthNames = outSelectedMonths.map((k) => MONTH_LABELS[k]).join(', ');
-      const categoryLabel = `Pembayaran ${selectedOutMedia.namaMedia} (${outSelectedMonths.length} Bln: ${monthNames})`;
-      const ketLabel = outKeterangan.trim();
-
-      const expectedTotal = selectedOutMedia.tarifBulanan * outSelectedMonths.length;
-      const perMonthVal =
-        val === expectedTotal
-          ? selectedOutMedia.tarifBulanan
-          : Math.round(val / outSelectedMonths.length);
-
-      const nextKoran = state.pembayaranKoran.map((row) => {
-        if (row.id !== selectedOutMedia.id) return row;
-        const nextBulan = { ...row.bulan };
-        for (const mKey of outSelectedMonths) {
-          nextBulan[mKey] = perMonthVal;
-        }
-        return { ...row, bulan: nextBulan };
+      const nextState = applyMediaPaymentTransaction(state, {
+        editingId: editingOutId,
+        tanggalInput: outTanggal.trim(),
+        mediaId: outMediaId,
+        selectedMonths: outSelectedMonths,
+        manualCategory: '',
+        amount: val,
+        keterangan: outKeterangan,
       });
 
-      const nextRincian = editingOutId
-        ? state.rincianPengeluaran.map((item) =>
-            item.id === editingOutId
-              ? {
-                  ...item,
-                  tanggal: formattedTanggal,
-                  category: categoryLabel,
-                  pengeluaran: val,
-                  keterangan: ketLabel,
-                }
-              : item
-          )
-        : [
-            {
-              id: `out-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-              tanggal: formattedTanggal,
-              category: categoryLabel,
-              pengeluaran: val,
-              keterangan: ketLabel,
-            },
-            ...state.rincianPengeluaran,
-          ];
-
-      onChangeState({
-        ...state,
-        rincianPengeluaran: nextRincian,
-        pembayaranKoran: nextKoran,
-      });
+      onChangeState(nextState);
       onNotify(
-        `${editingOutId ? 'Pengeluaran diperbarui' : 'Pengeluaran ditambahkan'} & tersinkron ke ${selectedOutMedia.namaMedia} (${monthNames}).`
+        `${editingOutId ? 'Pengeluaran diperbarui' : 'Pengeluaran ditambahkan'} & diakumulasikan ke ${selectedOutMedia.namaMedia} (${monthNames}).`
       );
       resetOutForm();
       return;
@@ -580,36 +486,21 @@ export function RekapKeseluruhanPanel({
       return;
     }
 
-    if (editingOutId) {
-      onChangeState({
-        ...state,
-        rincianPengeluaran: state.rincianPengeluaran.map((item) =>
-          item.id === editingOutId
-            ? {
-                ...item,
-                tanggal: formattedTanggal,
-                category: outManualCategory.trim(),
-                pengeluaran: val,
-                keterangan: outKeterangan.trim(),
-              }
-            : item
-        ),
-      });
-      onNotify('Rincian pengeluaran diperbarui.');
-    } else {
-      const nextItem: RekapPengeluaranItem = {
-        id: `out-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-        tanggal: formattedTanggal,
-        category: outManualCategory.trim(),
-        pengeluaran: val,
-        keterangan: outKeterangan.trim(),
-      };
-      onChangeState({
-        ...state,
-        rincianPengeluaran: [nextItem, ...state.rincianPengeluaran],
-      });
-      onNotify('Rincian pengeluaran ditambahkan.');
-    }
+    const nextState = applyMediaPaymentTransaction(state, {
+      editingId: editingOutId,
+      tanggalInput: outTanggal.trim(),
+      mediaId: '__manual__',
+      selectedMonths: [],
+      manualCategory: outManualCategory.trim(),
+      amount: val,
+      keterangan: outKeterangan,
+    });
+    onChangeState(nextState);
+    onNotify(
+      editingOutId
+        ? 'Rincian pengeluaran diperbarui.'
+        : 'Rincian pengeluaran ditambahkan.'
+    );
     resetOutForm();
   };
 
@@ -620,14 +511,19 @@ export function RekapKeseluruhanPanel({
     setOutTanggal(parseIndoTanggalToIso(item.tanggal) || getTodayIsoDate());
 
     const catLower = item.category.toLowerCase();
-    const matchedMedia = state.pembayaranKoran.find((m) => {
-      const mLower = m.namaMedia.trim().toLowerCase();
-      return mLower.length > 0 && catLower.includes(mLower);
-    });
+    const isAdminFee = /\badm(?:in)?\s*tf\b/i.test(catLower);
+    const matchedMedia = isAdminFee
+      ? undefined
+      : [...state.pembayaranKoran]
+          .sort((a, b) => b.namaMedia.trim().length - a.namaMedia.trim().length)
+          .find((m) => {
+            const mLower = m.namaMedia.trim().toLowerCase();
+            return mLower.length > 0 && catLower.includes(mLower);
+          });
 
     if (matchedMedia) {
       setOutMediaId(matchedMedia.id);
-      const parsedMonths = parseMonthKeysFromCategory(item.category);
+      const parsedMonths = parseMonthKeysFromText(item.category);
       setOutSelectedMonths(parsedMonths);
       setOutManualCategory('');
     } else {
@@ -642,12 +538,9 @@ export function RekapKeseluruhanPanel({
   };
 
   const handleDeleteOut = (id: string) => {
-    onChangeState({
-      ...state,
-      rincianPengeluaran: state.rincianPengeluaran.filter((i) => i.id !== id),
-    });
+    onChangeState(deletePengeluaranTransaction(state, id));
     if (editingOutId === id) resetOutForm();
-    onNotify('Baris rincian pengeluaran dihapus.');
+    onNotify('Baris rincian pengeluaran dihapus & rekap media disesuaikan.');
   };
 
   const handleExportWorkbook = () => {
@@ -947,7 +840,7 @@ export function RekapKeseluruhanPanel({
                 {editingOutId ? 'Edit Rincian Pengeluaran' : 'Tambah Pengeluaran Baru'}
               </h5>
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                Tersinkron otomatis ke Rekap Pembayaran Koran
+                Tersinkron &amp; diakumulasikan otomatis ke Rekap Pembayaran Koran
               </span>
             </div>
 
@@ -1084,7 +977,7 @@ export function RekapKeseluruhanPanel({
                         onClick={() => handleToggleOutMonth(mKey)}
                         title={
                           alreadyFilled
-                            ? `${MONTH_LABELS[mKey]} sudah terisi ${formatRupiah(selectedOutMedia.bulan[mKey])}`
+                            ? `${MONTH_LABELS[mKey]} sudah terakumulasi ${formatRupiah(selectedOutMedia.bulan[mKey])} (transaksi baru akan ditambahkan)`
                             : `Pilih bulan ${MONTH_LABELS[mKey]}`
                         }
                         className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center justify-center gap-1 ${

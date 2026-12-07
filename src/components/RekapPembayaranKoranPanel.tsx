@@ -3,10 +3,12 @@ import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   ArrowLeft,
+  Calendar,
   CalendarDays,
   Check,
   CheckCircle2,
   FileSpreadsheet,
+  History,
   Pencil,
   Plus,
   Search,
@@ -16,7 +18,9 @@ import {
 } from 'lucide-react';
 import { formatRibuan, formatRupiah } from '../utils/formatters';
 import {
+  applyMediaPaymentTransaction,
   AVAILABLE_REKAP_YEARS,
+  buildMediaMonthlyTransactionIndex,
   computeMonthlyColumnTotals,
   computeRekapArrearsSummary,
   createEmptyMonthlyAmounts,
@@ -25,6 +29,7 @@ import {
   MONTH_KEYS,
   MONTH_LABELS,
   sumMonthlyAmounts,
+  type MediaMonthTransactionDetail,
   type MonthlyAmounts,
   type MonthKey,
   type RekapKoranState,
@@ -38,6 +43,27 @@ interface RekapPembayaranKoranPanelProps {
   onChangeYear: (year: number) => void;
   onBackToRekap: () => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
+}
+
+function getTodayIsoDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function sortMonthKeys(keys: MonthKey[]): MonthKey[] {
+  const set = new Set(keys);
+  return MONTH_KEYS.filter((k) => set.has(k));
+}
+
+function openDatePicker(input: HTMLInputElement) {
+  try {
+    input.showPicker?.();
+  } catch {
+    // Fallback gracefully if browser disallows programmatic showPicker
+  }
 }
 
 export function RekapPembayaranKoranPanel({
@@ -63,14 +89,36 @@ export function RekapPembayaranKoranPanel({
   const [editKeterangan, setEditKeterangan] = useState('');
   const [editBulan, setEditBulan] = useState<MonthlyAmounts>(createEmptyMonthlyAmounts());
 
+  // Modal Catat Transaksi Pembayaran (Terakumulasi per Bulan & Tercatat per Tanggal)
+  const [payModalOpen, setPayModalOpen] = useState(false);
+  const [payTanggal, setPayTanggal] = useState(getTodayIsoDate());
+  const [payMediaId, setPayMediaId] = useState('');
+  const [paySelectedMonths, setPaySelectedMonths] = useState<MonthKey[]>([]);
+  const [payNominal, setPayNominal] = useState('');
+  const [payKeterangan, setPayKeterangan] = useState('');
+
+  // Modal Rincian Transaksi per Sel Bulan
+  const [detailModal, setDetailModal] = useState<{
+    rowId: string;
+    monthKey: MonthKey;
+  } | null>(null);
+
   useEffect(() => {
-    if (!editingRowId) return;
+    if (!editingRowId && !payModalOpen && !detailModal) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setEditingRowId(null);
+      if (e.key === 'Escape') {
+        if (detailModal) {
+          setDetailModal(null);
+        } else if (payModalOpen) {
+          setPayModalOpen(false);
+        } else if (editingRowId) {
+          setEditingRowId(null);
+        }
+      }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [editingRowId]);
+  }, [editingRowId, payModalOpen, detailModal]);
 
   const arrearsSummary = useMemo(
     () => computeRekapArrearsSummary(state.pembayaranKoran, state.tahun, filterBulan),
@@ -80,6 +128,32 @@ export function RekapPembayaranKoranPanel({
   const dueMonthSet = useMemo(
     () => new Set<MonthKey>(arrearsSummary.checkMonthKeys),
     [arrearsSummary.checkMonthKeys]
+  );
+
+  const mediaMonthTxMap = useMemo(
+    () => buildMediaMonthlyTransactionIndex(state),
+    [state]
+  );
+
+  const selectedPayMedia = useMemo(
+    () => state.pembayaranKoran.find((m) => m.id === payMediaId) ?? null,
+    [state.pembayaranKoran, payMediaId]
+  );
+
+  const detailRow = useMemo(
+    () =>
+      detailModal
+        ? state.pembayaranKoran.find((m) => m.id === detailModal.rowId) ?? null
+        : null,
+    [state.pembayaranKoran, detailModal]
+  );
+
+  const detailTxList = useMemo<MediaMonthTransactionDetail[]>(
+    () =>
+      detailModal
+        ? mediaMonthTxMap[`${detailModal.rowId}:${detailModal.monthKey}`] ?? []
+        : [],
+    [mediaMonthTxMap, detailModal]
   );
 
   const filteredRows = useMemo(() => {
@@ -174,7 +248,84 @@ export function RekapPembayaranKoranPanel({
       pembayaranKoran: state.pembayaranKoran.filter((r) => r.id !== row.id),
     });
     if (editingRowId === row.id) setEditingRowId(null);
+    if (detailModal?.rowId === row.id) setDetailModal(null);
     onNotify(`Baris "${row.namaMedia}" dihapus.`);
+  };
+
+  const handleOpenPayModal = (preMediaId?: string, preMonth?: MonthKey) => {
+    const targetMediaId = preMediaId ?? selectedRowId ?? state.pembayaranKoran[0]?.id ?? '';
+    const targetMedia = state.pembayaranKoran.find((m) => m.id === targetMediaId) ?? null;
+    const months = preMonth ? [preMonth] : [];
+    setPayTanggal(getTodayIsoDate());
+    setPayMediaId(targetMediaId);
+    setPaySelectedMonths(months);
+    setPayNominal(
+      targetMedia && months.length > 0 && targetMedia.tarifBulanan > 0
+        ? formatRibuan(targetMedia.tarifBulanan * months.length)
+        : ''
+    );
+    setPayKeterangan('');
+    setPayModalOpen(true);
+  };
+
+  const handleSelectPayMedia = (nextId: string) => {
+    setPayMediaId(nextId);
+    const found = state.pembayaranKoran.find((m) => m.id === nextId);
+    if (!found) {
+      setPayNominal('');
+      return;
+    }
+    if (paySelectedMonths.length > 0 && found.tarifBulanan > 0) {
+      setPayNominal(formatRibuan(found.tarifBulanan * paySelectedMonths.length));
+    }
+  };
+
+  const handleTogglePayMonth = (mKey: MonthKey) => {
+    const next = paySelectedMonths.includes(mKey)
+      ? paySelectedMonths.filter((k) => k !== mKey)
+      : sortMonthKeys([...paySelectedMonths, mKey]);
+    setPaySelectedMonths(next);
+    if (selectedPayMedia && selectedPayMedia.tarifBulanan > 0) {
+      setPayNominal(
+        next.length > 0 ? formatRibuan(selectedPayMedia.tarifBulanan * next.length) : ''
+      );
+    }
+  };
+
+  const handleSubmitPayModal = (e: FormEvent) => {
+    e.preventDefault();
+    if (!payTanggal.trim()) {
+      onNotify('Pilih tanggal transaksi terlebih dahulu.', 'error');
+      return;
+    }
+    if (!selectedPayMedia) {
+      onNotify('Pilih nama media/koran terlebih dahulu.', 'error');
+      return;
+    }
+    if (paySelectedMonths.length === 0) {
+      onNotify('Pilih minimal 1 bulan pembayaran.', 'error');
+      return;
+    }
+    const val = Number(payNominal.replace(/[^\d]/g, '')) || 0;
+    if (val <= 0) {
+      onNotify('Nominal pembayaran harus lebih dari nol.', 'error');
+      return;
+    }
+
+    const nextState = applyMediaPaymentTransaction(state, {
+      tanggalInput: payTanggal.trim(),
+      mediaId: selectedPayMedia.id,
+      selectedMonths: paySelectedMonths,
+      manualCategory: '',
+      amount: val,
+      keterangan: payKeterangan,
+    });
+    onChangeState(nextState);
+    const monthNames = paySelectedMonths.map((k) => MONTH_LABELS[k]).join(', ');
+    onNotify(
+      `Pembayaran ${formatRupiah(val)} dicatat ke riwayat tanggal & diakumulasikan ke ${selectedPayMedia.namaMedia} (${monthNames}).`
+    );
+    setPayModalOpen(false);
   };
 
   return (
@@ -192,7 +343,7 @@ export function RekapPembayaranKoranPanel({
               </span>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-              Nominal transaksi pada tabel bersifat terkunci; gunakan tombol Edit di kolom Aksi untuk memperbarui data dan menyinkronkan ke Rekap Keseluruhan.
+              Pembayaran di tanggal berbeda tetap tercatat di Riwayat Pengeluaran dan otomatis diakumulasikan per bulan di tabel ini. Klik sel bulan untuk melihat rincian transaksi.
             </p>
           </div>
 
@@ -276,6 +427,15 @@ export function RekapPembayaranKoranPanel({
                 Tampilkan 12 Bulan
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => handleOpenPayModal()}
+              className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Catat Pembayaran</span>
+            </button>
 
             <button
               type="button"
@@ -471,7 +631,7 @@ export function RekapPembayaranKoranPanel({
               {(filterBulan === 'semua' ? MONTH_KEYS : [filterBulan]).map((key) => (
                 <th
                   key={key}
-                  className="py-2 px-1 font-semibold text-right w-[63px] min-w-[63px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30"
+                  className="py-2 px-1 font-semibold text-right w-[70px] min-w-[70px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30"
                 >
                   {filterBulan === 'semua' ? MONTH_LABELS[key] : MONTH_FULL_LABELS[key]}
                 </th>
@@ -558,17 +718,27 @@ export function RekapPembayaranKoranPanel({
                       const isDue = dueMonthSet.has(mKey) && row.tarifBulanan > 0;
                       const isUnpaid = isDue && paid === 0;
                       const isUnderpaid = isDue && paid > 0 && paid < row.tarifBulanan;
-                      const cellTooltip = isUnpaid
-                        ? `Belum dibayar ${MONTH_FULL_LABELS[mKey]} (${formatRupiah(row.tarifBulanan)}). Klik Edit di kolom Aksi untuk mencatat.`
-                        : isUnderpaid
-                          ? `Kurang bayar ${MONTH_FULL_LABELS[mKey]} sebesar ${formatRupiah(row.tarifBulanan - paid)}.`
-                          : 'Nominal terkunci. Klik tombol Edit di kolom Aksi untuk mengubah.';
+                      const cellTxList = mediaMonthTxMap[`${row.id}:${mKey}`] ?? [];
+                      const txCount = cellTxList.length;
+
+                      const cellTooltip =
+                        txCount > 1
+                          ? `${txCount} transaksi terakumulasi di ${MONTH_FULL_LABELS[mKey]} (${formatRupiah(paid)}). Klik untuk lihat rincian tanggal.`
+                          : txCount === 1
+                            ? `1 transaksi (${cellTxList[0].item.tanggal}) sebesar ${formatRupiah(paid)}. Klik untuk lihat rincian atau tambah pembayaran.`
+                            : isUnpaid
+                              ? `Belum dibayar ${MONTH_FULL_LABELS[mKey]} (${formatRupiah(row.tarifBulanan)}). Klik sel untuk mencatat pembayaran.`
+                              : isUnderpaid
+                                ? `Kurang bayar ${MONTH_FULL_LABELS[mKey]} sebesar ${formatRupiah(row.tarifBulanan - paid)}. Klik sel untuk menambah pembayaran.`
+                                : paid > 0
+                                  ? `Total akumulasi ${MONTH_FULL_LABELS[mKey]}: ${formatRupiah(paid)}. Klik sel untuk rincian atau tambah pembayaran.`
+                                  : `Klik sel untuk mencatat pembayaran ${MONTH_FULL_LABELS[mKey]}.`;
 
                       return (
                         <td
                           key={mKey}
                           title={cellTooltip}
-                          className={`py-1.5 px-1 text-right font-mono tabular-nums whitespace-nowrap w-[63px] min-w-[63px] ${
+                          className={`p-0 text-right font-mono tabular-nums whitespace-nowrap w-[70px] min-w-[70px] ${
                             isUnpaid
                               ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 font-semibold'
                               : isUnderpaid
@@ -580,7 +750,18 @@ export function RekapPembayaranKoranPanel({
                                   }`
                           }`}
                         >
-                          {paid > 0 ? formatRibuan(paid) : '0'}
+                          <button
+                            type="button"
+                            onClick={() => setDetailModal({ rowId: row.id, monthKey: mKey })}
+                            className="w-full h-full py-1.5 px-1 inline-flex items-center justify-end gap-0.5 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-rose-500"
+                          >
+                            <span>{paid > 0 ? formatRibuan(paid) : '0'}</span>
+                            {txCount > 1 && (
+                              <span className="px-1 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300 text-[9px] font-bold leading-tight">
+                                {txCount}×
+                              </span>
+                            )}
+                          </button>
                         </td>
                       );
                     })}
@@ -832,6 +1013,339 @@ export function RekapPembayaranKoranPanel({
                   </button>
                 </div>
               </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {payModalOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm no-print"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="catat-bayar-koran-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setPayModalOpen(false);
+            }}
+          >
+            <div className="w-full max-w-xl glass-panel rounded-2xl shadow-2xl border border-white/60 dark:border-white/15 overflow-hidden max-h-[90vh] flex flex-col">
+              <div className="px-5 py-4 border-b border-white/50 dark:border-white/10 flex items-center justify-between gap-3">
+                <div>
+                  <h4
+                    id="catat-bayar-koran-title"
+                    className="font-display font-bold text-base text-black dark:text-white"
+                  >
+                    Catat Transaksi Pembayaran Media
+                  </h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                    Transaksi dicatat sesuai tanggal di Riwayat Pengeluaran dan diakumulasikan ke total bulan media yang dipilih.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPayModalOpen(false)}
+                  aria-label="Tutup modal catat pembayaran"
+                  className="p-1.5 rounded-lg glass-btn-secondary text-slate-600 dark:text-slate-300"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmitPayModal} className="p-5 space-y-4 overflow-y-auto">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="pay-koran-tanggal"
+                      className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Tanggal Transaksi
+                    </label>
+                    <div className="relative">
+                      <Calendar
+                        className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="pay-koran-tanggal"
+                        type="date"
+                        required
+                        value={payTanggal}
+                        onClick={(e) => openDatePicker(e.currentTarget)}
+                        onFocus={(e) => openDatePicker(e.currentTarget)}
+                        onChange={(e) => setPayTanggal(e.target.value)}
+                        className="w-full min-h-[36px] pl-9 pr-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white cursor-pointer"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="pay-koran-media"
+                      className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Nama Media / Koran
+                    </label>
+                    <select
+                      id="pay-koran-media"
+                      required
+                      value={payMediaId}
+                      onChange={(e) => handleSelectPayMedia(e.target.value)}
+                      className="w-full min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white bg-white/80 dark:bg-slate-900/90"
+                    >
+                      <option value="">-- Pilih Nama Media --</option>
+                      {state.pembayaranKoran.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.namaMedia} — Tarif {formatRupiah(m.tarifBulanan)}/bln
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {selectedPayMedia && (
+                  <div className="space-y-2 rounded-xl bg-white/50 dark:bg-white/[0.04] p-3 border border-rose-500/20">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                          Pilih Bulan Pembayaran (Bisa lebih dari 1 bulan)
+                        </span>
+                        <p className="text-[11px] text-rose-700 dark:text-rose-300 font-mono mt-0.5">
+                          Bulan bertanda titik sudah terisi — transaksi baru akan diakumulasikan.
+                        </p>
+                      </div>
+                      {paySelectedMonths.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPaySelectedMonths([]);
+                            setPayNominal('');
+                          }}
+                          className="px-2 py-1 text-[10px] font-semibold rounded-md glass-btn-secondary text-rose-600 dark:text-rose-300"
+                        >
+                          Reset Bulan
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+                      {MONTH_KEYS.map((mKey) => {
+                        const isSelected = paySelectedMonths.includes(mKey);
+                        const prevAmount = selectedPayMedia.bulan[mKey] || 0;
+                        const alreadyFilled = prevAmount > 0;
+                        return (
+                          <button
+                            key={mKey}
+                            type="button"
+                            onClick={() => handleTogglePayMonth(mKey)}
+                            title={
+                              alreadyFilled
+                                ? `${MONTH_FULL_LABELS[mKey]} sudah terakumulasi ${formatRupiah(prevAmount)} (transaksi baru akan ditambahkan)`
+                                : `Pilih bulan ${MONTH_FULL_LABELS[mKey]}`
+                            }
+                            className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center justify-center gap-1 ${
+                              isSelected
+                                ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                                : alreadyFilled
+                                  ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30 hover:bg-rose-500/20'
+                                  : 'bg-white/70 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10 hover:border-rose-400'
+                            }`}
+                          >
+                            <span>{MONTH_LABELS[mKey]}</span>
+                            {alreadyFilled && !isSelected && (
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-rose-500"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="pay-koran-nominal"
+                      className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Nominal Pembayaran (Rp)
+                    </label>
+                    <input
+                      id="pay-koran-nominal"
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      value={payNominal}
+                      onChange={(e) => {
+                        const num = Number(e.target.value.replace(/[^\d]/g, '')) || 0;
+                        setPayNominal(num > 0 ? formatRibuan(num) : '');
+                      }}
+                      placeholder="0"
+                      className="w-full min-h-[36px] px-3 py-1.5 text-xs font-mono font-semibold glass-input rounded-lg text-rose-700 dark:text-rose-300 text-right"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="pay-koran-keterangan"
+                      className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Keterangan (Opsional)
+                    </label>
+                    <input
+                      id="pay-koran-keterangan"
+                      type="text"
+                      value={payKeterangan}
+                      onChange={(e) => setPayKeterangan(e.target.value)}
+                      placeholder="Contoh: Cicilan 1 / No. Kwitansi"
+                      className="w-full min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-white/50 dark:border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setPayModalOpen(false)}
+                    className="px-3.5 py-2 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    Simpan &amp; Akumulasikan
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {detailModal &&
+        detailRow &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm no-print"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="detail-tx-bulan-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setDetailModal(null);
+            }}
+          >
+            <div className="w-full max-w-lg glass-panel rounded-2xl shadow-2xl border border-white/60 dark:border-white/15 overflow-hidden max-h-[88vh] flex flex-col">
+              <div className="px-5 py-4 border-b border-white/50 dark:border-white/10 flex items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <div className="p-2 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 shrink-0">
+                    <History className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <h4
+                      id="detail-tx-bulan-title"
+                      className="font-display font-bold text-base text-black dark:text-white"
+                    >
+                      Rincian Transaksi — {detailRow.namaMedia}
+                    </h4>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                      Bulan {MONTH_FULL_LABELS[detailModal.monthKey]} {state.tahun} · Total Akumulasi:{' '}
+                      <span className="font-mono font-bold text-rose-700 dark:text-rose-300">
+                        {formatRupiah(detailRow.bulan[detailModal.monthKey] || 0)}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailModal(null)}
+                  aria-label="Tutup modal rincian transaksi"
+                  className="p-1.5 rounded-lg glass-btn-secondary text-slate-600 dark:text-slate-300"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-3 overflow-y-auto">
+                {detailTxList.length === 0 ? (
+                  <div className="glass-inset rounded-xl p-4 text-center space-y-1">
+                    <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      {(detailRow.bulan[detailModal.monthKey] || 0) > 0
+                        ? 'Nominal tercatat langsung pada tabel rekap (belum ada riwayat tanggal terpisah).'
+                        : 'Belum ada transaksi tercatat pada bulan ini.'}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Gunakan tombol di bawah untuk mencatat transaksi baru beserta tanggalnya.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {detailTxList.map((entry, idx) => (
+                      <div
+                        key={entry.item.id}
+                        className="glass-inset rounded-xl px-3.5 py-2.5 flex items-start justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-500/15 text-slate-700 dark:text-slate-200 font-mono text-[10px] font-semibold">
+                              #{idx + 1}
+                            </span>
+                            <span className="text-xs font-semibold text-black dark:text-white">
+                              {entry.item.tanggal}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                            {entry.item.category}
+                          </p>
+                          {entry.item.keterangan && (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              Catatan: {entry.item.keterangan}
+                            </p>
+                          )}
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="font-mono font-bold text-xs text-rose-700 dark:text-rose-300 tabular-nums">
+                            {formatRupiah(entry.allocatedAmount)}
+                          </p>
+                          {entry.item.pengeluaran !== entry.allocatedAmount && (
+                            <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                              Total struk: {formatRupiah(entry.item.pengeluaran)}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="px-5 py-3.5 border-t border-white/50 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rowId = detailRow.id;
+                    const monthKey = detailModal.monthKey;
+                    setDetailModal(null);
+                    handleOpenPayModal(rowId, monthKey);
+                  }}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Catat Pembayaran di Bulan Ini</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDetailModal(null)}
+                  className="px-3.5 py-2 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white"
+                >
+                  Tutup
+                </button>
+              </div>
             </div>
           </div>,
           document.body
