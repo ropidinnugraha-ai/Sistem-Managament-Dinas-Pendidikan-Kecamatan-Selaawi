@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowRight,
   Calendar,
+  CalendarDays,
   Check,
   FileSpreadsheet,
   Pencil,
@@ -13,9 +14,11 @@ import {
 } from 'lucide-react';
 import { formatRupiah } from '../utils/formatters';
 import {
+  AVAILABLE_REKAP_YEARS,
   computeRekapKoranSummary,
   exportRekapKoranWorkbook,
   formatTanggalHariIndo,
+  MONTH_FULL_LABELS,
   MONTH_KEYS,
   MONTH_LABELS,
   type MonthKey,
@@ -82,6 +85,45 @@ function parseMonthKeysFromCategory(category: string): MonthKey[] {
     .filter((k): k is MonthKey => Boolean(k));
 }
 
+function parseItemDateMeta(tanggal: string): {
+  iso: string;
+  year: number | null;
+  monthKey: MonthKey | null;
+} {
+  const iso = parseIndoTanggalToIso(tanggal);
+  if (!iso) return { iso: '', year: null, monthKey: null };
+  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return { iso: '', year: null, monthKey: null };
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1;
+  return {
+    iso,
+    year: Number.isFinite(year) ? year : null,
+    monthKey: MONTH_KEYS[monthIdx] ?? null,
+  };
+}
+
+function extractItemRecency(id: string): number {
+  const tsMatch = id.match(/^(?:in|out)-(\d+)-/);
+  if (tsMatch) return Number(tsMatch[1]) || 0;
+  const seedMatch = id.match(/^(?:in|out)-seed-(\d+)$/);
+  if (seedMatch) return Number(seedMatch[1]) || 0;
+  return 0;
+}
+
+function sortNewestFirst<T extends { id: string; tanggal: string }>(items: T[]): T[] {
+  return [...items].sort((a, b) => {
+    const isoA = parseItemDateMeta(a.tanggal).iso;
+    const isoB = parseItemDateMeta(b.tanggal).iso;
+    if (isoA !== isoB) {
+      if (!isoA) return 1;
+      if (!isoB) return -1;
+      return isoB.localeCompare(isoA);
+    }
+    return extractItemRecency(b.id) - extractItemRecency(a.id);
+  });
+}
+
 function sortMonthKeys(keys: MonthKey[]): MonthKey[] {
   const set = new Set(keys);
   return MONTH_KEYS.filter((k) => set.has(k));
@@ -110,7 +152,11 @@ export function RekapKeseluruhanPanel({
 }: RekapKeseluruhanPanelProps) {
   const topSectionRef = useRef<HTMLElement | null>(null);
   const [searchIn, setSearchIn] = useState('');
+  const [filterInTahun, setFilterInTahun] = useState<'semua' | number>('semua');
+  const [filterInBulan, setFilterInBulan] = useState<'semua' | MonthKey>('semua');
   const [searchOut, setSearchOut] = useState('');
+  const [filterOutTahun, setFilterOutTahun] = useState<'semua' | number>('semua');
+  const [filterOutBulan, setFilterOutBulan] = useState<'semua' | MonthKey>('semua');
 
   // Form tambah / edit Rincian Pemasukan
   const [addingIn, setAddingIn] = useState(false);
@@ -144,21 +190,61 @@ export function RekapKeseluruhanPanel({
     [state.pembayaranKoran, outMediaId]
   );
 
+  const availableInYears = useMemo(() => {
+    const years = new Set<number>(AVAILABLE_REKAP_YEARS);
+    for (const item of state.rincianPemasukan) {
+      const y = parseItemDateMeta(item.tanggal).year;
+      if (y !== null) years.add(y);
+    }
+    return Array.from(years).sort((a, b) => a - b);
+  }, [state.rincianPemasukan]);
+
+  const availableOutYears = useMemo(() => {
+    const years = new Set<number>(AVAILABLE_REKAP_YEARS);
+    for (const item of state.rincianPengeluaran) {
+      const y = parseItemDateMeta(item.tanggal).year;
+      if (y !== null) years.add(y);
+    }
+    return Array.from(years).sort((a, b) => a - b);
+  }, [state.rincianPengeluaran]);
+
   const filteredIn = useMemo(() => {
     const q = searchIn.trim().toLowerCase();
-    if (!q) return state.rincianPemasukan;
-    return state.rincianPemasukan.filter((i) =>
-      `${i.tanggal} ${i.category} ${i.keterangan} ${i.pemasukan}`.toLowerCase().includes(q)
-    );
-  }, [state.rincianPemasukan, searchIn]);
+    const list = state.rincianPemasukan.filter((i) => {
+      const meta = parseItemDateMeta(i.tanggal);
+      if (filterInTahun !== 'semua' && meta.year !== filterInTahun) return false;
+      if (filterInBulan !== 'semua' && meta.monthKey !== filterInBulan) return false;
+      if (q && !`${i.tanggal} ${i.category} ${i.keterangan} ${i.pemasukan}`.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+    return sortNewestFirst(list);
+  }, [state.rincianPemasukan, searchIn, filterInTahun, filterInBulan]);
 
   const filteredOut = useMemo(() => {
     const q = searchOut.trim().toLowerCase();
-    if (!q) return state.rincianPengeluaran;
-    return state.rincianPengeluaran.filter((i) =>
-      `${i.tanggal} ${i.category} ${i.keterangan} ${i.pengeluaran}`.toLowerCase().includes(q)
-    );
-  }, [state.rincianPengeluaran, searchOut]);
+    const list = state.rincianPengeluaran.filter((i) => {
+      const meta = parseItemDateMeta(i.tanggal);
+      if (filterOutTahun !== 'semua' && meta.year !== filterOutTahun) return false;
+      if (filterOutBulan !== 'semua' && meta.monthKey !== filterOutBulan) return false;
+      if (q && !`${i.tanggal} ${i.category} ${i.keterangan} ${i.pengeluaran}`.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+    return sortNewestFirst(list);
+  }, [state.rincianPengeluaran, searchOut, filterOutTahun, filterOutBulan]);
+
+  const filteredInSubtotal = useMemo(
+    () => filteredIn.reduce((sum, item) => sum + (Number(item.pemasukan) || 0), 0),
+    [filteredIn]
+  );
+
+  const filteredOutSubtotal = useMemo(
+    () => filteredOut.reduce((sum, item) => sum + (Number(item.pengeluaran) || 0), 0),
+    [filteredOut]
+  );
 
   const resetInForm = () => {
     setAddingIn(false);
@@ -307,7 +393,6 @@ export function RekapKeseluruhanPanel({
               : item
           )
         : [
-            ...state.rincianPemasukan,
             {
               id: `in-${Date.now()}-${Math.random().toString(16).slice(2)}`,
               tanggal: formattedTanggal,
@@ -315,6 +400,7 @@ export function RekapKeseluruhanPanel({
               pemasukan: val,
               keterangan: ketLabel,
             },
+            ...state.rincianPemasukan,
           ];
 
       onChangeState({
@@ -360,7 +446,7 @@ export function RekapKeseluruhanPanel({
       };
       onChangeState({
         ...state,
-        rincianPemasukan: [...state.rincianPemasukan, nextItem],
+        rincianPemasukan: [nextItem, ...state.rincianPemasukan],
       });
       onNotify('Rincian pemasukan ditambahkan.');
     }
@@ -467,7 +553,6 @@ export function RekapKeseluruhanPanel({
               : item
           )
         : [
-            ...state.rincianPengeluaran,
             {
               id: `out-${Date.now()}-${Math.random().toString(16).slice(2)}`,
               tanggal: formattedTanggal,
@@ -475,6 +560,7 @@ export function RekapKeseluruhanPanel({
               pengeluaran: val,
               keterangan: ketLabel,
             },
+            ...state.rincianPengeluaran,
           ];
 
       onChangeState({
@@ -520,7 +606,7 @@ export function RekapKeseluruhanPanel({
       };
       onChangeState({
         ...state,
-        rincianPengeluaran: [...state.rincianPengeluaran, nextItem],
+        rincianPengeluaran: [nextItem, ...state.rincianPengeluaran],
       });
       onNotify('Rincian pengeluaran ditambahkan.');
     }
@@ -1182,24 +1268,76 @@ export function RekapKeseluruhanPanel({
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums mt-0.5">
                   {filteredIn.length} catatan · Subtotal:{' '}
                   <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300">
-                    {formatRupiah(summary.subtotalPemasukan)}
+                    {formatRupiah(filteredInSubtotal)}
                   </span>
                 </p>
               </div>
             </div>
 
-            <div className="relative">
-              <Search
-                className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={searchIn}
-                onChange={(e) => setSearchIn(e.target.value)}
-                placeholder="Cari tanggal, kategori, atau sekolah..."
-                className="w-full min-h-[34px] pl-8 pr-3 py-1.5 text-xs glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400"
-              />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search
+                  className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchIn}
+                  onChange={(e) => setSearchIn(e.target.value)}
+                  placeholder="Cari tanggal, kategori, atau sekolah..."
+                  className="w-full min-h-[36px] pl-8 pr-3 py-1.5 text-xs glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400"
+                />
+              </div>
+
+              <div className="inline-flex items-center gap-1.5 glass-inset rounded-xl px-2.5 py-1">
+                <CalendarDays className="w-3.5 h-3.5 text-[#2D6A4F] dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                <select
+                  aria-label="Filter Tahunan Rincian Pemasukan"
+                  value={filterInTahun}
+                  onChange={(e) =>
+                    setFilterInTahun(e.target.value === 'semua' ? 'semua' : Number(e.target.value))
+                  }
+                  className="min-h-[28px] px-1.5 py-0.5 text-xs font-semibold bg-transparent text-black dark:text-white focus:outline-none cursor-pointer"
+                >
+                  <option value="semua" className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                    Semua Tahun
+                  </option>
+                  {availableInYears.map((yr) => (
+                    <option key={yr} value={yr} className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                      Tahun {yr}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-slate-400 dark:text-slate-500 text-xs">·</span>
+                <select
+                  aria-label="Filter Bulanan Rincian Pemasukan"
+                  value={filterInBulan}
+                  onChange={(e) => setFilterInBulan(e.target.value as 'semua' | MonthKey)}
+                  className="min-h-[28px] px-1.5 py-0.5 text-xs font-semibold bg-transparent text-black dark:text-white focus:outline-none cursor-pointer"
+                >
+                  <option value="semua" className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                    Semua Bulan (Tahunan)
+                  </option>
+                  {MONTH_KEYS.map((mKey) => (
+                    <option key={mKey} value={mKey} className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                      Bulan {MONTH_FULL_LABELS[mKey]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {(filterInTahun !== 'semua' || filterInBulan !== 'semua') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterInTahun('semua');
+                    setFilterInBulan('semua');
+                  }}
+                  className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-[#1B4332] dark:text-emerald-300"
+                >
+                  Reset Filter
+                </button>
+              )}
             </div>
           </div>
 
@@ -1255,7 +1393,7 @@ export function RekapKeseluruhanPanel({
                 {filteredIn.length === 0 && (
                   <tr>
                     <td colSpan={5} className="py-8 text-center text-slate-500 dark:text-slate-400">
-                      Tidak ada catatan rincian pemasukan.
+                      Tidak ada catatan rincian pemasukan untuk filter yang dipilih.
                     </td>
                   </tr>
                 )}
@@ -1264,9 +1402,15 @@ export function RekapKeseluruhanPanel({
                 <tr>
                   <td colSpan={2} className="py-2.5 px-4 font-bold text-black dark:text-white">
                     Subtotal Pemasukan
+                    {(filterInBulan !== 'semua' || filterInTahun !== 'semua') && (
+                      <span className="ml-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        ({filterInBulan !== 'semua' ? `${MONTH_FULL_LABELS[filterInBulan]} ` : ''}
+                        {filterInTahun !== 'semua' ? filterInTahun : 'Semua Tahun'})
+                      </span>
+                    )}
                   </td>
                   <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
-                    {formatRupiah(summary.subtotalPemasukan)}
+                    {formatRupiah(filteredInSubtotal)}
                   </td>
                   <td colSpan={2} className="py-2.5 px-4 text-[10px] font-mono text-slate-500 dark:text-slate-400">
                     fx =SUM(Pemasukan)
@@ -1288,24 +1432,76 @@ export function RekapKeseluruhanPanel({
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums mt-0.5">
                   {filteredOut.length} catatan · Subtotal:{' '}
                   <span className="font-mono font-semibold text-rose-700 dark:text-rose-300">
-                    {formatRupiah(summary.subtotalPengeluaran)}
+                    {formatRupiah(filteredOutSubtotal)}
                   </span>
                 </p>
               </div>
             </div>
 
-            <div className="relative">
-              <Search
-                className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={searchOut}
-                onChange={(e) => setSearchOut(e.target.value)}
-                placeholder="Cari tanggal, media, atau keterangan..."
-                className="w-full min-h-[34px] pl-8 pr-3 py-1.5 text-xs glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400"
-              />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search
+                  className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchOut}
+                  onChange={(e) => setSearchOut(e.target.value)}
+                  placeholder="Cari tanggal, media, atau keterangan..."
+                  className="w-full min-h-[36px] pl-8 pr-3 py-1.5 text-xs glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400"
+                />
+              </div>
+
+              <div className="inline-flex items-center gap-1.5 glass-inset rounded-xl px-2.5 py-1">
+                <CalendarDays className="w-3.5 h-3.5 text-[#2D6A4F] dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                <select
+                  aria-label="Filter Tahunan Rincian Pengeluaran"
+                  value={filterOutTahun}
+                  onChange={(e) =>
+                    setFilterOutTahun(e.target.value === 'semua' ? 'semua' : Number(e.target.value))
+                  }
+                  className="min-h-[28px] px-1.5 py-0.5 text-xs font-semibold bg-transparent text-black dark:text-white focus:outline-none cursor-pointer"
+                >
+                  <option value="semua" className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                    Semua Tahun
+                  </option>
+                  {availableOutYears.map((yr) => (
+                    <option key={yr} value={yr} className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                      Tahun {yr}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-slate-400 dark:text-slate-500 text-xs">·</span>
+                <select
+                  aria-label="Filter Bulanan Rincian Pengeluaran"
+                  value={filterOutBulan}
+                  onChange={(e) => setFilterOutBulan(e.target.value as 'semua' | MonthKey)}
+                  className="min-h-[28px] px-1.5 py-0.5 text-xs font-semibold bg-transparent text-black dark:text-white focus:outline-none cursor-pointer"
+                >
+                  <option value="semua" className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                    Semua Bulan (Tahunan)
+                  </option>
+                  {MONTH_KEYS.map((mKey) => (
+                    <option key={mKey} value={mKey} className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                      Bulan {MONTH_FULL_LABELS[mKey]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {(filterOutTahun !== 'semua' || filterOutBulan !== 'semua') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterOutTahun('semua');
+                    setFilterOutBulan('semua');
+                  }}
+                  className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-[#1B4332] dark:text-emerald-300"
+                >
+                  Reset Filter
+                </button>
+              )}
             </div>
           </div>
 
@@ -1361,7 +1557,7 @@ export function RekapKeseluruhanPanel({
                 {filteredOut.length === 0 && (
                   <tr>
                     <td colSpan={5} className="py-8 text-center text-slate-500 dark:text-slate-400">
-                      Tidak ada catatan rincian pengeluaran.
+                      Tidak ada catatan rincian pengeluaran untuk filter yang dipilih.
                     </td>
                   </tr>
                 )}
@@ -1370,9 +1566,15 @@ export function RekapKeseluruhanPanel({
                 <tr>
                   <td colSpan={2} className="py-2.5 px-4 font-bold text-black dark:text-white">
                     Subtotal Pengeluaran
+                    {(filterOutBulan !== 'semua' || filterOutTahun !== 'semua') && (
+                      <span className="ml-1.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+                        ({filterOutBulan !== 'semua' ? `${MONTH_FULL_LABELS[filterOutBulan]} ` : ''}
+                        {filterOutTahun !== 'semua' ? filterOutTahun : 'Semua Tahun'})
+                      </span>
+                    )}
                   </td>
                   <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold text-rose-700 dark:text-rose-300 whitespace-nowrap">
-                    {formatRupiah(summary.subtotalPengeluaran)}
+                    {formatRupiah(filteredOutSubtotal)}
                   </td>
                   <td colSpan={2} className="py-2.5 px-4 text-[10px] font-mono text-slate-500 dark:text-slate-400">
                     fx =SUM(Pengeluaran)

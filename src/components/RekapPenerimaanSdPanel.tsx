@@ -46,6 +46,7 @@ export function RekapPenerimaanSdPanel({
 }: RekapPenerimaanSdPanelProps) {
   const [search, setSearch] = useState('');
   const [filterBulan, setFilterBulan] = useState<'semua' | MonthKey>('semua');
+  const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
   const [addingRow, setAddingRow] = useState(false);
   const [newNamaSekolah, setNewNamaSekolah] = useState('');
   const [newTarif, setNewTarif] = useState('185.000');
@@ -82,32 +83,12 @@ export function RekapPenerimaanSdPanel({
 
   const editRowTotal = useMemo(() => sumMonthlyAmounts(editBulan), [editBulan]);
 
-  const handleUpdateCell = (rowId: string, month: MonthKey, rawVal: string) => {
-    const clean = Number(rawVal.replace(/[^\d]/g, '')) || 0;
+  const handleUpdateKeterangan = (rowId: string, value: string) => {
     onChangeState({
       ...state,
       penerimaanSd: state.penerimaanSd.map((row) =>
-        row.id === rowId
-          ? { ...row, bulan: { ...row.bulan, [month]: clean } }
-          : row
+        row.id === rowId ? { ...row, keterangan: value } : row
       ),
-    });
-  };
-
-  const handleUpdateField = (
-    rowId: string,
-    field: 'tarifBulanan' | 'keterangan',
-    value: string
-  ) => {
-    onChangeState({
-      ...state,
-      penerimaanSd: state.penerimaanSd.map((row) => {
-        if (row.id !== rowId) return row;
-        if (field === 'tarifBulanan') {
-          return { ...row, tarifBulanan: Number(value.replace(/[^\d]/g, '')) || 0 };
-        }
-        return { ...row, keterangan: value };
-      }),
     });
   };
 
@@ -194,7 +175,7 @@ export function RekapPenerimaanSdPanel({
               </span>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-              Setiap perubahan nominal bulanan otomatis memperbarui Total Penerimaan pada sheet Rekap Keseluruhan.
+              Nominal transaksi pada tabel bersifat terkunci; gunakan tombol Edit di kolom Aksi untuk memperbarui data dan menyinkronkan ke Rekap Keseluruhan.
             </p>
           </div>
 
@@ -371,32 +352,34 @@ export function RekapPenerimaanSdPanel({
         )}
       </div>
 
-      <TopScrollArea>
+      <TopScrollArea className="max-h-[65vh] overflow-y-auto" hasVerticalScroll>
         <table className="w-full text-left border-collapse text-[11px]">
-          <thead>
-            <tr className="border-b border-white/50 dark:border-white/10 text-[10px] uppercase tracking-wider text-slate-700 dark:text-emerald-100/80 bg-[#EDF3E6] dark:bg-[#14251D]">
-              <th className="py-2 px-1 font-semibold text-center w-[30px] min-w-[30px] max-w-[30px] sticky left-0 bg-[#EDF3E6] dark:bg-[#14251D] z-20">
+          <thead className="sticky top-0 z-30 bg-[#EDF3E6] dark:bg-[#14251D]">
+            <tr className="border-b border-[#C3D4BD]/80 dark:border-white/15 text-[10px] uppercase tracking-wider text-slate-700 dark:text-emerald-100/80 bg-[#EDF3E6] dark:bg-[#14251D]">
+              <th className="py-2 px-1 font-semibold text-center w-[30px] min-w-[30px] max-w-[30px] sticky top-0 left-0 bg-[#EDF3E6] dark:bg-[#14251D] z-40">
                 No
               </th>
-              <th className="py-2 px-1.5 font-semibold w-[136px] min-w-[136px] max-w-[136px] sticky left-[30px] bg-[#EDF3E6] dark:bg-[#14251D] z-20">
+              <th className="py-2 px-1.5 font-semibold w-[136px] min-w-[136px] max-w-[136px] sticky top-0 left-[30px] bg-[#EDF3E6] dark:bg-[#14251D] z-40">
                 Nama Sekolah
               </th>
-              <th className="py-2 px-1.5 font-semibold text-right w-[72px] min-w-[72px] max-w-[72px] sticky left-[166px] bg-[#EDF3E6] dark:bg-[#14251D] z-20 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)]">
+              <th className="py-2 px-1.5 font-semibold text-right w-[72px] min-w-[72px] max-w-[72px] sticky top-0 left-[166px] bg-[#EDF3E6] dark:bg-[#14251D] z-40 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)]">
                 Besaran
               </th>
               {(filterBulan === 'semua' ? MONTH_KEYS : [filterBulan]).map((key) => (
                 <th
                   key={key}
-                  className="py-2 px-1 font-semibold text-right w-[63px] min-w-[63px]"
+                  className="py-2 px-1 font-semibold text-right w-[63px] min-w-[63px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30"
                 >
                   {filterBulan === 'semua' ? MONTH_LABELS[key] : MONTH_FULL_LABELS[key]}
                 </th>
               ))}
-              <th className="py-2 px-1.5 font-semibold text-right w-[82px] min-w-[82px] bg-emerald-500/10 text-emerald-800 dark:text-emerald-200">
+              <th className="py-2 px-1.5 font-semibold text-right w-[82px] min-w-[82px] sticky top-0 bg-[#DCF0E4] dark:bg-[#163326] text-emerald-800 dark:text-emerald-200 z-30">
                 {filterBulan === 'semua' ? 'Jumlah' : `Total ${state.tahun}`}
               </th>
-              <th className="py-2 px-1.5 font-semibold w-[76px] min-w-[76px]">Keterangan</th>
-              <th className="py-2 px-1.5 font-semibold text-right w-[44px] min-w-[44px] no-print">
+              <th className="py-2 px-1.5 font-semibold w-[76px] min-w-[76px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                Keterangan
+              </th>
+              <th className="py-2 px-1.5 font-semibold text-right w-[44px] min-w-[44px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30 no-print">
                 Aksi
               </th>
             </tr>
@@ -405,64 +388,81 @@ export function RekapPenerimaanSdPanel({
             {filteredRows.map((row, idx) => {
               const rowTotal = sumMonthlyAmounts(row.bulan);
               const visibleMonths = filterBulan === 'semua' ? MONTH_KEYS : [filterBulan];
+              const isSelected = selectedRowId === row.id;
+              const stickyBg = isSelected
+                ? 'bg-slate-200 dark:bg-slate-700'
+                : 'bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920]';
+              const rowCellBg = isSelected
+                ? 'bg-slate-200/85 dark:bg-slate-700/80'
+                : '';
               return (
                 <tr
                   key={row.id}
-                  className="group hover:bg-[#F0F5EA]/80 dark:hover:bg-white/[0.04] transition-colors"
+                  className={`group transition-colors ${
+                    isSelected
+                      ? 'bg-slate-200/85 dark:bg-slate-700/80'
+                      : 'hover:bg-[#F0F5EA]/80 dark:hover:bg-white/[0.04]'
+                  }`}
                 >
-                  <td className="py-1.5 px-1 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] min-w-[30px] max-w-[30px] sticky left-0 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920] z-20">
+                  <td
+                    className={`py-1.5 px-1 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] min-w-[30px] max-w-[30px] sticky left-0 z-20 ${stickyBg} ${
+                      isSelected ? 'border-l-[3px] border-l-slate-500 dark:border-l-slate-400' : ''
+                    }`}
+                  >
                     {idx + 1}
                   </td>
                   <td
-                    title={row.namaSekolah}
-                    className="py-1.5 px-1.5 font-semibold text-[#18261E] dark:text-[#ECF4EF] w-[136px] min-w-[136px] max-w-[136px] sticky left-[30px] bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920] z-20"
+                    title={`${row.namaSekolah} — Klik untuk menyorot baris`}
+                    className={`py-1.5 px-1.5 font-semibold text-[#18261E] dark:text-[#ECF4EF] w-[136px] min-w-[136px] max-w-[136px] sticky left-[30px] z-20 ${stickyBg}`}
                   >
-                    <span className="block truncate">{row.namaSekolah}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedRowId((prev) => (prev === row.id ? null : row.id))
+                      }
+                      aria-pressed={isSelected}
+                      className="w-full text-left block truncate cursor-pointer focus:outline-none"
+                    >
+                      {row.namaSekolah}
+                    </button>
                   </td>
-                  <td className="py-1 px-1 text-right w-[72px] min-w-[72px] max-w-[72px] sticky left-[166px] bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920] z-20 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)]">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      aria-label={`Besaran ${row.namaSekolah}`}
-                      value={row.tarifBulanan > 0 ? formatRibuan(row.tarifBulanan) : ''}
-                      placeholder="0"
-                      onChange={(e) => handleUpdateField(row.id, 'tarifBulanan', e.target.value)}
-                      className="w-full px-1 py-0.5 text-right font-mono tabular-nums text-[11px] glass-input rounded-md text-slate-700 dark:text-slate-200 placeholder:text-slate-400"
-                    />
+                  <td
+                    title="Gunakan tombol Edit di kolom Aksi untuk mengubah besaran"
+                    className={`py-1.5 px-1.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap w-[72px] min-w-[72px] max-w-[72px] sticky left-[166px] z-20 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)] ${stickyBg}`}
+                  >
+                    {row.tarifBulanan > 0 ? formatRibuan(row.tarifBulanan) : '0'}
                   </td>
                   {visibleMonths.map((mKey) => (
-                    <td key={mKey} className="py-1 px-0.5 text-right w-[63px] min-w-[63px]">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        aria-label={`${row.namaSekolah} ${MONTH_LABELS[mKey]}`}
-                        value={row.bulan[mKey] > 0 ? formatRibuan(row.bulan[mKey]) : ''}
-                        placeholder="0"
-                        onChange={(e) => handleUpdateCell(row.id, mKey, e.target.value)}
-                        onDoubleClick={() => {
-                          if (!row.bulan[mKey] && row.tarifBulanan > 0) {
-                            handleUpdateCell(row.id, mKey, String(row.tarifBulanan));
-                          }
-                        }}
-                        title="Ketik nominal atau klik ganda untuk isi sesuai besaran"
-                        className="w-full px-1 py-0.5 text-right font-mono tabular-nums text-[11px] glass-input rounded-md text-[#18261E] dark:text-[#ECF4EF] placeholder:text-slate-400"
-                      />
+                    <td
+                      key={mKey}
+                      title="Nominal terkunci. Klik tombol Edit di kolom Aksi untuk mengubah."
+                      className={`py-1.5 px-1 text-right font-mono tabular-nums whitespace-nowrap w-[63px] min-w-[63px] ${rowCellBg} ${
+                        row.bulan[mKey] > 0
+                          ? 'text-[#18261E] dark:text-[#ECF4EF] font-medium'
+                          : 'text-slate-400 dark:text-slate-500'
+                      }`}
+                    >
+                      {row.bulan[mKey] > 0 ? formatRibuan(row.bulan[mKey]) : '0'}
                     </td>
                   ))}
-                  <td className="py-1.5 px-1.5 text-right font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/5 whitespace-nowrap w-[82px] min-w-[82px]">
+                  <td
+                    className={`py-1.5 px-1.5 text-right font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-300 whitespace-nowrap w-[82px] min-w-[82px] ${
+                      isSelected ? 'bg-slate-200/95 dark:bg-slate-700/90' : 'bg-emerald-500/5'
+                    }`}
+                  >
                     {formatRibuan(rowTotal)}
                   </td>
-                  <td className="py-1 px-1 w-[76px] min-w-[76px]">
+                  <td className={`py-1 px-1 w-[76px] min-w-[76px] ${rowCellBg}`}>
                     <input
                       type="text"
                       aria-label={`Keterangan ${row.namaSekolah}`}
                       value={row.keterangan}
-                      onChange={(e) => handleUpdateField(row.id, 'keterangan', e.target.value)}
+                      onChange={(e) => handleUpdateKeterangan(row.id, e.target.value)}
                       placeholder="—"
                       className="w-full px-1.5 py-0.5 text-[11px] glass-input rounded-md text-slate-700 dark:text-slate-200"
                     />
                   </td>
-                  <td className="py-1.5 px-1.5 text-right whitespace-nowrap w-[44px] min-w-[44px] no-print">
+                  <td className={`py-1.5 px-1.5 text-right whitespace-nowrap w-[44px] min-w-[44px] no-print ${rowCellBg}`}>
                     <button
                       type="button"
                       onClick={() => handleOpenEditModal(row)}
@@ -486,11 +486,11 @@ export function RekapPenerimaanSdPanel({
               );
             })}
           </tbody>
-          <tfoot className="bg-[#E7F5EC] dark:bg-[#122D21] border-t-2 border-emerald-300/70 dark:border-emerald-500/30 font-bold text-[11px]">
+          <tfoot className="sticky bottom-0 z-30 bg-[#E7F5EC] dark:bg-[#122D21] border-t-2 border-emerald-300/70 dark:border-emerald-500/30 font-bold text-[11px]">
             <tr>
               <td
                 colSpan={3}
-                className="py-2.5 px-2 text-[#18261E] dark:text-white sticky left-0 bg-[#E7F5EC] dark:bg-[#122D21] z-20 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)]"
+                className="py-2.5 px-2 text-[#18261E] dark:text-white sticky left-0 bg-[#E7F5EC] dark:bg-[#122D21] z-40 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)]"
               >
                 {filterBulan === 'semua'
                   ? `TOTAL PENERIMAAN (${state.tahun})`
@@ -499,15 +499,15 @@ export function RekapPenerimaanSdPanel({
               {(filterBulan === 'semua' ? MONTH_KEYS : [filterBulan]).map((key) => (
                 <td
                   key={key}
-                  className="py-2.5 px-1 text-right font-mono tabular-nums text-emerald-800 dark:text-emerald-200 whitespace-nowrap"
+                  className="py-2.5 px-1 text-right font-mono tabular-nums text-emerald-800 dark:text-emerald-200 whitespace-nowrap bg-[#E7F5EC] dark:bg-[#122D21]"
                 >
                   {formatRibuan(totals.perMonth[key])}
                 </td>
               ))}
-              <td className="py-2.5 px-1.5 text-right font-mono tabular-nums text-emerald-800 dark:text-emerald-200 bg-emerald-500/15 whitespace-nowrap">
+              <td className="py-2.5 px-1.5 text-right font-mono tabular-nums text-emerald-800 dark:text-emerald-200 bg-[#D7EEDF] dark:bg-[#15392A] whitespace-nowrap">
                 {formatRibuan(totals.grandTotal)}
               </td>
-              <td colSpan={2} className="py-2.5 px-1.5 text-[10px] font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+              <td colSpan={2} className="py-2.5 px-1.5 text-[10px] font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap bg-[#E7F5EC] dark:bg-[#122D21]">
                 =SUM(Penerimaan)
               </td>
             </tr>
