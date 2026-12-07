@@ -1,16 +1,14 @@
 import {
-  BookOpen,
   Building2,
   ClipboardList,
-  FileText,
+  FileSpreadsheet,
   GraduationCap,
   IdCard,
   LayoutDashboard,
   ListChecks,
   Mail,
-  PieChart,
+  Newspaper,
   Settings,
-  Tags,
   UserCheck,
   Users,
   Wallet,
@@ -58,7 +56,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   {
     id: 'keuangan',
     label: 'Keuangan',
-    subtitle: 'Buku kas, ringkasan, laporan & kategori',
+    subtitle: 'Rekap keseluruhan, SD & koran',
     icon: Wallet,
   },
   {
@@ -102,24 +100,19 @@ export const KEPEGAWAIAN_SUBMENUS: SubMenuItemConfig<KepegawaianTab>[] = [
 
 export const KEUANGAN_SUBMENUS: SubMenuItemConfig<KeuanganTab>[] = [
   {
-    id: 'buku-kas',
-    label: 'Buku Kas',
-    icon: BookOpen,
+    id: 'rekap-keseluruhan',
+    label: 'Rekap Keseluruhan',
+    icon: FileSpreadsheet,
   },
   {
-    id: 'ringkasan',
-    label: 'Ringkasan',
-    icon: PieChart,
+    id: 'rekap-penerimaan-sd',
+    label: 'Rekap Penerimaan SD',
+    icon: Building2,
   },
   {
-    id: 'laporan',
-    label: 'Laporan',
-    icon: FileText,
-  },
-  {
-    id: 'kategori-transaksi',
-    label: 'Kategori Transaksi',
-    icon: Tags,
+    id: 'rekap-pembayaran-koran',
+    label: 'Rekap Pembayaran Koran',
+    icon: Newspaper,
   },
 ];
 

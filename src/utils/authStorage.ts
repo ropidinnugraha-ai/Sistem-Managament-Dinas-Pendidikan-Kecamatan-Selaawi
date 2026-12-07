@@ -114,6 +114,9 @@ export function saveUserProfile(profile: UserProfile): void {
       hp: profile.hp,
       email: profile.email,
     });
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('user-profile-updated'));
+    }
   } catch {}
 }
 

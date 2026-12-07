@@ -153,9 +153,10 @@ export function KepegawaianDetailModal({
                 </h4>
                 <div className="space-y-2.5">
                   <InfoTile label="Alamat Lengkap" value={detail.item.alamat} />
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                     <InfoTile label="Gugus" value={detail.item.gugus} />
                     <InfoTile label="Nama Pengawas" value={detail.item.namaPengawas} />
+                    <InfoTile label="NIP Pengawas" value={detail.item.nipPengawas} mono />
                     <InfoTile label="Kecamatan" value="Selaawi, Kab. Garut" />
                   </div>
                 </div>

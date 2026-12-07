@@ -637,10 +637,10 @@ export function DashboardView({
             </button>
             <button
               type="button"
-              onClick={() => onOpenKeuangan('buku-kas')}
+              onClick={() => onOpenKeuangan('rekap-keseluruhan')}
               className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline"
             >
-              <span>Buku Kas</span>
+              <span>Rekap Keuangan</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
@@ -1006,7 +1006,7 @@ export function DashboardView({
                         <button
                           key={tx.id}
                           type="button"
-                          onClick={() => onOpenKeuangan('buku-kas')}
+                          onClick={() => onOpenKeuangan('rekap-keseluruhan')}
                           className="w-full text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400"
                         >
                           <span className="truncate">{tx.keterangan}</span>

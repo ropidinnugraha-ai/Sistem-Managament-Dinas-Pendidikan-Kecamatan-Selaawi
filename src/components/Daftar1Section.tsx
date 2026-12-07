@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import {
   Check,
+  Eye,
   FileSpreadsheet,
   FileText,
   GraduationCap,
@@ -27,6 +28,8 @@ import type {
   Daftar1SchoolStatus,
   Daftar1SiswaItem,
   GenderCount,
+  PengawasSigner,
+  ProfilSekolahItem,
   SchoolItem,
 } from '../types/finance';
 import {
@@ -37,8 +40,10 @@ import {
   createEmptyDaftar1SiswaPayload,
   DAFTAR1_SCHOOL_PRESETS,
   flattenDaftar1Metrics,
+  getDefaultBulanTahun,
 } from '../utils/daftar1Template';
 import { getTodayIso } from '../utils/formatters';
+import { Daftar1DetailModal, type Daftar1DetailTarget } from './Daftar1DetailModal';
 import { Daftar1GuruForm, Daftar1GuruTable } from './Daftar1GuruPanel';
 import {
   Daftar1SiswaForm,
@@ -48,6 +53,7 @@ import {
 
 interface Daftar1SectionProps {
   schools: SchoolItem[];
+  profilSekolahList?: ProfilSekolahItem[];
   daftar1List: Daftar1Item[];
   daftar1SiswaList: Daftar1SiswaItem[];
   daftar1GuruList: Daftar1GuruItem[];
@@ -128,7 +134,8 @@ function downloadDaftar1OfficialExcel(
   items: Daftar1Item[],
   bulanLabel: string,
   tahunLabel: string,
-  category: 'guru' | 'tendik'
+  category: 'guru' | 'tendik',
+  signer: PengawasSigner
 ): void {
   const row0 = new Array<string | number>(97).fill('');
   row0[0] =
@@ -238,10 +245,10 @@ function downloadDaftar1OfficialExcel(
   const sigRow4 = new Array<string | number>(97).fill('');
 
   const sigRow5 = new Array<string | number>(97).fill('');
-  sigRow5[87] = 'Ade Fathurohim, M.Pd.';
+  sigRow5[87] = signer.nama;
 
   const sigRow6 = new Array<string | number>(97).fill('');
-  sigRow6[87] = 'NIP. 196706281991031003';
+  sigRow6[87] = signer.nip;
 
   const sheetData = [
     row0,
@@ -326,7 +333,8 @@ function downloadDaftar1OfficialPdf(
   items: Daftar1Item[],
   bulanLabel: string,
   tahunLabel: string,
-  category: 'guru' | 'tendik'
+  category: 'guru' | 'tendik',
+  signer: PengawasSigner
 ): void {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const grandTotals = computeDaftar1GrandMetrics(items);
@@ -625,9 +633,9 @@ function downloadDaftar1OfficialPdf(
   doc.text('Kelompok Kerja Pengawas Sekolah', 215, sigY + 4.5);
   doc.text('Kecamatan Selaawi', 215, sigY + 9);
   doc.setFont('helvetica', 'bold');
-  doc.text('Ade Fathurohim, M.Pd.', 215, sigY + 23);
+  doc.text(signer.nama, 215, sigY + 23);
   doc.setFont('helvetica', 'normal');
-  doc.text('NIP. 196706281991031003', 215, sigY + 27.5);
+  doc.text(signer.nip, 215, sigY + 27.5);
 
   doc.save(`format-daftar-1-${category}-selaawi-${getTodayIso()}.pdf`);
 }
@@ -653,8 +661,8 @@ function GenderInputRow({ label, value, onChange }: GenderInputRowProps) {
         </span>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <label className="block">
-          <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-0.5">
+        <label className="block rounded-lg bg-sky-50/85 dark:bg-sky-950/35 border border-sky-200/80 dark:border-sky-500/30 p-1.5">
+          <span className="block text-[10px] font-bold text-sky-700 dark:text-sky-300 mb-0.5">
             L (Laki-laki)
           </span>
           <input
@@ -664,11 +672,11 @@ function GenderInputRow({ label, value, onChange }: GenderInputRowProps) {
             value={value.l}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => handleNum('l', e.target.value)}
-            className="w-full min-h-[34px] px-2.5 py-1 text-xs font-mono font-semibold tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-slate-900/70 border border-sky-200 dark:border-sky-500/30 rounded-md text-sky-800 dark:text-sky-200 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
           />
         </label>
-        <label className="block">
-          <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-0.5">
+        <label className="block rounded-lg bg-rose-50/85 dark:bg-rose-950/35 border border-rose-200/80 dark:border-rose-500/30 p-1.5">
+          <span className="block text-[10px] font-bold text-rose-700 dark:text-rose-300 mb-0.5">
             P (Perempuan)
           </span>
           <input
@@ -678,7 +686,7 @@ function GenderInputRow({ label, value, onChange }: GenderInputRowProps) {
             value={value.p}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => handleNum('p', e.target.value)}
-            className="w-full min-h-[34px] px-2.5 py-1 text-xs font-mono font-semibold tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-slate-900/70 border border-rose-200 dark:border-rose-500/30 rounded-md text-rose-800 dark:text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-500/35"
           />
         </label>
       </div>
@@ -710,8 +718,8 @@ function AsnNonAsnInputRow({ label, value, onChange }: AsnNonAsnInputRowProps) {
         </span>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <label className="block">
-          <span className="block text-[10px] font-medium text-blue-700 dark:text-blue-400 mb-0.5">
+        <label className="block rounded-lg bg-sky-50/85 dark:bg-sky-950/35 border border-sky-200/80 dark:border-sky-500/30 p-1.5">
+          <span className="block text-[10px] font-bold text-sky-700 dark:text-sky-300 mb-0.5">
             ASN (L)
           </span>
           <input
@@ -721,11 +729,11 @@ function AsnNonAsnInputRow({ label, value, onChange }: AsnNonAsnInputRowProps) {
             value={value.asn.l}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => handleNum('asn', 'l', e.target.value)}
-            className="w-full min-h-[34px] px-2 py-1 text-xs font-mono font-semibold tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-slate-900/70 border border-sky-200 dark:border-sky-500/30 rounded-md text-sky-800 dark:text-sky-200 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
           />
         </label>
-        <label className="block">
-          <span className="block text-[10px] font-medium text-blue-700 dark:text-blue-400 mb-0.5">
+        <label className="block rounded-lg bg-rose-50/85 dark:bg-rose-950/35 border border-rose-200/80 dark:border-rose-500/30 p-1.5">
+          <span className="block text-[10px] font-bold text-rose-700 dark:text-rose-300 mb-0.5">
             ASN (P)
           </span>
           <input
@@ -735,11 +743,11 @@ function AsnNonAsnInputRow({ label, value, onChange }: AsnNonAsnInputRowProps) {
             value={value.asn.p}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => handleNum('asn', 'p', e.target.value)}
-            className="w-full min-h-[34px] px-2 py-1 text-xs font-mono font-semibold tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-slate-900/70 border border-rose-200 dark:border-rose-500/30 rounded-md text-rose-800 dark:text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-500/35"
           />
         </label>
-        <label className="block">
-          <span className="block text-[10px] font-medium text-emerald-700 dark:text-emerald-400 mb-0.5">
+        <label className="block rounded-lg bg-sky-50/85 dark:bg-sky-950/35 border border-sky-200/80 dark:border-sky-500/30 p-1.5">
+          <span className="block text-[10px] font-bold text-sky-700 dark:text-sky-300 mb-0.5">
             NON ASN (L)
           </span>
           <input
@@ -749,11 +757,11 @@ function AsnNonAsnInputRow({ label, value, onChange }: AsnNonAsnInputRowProps) {
             value={value.nonAsn.l}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => handleNum('nonAsn', 'l', e.target.value)}
-            className="w-full min-h-[34px] px-2 py-1 text-xs font-mono font-semibold tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-slate-900/70 border border-sky-200 dark:border-sky-500/30 rounded-md text-sky-800 dark:text-sky-200 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
           />
         </label>
-        <label className="block">
-          <span className="block text-[10px] font-medium text-emerald-700 dark:text-emerald-400 mb-0.5">
+        <label className="block rounded-lg bg-rose-50/85 dark:bg-rose-950/35 border border-rose-200/80 dark:border-rose-500/30 p-1.5">
+          <span className="block text-[10px] font-bold text-rose-700 dark:text-rose-300 mb-0.5">
             NON ASN (P)
           </span>
           <input
@@ -763,7 +771,7 @@ function AsnNonAsnInputRow({ label, value, onChange }: AsnNonAsnInputRowProps) {
             value={value.nonAsn.p}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => handleNum('nonAsn', 'p', e.target.value)}
-            className="w-full min-h-[34px] px-2 py-1 text-xs font-mono font-semibold tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-slate-900/70 border border-rose-200 dark:border-rose-500/30 rounded-md text-rose-800 dark:text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-500/35"
           />
         </label>
       </div>
@@ -773,6 +781,7 @@ function AsnNonAsnInputRow({ label, value, onChange }: AsnNonAsnInputRowProps) {
 
 export function Daftar1Section({
   schools,
+  profilSekolahList = [],
   daftar1List,
   daftar1SiswaList,
   daftar1GuruList,
@@ -795,6 +804,37 @@ export function Daftar1Section({
     SISWA_BULAN_OPTIONS[now.getMonth()] ?? 'Januari'
   );
   const [tahunLabel, setTahunLabel] = useState(String(now.getFullYear()));
+  const [selectedPengawasIdx, setSelectedPengawasIdx] = useState(0);
+  const [detailTarget, setDetailTarget] = useState<Daftar1DetailTarget | null>(null);
+
+  const pengawasList = useMemo<PengawasSigner[]>(() => {
+    const map = new Map<string, PengawasSigner>();
+    for (const item of profilSekolahList) {
+      const nama = item.namaPengawas.trim();
+      if (!nama) continue;
+      const key = nama.toLowerCase();
+      const rawNip = item.nipPengawas.trim();
+      const formattedNip = rawNip
+        ? rawNip.toUpperCase().startsWith('NIP')
+          ? rawNip
+          : `NIP. ${rawNip}`
+        : 'NIP. -';
+      const existing = map.get(key);
+      if (!existing || (existing.nip === 'NIP. -' && formattedNip !== 'NIP. -')) {
+        map.set(key, { nama, nip: formattedNip });
+      }
+    }
+    return Array.from(map.values());
+  }, [profilSekolahList]);
+
+  const safePengawasIdx =
+    pengawasList.length > 0 ? Math.min(selectedPengawasIdx, pengawasList.length - 1) : 0;
+
+  const activeSigner: PengawasSigner =
+    pengawasList[safePengawasIdx] ?? {
+      nama: '(Belum ada Pengawas di Profil Sekolah)',
+      nip: 'NIP. -',
+    };
 
   // State form Siswa
   const [editingSiswaId, setEditingSiswaId] = useState<string | null>(null);
@@ -891,11 +931,14 @@ export function Daftar1Section({
       onNotify('Nama sekolah pada Format Daftar 1 wajib diisi.', 'error');
       return;
     }
+    const defaultPeriode = getDefaultBulanTahun();
     onSaveDaftar1(
       {
         ...formData,
         namaSekolah: cleanedName,
         npsn: formData.npsn.trim(),
+        bulan: formData.bulan?.trim() || defaultPeriode.bulan,
+        tahun: formData.tahun?.trim() || defaultPeriode.tahun,
       },
       editingId ?? undefined
     );
@@ -927,7 +970,7 @@ export function Daftar1Section({
     const q = tableSearch.toLowerCase().trim();
     if (!q) return daftar1List;
     return daftar1List.filter((item) =>
-      `${item.namaSekolah} ${item.npsn} ${item.statusSekolah === 'N' ? 'negeri n' : 'swasta s'}`
+      `${item.namaSekolah} ${item.npsn} ${item.bulan ?? ''} ${item.tahun ?? ''} ${item.statusSekolah === 'N' ? 'negeri n' : 'swasta s'}`
         .toLowerCase()
         .includes(q)
     );
@@ -945,13 +988,13 @@ export function Daftar1Section({
     <>
       <td
         key={`${keyPrefix}-l`}
-        className="py-2 px-1.5 text-center font-mono text-[11px] tabular-nums border-l border-white/40 dark:border-white/10 text-black dark:text-white"
+        className="py-2 px-1.5 text-center font-mono text-[11px] tabular-nums border-l border-sky-200/70 dark:border-sky-500/20 bg-sky-50/60 dark:bg-sky-950/25 text-sky-800 dark:text-sky-200"
       >
         {a}
       </td>
       <td
         key={`${keyPrefix}-p`}
-        className="py-2 px-1.5 text-center font-mono text-[11px] tabular-nums border-l border-white/30 dark:border-white/10 text-black dark:text-white"
+        className="py-2 px-1.5 text-center font-mono text-[11px] tabular-nums border-l border-rose-200/70 dark:border-rose-500/20 bg-rose-50/60 dark:bg-rose-950/25 text-rose-800 dark:text-rose-200"
       >
         {b}
       </td>
@@ -962,13 +1005,13 @@ export function Daftar1Section({
     <>
       <td
         key={`${keyPrefix}-l`}
-        className="py-2 px-1.5 text-center font-mono text-[11px] font-bold tabular-nums border-l border-blue-300/40 dark:border-blue-500/30 bg-blue-500/8 text-blue-800 dark:text-blue-300"
+        className="py-2 px-1.5 text-center font-mono text-[11px] font-bold tabular-nums border-l border-sky-300/70 dark:border-sky-500/35 bg-sky-100/80 dark:bg-sky-900/40 text-sky-900 dark:text-sky-200"
       >
         {a}
       </td>
       <td
         key={`${keyPrefix}-p`}
-        className="py-2 px-1.5 text-center font-mono text-[11px] font-bold tabular-nums border-l border-blue-300/30 dark:border-blue-500/20 bg-blue-500/8 text-blue-800 dark:text-blue-300"
+        className="py-2 px-1.5 text-center font-mono text-[11px] font-bold tabular-nums border-l border-rose-300/70 dark:border-rose-500/35 bg-rose-100/80 dark:bg-rose-900/40 text-rose-900 dark:text-rose-200"
       >
         {b}
       </td>
@@ -1156,7 +1199,7 @@ export function Daftar1Section({
                 </select>
               </div>
 
-              <div className="lg:col-span-4">
+              <div className="lg:col-span-3">
                 <label
                   htmlFor="d1-sekolah"
                   className="block text-xs font-semibold text-black dark:text-white mb-1"
@@ -1191,7 +1234,7 @@ export function Daftar1Section({
                         : 'text-slate-700 dark:text-slate-300'
                     }`}
                   >
-                    N (Negeri)
+                    N
                   </button>
                   <button
                     type="button"
@@ -1202,12 +1245,12 @@ export function Daftar1Section({
                         : 'text-slate-700 dark:text-slate-300'
                     }`}
                   >
-                    S (Swasta)
+                    S
                   </button>
                 </div>
               </div>
 
-              <div className="lg:col-span-3">
+              <div className="lg:col-span-2">
                 <label
                   htmlFor="d1-npsn"
                   className="block text-xs font-semibold text-black dark:text-white mb-1"
@@ -1218,12 +1261,55 @@ export function Daftar1Section({
                   id="d1-npsn"
                   type="text"
                   maxLength={20}
-                  placeholder="Contoh: 20226702"
+                  placeholder="20226702"
                   value={formData.npsn}
                   onChange={(e) =>
                     setFormData((prev) => ({ ...prev, npsn: e.target.value }))
                   }
                   className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                />
+              </div>
+
+              <div className="lg:col-span-1">
+                <label
+                  htmlFor="d1-bulan"
+                  className="block text-xs font-semibold text-black dark:text-white mb-1"
+                >
+                  BULAN DATA
+                </label>
+                <select
+                  id="d1-bulan"
+                  value={formData.bulan || getDefaultBulanTahun().bulan}
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, bulan: e.target.value }))
+                  }
+                  className="w-full min-h-[40px] px-2 py-2 text-xs glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                >
+                  {SISWA_BULAN_OPTIONS.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="lg:col-span-1">
+                <label
+                  htmlFor="d1-tahun"
+                  className="block text-xs font-semibold text-black dark:text-white mb-1"
+                >
+                  TAHUN
+                </label>
+                <input
+                  id="d1-tahun"
+                  type="number"
+                  min={2020}
+                  max={2100}
+                  value={formData.tahun || getDefaultBulanTahun().tahun}
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, tahun: e.target.value }))
+                  }
+                  className="w-full min-h-[40px] px-2 py-2 text-xs font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                 />
               </div>
             </div>
@@ -1475,8 +1561,13 @@ export function Daftar1Section({
           items={daftar1SiswaList}
           bulanLabel={bulanLabel}
           tahunLabel={tahunLabel}
+          signer={activeSigner}
+          pengawasList={pengawasList}
+          selectedPengawasIdx={safePengawasIdx}
+          onChangePengawasIdx={setSelectedPengawasIdx}
           onBulanChange={setBulanLabel}
           onTahunChange={setTahunLabel}
+          onViewRow={(item) => setDetailTarget({ type: 'siswa', item })}
           onEditRow={handleEditSiswaRow}
           onDeleteRow={onDeleteDaftar1Siswa}
           onLoadTemplate={() => onLoadDaftar1Template('siswa')}
@@ -1486,8 +1577,13 @@ export function Daftar1Section({
           items={daftar1GuruList}
           bulanLabel={bulanLabel}
           tahunLabel={tahunLabel}
+          signer={activeSigner}
+          pengawasList={pengawasList}
+          selectedPengawasIdx={safePengawasIdx}
+          onChangePengawasIdx={setSelectedPengawasIdx}
           onBulanChange={setBulanLabel}
           onTahunChange={setTahunLabel}
+          onViewRow={(item) => setDetailTarget({ type: 'guru', item })}
           onEditRow={handleEditGuruRow}
           onDeleteRow={onDeleteDaftar1Guru}
           onLoadTemplate={() => onLoadDaftar1Template('guru')}
@@ -1538,7 +1634,8 @@ export function Daftar1Section({
                       filteredRows,
                       bulanLabel,
                       tahunLabel,
-                      'tendik'
+                      'tendik',
+                      activeSigner
                     )
                   }
                   className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
@@ -1556,7 +1653,8 @@ export function Daftar1Section({
                       filteredRows,
                       bulanLabel,
                       tahunLabel,
-                      'tendik'
+                      'tendik',
+                      activeSigner
                     )
                   }
                   className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
@@ -1655,7 +1753,12 @@ export function Daftar1Section({
                               {idx + 1}
                             </td>
                             <td className="py-2.5 px-3 font-medium text-black dark:text-white">
-                              {item.namaSekolah}
+                              <div>{item.namaSekolah}</div>
+                              {(item.bulan || item.tahun) && (
+                                <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                                  {[item.bulan, item.tahun].filter(Boolean).join(' ')}
+                                </span>
+                              )}
                             </td>
                             <td className="py-2.5 px-2 text-center font-semibold">
                               {item.statusSekolah}
@@ -1664,13 +1767,19 @@ export function Daftar1Section({
                               {item.npsn || '—'}
                             </td>
                             <td className="py-2.5 px-2 text-center font-mono tabular-nums">
-                              {sub.asnJml.l}/{sub.asnJml.p}
+                              <span className="text-sky-700 dark:text-sky-300 font-semibold">{sub.asnJml.l}</span>
+                              <span className="text-slate-400 mx-0.5">/</span>
+                              <span className="text-rose-700 dark:text-rose-300 font-semibold">{sub.asnJml.p}</span>
                             </td>
                             <td className="py-2.5 px-2 text-center font-mono tabular-nums">
-                              {sub.nonAsnJml.l}/{sub.nonAsnJml.p}
+                              <span className="text-sky-700 dark:text-sky-300 font-semibold">{sub.nonAsnJml.l}</span>
+                              <span className="text-slate-400 mx-0.5">/</span>
+                              <span className="text-rose-700 dark:text-rose-300 font-semibold">{sub.nonAsnJml.p}</span>
                             </td>
                             <td className="py-2.5 px-2 text-center font-mono tabular-nums">
-                              {sub.agamaJml.l}/{sub.agamaJml.p}
+                              <span className="text-sky-700 dark:text-sky-300 font-semibold">{sub.agamaJml.l}</span>
+                              <span className="text-slate-400 mx-0.5">/</span>
+                              <span className="text-rose-700 dark:text-rose-300 font-semibold">{sub.agamaJml.p}</span>
                             </td>
                             <td className="py-2.5 px-2 text-center font-mono tabular-nums">
                               {sub.jenisPtkJml.asn.l + sub.jenisPtkJml.asn.p}/
@@ -1687,8 +1796,18 @@ export function Daftar1Section({
                               <div className="inline-flex items-center gap-1">
                                 <button
                                   type="button"
+                                  onClick={() => setDetailTarget({ type: 'tendik', item })}
+                                  aria-label={`Lihat detail ${item.namaSekolah}`}
+                                  title="Lihat Detail"
+                                  className="min-w-[30px] min-h-[30px] inline-flex items-center justify-center text-sky-700 dark:text-sky-300 hover:bg-sky-500/15 rounded-lg transition-colors"
+                                >
+                                  <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
                                   onClick={() => handleEditRow(item)}
                                   aria-label={`Edit ${item.namaSekolah}`}
+                                  title="Edit"
                                   className="min-w-[30px] min-h-[30px] inline-flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400 rounded-lg"
                                 >
                                   <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1697,6 +1816,7 @@ export function Daftar1Section({
                                   type="button"
                                   onClick={() => onDeleteDaftar1(item.id)}
                                   aria-label={`Hapus ${item.namaSekolah}`}
+                                  title="Hapus"
                                   className="min-w-[30px] min-h-[30px] inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-400 rounded-lg"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1713,13 +1833,19 @@ export function Daftar1Section({
                           J U M L A H ({filteredRows.length} sekolah)
                         </td>
                         <td className="py-3 px-2 text-center font-mono tabular-nums">
-                          {grandMetrics[10]}/{grandMetrics[11]}
+                          <span className="text-sky-700 dark:text-sky-300">{grandMetrics[10]}</span>
+                          <span className="text-slate-400 mx-0.5">/</span>
+                          <span className="text-rose-700 dark:text-rose-300">{grandMetrics[11]}</span>
                         </td>
                         <td className="py-3 px-2 text-center font-mono tabular-nums">
-                          {grandMetrics[18]}/{grandMetrics[19]}
+                          <span className="text-sky-700 dark:text-sky-300">{grandMetrics[18]}</span>
+                          <span className="text-slate-400 mx-0.5">/</span>
+                          <span className="text-rose-700 dark:text-rose-300">{grandMetrics[19]}</span>
                         </td>
                         <td className="py-3 px-2 text-center font-mono tabular-nums">
-                          {grandMetrics[34]}/{grandMetrics[35]}
+                          <span className="text-sky-700 dark:text-sky-300">{grandMetrics[34]}</span>
+                          <span className="text-slate-400 mx-0.5">/</span>
+                          <span className="text-rose-700 dark:text-rose-300">{grandMetrics[35]}</span>
                         </td>
                         <td className="py-3 px-2 text-center font-mono tabular-nums">
                           {grandMetrics[52] + grandMetrics[53]}/
@@ -1992,7 +2118,12 @@ export function Daftar1Section({
                               {idx + 1}
                             </td>
                             <td className="py-2 px-3 font-medium text-black dark:text-white sticky left-9 z-10 bg-white/85 dark:bg-slate-900/90 border-r border-white/60 dark:border-white/15 whitespace-nowrap">
-                              {item.namaSekolah}
+                              <span>{item.namaSekolah}</span>
+                              {(item.bulan || item.tahun) && (
+                                <span className="ml-1.5 text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                                  ({[item.bulan, item.tahun].filter(Boolean).join(' ')})
+                                </span>
+                              )}
                             </td>
                             <td className="py-2 px-1.5 text-center font-mono border-l border-white/40 dark:border-white/10">
                               {item.statusSekolah === 'N' ? 'v' : '-'}
@@ -2107,8 +2238,18 @@ export function Daftar1Section({
                               <div className="inline-flex items-center gap-0.5">
                                 <button
                                   type="button"
+                                  onClick={() => setDetailTarget({ type: 'tendik', item })}
+                                  aria-label={`Lihat detail ${item.namaSekolah}`}
+                                  title="Lihat Detail"
+                                  className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-sky-700 dark:text-sky-300 hover:bg-sky-500/15 rounded-lg transition-colors"
+                                >
+                                  <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
                                   onClick={() => handleEditRow(item)}
                                   aria-label={`Edit ${item.namaSekolah}`}
+                                  title="Edit"
                                   className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400 rounded-lg"
                                 >
                                   <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2117,6 +2258,7 @@ export function Daftar1Section({
                                   type="button"
                                   onClick={() => onDeleteDaftar1(item.id)}
                                   aria-label={`Hapus ${item.namaSekolah}`}
+                                  title="Hapus"
                                   className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-400 rounded-lg"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2140,7 +2282,11 @@ export function Daftar1Section({
                           grandMetrics.slice(0, 36).map((val, idx) => (
                             <td
                               key={`gt-sa-${idx}`}
-                              className="py-2.5 px-1.5 text-center font-mono tabular-nums border-l border-white/40 dark:border-white/10"
+                              className={`py-2.5 px-1.5 text-center font-mono tabular-nums border-l ${
+                                idx % 2 === 0
+                                  ? 'border-sky-200/70 dark:border-sky-500/20 bg-sky-50/80 dark:bg-sky-950/30 text-sky-900 dark:text-sky-200'
+                                  : 'border-rose-200/70 dark:border-rose-500/20 bg-rose-50/80 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200'
+                              }`}
                             >
                               {val}
                             </td>
@@ -2149,7 +2295,11 @@ export function Daftar1Section({
                           grandMetrics.slice(36, 56).map((val, idx) => (
                             <td
                               key={`gt-ptk-${idx}`}
-                              className="py-2.5 px-1.5 text-center font-mono tabular-nums border-l border-white/40 dark:border-white/10"
+                              className={`py-2.5 px-1.5 text-center font-mono tabular-nums border-l ${
+                                idx % 2 === 0
+                                  ? 'border-sky-200/70 dark:border-sky-500/20 bg-sky-50/80 dark:bg-sky-950/30 text-sky-900 dark:text-sky-200'
+                                  : 'border-rose-200/70 dark:border-rose-500/20 bg-rose-50/80 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200'
+                              }`}
                             >
                               {val}
                             </td>
@@ -2158,7 +2308,11 @@ export function Daftar1Section({
                           grandMetrics.slice(56, 92).map((val, idx) => (
                             <td
                               key={`gt-pdd-${idx}`}
-                              className="py-2.5 px-1.5 text-center font-mono tabular-nums border-l border-white/40 dark:border-white/10"
+                              className={`py-2.5 px-1.5 text-center font-mono tabular-nums border-l ${
+                                idx % 2 === 0
+                                  ? 'border-sky-200/70 dark:border-sky-500/20 bg-sky-50/80 dark:bg-sky-950/30 text-sky-900 dark:text-sky-200'
+                                  : 'border-rose-200/70 dark:border-rose-500/20 bg-rose-50/80 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200'
+                              }`}
                             >
                               {val}
                             </td>
@@ -2172,7 +2326,28 @@ export function Daftar1Section({
 
               {/* Footer Keterangan & Penandatangan Resmi Format Daftar 1 */}
               <div className="px-6 py-5 border-t border-white/50 dark:border-white/10 flex flex-col sm:flex-row sm:items-start justify-between gap-6 text-xs text-slate-700 dark:text-slate-300">
-                <p className="italic">* Operator yang tidak merangkap dengan guru</p>
+                <div className="space-y-2">
+                  <p className="italic">* Operator yang tidak merangkap dengan guru</p>
+                  {pengawasList.length > 1 && (
+                    <div className="flex items-center gap-2 no-print">
+                      <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                        Pilih Pengawas Penandatangan:
+                      </span>
+                      <select
+                        aria-label="Pilih Pengawas Penandatangan Tendik"
+                        value={safePengawasIdx}
+                        onChange={(e) => setSelectedPengawasIdx(Number(e.target.value))}
+                        className="min-h-[32px] px-2.5 py-1 text-xs glass-input rounded-lg text-black dark:text-white"
+                      >
+                        {pengawasList.map((p, idx) => (
+                          <option key={`${p.nama}-${idx}`} value={idx}>
+                            {p.nama} ({p.nip})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
                 <div className="sm:text-left sm:min-w-[240px]">
                   <p>
                     Selaawi, {bulanLabel} {tahunLabel}
@@ -2183,10 +2358,10 @@ export function Daftar1Section({
                   <p>Kecamatan Selaawi</p>
                   <div className="mt-10">
                     <p className="font-bold text-black dark:text-white underline">
-                      Ade Fathurohim, M.Pd.
+                      {activeSigner.nama}
                     </p>
                     <p className="font-mono text-[11px] tabular-nums">
-                      NIP. 196706281991031003
+                      {activeSigner.nip}
                     </p>
                   </div>
                 </div>
@@ -2215,6 +2390,20 @@ export function Daftar1Section({
           )}
         </section>
       )}
+
+      <Daftar1DetailModal
+        detail={detailTarget}
+        onClose={() => setDetailTarget(null)}
+        onEdit={(target) => {
+          if (target.type === 'siswa') {
+            handleEditSiswaRow(target.item);
+          } else if (target.type === 'guru') {
+            handleEditGuruRow(target.item);
+          } else {
+            handleEditRow(target.item);
+          }
+        }}
+      />
     </div>
   );
 }
@@ -2241,10 +2430,10 @@ function FragmentPairHeader() {
 function GenderLpHeaders() {
   return (
     <>
-      <th className="py-1 px-1.5 text-center border-l border-white/40 dark:border-white/10">
+      <th className="py-1 px-1.5 text-center border-l border-sky-300/70 dark:border-sky-500/30 bg-sky-100/80 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200 font-bold">
         L
       </th>
-      <th className="py-1 px-1.5 text-center border-l border-white/30 dark:border-white/10">
+      <th className="py-1 px-1.5 text-center border-l border-rose-300/70 dark:border-rose-500/30 bg-rose-100/80 dark:bg-rose-900/40 text-rose-800 dark:text-rose-200 font-bold">
         P
       </th>
     </>

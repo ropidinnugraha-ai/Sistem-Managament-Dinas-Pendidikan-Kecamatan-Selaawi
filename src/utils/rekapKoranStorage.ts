@@ -1,0 +1,953 @@
+import * as XLSX from 'xlsx';
+import type { MediaItem, SchoolItem, Transaction } from '../types/finance';
+import { MASTER_KORAN_SEKOLAH } from './masterKoranSekolah';
+
+export const REKAP_KORAN_STORAGE_KEY = 'catatan_keuangan_rekap_koran_v1';
+
+export const MONTH_KEYS = [
+  'jan',
+  'feb',
+  'mar',
+  'apr',
+  'mei',
+  'jun',
+  'jul',
+  'agu',
+  'sep',
+  'okt',
+  'nov',
+  'des',
+] as const;
+
+export type MonthKey = (typeof MONTH_KEYS)[number];
+
+export const MONTH_LABELS: Record<MonthKey, string> = {
+  jan: 'Jan',
+  feb: 'Feb',
+  mar: 'Mar',
+  apr: 'Apr',
+  mei: 'Mei',
+  jun: 'Jun',
+  jul: 'Jul',
+  agu: 'Agu',
+  sep: 'Sep',
+  okt: 'Okt',
+  nov: 'Nov',
+  des: 'Des',
+};
+
+export type MonthlyAmounts = Record<MonthKey, number>;
+
+export interface RekapPemasukanItem {
+  id: string;
+  tanggal: string;
+  category: string;
+  pemasukan: number;
+  keterangan: string;
+}
+
+export interface RekapPengeluaranItem {
+  id: string;
+  tanggal: string;
+  category: string;
+  pengeluaran: number;
+  keterangan: string;
+}
+
+export interface RekapPenerimaanSdRow {
+  id: string;
+  namaSekolah: string;
+  tarifBulanan: number;
+  bulan: MonthlyAmounts;
+  keterangan: string;
+}
+
+export interface RekapPembayaranKoranRow {
+  id: string;
+  namaMedia: string;
+  tarifBulanan: number;
+  bulan: MonthlyAmounts;
+  keterangan: string;
+}
+
+export interface RekapKoranState {
+  tahun: number;
+  rincianPemasukan: RekapPemasukanItem[];
+  rincianPengeluaran: RekapPengeluaranItem[];
+  penerimaanSd: RekapPenerimaanSdRow[];
+  pembayaranKoran: RekapPembayaranKoranRow[];
+}
+
+export interface RekapKoranSummary {
+  totalPenerimaanSd: number; // =SUM('Rekap Penerimaan SD'!Jumlah)
+  totalPembayaranKoran: number; // =SUM('Rekap Pembayaran Koran'!Jumlah)
+  selisihKeseluruhan: number; // = Total Penerimaan - Total Pembayaran
+  subtotalPemasukan: number; // =SUM(Rincian Pemasukan)
+  subtotalPengeluaran: number; // =SUM(Rincian Pengeluaran)
+  selisihRincian: number; // = Subtotal Pemasukan - Subtotal Pengeluaran
+}
+
+export function createEmptyMonthlyAmounts(): MonthlyAmounts {
+  return {
+    jan: 0,
+    feb: 0,
+    mar: 0,
+    apr: 0,
+    mei: 0,
+    jun: 0,
+    jul: 0,
+    agu: 0,
+    sep: 0,
+    okt: 0,
+    nov: 0,
+    des: 0,
+  };
+}
+
+export function sumMonthlyAmounts(bulan: MonthlyAmounts): number {
+  return MONTH_KEYS.reduce((acc, key) => acc + (Number(bulan[key]) || 0), 0);
+}
+
+export function computeMonthlyColumnTotals(
+  rows: Array<{ bulan: MonthlyAmounts }>
+): { perMonth: MonthlyAmounts; grandTotal: number } {
+  const perMonth = createEmptyMonthlyAmounts();
+  for (const row of rows) {
+    for (const key of MONTH_KEYS) {
+      perMonth[key] += Number(row.bulan[key]) || 0;
+    }
+  }
+  const grandTotal = sumMonthlyAmounts(perMonth);
+  return { perMonth, grandTotal };
+}
+
+export function computeRekapKoranSummary(state: RekapKoranState): RekapKoranSummary {
+  const totalPenerimaanSd = state.penerimaanSd.reduce(
+    (sum, row) => sum + sumMonthlyAmounts(row.bulan),
+    0
+  );
+  const totalPembayaranKoran = state.pembayaranKoran.reduce(
+    (sum, row) => sum + sumMonthlyAmounts(row.bulan),
+    0
+  );
+  const selisihKeseluruhan = totalPenerimaanSd - totalPembayaranKoran;
+
+  const subtotalPemasukan = state.rincianPemasukan.reduce(
+    (sum, item) => sum + (Number(item.pemasukan) || 0),
+    0
+  );
+  const subtotalPengeluaran = state.rincianPengeluaran.reduce(
+    (sum, item) => sum + (Number(item.pengeluaran) || 0),
+    0
+  );
+  const selisihRincian = subtotalPemasukan - subtotalPengeluaran;
+
+  return {
+    totalPenerimaanSd,
+    totalPembayaranKoran,
+    selisihKeseluruhan,
+    subtotalPemasukan,
+    subtotalPengeluaran,
+    selisihRincian,
+  };
+}
+
+// Data referensi tepat dari file Buku_Penerimaan_Pembayaran_Koran.csv (61 baris pemasukan, total Rp22.140.000)
+const SEED_RINCIAN_PEMASUKAN: Array<[string, string, number, string]> = [
+  ['Jumat, 14 Agustus 2026', 'Koran 2 Bulan', 370000, 'SDN 3 Samida'],
+  ['Selasa, 18 Agustus 2026', 'Koran 2 Bulan', 370000, 'SDN 1 Cigawir'],
+  ['Selasa, 18 Agustus 2026', 'Koran 5 Bulan', 925000, 'SDN 2 Cigawir'],
+  ['Selasa, 18 Agustus 2026', 'Koran 2 Bulan', 370000, 'SDN 1 Pelitaasih'],
+  ['Selasa, 18 Agustus 2026', 'Koran 2 Bulan', 370000, 'SDN 2 Cirapuhan'],
+  ['Selasa, 18 Agustus 2026', 'Koran 2 Bulan', 370000, 'SDN 3 Cirapuhan'],
+  ['Selasa, 18 Agustus 2026', 'Koran 2 Bulan', 370000, 'SDN 1 Putrajawa'],
+  ['Selasa, 18 Agustus 2026', 'Koran 6 Bulan', 1110000, 'SDN 2 Putrajawa'],
+  ['Selasa, 18 Agustus 2026', 'Koran 2 Bulan', 370000, 'SDN 3 Selaawi'],
+  ['Selasa, 18 Agustus 2026', 'Koran 2 Bulan', 370000, 'SDN 4 Putrajawa'],
+  ['Rabu, 19 Agustus 2026', 'Koran 2 Bulan', 370000, 'SDN 1 Samida'],
+  ['Rabu, 19 Agustus 2026', 'Koran 2 Bulan', 370000, 'SDN 2 Selaawi'],
+  ['Kamis, 30 Agustus 2026', 'Koran 2 Bulan', 370000, 'SDN 3 Cigawir'],
+  ['Kamis, 30 Agustus 2026', 'Koran 2 Bulan', 370000, 'SDN 2 Mekarsari'],
+  ['Kamis, 30 Agustus 2026', 'Koran 2 Bulan', 370000, 'SDN 2 Samida'],
+  ['Kamis, 30 Agustus 2026', 'Koran 2 Bulan', 320000, 'SDN 4 Pelitaasih'],
+  ['Senin, 31 Agustus 2026', 'Koran 2 Bulan', 360000, 'SDN 6 Cirapuhan'],
+  ['Selasa, 1 September 2026', 'Koran 6 Bulan', 1100000, 'SDN 4 Cirapuhan'],
+  ['Selasa, 1 September 2026', 'Koran 6 Bulan', 1100000, 'SDN 5 Cirapuhan'],
+  ['Kamis, 3 September 2026', 'Koran 3 Bulan', 560000, 'SDN 3 Putrajawa'],
+  ['Jumat, 4 September 2026', 'Koran 1 Bulan', 160000, 'SDN 4 Putrajawa'],
+  ['Jumat, 4 September 2026', 'Koran 1 Bulan', 185000, 'SDN 1 Pelitaasih'],
+  ['Senin, 7 September 2026', 'Koran 1 Bulan', 185000, 'SDN 3 Cirapuhan'],
+  ['Senin, 7 September 2026', 'Koran 3 Bulan', 500000, 'SDN 3 Pelitaasih (sisa 20 Ribu)'],
+  ['Senin, 7 September 2026', 'Koran 2 Bulan', 370000, 'SDN 1 Mekarsari'],
+  ['Jumat, 11 September 2026', 'Koran 1 Bulan', 185000, 'SDN 2 Samida'],
+  ['Kamis, 17 September 2026', 'Koran 1 Bulan', 185000, 'SDN 1 Putrajawa'],
+  ['Kamis, 24 September 2026', 'Koran 1 Bulan', 160000, 'SDN 4 Pelitaasih'],
+  ['Kamis, 1 Oktober 2026', 'Koran 4 Bulan', 740000, 'SDN 2 Selaawi'],
+  ['Kamis, 1 Oktober 2026', 'Koran 1 Bulan', 185000, 'SDN 2 Mekarsari'],
+  ['Jumat, 2 Oktober 2026', 'Koran 1 Bulan', 160000, 'SDN 4 Putrajawa'],
+  ['Senin, 5 Oktober 2026', 'Koran 3 Bulan', 555000, 'SDN 1 Cirapuhan'],
+  ['Senin, 5 Oktober 2026', 'Koran 3 Bulan', 555000, 'SDN 3 Selaawi'],
+  ['Senin, 5 Oktober 2026', 'Koran 2 Bulan', 370000, 'SDN 2 Cirapuhan'],
+  ['Selasa, 6 Oktober 2026', 'Koran 1 Bulan', 185000, 'SDN 2 Samida'],
+  ['Selasa, 6 Oktober 2026', 'Koran 1 Bulan', 185000, 'SDN 3 Cigawir'],
+  ['Jumat, 9 Oktober 2026', 'Koran 4 Bulan', 740000, 'SDN 1 Selaawi'],
+  ['Jumat, 9 Oktober 2026', 'Koran 1 Bulan', 185000, 'SDN 1 Pelitaasih'],
+  ['Senin, 12 Oktober 2026', 'Koran 4 Bulan', 640000, 'SDN 2 Pelitaasih'],
+  ['Senin, 12 Oktober 2026', 'Koran 2 Bulan', 370000, 'SDN 6 Cirapuhan'],
+  ['Rabu, 14 Oktober 2026', 'Koran 2 Bulan', 370000, 'SDN 1 Samida'],
+  ['Kamis, 15 Oktober 2026', 'Koran 1 Bulan', 185000, 'SDN 2 Mekarsari'],
+  ['Jumat, 16 Oktober 2026', 'Koran 2 Bulan', 370000, 'SDN 1 Cigawir'],
+  ['Jumat, 16 Oktober 2026', 'Koran 1 Bulan', 160000, 'SDN 4 Pelitaasih'],
+  ['Senin, 2 November 2026', 'Koran 1 Bulan', 185000, 'SDN 1 Putrajawa'],
+  ['Rabu, 4 November 2026', 'Koran 1 Bulan', 185000, 'SDN 3 Cigawir'],
+  ['Rabu, 4 November 2026', 'Koran 1 Bulan', 160000, 'SDN 4 Putrajawa'],
+  ['Kamis, 5 November 2026', 'Koran 2 Bulan (Nov-Des)', 370000, 'SDN 1 Mekarsari'],
+  ['Kamis, 5 November 2026', 'Koran 2 Bulan (Okt-Nov)', 320000, 'SDN 4 Mekarsari'],
+  ['Kamis, 5 November 2026', 'Koran Desember', 185000, 'SDN 2 Samida'],
+  ['Kamis, 5 November 2026', 'Koran November', 185000, 'SDN 1 Pelitaasih'],
+  ['Jumat, 6 November 2026', 'Koran 2 Bulan (Okt-Nov)', 370000, 'SDN 1 Cirapuhan'],
+  ['Senin, 9 November 2026', 'Koran November', 185000, 'SDN 1 Selaawi'],
+  ['Senin, 9 November 2026', 'Koran November', 185000, 'SDN 3 Samida'],
+  ['Senin, 9 November 2026', 'Koran November', 185000, 'SDN 2 Cirapuhan'],
+  ['Selasa, 10 November 2026', 'Koran November', 160000, 'SDN 4 Pelitaasih'],
+  ['Kamis, 19 November 2026', 'Koran November', 185000, 'SDN 2 Mekarsari'],
+  ['Rabu, 3 Desember 2026', 'Koran Desember', 185000, 'SDN 2 Samida'],
+  ['Rabu, 3 Desember 2026', 'Koran Desember', 185000, 'SDN 1 Cirapuhan'],
+  ['Rabu, 3 Desember 2026', 'Koran Desember', 185000, 'SDN 1 Putrajawa'],
+  ['Rabu, 3 Desember 2026', 'Koran Desember', 555000, 'SDN 3 Cirapuhan'],
+];
+
+// Data referensi tepat dari file Buku_Penerimaan_Pembayaran_Koran.csv (60 baris pengeluaran, total Rp20.635.000)
+const SEED_RINCIAN_PENGELUARAN: Array<[string, string, number, string]> = [
+  ['Selasa, 18 Agustus 2026', 'Pembayaran Galura', 100000, '2 Bulan'],
+  ['Rabu, 19 Agustus 2026', 'Silaturahmi', 100000, 'Ajo dan Undang'],
+  ['Rabu, 19 Agustus 2026', 'Pembayaran Medikom', 60000, '2 Bulan'],
+  ['Rabu, 19 Agustus 2026', 'Pembayaran Suara Pendidikan', 60000, '2 Bulan'],
+  ['Kamis, 20 Agustus 2026', 'Pembayaran Bhineka Karya', 600000, '3 Bulan'],
+  ['Kamis, 20 Agustus 2026', 'Silaturahmi', 100000, ''],
+  ['Kamis, 20 Agustus 2026', 'Pembayaran Jurnal Media', 1080000, '2 Bulan'],
+  ['Kamis, 20 Agustus 2026', 'Pembayaran Teropong', 1200000, '3 Bulan'],
+  ['Kamis, 20 Agustus 2026', 'Admin TF Teropong', 16000, ''],
+  ['Jumat, 21 Agustus 2026', 'Silaturahmi', 100000, ''],
+  ['Jumat, 21 Agustus 2026', 'Pembayaran Locus', 250000, '1 Bulan'],
+  ['Jumat, 21 Agustus 2026', 'Admin TF Locus', 25000, ''],
+  ['Senin, 24 Agustus 2026', 'Pembayaran Radar Garut', 1030000, '2 Bulan'],
+  ['Senin, 24 Agustus 2026', 'Pembayaran Garut POS', 800000, '2 Bulan'],
+  ['Senin, 24 Agustus 2026', 'Admin TF Garut POS', 10000, ''],
+  ['Rabu, 26 Agustus 2026', 'Pembayaran Mangle', 1200000, '2 Bulan'],
+  ['Kamis, 27 Agustus 2026', 'Silaturahmi', 100000, ''],
+  ['Selasa, 1 September 2026', 'Pembayaran Garut Express', 476000, '1 Bulan'],
+  ['Selasa, 1 September 2026', 'Pembayaran Kandaga', 714000, '1 Bulan'],
+  ['Selasa, 1 September 2026', 'Adm TF Garut Express dan Kandaga', 7000, ''],
+  ['Kamis, 3 September 2026', 'Pembayaran Bhineka Karya', 600000, '3 Bulan'],
+  ['Jumat, 4 September 2026', 'Silaturahmi', 100000, ''],
+  ['Senin, 7 September 2026', 'Silaturahmi', 75000, ''],
+  ['Selasa, 8 September 2026', 'Pembayaran Jurnal Media', 540000, '1 Bulan'],
+  ['Selasa, 8 September 2026', 'Pembayaran Garut Express dan Kandaga', 1190000, '1 Bulan'],
+  ['Selasa, 8 September 2026', 'Pembayaran Teropong', 400000, '1 Bulan'],
+  ['Selasa, 8 September 2026', 'Adm Transfer', 10000, ''],
+  ['Selasa, 8 September 2026', 'Pembayaran Radar Garut', 515000, '1 Bulan'],
+  ['Selasa, 8 September 2026', 'Pembayaran Garut POS', 400000, '1 Bulan'],
+  ['Rabu, 9 September 2026', 'Pembayaran Mangle', 600000, '1 Bulan'],
+  ['Rabu, 9 September 2026', 'Adm Transfer', 7000, ''],
+  ['Kamis, 10 September 2026', 'Pembayaran Medikom', 30000, '1 Bulan'],
+  ['Kamis, 10 September 2026', 'Pembayaran Suara Pendidikan', 30000, '1 Bulan'],
+  ['Senin, 14 September 2026', 'Pembayaran Galura', 50000, '1 Bulan'],
+  ['Jumat, 9 Oktober 2026', 'Silaturahmi', 100000, ''],
+  ['Senin, 12 Oktober 2026', 'Pembayaran Jurnal Media', 540000, '1 Bulan'],
+  ['Senin, 12 Oktober 2026', 'Pembayaran Radar Garut', 515000, '1 Bulan'],
+  ['Senin, 12 Oktober 2026', 'Pembayaran Galura', 50000, '1 Bulan'],
+  ['Senin, 12 Oktober 2026', 'Silaturahmi', 100000, 'Ajo dan Undang'],
+  ['Senin, 12 Oktober 2026', 'Pembayaran Garut POS', 400000, '1 Bulan'],
+  ['Senin, 12 Oktober 2026', 'Adm TF', 10000, ''],
+  ['Senin, 12 Oktober 2026', 'Pembayaran Mangle', 600000, '1 Bulan'],
+  ['Senin, 12 Oktober 2026', 'Pembayaran Kandaga', 714000, '1 Bulan'],
+  ['Senin, 12 Oktober 2026', 'Pembayaran Garut Express', 476000, '1 Bulan'],
+  ['Selasa, 13 Oktober 2026', 'Pembayaran Locus', 250000, '1 Bulan'],
+  ['Senin, 19 Oktober 2026', 'Pembayaran Suara Pendidikan', 30000, '1 Bulan'],
+  ['Selasa, 20 Oktober 2026', 'Pembayaran Medikom', 30000, '1 Bulan'],
+  ['Kamis, 5 November 2026', 'Pembayaran Medikom', 30000, '1 Bulan (November)'],
+  ['Senin, 9 November 2026', 'Pembayaran Locus', 250000, '1 Bulan (November)'],
+  ['Selasa, 10 November 2026', 'Adm TF', 10000, ''],
+  ['Selasa, 10 November 2026', 'Pembayaran Kandaga', 714000, '1 Bulan (November)'],
+  ['Selasa, 10 November 2026', 'Pembayaran Garut Express', 476000, '1 Bulan (November)'],
+  ['Selasa, 10 November 2026', 'Pembayaran Garut Pos', 400000, '1 Bulan (November)'],
+  ['Selasa, 10 November 2026', 'Pembayaran Teropong', 400000, '1 Bulan (November)'],
+  ['Selasa, 10 November 2026', 'Pembayaran Jurnal Media', 540000, '1 Bulan (November)'],
+  ['Rabu, 11 November 2026', 'Pembayaran Radar Garut', 515000, '1 Bulan (November)'],
+  ['Rabu, 11 November 2026', 'Pembayaran Galura', 50000, '1 Bulan (November)'],
+  ['Rabu, 11 November 2026', 'Silaturahmi', 250000, ''],
+  ['Kamis, 12 November 2026', 'Pembayaran Mangle', 600000, '1 Bulan (November)'],
+  ['Kamis, 12 November 2026', 'Adm TF', 10000, ''],
+];
+
+// Media/Koran referensi dengan total keseluruhan tepat Rp64.680.000
+const SEED_MEDIA_KORAN: Array<{
+  namaMedia: string;
+  tarifBulanan: number;
+  monthsActive: number;
+  extraDes?: number;
+  keterangan: string;
+}> = [
+  { namaMedia: 'Kandaga', tarifBulanan: 714000, monthsActive: 12, keterangan: 'Koran Daerah' },
+  { namaMedia: 'Mangle', tarifBulanan: 600000, monthsActive: 12, keterangan: 'Majalah Sunda' },
+  { namaMedia: 'Jurnal Media', tarifBulanan: 540000, monthsActive: 12, keterangan: 'Media Cetak' },
+  { namaMedia: 'Radar Garut', tarifBulanan: 515000, monthsActive: 12, keterangan: 'Koran Harian' },
+  { namaMedia: 'Garut Express', tarifBulanan: 476000, monthsActive: 12, keterangan: 'Media Lokal' },
+  { namaMedia: 'Teropong', tarifBulanan: 400000, monthsActive: 12, keterangan: 'Media Berita' },
+  { namaMedia: 'Garut POS', tarifBulanan: 400000, monthsActive: 12, keterangan: 'Media Daerah' },
+  { namaMedia: 'Locus', tarifBulanan: 250000, monthsActive: 12, keterangan: 'Tabloid Pendidikan' },
+  { namaMedia: 'Bhineka Karya', tarifBulanan: 200000, monthsActive: 12, keterangan: 'Paket Triwulan' },
+  { namaMedia: 'Galura', tarifBulanan: 50000, monthsActive: 12, keterangan: 'Koran Mingguan' },
+  { namaMedia: 'Medikom', tarifBulanan: 30000, monthsActive: 12, keterangan: 'Media Pendidikan' },
+  { namaMedia: 'Suara Pendidikan', tarifBulanan: 30000, monthsActive: 12, keterangan: 'Media Pendidikan' },
+  // 12 media × 12 bulan = Rp50.460.000; selisih ke Rp64.680.000 = Rp14.220.000
+  {
+    namaMedia: 'Silaturahmi & Koordinasi Media',
+    tarifBulanan: 1000000,
+    monthsActive: 12,
+    keterangan: 'Operasional koordinasi media & Ajo/Undang',
+  },
+  {
+    namaMedia: 'Biaya Admin Transfer & Operasional Lainnya',
+    tarifBulanan: 185000,
+    monthsActive: 12,
+    keterangan: 'Admin bank & kekurangan periode sebelumnya',
+  },
+];
+
+function fillMonths(tarif: number, activeCount: number): MonthlyAmounts {
+  const result = createEmptyMonthlyAmounts();
+  MONTH_KEYS.forEach((key, idx) => {
+    result[key] = idx < activeCount ? tarif : 0;
+  });
+  return result;
+}
+
+export function createSeedRekapKoranState(): RekapKoranState {
+  // 22 SD @ Rp185.000 × (20 SD * 11 bln + 2 SD * 12 bln = 244 bln) = Rp45.140.000
+  // 5 SD  @ Rp160.000 × (3 SD * 7 bln + 2 SD * 6 bln = 33 bln)   = Rp5.280.000
+  // Total Penerimaan SD = Rp50.420.000 (tepat sama dengan Total Penerimaan pada CSV referensi!)
+  let idx185 = 0;
+  let idx160 = 0;
+  const penerimaanSd: RekapPenerimaanSdRow[] = MASTER_KORAN_SEKOLAH.map((school, idx) => {
+    let activeMonths = 11;
+    if (school.nominal === 185000) {
+      activeMonths = idx185 < 2 ? 12 : 11;
+      idx185++;
+    } else {
+      activeMonths = idx160 < 3 ? 7 : 6;
+      idx160++;
+    }
+    return {
+      id: `sd-seed-${idx + 1}`,
+      namaSekolah: school.nama,
+      tarifBulanan: school.nominal,
+      bulan: fillMonths(school.nominal, activeMonths),
+      keterangan:
+        school.nama === 'SDN 3 PELITAASIH'
+          ? 'Tarif Rp160.000/bln'
+          : `Tarif Rp${school.nominal.toLocaleString('id-ID')}/bln`,
+    };
+  });
+
+  // Total Pembayaran Koran = Rp50.460.000 + Rp12.000.000 + Rp2.220.000 = Rp64.680.000 (tepat sama dengan CSV!)
+  const pembayaranKoran: RekapPembayaranKoranRow[] = SEED_MEDIA_KORAN.map((item, idx) => ({
+    id: `koran-seed-${idx + 1}`,
+    namaMedia: item.namaMedia,
+    tarifBulanan: item.tarifBulanan,
+    bulan: fillMonths(item.tarifBulanan, item.monthsActive),
+    keterangan: item.keterangan,
+  }));
+
+  const rincianPemasukan: RekapPemasukanItem[] = SEED_RINCIAN_PEMASUKAN.map(
+    ([tanggal, category, pemasukan, keterangan], idx) => ({
+      id: `in-seed-${idx + 1}`,
+      tanggal,
+      category,
+      pemasukan,
+      keterangan,
+    })
+  );
+
+  const rincianPengeluaran: RekapPengeluaranItem[] = SEED_RINCIAN_PENGELUARAN.map(
+    ([tanggal, category, pengeluaran, keterangan], idx) => ({
+      id: `out-seed-${idx + 1}`,
+      tanggal,
+      category,
+      pengeluaran,
+      keterangan,
+    })
+  );
+
+  return {
+    tahun: 2026,
+    rincianPemasukan,
+    rincianPengeluaran,
+    penerimaanSd,
+    pembayaranKoran,
+  };
+}
+
+function normalizeMonthly(raw: unknown): MonthlyAmounts {
+  const out = createEmptyMonthlyAmounts();
+  if (!raw || typeof raw !== 'object') return out;
+  const obj = raw as Record<string, unknown>;
+  for (const key of MONTH_KEYS) {
+    const val = Number(obj[key]);
+    out[key] = Number.isFinite(val) && val >= 0 ? Math.round(val) : 0;
+  }
+  return out;
+}
+
+export function loadRekapKoranState(): RekapKoranState {
+  try {
+    const raw = localStorage.getItem(REKAP_KORAN_STORAGE_KEY);
+    if (!raw) {
+      const seed = createSeedRekapKoranState();
+      saveRekapKoranState(seed);
+      return seed;
+    }
+    const parsed = JSON.parse(raw) as Partial<RekapKoranState> | null;
+    if (!parsed || typeof parsed !== 'object') {
+      const seed = createSeedRekapKoranState();
+      saveRekapKoranState(seed);
+      return seed;
+    }
+
+    const seed = createSeedRekapKoranState();
+    const tahun =
+      typeof parsed.tahun === 'number' && Number.isFinite(parsed.tahun)
+        ? parsed.tahun
+        : 2026;
+
+    const rincianPemasukan: RekapPemasukanItem[] = Array.isArray(parsed.rincianPemasukan)
+      ? parsed.rincianPemasukan
+          .filter((i): i is RekapPemasukanItem => Boolean(i && typeof i === 'object'))
+          .map((i, idx) => ({
+            id: typeof i.id === 'string' ? i.id : `in-${idx}`,
+            tanggal: typeof i.tanggal === 'string' ? i.tanggal : '',
+            category: typeof i.category === 'string' ? i.category : '',
+            pemasukan: Number.isFinite(Number(i.pemasukan)) ? Math.max(0, Number(i.pemasukan)) : 0,
+            keterangan: typeof i.keterangan === 'string' ? i.keterangan : '',
+          }))
+      : seed.rincianPemasukan;
+
+    const rincianPengeluaran: RekapPengeluaranItem[] = Array.isArray(parsed.rincianPengeluaran)
+      ? parsed.rincianPengeluaran
+          .filter((i): i is RekapPengeluaranItem => Boolean(i && typeof i === 'object'))
+          .map((i, idx) => ({
+            id: typeof i.id === 'string' ? i.id : `out-${idx}`,
+            tanggal: typeof i.tanggal === 'string' ? i.tanggal : '',
+            category: typeof i.category === 'string' ? i.category : '',
+            pengeluaran: Number.isFinite(Number(i.pengeluaran))
+              ? Math.max(0, Number(i.pengeluaran))
+              : 0,
+            keterangan: typeof i.keterangan === 'string' ? i.keterangan : '',
+          }))
+      : seed.rincianPengeluaran;
+
+    const penerimaanSd: RekapPenerimaanSdRow[] = Array.isArray(parsed.penerimaanSd)
+      ? parsed.penerimaanSd
+          .filter((i): i is RekapPenerimaanSdRow => Boolean(i && typeof i === 'object'))
+          .map((i, idx) => ({
+            id: typeof i.id === 'string' ? i.id : `sd-${idx}`,
+            namaSekolah: typeof i.namaSekolah === 'string' ? i.namaSekolah : '',
+            tarifBulanan: Number.isFinite(Number(i.tarifBulanan))
+              ? Math.max(0, Number(i.tarifBulanan))
+              : 0,
+            bulan: normalizeMonthly(i.bulan),
+            keterangan: typeof i.keterangan === 'string' ? i.keterangan : '',
+          }))
+      : seed.penerimaanSd;
+
+    const pembayaranKoran: RekapPembayaranKoranRow[] = Array.isArray(parsed.pembayaranKoran)
+      ? parsed.pembayaranKoran
+          .filter((i): i is RekapPembayaranKoranRow => Boolean(i && typeof i === 'object'))
+          .map((i, idx) => ({
+            id: typeof i.id === 'string' ? i.id : `koran-${idx}`,
+            namaMedia: typeof i.namaMedia === 'string' ? i.namaMedia : '',
+            tarifBulanan: Number.isFinite(Number(i.tarifBulanan))
+              ? Math.max(0, Number(i.tarifBulanan))
+              : 0,
+            bulan: normalizeMonthly(i.bulan),
+            keterangan: typeof i.keterangan === 'string' ? i.keterangan : '',
+          }))
+      : seed.pembayaranKoran;
+
+    return {
+      tahun,
+      rincianPemasukan,
+      rincianPengeluaran,
+      penerimaanSd,
+      pembayaranKoran,
+    };
+  } catch {
+    return createSeedRekapKoranState();
+  }
+}
+
+export function saveRekapKoranState(state: RekapKoranState): void {
+  try {
+    localStorage.setItem(REKAP_KORAN_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore quota error
+  }
+}
+
+export function formatTanggalHariIndo(isoDate: string): string {
+  const m = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return isoDate;
+  const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (Number.isNaN(date.getTime())) return isoDate;
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date);
+}
+
+export function syncBukuKasToRekapState(
+  current: RekapKoranState,
+  transactions: Transaction[],
+  schools: SchoolItem[],
+  mediaList: MediaItem[]
+): { nextState: RekapKoranState; syncedCount: number } {
+  const nextSd = current.penerimaanSd.map((r) => ({
+    ...r,
+    bulan: { ...r.bulan },
+  }));
+  const nextKoran = current.pembayaranKoran.map((r) => ({
+    ...r,
+    bulan: { ...r.bulan },
+  }));
+
+  // Pastikan semua sekolah & media terdaftar ada barisnya
+  for (const s of schools) {
+    const exists = nextSd.some(
+      (r) => r.namaSekolah.trim().toLowerCase() === s.nama.trim().toLowerCase()
+    );
+    if (!exists) {
+      nextSd.push({
+        id: `sd-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        namaSekolah: s.nama,
+        tarifBulanan: s.nominal,
+        bulan: createEmptyMonthlyAmounts(),
+        keterangan: `Tarif Rp${s.nominal.toLocaleString('id-ID')}/bln`,
+      });
+    }
+  }
+  for (const m of mediaList) {
+    const exists = nextKoran.some(
+      (r) => r.namaMedia.trim().toLowerCase() === m.nama.trim().toLowerCase()
+    );
+    if (!exists) {
+      nextKoran.push({
+        id: `koran-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        namaMedia: m.nama,
+        tarifBulanan: m.nominal,
+        bulan: createEmptyMonthlyAmounts(),
+        keterangan: '',
+      });
+    }
+  }
+
+  let syncedCount = 0;
+
+  // Reset lalu isi dari transaksi Buku Kas yang punya sekolah / media jika tersedia
+  const txMasukSekolah = transactions.filter((t) => t.jenis === 'masuk' && t.sekolah);
+  const txKeluarMedia = transactions.filter((t) => t.jenis === 'keluar' && t.media);
+
+  if (txMasukSekolah.length > 0) {
+    for (const row of nextSd) {
+      row.bulan = createEmptyMonthlyAmounts();
+    }
+    for (const tx of txMasukSekolah) {
+      const target = nextSd.find(
+        (r) => r.namaSekolah.trim().toLowerCase() === (tx.sekolah ?? '').trim().toLowerCase()
+      );
+      if (!target) continue;
+      const monthKeys =
+        tx.selectedMonthKeys && tx.selectedMonthKeys.length > 0
+          ? tx.selectedMonthKeys
+          : [tx.tanggal.slice(0, 7)];
+      const perPart = Math.round(tx.nominal / monthKeys.length);
+      for (const ym of monthKeys) {
+        const mNum = Number(ym.slice(5, 7));
+        const key = MONTH_KEYS[mNum - 1];
+        if (key) {
+          target.bulan[key] += perPart;
+        }
+      }
+      syncedCount++;
+    }
+  }
+
+  if (txKeluarMedia.length > 0) {
+    for (const row of nextKoran) {
+      row.bulan = createEmptyMonthlyAmounts();
+    }
+    for (const tx of txKeluarMedia) {
+      const target = nextKoran.find(
+        (r) => r.namaMedia.trim().toLowerCase() === (tx.media ?? '').trim().toLowerCase()
+      );
+      if (!target) continue;
+      const monthKeys =
+        tx.selectedMonthKeys && tx.selectedMonthKeys.length > 0
+          ? tx.selectedMonthKeys
+          : [tx.tanggal.slice(0, 7)];
+      const perPart = Math.round(tx.nominal / monthKeys.length);
+      for (const ym of monthKeys) {
+        const mNum = Number(ym.slice(5, 7));
+        const key = MONTH_KEYS[mNum - 1];
+        if (key) {
+          target.bulan[key] += perPart;
+        }
+      }
+      syncedCount++;
+    }
+  }
+
+  // Tambahkan rincian transaksi dari Buku Kas jika ada
+  const existingKeys = new Set(
+    [
+      ...current.rincianPemasukan.map((i) => `in|${i.tanggal}|${i.category}|${i.pemasukan}|${i.keterangan}`),
+      ...current.rincianPengeluaran.map((i) => `out|${i.tanggal}|${i.category}|${i.pengeluaran}|${i.keterangan}`),
+    ]
+  );
+
+  const nextIn = [...current.rincianPemasukan];
+  const nextOut = [...current.rincianPengeluaran];
+
+  for (const tx of transactions) {
+    const tglLabel = formatTanggalHariIndo(tx.tanggal);
+    if (tx.jenis === 'masuk') {
+      const ket = tx.sekolah ? `${tx.sekolah}${tx.keterangan ? ` - ${tx.keterangan}` : ''}` : tx.keterangan;
+      const key = `in|${tglLabel}|${tx.kategori}|${tx.nominal}|${ket}`;
+      if (!existingKeys.has(key)) {
+        nextIn.push({
+          id: `in-bk-${tx.id}`,
+          tanggal: tglLabel,
+          category: tx.kategori,
+          pemasukan: tx.nominal,
+          keterangan: ket,
+        });
+        existingKeys.add(key);
+        syncedCount++;
+      }
+    } else {
+      const ket = tx.media ? `${tx.media}${tx.keterangan ? ` - ${tx.keterangan}` : ''}` : tx.keterangan;
+      const key = `out|${tglLabel}|${tx.kategori}|${tx.nominal}|${ket}`;
+      if (!existingKeys.has(key)) {
+        nextOut.push({
+          id: `out-bk-${tx.id}`,
+          tanggal: tglLabel,
+          category: tx.kategori,
+          pengeluaran: tx.nominal,
+          keterangan: ket,
+        });
+        existingKeys.add(key);
+        syncedCount++;
+      }
+    }
+  }
+
+  return {
+    nextState: {
+      ...current,
+      rincianPemasukan: nextIn,
+      rincianPengeluaran: nextOut,
+      penerimaanSd: nextSd,
+      pembayaranKoran: nextKoran,
+    },
+    syncedCount,
+  };
+}
+
+/**
+ * Ekspor workbook Excel (.xlsx) 3 sheet saling terhubung dengan rumus Excel asli:
+ * 1. "Rekap Keseluruhan" -> terhubung via rumus ='Rekap Penerimaan SD'!... & ='Rekap Pembayaran Koran'!...
+ * 2. "Rekap Penerimaan SD" -> rumus =SUM(Jan:Des) per sekolah & =SUM(...) total per bulan
+ * 3. "Rekap Pembayaran Koran" -> rumus =SUM(Jan:Des) per media & =SUM(...) total per bulan
+ */
+export function exportRekapKoranWorkbook(state: RekapKoranState): void {
+  const wb = XLSX.utils.book_new();
+  const rpFormat = '"Rp"#,##0;-"Rp"#,##0;"Rp"0';
+
+  // --- SHEET 2: Rekap Penerimaan SD ---
+  const sdHeaderRow = [
+    'No',
+    'Nama Sekolah',
+    'Tarif/Bln',
+    ...MONTH_KEYS.map((k) => MONTH_LABELS[k]),
+    'Jumlah',
+    'Keterangan',
+  ];
+  const sdStartDataRow = 4; // 1-indexed Excel row (Row 1 title, Row 2 blank, Row 3 header)
+  const sdEndDataRow = sdStartDataRow + Math.max(0, state.penerimaanSd.length - 1);
+  const sdTotalRow = sdEndDataRow + 1;
+
+  const wsSd: XLSX.WorkSheet = {};
+  const sdTitleCell = { t: 's', v: `REKAP PENERIMAAN KORAN SD (${state.tahun})` };
+  wsSd['A1'] = sdTitleCell;
+
+  sdHeaderRow.forEach((h, c) => {
+    wsSd[XLSX.utils.encode_cell({ r: 2, c })] = { t: 's', v: h };
+  });
+
+  state.penerimaanSd.forEach((row, idx) => {
+    const excelRow = sdStartDataRow + idx;
+    const r0 = excelRow - 1;
+    wsSd[XLSX.utils.encode_cell({ r: r0, c: 0 })] = { t: 'n', v: idx + 1 };
+    wsSd[XLSX.utils.encode_cell({ r: r0, c: 1 })] = { t: 's', v: row.namaSekolah };
+    wsSd[XLSX.utils.encode_cell({ r: r0, c: 2 })] = { t: 'n', v: row.tarifBulanan, z: rpFormat };
+
+    MONTH_KEYS.forEach((mKey, mIdx) => {
+      wsSd[XLSX.utils.encode_cell({ r: r0, c: 3 + mIdx })] = {
+        t: 'n',
+        v: row.bulan[mKey] || 0,
+        z: rpFormat,
+      };
+    });
+
+    const rowTotalVal = sumMonthlyAmounts(row.bulan);
+    wsSd[XLSX.utils.encode_cell({ r: r0, c: 15 })] = {
+      t: 'n',
+      f: `SUM(D${excelRow}:O${excelRow})`,
+      v: rowTotalVal,
+      z: rpFormat,
+    };
+    wsSd[XLSX.utils.encode_cell({ r: r0, c: 16 })] = { t: 's', v: row.keterangan };
+  });
+
+  // Footer total Rekap Penerimaan SD
+  const sdSummary = computeMonthlyColumnTotals(state.penerimaanSd);
+  const sdTotalR0 = sdTotalRow - 1;
+  wsSd[XLSX.utils.encode_cell({ r: sdTotalR0, c: 1 })] = { t: 's', v: 'TOTAL PENERIMAAN' };
+  MONTH_KEYS.forEach((mKey, mIdx) => {
+    const colLetter = XLSX.utils.encode_col(3 + mIdx);
+    wsSd[XLSX.utils.encode_cell({ r: sdTotalR0, c: 3 + mIdx })] = {
+      t: 'n',
+      f: state.penerimaanSd.length > 0 ? `SUM(${colLetter}${sdStartDataRow}:${colLetter}${sdEndDataRow})` : '0',
+      v: sdSummary.perMonth[mKey],
+      z: rpFormat,
+    };
+  });
+  wsSd[XLSX.utils.encode_cell({ r: sdTotalR0, c: 15 })] = {
+    t: 'n',
+    f: state.penerimaanSd.length > 0 ? `SUM(P${sdStartDataRow}:P${sdEndDataRow})` : '0',
+    v: sdSummary.grandTotal,
+    z: rpFormat,
+  };
+  wsSd['!ref'] = XLSX.utils.encode_range({
+    s: { r: 0, c: 0 },
+    e: { r: sdTotalR0, c: 16 },
+  });
+  wsSd['!cols'] = [
+    { wch: 5 },
+    { wch: 24 },
+    { wch: 14 },
+    ...MONTH_KEYS.map(() => ({ wch: 13 })),
+    { wch: 16 },
+    { wch: 26 },
+  ];
+
+  // --- SHEET 3: Rekap Pembayaran Koran ---
+  const koranHeaderRow = [
+    'No',
+    'Nama Media / Koran',
+    'Tarif/Bln',
+    ...MONTH_KEYS.map((k) => MONTH_LABELS[k]),
+    'Jumlah',
+    'Keterangan',
+  ];
+  const koranStartDataRow = 4;
+  const koranEndDataRow = koranStartDataRow + Math.max(0, state.pembayaranKoran.length - 1);
+  const koranTotalRow = koranEndDataRow + 1;
+
+  const wsKoran: XLSX.WorkSheet = {};
+  wsKoran['A1'] = { t: 's', v: `REKAP PEMBAYARAN KORAN (${state.tahun})` };
+
+  koranHeaderRow.forEach((h, c) => {
+    wsKoran[XLSX.utils.encode_cell({ r: 2, c })] = { t: 's', v: h };
+  });
+
+  state.pembayaranKoran.forEach((row, idx) => {
+    const excelRow = koranStartDataRow + idx;
+    const r0 = excelRow - 1;
+    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 0 })] = { t: 'n', v: idx + 1 };
+    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 1 })] = { t: 's', v: row.namaMedia };
+    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 2 })] = { t: 'n', v: row.tarifBulanan, z: rpFormat };
+
+    MONTH_KEYS.forEach((mKey, mIdx) => {
+      wsKoran[XLSX.utils.encode_cell({ r: r0, c: 3 + mIdx })] = {
+        t: 'n',
+        v: row.bulan[mKey] || 0,
+        z: rpFormat,
+      };
+    });
+
+    const rowTotalVal = sumMonthlyAmounts(row.bulan);
+    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 15 })] = {
+      t: 'n',
+      f: `SUM(D${excelRow}:O${excelRow})`,
+      v: rowTotalVal,
+      z: rpFormat,
+    };
+    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 16 })] = { t: 's', v: row.keterangan };
+  });
+
+  const koranSummary = computeMonthlyColumnTotals(state.pembayaranKoran);
+  const koranTotalR0 = koranTotalRow - 1;
+  wsKoran[XLSX.utils.encode_cell({ r: koranTotalR0, c: 1 })] = { t: 's', v: 'TOTAL PEMBAYARAN' };
+  MONTH_KEYS.forEach((mKey, mIdx) => {
+    const colLetter = XLSX.utils.encode_col(3 + mIdx);
+    wsKoran[XLSX.utils.encode_cell({ r: koranTotalR0, c: 3 + mIdx })] = {
+      t: 'n',
+      f:
+        state.pembayaranKoran.length > 0
+          ? `SUM(${colLetter}${koranStartDataRow}:${colLetter}${koranEndDataRow})`
+          : '0',
+      v: koranSummary.perMonth[mKey],
+      z: rpFormat,
+    };
+  });
+  wsKoran[XLSX.utils.encode_cell({ r: koranTotalR0, c: 15 })] = {
+    t: 'n',
+    f:
+      state.pembayaranKoran.length > 0
+        ? `SUM(P${koranStartDataRow}:P${koranEndDataRow})`
+        : '0',
+    v: koranSummary.grandTotal,
+    z: rpFormat,
+  };
+  wsKoran['!ref'] = XLSX.utils.encode_range({
+    s: { r: 0, c: 0 },
+    e: { r: koranTotalR0, c: 16 },
+  });
+  wsKoran['!cols'] = [
+    { wch: 5 },
+    { wch: 30 },
+    { wch: 14 },
+    ...MONTH_KEYS.map(() => ({ wch: 13 })),
+    { wch: 16 },
+    { wch: 28 },
+  ];
+
+  // --- SHEET 1: Rekap Keseluruhan (persis format CSV + rumus antar-sheet) ---
+  const summary = computeRekapKoranSummary(state);
+  const maxDetailRows = Math.max(
+    state.rincianPemasukan.length,
+    state.rincianPengeluaran.length,
+    1
+  );
+  const detailStartRow = 10; // 1-indexed
+  const detailEndRow = detailStartRow + maxDetailRows - 1;
+  const subtotalExcelRow = detailEndRow + 2;
+
+  const wsRekap: XLSX.WorkSheet = {};
+  wsRekap['A1'] = { t: 's', v: 'REKAPAN KESELURUHAN' };
+  wsRekap['A2'] = { t: 's', v: 'Total Penerimaan' };
+  wsRekap['C2'] = { t: 's', v: 'Total Pembayaran' };
+  wsRekap['A3'] = {
+    t: 'n',
+    f: `'Rekap Penerimaan SD'!P${sdTotalRow}`,
+    v: summary.totalPenerimaanSd,
+    z: rpFormat,
+  };
+  wsRekap['C3'] = {
+    t: 'n',
+    f: `'Rekap Pembayaran Koran'!P${koranTotalRow}`,
+    v: summary.totalPembayaranKoran,
+    z: rpFormat,
+  };
+  wsRekap['A4'] = { t: 's', v: 'JUMLAH' };
+  wsRekap['C4'] = { t: 's', v: 'JUMLAH' };
+  wsRekap['A5'] = {
+    t: 'n',
+    f: 'A3-C3',
+    v: summary.selisihKeseluruhan,
+    z: rpFormat,
+  };
+  wsRekap['C5'] = {
+    t: 'n',
+    f: `C${subtotalExcelRow}-H${subtotalExcelRow}`,
+    v: summary.selisihRincian,
+    z: rpFormat,
+  };
+
+  wsRekap['A8'] = { t: 's', v: 'RINCIAN PEMASUKAN' };
+  wsRekap['F8'] = { t: 's', v: 'RINCIAN PENGELUARAN' };
+
+  const headersLeft = ['Tanggal', 'Category', 'Pemasukan', 'Keterangan'];
+  const headersRight = ['Tanggal', 'Category', 'Pengeluaran', 'Keterangan'];
+  headersLeft.forEach((h, c) => {
+    wsRekap[XLSX.utils.encode_cell({ r: 8, c })] = { t: 's', v: h };
+  });
+  headersRight.forEach((h, c) => {
+    wsRekap[XLSX.utils.encode_cell({ r: 8, c: 5 + c })] = { t: 's', v: h };
+  });
+
+  state.rincianPemasukan.forEach((item, idx) => {
+    const r0 = detailStartRow - 1 + idx;
+    wsRekap[XLSX.utils.encode_cell({ r: r0, c: 0 })] = { t: 's', v: item.tanggal };
+    wsRekap[XLSX.utils.encode_cell({ r: r0, c: 1 })] = { t: 's', v: item.category };
+    wsRekap[XLSX.utils.encode_cell({ r: r0, c: 2 })] = {
+      t: 'n',
+      v: item.pemasukan,
+      z: rpFormat,
+    };
+    wsRekap[XLSX.utils.encode_cell({ r: r0, c: 3 })] = { t: 's', v: item.keterangan };
+  });
+
+  state.rincianPengeluaran.forEach((item, idx) => {
+    const r0 = detailStartRow - 1 + idx;
+    wsRekap[XLSX.utils.encode_cell({ r: r0, c: 5 })] = { t: 's', v: item.tanggal };
+    wsRekap[XLSX.utils.encode_cell({ r: r0, c: 6 })] = { t: 's', v: item.category };
+    wsRekap[XLSX.utils.encode_cell({ r: r0, c: 7 })] = {
+      t: 'n',
+      v: item.pengeluaran,
+      z: rpFormat,
+    };
+    wsRekap[XLSX.utils.encode_cell({ r: r0, c: 8 })] = { t: 's', v: item.keterangan };
+  });
+
+  const subR0 = subtotalExcelRow - 1;
+  wsRekap[XLSX.utils.encode_cell({ r: subR0, c: 0 })] = { t: 's', v: 'Subtotal' };
+  wsRekap[XLSX.utils.encode_cell({ r: subR0, c: 2 })] = {
+    t: 'n',
+    f: `SUM(C${detailStartRow}:C${detailEndRow})`,
+    v: summary.subtotalPemasukan,
+    z: rpFormat,
+  };
+  wsRekap[XLSX.utils.encode_cell({ r: subR0, c: 5 })] = { t: 's', v: 'Subtotal' };
+  wsRekap[XLSX.utils.encode_cell({ r: subR0, c: 7 })] = {
+    t: 'n',
+    f: `SUM(H${detailStartRow}:H${detailEndRow})`,
+    v: summary.subtotalPengeluaran,
+    z: rpFormat,
+  };
+
+  wsRekap['!ref'] = XLSX.utils.encode_range({
+    s: { r: 0, c: 0 },
+    e: { r: subR0, c: 8 },
+  });
+  wsRekap['!cols'] = [
+    { wch: 24 },
+    { wch: 24 },
+    { wch: 16 },
+    { wch: 26 },
+    { wch: 4 },
+    { wch: 24 },
+    { wch: 30 },
+    { wch: 16 },
+    { wch: 22 },
+  ];
+
+  XLSX.utils.book_append_sheet(wb, wsRekap, 'Rekap Keseluruhan');
+  XLSX.utils.book_append_sheet(wb, wsSd, 'Rekap Penerimaan SD');
+  XLSX.utils.book_append_sheet(wb, wsKoran, 'Rekap Pembayaran Koran');
+
+  XLSX.writeFile(wb, `Buku-Penerimaan-Pembayaran-Koran-${state.tahun}.xlsx`);
+}

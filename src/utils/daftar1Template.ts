@@ -53,15 +53,42 @@ export const emptyAsnNonAsnCount = (): AsnNonAsnCount => ({
   nonAsn: emptyGenderCount(),
 });
 
+const MONTH_NAMES_ID = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+export const getDefaultBulanTahun = () => {
+  const now = new Date();
+  return {
+    bulan: MONTH_NAMES_ID[now.getMonth()] || 'Januari',
+    tahun: String(now.getFullYear()),
+  };
+};
+
 export function createEmptyDaftar1Payload(
   namaSekolah = '',
   statusSekolah: Daftar1SchoolStatus = 'N',
-  npsn = ''
+  npsn = '',
+  bulan = getDefaultBulanTahun().bulan,
+  tahun = getDefaultBulanTahun().tahun
 ): Omit<Daftar1Item, 'id'> {
   return {
     namaSekolah,
     statusSekolah,
     npsn,
+    bulan,
+    tahun,
     statusAsn: {
       paruhWaktu: emptyGenderCount(),
       gol1: emptyGenderCount(),
@@ -107,7 +134,9 @@ export function createEmptyDaftar1SiswaPayload(
   statusSekolah: Daftar1SchoolStatus = 'N',
   npsn = '',
   noIzinOperasional = '',
-  thPendirian = ''
+  thPendirian = '',
+  bulan = getDefaultBulanTahun().bulan,
+  tahun = getDefaultBulanTahun().tahun
 ): Omit<Daftar1SiswaItem, 'id'> {
   return {
     namaSekolah,
@@ -115,6 +144,8 @@ export function createEmptyDaftar1SiswaPayload(
     npsn,
     noIzinOperasional,
     thPendirian,
+    bulan,
+    tahun,
     kelasJenisKelamin: {
       k1: emptyGenderCount(),
       k2: emptyGenderCount(),
@@ -167,12 +198,16 @@ export function createEmptyDaftar1SiswaPayload(
 export function createEmptyDaftar1GuruPayload(
   namaSekolah = '',
   statusSekolah: Daftar1SchoolStatus = 'N',
-  npsn = ''
+  npsn = '',
+  bulan = getDefaultBulanTahun().bulan,
+  tahun = getDefaultBulanTahun().tahun
 ): Omit<Daftar1GuruItem, 'id'> {
   return {
     namaSekolah,
     statusSekolah,
     npsn,
+    bulan,
+    tahun,
     statusAsn: {
       paruhWaktu: emptyGenderCount(),
       ix: emptyGenderCount(),
@@ -270,7 +305,10 @@ export function normalizeDaftar1Item(raw: unknown): Daftar1Item | null {
       ? obj.npsn.trim()
       : preset?.npsn ?? '';
 
-  const base = createEmptyDaftar1Payload(cleanedName, statusSekolah, npsn);
+  const bulan = typeof obj.bulan === 'string' && obj.bulan.trim() ? obj.bulan.trim() : undefined;
+  const tahun = typeof obj.tahun === 'string' && obj.tahun.trim() ? obj.tahun.trim() : undefined;
+
+  const base = createEmptyDaftar1Payload(cleanedName, statusSekolah, npsn, bulan, tahun);
   const rawAsn = (obj.statusAsn && typeof obj.statusAsn === 'object' ? obj.statusAsn : {}) as Record<string, unknown>;
   const rawNonAsn = (obj.statusNonAsn && typeof obj.statusNonAsn === 'object' ? obj.statusNonAsn : {}) as Record<string, unknown>;
   const rawAgama = (obj.agama && typeof obj.agama === 'object' ? obj.agama : {}) as Record<string, unknown>;
@@ -280,6 +318,8 @@ export function normalizeDaftar1Item(raw: unknown): Daftar1Item | null {
   return {
     id: obj.id,
     ...base,
+    bulan,
+    tahun,
     statusAsn: {
       paruhWaktu: normalizeGenderCount(rawAsn.paruhWaktu),
       gol1: normalizeGenderCount(rawAsn.gol1),
@@ -354,6 +394,9 @@ export function normalizeDaftar1SiswaItem(raw: unknown): Daftar1SiswaItem | null
       ? obj.thPendirian.trim()
       : preset?.thPendirian ?? '';
 
+  const bulan = typeof obj.bulan === 'string' && obj.bulan.trim() ? obj.bulan.trim() : undefined;
+  const tahun = typeof obj.tahun === 'string' && obj.tahun.trim() ? obj.tahun.trim() : undefined;
+
   const rawKelas = (obj.kelasJenisKelamin && typeof obj.kelasJenisKelamin === 'object' ? obj.kelasJenisKelamin : {}) as Record<string, unknown>;
   const rawUsia = (obj.usia && typeof obj.usia === 'object' ? obj.usia : {}) as Record<string, unknown>;
   const rawAgama = (obj.agama && typeof obj.agama === 'object' ? obj.agama : {}) as Record<string, unknown>;
@@ -368,6 +411,8 @@ export function normalizeDaftar1SiswaItem(raw: unknown): Daftar1SiswaItem | null
     npsn,
     noIzinOperasional,
     thPendirian,
+    bulan,
+    tahun,
     kelasJenisKelamin: {
       k1: normalizeGenderCount(rawKelas.k1),
       k2: normalizeGenderCount(rawKelas.k2),
@@ -700,6 +745,9 @@ export function normalizeDaftar1GuruItem(raw: unknown): Daftar1GuruItem | null {
       ? obj.npsn.trim()
       : preset?.npsn ?? '';
 
+  const bulan = typeof obj.bulan === 'string' && obj.bulan.trim() ? obj.bulan.trim() : undefined;
+  const tahun = typeof obj.tahun === 'string' && obj.tahun.trim() ? obj.tahun.trim() : undefined;
+
   const rawAsn = (obj.statusAsn && typeof obj.statusAsn === 'object' ? obj.statusAsn : {}) as Record<string, unknown>;
   const rawNonAsn = (obj.statusNonAsn && typeof obj.statusNonAsn === 'object' ? obj.statusNonAsn : {}) as Record<string, unknown>;
   const rawAgama = (obj.agama && typeof obj.agama === 'object' ? obj.agama : {}) as Record<string, unknown>;
@@ -712,6 +760,8 @@ export function normalizeDaftar1GuruItem(raw: unknown): Daftar1GuruItem | null {
     namaSekolah: cleanedName,
     statusSekolah,
     npsn,
+    bulan,
+    tahun,
     statusAsn: {
       paruhWaktu: normalizeGenderCount(rawAsn.paruhWaktu),
       ix: normalizeGenderCount(rawAsn.ix),

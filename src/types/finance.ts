@@ -11,7 +11,10 @@ export type AdministrasiTab = 'surat' | 'daftar-1';
 
 export type KepegawaianTab = 'profil-sekolah' | 'profil-guru' | 'profil-tendik';
 
-export type KeuanganTab = 'buku-kas' | 'ringkasan' | 'laporan' | 'kategori-transaksi';
+export type KeuanganTab =
+  | 'rekap-keseluruhan'
+  | 'rekap-penerimaan-sd'
+  | 'rekap-pembayaran-koran';
 
 export type TypeFilter = 'semua' | TransactionType;
 
@@ -42,6 +45,11 @@ export interface AsnNonAsnCount {
 
 export type Daftar1Category = 'siswa' | 'guru' | 'tendik';
 
+export interface PengawasSigner {
+  nama: string;
+  nip: string;
+}
+
 export interface Daftar1SiswaItem {
   id: string;
   namaSekolah: string;
@@ -49,6 +57,8 @@ export interface Daftar1SiswaItem {
   npsn: string;
   noIzinOperasional: string;
   thPendirian: string;
+  bulan?: string;
+  tahun?: string;
   kelasJenisKelamin: {
     k1: GenderCount;
     k2: GenderCount;
@@ -102,6 +112,8 @@ export interface Daftar1GuruItem {
   namaSekolah: string;
   statusSekolah: Daftar1SchoolStatus;
   npsn: string;
+  bulan?: string;
+  tahun?: string;
   statusAsn: {
     paruhWaktu: GenderCount;
     ix: GenderCount;
@@ -153,6 +165,8 @@ export interface Daftar1Item {
   namaSekolah: string;
   statusSekolah: Daftar1SchoolStatus;
   npsn: string;
+  bulan?: string;
+  tahun?: string;
   statusAsn: {
     paruhWaktu: GenderCount;
     gol1: GenderCount;
@@ -276,6 +290,7 @@ export interface ProfilSekolahItem {
   golonganJabatan: string;
   gugus: string;
   namaPengawas: string;
+  nipPengawas: string;
   alamat: string;
 }
 

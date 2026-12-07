@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react';
 import type {
   CategoryConfig,
   KeuanganTab,
@@ -7,13 +8,16 @@ import type {
   TransactionType,
   TypeFilter,
 } from '../types/finance';
-import { formatBulanIndo } from '../utils/formatters';
-import { AnalyticsView } from './AnalyticsView';
-import { KategoriTransaksiPanel } from './KategoriTransaksiPanel';
-import { LedgerPanel } from './LedgerPanel';
-import { ReportView } from './ReportView';
-import { SummaryStrip } from './SummaryStrip';
-import { TransactionForm } from './TransactionForm';
+import {
+  createSeedRekapKoranState,
+  loadRekapKoranState,
+  saveRekapKoranState,
+  syncBukuKasToRekapState,
+  type RekapKoranState,
+} from '../utils/rekapKoranStorage';
+import { RekapKeseluruhanPanel } from './RekapKeseluruhanPanel';
+import { RekapPembayaranKoranPanel } from './RekapPembayaranKoranPanel';
+import { RekapPenerimaanSdPanel } from './RekapPenerimaanSdPanel';
 
 interface KeuanganViewProps {
   activeTab: KeuanganTab;
@@ -36,6 +40,7 @@ interface KeuanganViewProps {
   onSaveTransaction: (payload: Omit<Transaction, 'id'>, editId?: string) => void;
   onCancelEdit: () => void;
   onValidationError: (msg: string) => void;
+  onNotify?: (msg: string, variant?: 'success' | 'error') => void;
   onEditSelect: (tx: Transaction) => void;
   onDeleteTransaction: (tx: Transaction) => void;
   onDeleteAllTransactions: () => void;
@@ -60,41 +65,54 @@ interface KeuanganViewProps {
 
 export function KeuanganView({
   activeTab,
+  onTabChange,
   transactions,
-  filteredTransactions,
-  categories,
   schools,
-  daftar1SchoolNames,
   mediaList,
-  editingTransaction,
-  descriptionInputRef,
-  filterMonth,
-  searchQuery,
-  typeFilter,
-  onFilterMonthChange,
-  onSearchQueryChange,
-  onTypeFilterChange,
-  onResetFilters,
-  onSaveTransaction,
-  onCancelEdit,
   onValidationError,
-  onEditSelect,
-  onDeleteTransaction,
-  onDeleteAllTransactions,
-  onExportCsv,
-  onFocusNewForm,
-  onAddCategory,
-  onRenameCategory,
-  onDeleteCategory,
-  onResetCategories,
-  onAddSchool,
-  onUpdateSchool,
-  onDeleteSchool,
-  onSyncMasterSchools,
-  onAddMedia,
-  onUpdateMedia,
-  onDeleteMedia,
+  onNotify,
 }: KeuanganViewProps) {
+  const [rekapState, setRekapState] = useState<RekapKoranState>(() => loadRekapKoranState());
+
+  const notify = useCallback(
+    (msg: string, variant: 'success' | 'error' = 'success') => {
+      if (onNotify) {
+        onNotify(msg, variant);
+      } else if (variant === 'error') {
+        onValidationError(msg);
+      }
+    },
+    [onNotify, onValidationError]
+  );
+
+  const handleRekapStateChange = useCallback((next: RekapKoranState) => {
+    setRekapState(next);
+    saveRekapKoranState(next);
+  }, []);
+
+  const handleSyncBukuKasToRekap = useCallback(() => {
+    const { nextState, syncedCount } = syncBukuKasToRekapState(
+      rekapState,
+      transactions,
+      schools,
+      mediaList
+    );
+    setRekapState(nextState);
+    saveRekapKoranState(nextState);
+    if (syncedCount > 0) {
+      notify(`${syncedCount} data transaksi berhasil disinkronkan ke Rekap Koran.`);
+    } else {
+      notify('Data sekolah & media sudah tersinkron.');
+    }
+  }, [rekapState, transactions, schools, mediaList, notify]);
+
+  const handleResetRekapToReference = useCallback(() => {
+    const seed = createSeedRekapKoranState();
+    setRekapState(seed);
+    saveRekapKoranState(seed);
+    notify('Data Rekap Keseluruhan, SD, dan Koran dikembalikan sesuai referensi CSV.');
+  }, [notify]);
+
   return (
     <div className="space-y-6">
       {/* Header Keuangan */}
@@ -104,96 +122,64 @@ export function KeuanganView({
             Pengelolaan Keuangan
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-            Buku kas harian, ringkasan grafik 1 tahun, laporan ekspor, serta kategori transaksi
+            Rekap keseluruhan, rekap penerimaan SD, dan rekap pembayaran koran yang saling terhubung
           </p>
         </div>
+
+        {onTabChange && (
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl">
+            {(
+              [
+                { id: 'rekap-keseluruhan', label: 'Rekap Keseluruhan' },
+                { id: 'rekap-penerimaan-sd', label: 'Rekap Penerimaan SD' },
+                { id: 'rekap-pembayaran-koran', label: 'Rekap Pembayaran Koran' },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onTabChange(item.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  activeTab === item.id
+                    ? 'glass-tab-active text-blue-700 dark:text-blue-300'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {activeTab !== 'kategori-transaksi' && (
-        <SummaryStrip
-          transactions={
-            activeTab === 'buku-kas' && filterMonth ? filteredTransactions : transactions
-          }
-          periodLabel={
-            activeTab === 'buku-kas' && filterMonth
-              ? formatBulanIndo(filterMonth)
-              : 'Semua waktu'
-          }
+      {activeTab === 'rekap-keseluruhan' && (
+        <RekapKeseluruhanPanel
+          state={rekapState}
+          onChangeState={handleRekapStateChange}
+          onSyncBukuKas={handleSyncBukuKasToRekap}
+          onResetToReference={handleResetRekapToReference}
+          onOpenSheet={(tab) => onTabChange?.(tab)}
+          onNotify={notify}
         />
       )}
 
-      {activeTab === 'buku-kas' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-4">
-            <TransactionForm
-              categories={categories}
-              schools={schools}
-              daftar1SchoolNames={daftar1SchoolNames}
-              mediaList={mediaList}
-              editingTransaction={editingTransaction}
-              descriptionInputRef={descriptionInputRef}
-              onSave={onSaveTransaction}
-              onCancelEdit={onCancelEdit}
-              onValidationError={onValidationError}
-            />
-          </div>
-
-          <div className="lg:col-span-8">
-            <LedgerPanel
-              allTransactions={transactions}
-              filteredTransactions={filteredTransactions}
-              filterMonth={filterMonth}
-              searchQuery={searchQuery}
-              typeFilter={typeFilter}
-              editingId={editingTransaction?.id}
-              onFilterMonthChange={onFilterMonthChange}
-              onSearchQueryChange={onSearchQueryChange}
-              onTypeFilterChange={onTypeFilterChange}
-              onResetFilters={onResetFilters}
-              onEdit={onEditSelect}
-              onDelete={onDeleteTransaction}
-              onDeleteAll={onDeleteAllTransactions}
-              onPrint={() => window.print()}
-              onFocusNewForm={onFocusNewForm}
-            />
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'ringkasan' && (
-        <AnalyticsView
-          transactions={transactions}
-          schools={schools}
-          mediaList={mediaList}
-          onStartRecording={onFocusNewForm}
+      {activeTab === 'rekap-penerimaan-sd' && (
+        <RekapPenerimaanSdPanel
+          state={rekapState}
+          onChangeState={handleRekapStateChange}
+          onSyncBukuKas={handleSyncBukuKasToRekap}
+          onBackToRekap={() => onTabChange?.('rekap-keseluruhan')}
+          onNotify={notify}
         />
       )}
 
-      {activeTab === 'laporan' && (
-        <ReportView
-          transactions={transactions}
-          onExportCsv={onExportCsv}
-          onStartRecording={onFocusNewForm}
-        />
-      )}
-
-      {activeTab === 'kategori-transaksi' && (
-        <KategoriTransaksiPanel
-          categories={categories}
-          schools={schools}
-          daftar1SchoolNames={daftar1SchoolNames}
-          mediaList={mediaList}
-          onAddCategory={onAddCategory}
-          onRenameCategory={onRenameCategory}
-          onDeleteCategory={onDeleteCategory}
-          onResetCategories={onResetCategories}
-          onAddSchool={onAddSchool}
-          onUpdateSchool={onUpdateSchool}
-          onDeleteSchool={onDeleteSchool}
-          onSyncMasterSchools={onSyncMasterSchools}
-          onAddMedia={onAddMedia}
-          onUpdateMedia={onUpdateMedia}
-          onDeleteMedia={onDeleteMedia}
+      {activeTab === 'rekap-pembayaran-koran' && (
+        <RekapPembayaranKoranPanel
+          state={rekapState}
+          onChangeState={handleRekapStateChange}
+          onSyncBukuKas={handleSyncBukuKasToRekap}
+          onBackToRekap={() => onTabChange?.('rekap-keseluruhan')}
+          onNotify={notify}
         />
       )}
     </div>

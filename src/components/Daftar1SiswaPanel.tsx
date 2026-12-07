@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import {
   Check,
+  Eye,
   FileSpreadsheet,
   FileText,
   ListChecks,
@@ -19,14 +20,15 @@ import type {
   Daftar1SchoolStatus,
   Daftar1SiswaItem,
   GenderCount,
+  PengawasSigner,
   SchoolItem,
 } from '../types/finance';
 import {
   computeDaftar1SiswaGrandMetrics,
   computeDaftar1SiswaSubtotals,
-  createEmptyDaftar1SiswaPayload,
   DAFTAR1_SCHOOL_PRESETS,
   flattenDaftar1SiswaMetrics,
+  getDefaultBulanTahun,
 } from '../utils/daftar1Template';
 import { getTodayIso } from '../utils/formatters';
 
@@ -131,7 +133,8 @@ const ROMBEL_ROWS: {
 export function downloadDaftar1SiswaOfficialExcel(
   items: Daftar1SiswaItem[],
   bulanLabel: string,
-  tahunLabel: string
+  tahunLabel: string,
+  signer: PengawasSigner
 ): void {
   const COL_COUNT = 82;
   const row0 = new Array<string | number>(COL_COUNT).fill('');
@@ -260,9 +263,9 @@ export function downloadDaftar1SiswaOfficialExcel(
   const sigRow3 = new Array<string | number>(COL_COUNT).fill('');
   const sigRow4 = new Array<string | number>(COL_COUNT).fill('');
   const sigRow5 = new Array<string | number>(COL_COUNT).fill('');
-  sigRow5[73] = 'Ade Fathurohim, M.Pd.';
+  sigRow5[73] = signer.nama;
   const sigRow6 = new Array<string | number>(COL_COUNT).fill('');
-  sigRow6[73] = 'NIP. 196706281991031003';
+  sigRow6[73] = signer.nip;
 
   const sheetData = [
     row0,
@@ -347,7 +350,8 @@ export function downloadDaftar1SiswaOfficialExcel(
 export function downloadDaftar1SiswaOfficialPdf(
   items: Daftar1SiswaItem[],
   bulanLabel: string,
-  tahunLabel: string
+  tahunLabel: string,
+  signer: PengawasSigner
 ): void {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const grand = computeDaftar1SiswaGrandMetrics(items);
@@ -637,9 +641,9 @@ export function downloadDaftar1SiswaOfficialPdf(
   doc.text('Kelompok Kerja Pengawas Sekolah', 215, sigY + 4.5);
   doc.text('Kecamatan Selaawi', 215, sigY + 9);
   doc.setFont('helvetica', 'bold');
-  doc.text('Ade Fathurohim, M.Pd.', 215, sigY + 23);
+  doc.text(signer.nama, 215, sigY + 23);
   doc.setFont('helvetica', 'normal');
-  doc.text('NIP. 196706281991031003', 215, sigY + 27.5);
+  doc.text(signer.nip, 215, sigY + 27.5);
 
   doc.save(`format-daftar-1-siswa-selaawi-${getTodayIso()}.pdf`);
 }
@@ -665,8 +669,8 @@ function GenderInputCard({ label, value, onChange }: GenderInputCardProps) {
         </span>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <label className="block">
-          <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-0.5">
+        <label className="block rounded-lg bg-sky-50/85 dark:bg-sky-950/35 border border-sky-200/80 dark:border-sky-500/30 p-1.5">
+          <span className="block text-[10px] font-bold text-sky-700 dark:text-sky-300 mb-0.5">
             L (Laki-laki)
           </span>
           <input
@@ -676,11 +680,11 @@ function GenderInputCard({ label, value, onChange }: GenderInputCardProps) {
             value={value.l}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => handleNum('l', e.target.value)}
-            className="w-full min-h-[34px] px-2.5 py-1 text-xs font-mono font-semibold tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-slate-900/70 border border-sky-200 dark:border-sky-500/30 rounded-md text-sky-800 dark:text-sky-200 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
           />
         </label>
-        <label className="block">
-          <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-0.5">
+        <label className="block rounded-lg bg-rose-50/85 dark:bg-rose-950/35 border border-rose-200/80 dark:border-rose-500/30 p-1.5">
+          <span className="block text-[10px] font-bold text-rose-700 dark:text-rose-300 mb-0.5">
             P (Perempuan)
           </span>
           <input
@@ -690,7 +694,7 @@ function GenderInputCard({ label, value, onChange }: GenderInputCardProps) {
             value={value.p}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => handleNum('p', e.target.value)}
-            className="w-full min-h-[34px] px-2.5 py-1 text-xs font-mono font-semibold tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-slate-900/70 border border-rose-200 dark:border-rose-500/30 rounded-md text-rose-800 dark:text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-500/35"
           />
         </label>
       </div>
@@ -784,6 +788,7 @@ export function Daftar1SiswaForm({
       onNotify('Nama sekolah pada Format Daftar 1 Siswa wajib diisi.', 'error');
       return;
     }
+    const defaultPeriode = getDefaultBulanTahun();
     onSave(
       {
         ...formData,
@@ -791,6 +796,8 @@ export function Daftar1SiswaForm({
         npsn: formData.npsn.trim(),
         noIzinOperasional: formData.noIzinOperasional.trim(),
         thPendirian: formData.thPendirian.trim(),
+        bulan: formData.bulan?.trim() || defaultPeriode.bulan,
+        tahun: formData.tahun?.trim() || defaultPeriode.tahun,
       },
       editingId ?? undefined
     );
@@ -923,7 +930,7 @@ export function Daftar1SiswaForm({
           />
         </div>
 
-        <div className="sm:col-span-2 lg:col-span-12">
+        <div className="sm:col-span-2 lg:col-span-6">
           <label
             htmlFor="d1s-izin"
             className="block text-xs font-semibold text-black dark:text-white mb-1"
@@ -943,6 +950,49 @@ export function Daftar1SiswaForm({
               }))
             }
             className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+          />
+        </div>
+
+        <div className="lg:col-span-3">
+          <label
+            htmlFor="d1s-bulan"
+            className="block text-xs font-semibold text-black dark:text-white mb-1"
+          >
+            BULAN DATA
+          </label>
+          <select
+            id="d1s-bulan"
+            value={formData.bulan || getDefaultBulanTahun().bulan}
+            onChange={(e) =>
+              onChangeFormData((prev) => ({ ...prev, bulan: e.target.value }))
+            }
+            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+          >
+            {SISWA_BULAN_OPTIONS.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="lg:col-span-3">
+          <label
+            htmlFor="d1s-tahun"
+            className="block text-xs font-semibold text-black dark:text-white mb-1"
+          >
+            TAHUN
+          </label>
+          <input
+            id="d1s-tahun"
+            type="number"
+            min={2020}
+            max={2100}
+            value={formData.tahun || getDefaultBulanTahun().tahun}
+            onChange={(e) =>
+              onChangeFormData((prev) => ({ ...prev, tahun: e.target.value }))
+            }
+            className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
           />
         </div>
       </div>
@@ -1010,8 +1060,15 @@ export function Daftar1SiswaForm({
                 SISWA — KELAS DAN JENIS KELAMIN
               </h4>
               <span className="text-xs font-mono font-semibold text-black dark:text-white tabular-nums">
-                JUMLAH: L {currentSubtotals.kelasJml.l} · P {currentSubtotals.kelasJml.p} ·
-                JUMLAH TOTAL: {currentSubtotals.kelasTotal}
+                JUMLAH:{' '}
+                <span className="text-sky-700 dark:text-sky-300">
+                  L {currentSubtotals.kelasJml.l}
+                </span>{' '}
+                ·{' '}
+                <span className="text-rose-700 dark:text-rose-300">
+                  P {currentSubtotals.kelasJml.p}
+                </span>{' '}
+                · JUMLAH TOTAL: {currentSubtotals.kelasTotal}
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -1251,8 +1308,13 @@ interface Daftar1SiswaTableProps {
   items: Daftar1SiswaItem[];
   bulanLabel: string;
   tahunLabel: string;
+  signer: PengawasSigner;
+  pengawasList?: PengawasSigner[];
+  selectedPengawasIdx?: number;
+  onChangePengawasIdx?: (idx: number) => void;
   onBulanChange: (val: string) => void;
   onTahunChange: (val: string) => void;
+  onViewRow: (item: Daftar1SiswaItem) => void;
   onEditRow: (item: Daftar1SiswaItem) => void;
   onDeleteRow: (id: string) => void;
   onLoadTemplate: () => void;
@@ -1262,8 +1324,13 @@ export function Daftar1SiswaTable({
   items,
   bulanLabel,
   tahunLabel,
+  signer,
+  pengawasList,
+  selectedPengawasIdx,
+  onChangePengawasIdx,
   onBulanChange,
   onTahunChange,
+  onViewRow,
   onEditRow,
   onDeleteRow,
   onLoadTemplate,
@@ -1275,7 +1342,7 @@ export function Daftar1SiswaTable({
     const q = tableSearch.toLowerCase().trim();
     if (!q) return items;
     return items.filter((item) =>
-      `${item.namaSekolah} ${item.npsn} ${item.noIzinOperasional} ${item.thPendirian} ${item.statusSekolah === 'N' ? 'negeri n' : 'swasta s'}`
+      `${item.namaSekolah} ${item.npsn} ${item.noIzinOperasional} ${item.thPendirian} ${item.bulan ?? ''} ${item.tahun ?? ''} ${item.statusSekolah === 'N' ? 'negeri n' : 'swasta s'}`
         .toLowerCase()
         .includes(q)
     );
@@ -1300,13 +1367,13 @@ export function Daftar1SiswaTable({
     <>
       <td
         key={`${keyPrefix}-l`}
-        className="py-2 px-1.5 text-center font-mono text-[11px] tabular-nums border-l border-white/40 dark:border-white/10 text-black dark:text-white"
+        className="py-2 px-1.5 text-center font-mono text-[11px] tabular-nums border-l border-sky-200/70 dark:border-sky-500/20 bg-sky-50/60 dark:bg-sky-950/25 text-sky-800 dark:text-sky-200"
       >
         {a}
       </td>
       <td
         key={`${keyPrefix}-p`}
-        className="py-2 px-1.5 text-center font-mono text-[11px] tabular-nums border-l border-white/30 dark:border-white/10 text-black dark:text-white"
+        className="py-2 px-1.5 text-center font-mono text-[11px] tabular-nums border-l border-rose-200/70 dark:border-rose-500/20 bg-rose-50/60 dark:bg-rose-950/25 text-rose-800 dark:text-rose-200"
       >
         {b}
       </td>
@@ -1317,13 +1384,13 @@ export function Daftar1SiswaTable({
     <>
       <td
         key={`${keyPrefix}-l`}
-        className="py-2 px-1.5 text-center font-mono text-[11px] font-bold tabular-nums border-l border-blue-300/40 dark:border-blue-500/30 bg-blue-500/8 text-blue-800 dark:text-blue-300"
+        className="py-2 px-1.5 text-center font-mono text-[11px] font-bold tabular-nums border-l border-sky-300/70 dark:border-sky-500/35 bg-sky-100/80 dark:bg-sky-900/40 text-sky-900 dark:text-sky-200"
       >
         {a}
       </td>
       <td
         key={`${keyPrefix}-p`}
-        className="py-2 px-1.5 text-center font-mono text-[11px] font-bold tabular-nums border-l border-blue-300/30 dark:border-blue-500/20 bg-blue-500/8 text-blue-800 dark:text-blue-300"
+        className="py-2 px-1.5 text-center font-mono text-[11px] font-bold tabular-nums border-l border-rose-300/70 dark:border-rose-500/35 bg-rose-100/80 dark:bg-rose-900/40 text-rose-900 dark:text-rose-200"
       >
         {b}
       </td>
@@ -1376,7 +1443,7 @@ export function Daftar1SiswaTable({
             <button
               type="button"
               onClick={() =>
-                downloadDaftar1SiswaOfficialExcel(filteredRows, bulanLabel, tahunLabel)
+                downloadDaftar1SiswaOfficialExcel(filteredRows, bulanLabel, tahunLabel, signer)
               }
               className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
             >
@@ -1389,7 +1456,7 @@ export function Daftar1SiswaTable({
             <button
               type="button"
               onClick={() =>
-                downloadDaftar1SiswaOfficialPdf(filteredRows, bulanLabel, tahunLabel)
+                downloadDaftar1SiswaOfficialPdf(filteredRows, bulanLabel, tahunLabel, signer)
               }
               className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
             >
@@ -1488,7 +1555,12 @@ export function Daftar1SiswaTable({
                           {idx + 1}
                         </td>
                         <td className="py-2.5 px-3 font-medium text-black dark:text-white">
-                          {item.namaSekolah}
+                          <div>{item.namaSekolah}</div>
+                          {(item.bulan || item.tahun) && (
+                            <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                              {[item.bulan, item.tahun].filter(Boolean).join(' ')}
+                            </span>
+                          )}
                         </td>
                         <td className="py-2.5 px-2 text-center font-semibold">
                           {item.statusSekolah}
@@ -1500,7 +1572,9 @@ export function Daftar1SiswaTable({
                           {item.thPendirian || '—'}
                         </td>
                         <td className="py-2.5 px-2 text-center font-mono tabular-nums">
-                          {sub.kelasJml.l}/{sub.kelasJml.p}
+                          <span className="text-sky-700 dark:text-sky-300 font-semibold">{sub.kelasJml.l}</span>
+                          <span className="text-slate-400 mx-0.5">/</span>
+                          <span className="text-rose-700 dark:text-rose-300 font-semibold">{sub.kelasJml.p}</span>
                         </td>
                         <td className="py-2.5 px-2 text-center font-mono font-bold text-blue-700 dark:text-blue-400 tabular-nums">
                           {sub.kelasTotal}
@@ -1510,10 +1584,14 @@ export function Daftar1SiswaTable({
                           {item.melanjutkan.l + item.melanjutkan.p}
                         </td>
                         <td className="py-2.5 px-2 text-center font-mono tabular-nums">
-                          {sub.keluarJml.l}/{sub.keluarJml.p}
+                          <span className="text-sky-700 dark:text-sky-300 font-semibold">{sub.keluarJml.l}</span>
+                          <span className="text-slate-400 mx-0.5">/</span>
+                          <span className="text-rose-700 dark:text-rose-300 font-semibold">{sub.keluarJml.p}</span>
                         </td>
                         <td className="py-2.5 px-2 text-center font-mono tabular-nums">
-                          {sub.abkJml.l}/{sub.abkJml.p}
+                          <span className="text-sky-700 dark:text-sky-300 font-semibold">{sub.abkJml.l}</span>
+                          <span className="text-slate-400 mx-0.5">/</span>
+                          <span className="text-rose-700 dark:text-rose-300 font-semibold">{sub.abkJml.p}</span>
                         </td>
                         <td className="py-2.5 px-2 text-center font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {sub.rombelJml}
@@ -1522,8 +1600,18 @@ export function Daftar1SiswaTable({
                           <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
+                              onClick={() => onViewRow(item)}
+                              aria-label={`Lihat detail ${item.namaSekolah}`}
+                              title="Lihat Detail"
+                              className="min-w-[30px] min-h-[30px] inline-flex items-center justify-center text-sky-700 dark:text-sky-300 hover:bg-sky-500/15 rounded-lg transition-colors"
+                            >
+                              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => onEditRow(item)}
                               aria-label={`Edit ${item.namaSekolah}`}
+                              title="Edit"
                               className="min-w-[30px] min-h-[30px] inline-flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400 rounded-lg"
                             >
                               <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1532,6 +1620,7 @@ export function Daftar1SiswaTable({
                               type="button"
                               onClick={() => onDeleteRow(item.id)}
                               aria-label={`Hapus ${item.namaSekolah}`}
+                              title="Hapus"
                               className="min-w-[30px] min-h-[30px] inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-400 rounded-lg"
                             >
                               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1548,7 +1637,9 @@ export function Daftar1SiswaTable({
                       J U M L A H ({filteredRows.length} sekolah)
                     </td>
                     <td className="py-3 px-2 text-center font-mono tabular-nums">
-                      {grandMetrics[12]}/{grandMetrics[13]}
+                      <span className="text-sky-700 dark:text-sky-300">{grandMetrics[12]}</span>
+                      <span className="text-slate-400 mx-0.5">/</span>
+                      <span className="text-rose-700 dark:text-rose-300">{grandMetrics[13]}</span>
                     </td>
                     <td className="py-3 px-2 text-center font-mono text-blue-700 dark:text-blue-400 tabular-nums">
                       {totalSiswaSemua}
@@ -1558,10 +1649,14 @@ export function Daftar1SiswaTable({
                       {grandMetrics[48] + grandMetrics[49]}
                     </td>
                     <td className="py-3 px-2 text-center font-mono tabular-nums">
-                      {grandMetrics[58]}/{grandMetrics[59]}
+                      <span className="text-sky-700 dark:text-sky-300">{grandMetrics[58]}</span>
+                      <span className="text-slate-400 mx-0.5">/</span>
+                      <span className="text-rose-700 dark:text-rose-300">{grandMetrics[59]}</span>
                     </td>
                     <td className="py-3 px-2 text-center font-mono tabular-nums">
-                      {grandMetrics[66]}/{grandMetrics[67]}
+                      <span className="text-sky-700 dark:text-sky-300">{grandMetrics[66]}</span>
+                      <span className="text-slate-400 mx-0.5">/</span>
+                      <span className="text-rose-700 dark:text-rose-300">{grandMetrics[67]}</span>
                     </td>
                     <td className="py-3 px-2 text-center font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
                       {totalRombelSemua}
@@ -1885,7 +1980,12 @@ export function Daftar1SiswaTable({
                           {idx + 1}
                         </td>
                         <td className="py-2 px-3 font-medium text-black dark:text-white sticky left-9 z-10 bg-white/85 dark:bg-slate-900/90 border-r border-white/60 dark:border-white/15 whitespace-nowrap">
-                          {item.namaSekolah}
+                          <span>{item.namaSekolah}</span>
+                          {(item.bulan || item.tahun) && (
+                            <span className="ml-1.5 text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                              ({[item.bulan, item.tahun].filter(Boolean).join(' ')})
+                            </span>
+                          )}
                         </td>
                         <td className="py-2 px-1.5 text-center font-mono border-l border-white/40 dark:border-white/10">
                           {item.statusSekolah === 'N' ? 'v' : '-'}
@@ -2009,8 +2109,18 @@ export function Daftar1SiswaTable({
                           <div className="inline-flex items-center gap-0.5">
                             <button
                               type="button"
+                              onClick={() => onViewRow(item)}
+                              aria-label={`Lihat detail ${item.namaSekolah}`}
+                              title="Lihat Detail"
+                              className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-sky-700 dark:text-sky-300 hover:bg-sky-500/15 rounded-lg transition-colors"
+                            >
+                              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => onEditRow(item)}
                               aria-label={`Edit ${item.namaSekolah}`}
+                              title="Edit"
                               className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400 rounded-lg"
                             >
                               <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2019,6 +2129,7 @@ export function Daftar1SiswaTable({
                               type="button"
                               onClick={() => onDeleteRow(item.id)}
                               aria-label={`Hapus ${item.namaSekolah}`}
+                              title="Hapus"
                               className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-400 rounded-lg"
                             >
                               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2039,32 +2150,59 @@ export function Daftar1SiswaTable({
                       J U M L A H
                     </td>
                     {showKelasUsia &&
-                      grandMetrics.slice(0, 30).map((val, idx) => (
-                        <td
-                          key={`gts-ku-${idx}`}
-                          className="py-2.5 px-1.5 text-center font-mono tabular-nums border-l border-white/40 dark:border-white/10"
-                        >
-                          {val}
-                        </td>
-                      ))}
+                      grandMetrics.slice(0, 30).map((val, idx) => {
+                        const isTotalCol = idx === 14 || idx === 29;
+                        const isL = idx < 14 ? idx % 2 === 0 : idx > 14 && (idx - 15) % 2 === 0;
+                        return (
+                          <td
+                            key={`gts-ku-${idx}`}
+                            className={`py-2.5 px-1.5 text-center font-mono tabular-nums border-l ${
+                              isTotalCol
+                                ? 'border-blue-300/60 dark:border-blue-500/30 bg-blue-500/10 text-blue-800 dark:text-blue-300'
+                                : isL
+                                  ? 'border-sky-200/70 dark:border-sky-500/20 bg-sky-50/80 dark:bg-sky-950/30 text-sky-900 dark:text-sky-200'
+                                  : 'border-rose-200/70 dark:border-rose-500/20 bg-rose-50/80 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200'
+                            }`}
+                          >
+                            {val}
+                          </td>
+                        );
+                      })}
                     {showAgamaMutasi &&
-                      grandMetrics.slice(30, 60).map((val, idx) => (
-                        <td
-                          key={`gts-am-${idx}`}
-                          className="py-2.5 px-1.5 text-center font-mono tabular-nums border-l border-white/40 dark:border-white/10"
-                        >
-                          {val}
-                        </td>
-                      ))}
+                      grandMetrics.slice(30, 60).map((val, idx) => {
+                        const isL = idx % 2 === 0;
+                        return (
+                          <td
+                            key={`gts-am-${idx}`}
+                            className={`py-2.5 px-1.5 text-center font-mono tabular-nums border-l ${
+                              isL
+                                ? 'border-sky-200/70 dark:border-sky-500/20 bg-sky-50/80 dark:bg-sky-950/30 text-sky-900 dark:text-sky-200'
+                                : 'border-rose-200/70 dark:border-rose-500/20 bg-rose-50/80 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200'
+                            }`}
+                          >
+                            {val}
+                          </td>
+                        );
+                      })}
                     {showAbkRombel &&
-                      grandMetrics.slice(60, 75).map((val, idx) => (
-                        <td
-                          key={`gts-ar-${idx}`}
-                          className="py-2.5 px-1.5 text-center font-mono tabular-nums border-l border-white/40 dark:border-white/10"
-                        >
-                          {val}
-                        </td>
-                      ))}
+                      grandMetrics.slice(60, 75).map((val, idx) => {
+                        const isAbkPair = idx < 8;
+                        const isL = isAbkPair && idx % 2 === 0;
+                        return (
+                          <td
+                            key={`gts-ar-${idx}`}
+                            className={`py-2.5 px-1.5 text-center font-mono tabular-nums border-l ${
+                              isAbkPair
+                                ? isL
+                                  ? 'border-sky-200/70 dark:border-sky-500/20 bg-sky-50/80 dark:bg-sky-950/30 text-sky-900 dark:text-sky-200'
+                                  : 'border-rose-200/70 dark:border-rose-500/20 bg-rose-50/80 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200'
+                                : 'border-emerald-300/50 dark:border-emerald-500/20 text-emerald-800 dark:text-emerald-300'
+                            }`}
+                          >
+                            {val}
+                          </td>
+                        );
+                      })}
                     <td className="sticky right-0 z-10 bg-slate-100/95 dark:bg-slate-900/95 border-l border-white/60 dark:border-white/15 no-print" />
                   </tr>
                 </tfoot>
@@ -2074,9 +2212,30 @@ export function Daftar1SiswaTable({
 
           {/* Penandatangan Resmi Format Daftar 1 Siswa */}
           <div className="px-6 py-5 border-t border-white/50 dark:border-white/10 flex flex-col sm:flex-row sm:items-start justify-between gap-6 text-xs text-slate-700 dark:text-slate-300">
-            <p className="italic">
-              Format Daftar 1 Keadaan Siswa — Korwil Bidang Pendidikan Kecamatan Selaawi
-            </p>
+            <div className="space-y-2">
+              <p className="italic">
+                Format Daftar 1 Keadaan Siswa — Korwil Bidang Pendidikan Kecamatan Selaawi
+              </p>
+              {pengawasList && pengawasList.length > 1 && onChangePengawasIdx && (
+                <div className="flex items-center gap-2 no-print">
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    Pilih Pengawas Penandatangan:
+                  </span>
+                  <select
+                    aria-label="Pilih Pengawas Penandatangan Siswa"
+                    value={selectedPengawasIdx ?? 0}
+                    onChange={(e) => onChangePengawasIdx(Number(e.target.value))}
+                    className="min-h-[32px] px-2.5 py-1 text-xs glass-input rounded-lg text-black dark:text-white"
+                  >
+                    {pengawasList.map((p, idx) => (
+                      <option key={`${p.nama}-${idx}`} value={idx}>
+                        {p.nama} ({p.nip})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
             <div className="sm:text-left sm:min-w-[240px]">
               <p>
                 Selaawi, {bulanLabel} {tahunLabel}
@@ -2087,10 +2246,10 @@ export function Daftar1SiswaTable({
               <p>Kecamatan Selaawi</p>
               <div className="mt-10">
                 <p className="font-bold text-black dark:text-white underline">
-                  Ade Fathurohim, M.Pd.
+                  {signer.nama}
                 </p>
                 <p className="font-mono text-[11px] tabular-nums">
-                  NIP. 196706281991031003
+                  {signer.nip}
                 </p>
               </div>
             </div>
@@ -2124,10 +2283,10 @@ export function Daftar1SiswaTable({
 function SiswaLpHeader() {
   return (
     <>
-      <th className="py-1 px-1.5 text-center border-l border-white/40 dark:border-white/10">
+      <th className="py-1 px-1.5 text-center border-l border-sky-300/70 dark:border-sky-500/30 bg-sky-100/80 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200 font-bold">
         L
       </th>
-      <th className="py-1 px-1.5 text-center border-l border-white/30 dark:border-white/10">
+      <th className="py-1 px-1.5 text-center border-l border-rose-300/70 dark:border-rose-500/30 bg-rose-100/80 dark:bg-rose-900/40 text-rose-800 dark:text-rose-200 font-bold">
         P
       </th>
     </>

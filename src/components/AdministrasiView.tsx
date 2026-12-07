@@ -19,16 +19,19 @@ import type {
   Daftar1Item,
   Daftar1SiswaItem,
   MediaItem,
+  ProfilSekolahItem,
   SchoolItem,
   SuratItem,
 } from '../types/finance';
 import { formatTanggalIndo, getTodayIso } from '../utils/formatters';
 import { Daftar1Section } from './Daftar1Section';
+import { ADMINISTRASI_SUBMENUS } from './navItems';
 
 interface AdministrasiViewProps {
   activeTab: AdministrasiTab;
   onTabChange?: (tab: AdministrasiTab) => void;
   schools: SchoolItem[];
+  profilSekolahList?: ProfilSekolahItem[];
   mediaList: MediaItem[];
   suratList: SuratItem[];
   daftar1List: Daftar1Item[];
@@ -162,8 +165,10 @@ function downloadSuratAgendaExcel(items: SuratItem[]): void {
 
 export function AdministrasiView({
   activeTab,
+  onTabChange,
   schools,
-  mediaList,
+  profilSekolahList = [],
+  mediaList: _mediaList,
   suratList,
   daftar1List,
   daftar1SiswaList,
@@ -260,17 +265,10 @@ export function AdministrasiView({
       });
   }, [suratList, suratFilterJenis, suratSearch]);
 
-  const entitySuggestions = useMemo(() => {
-    const names = new Set<string>();
-    for (const s of schools) names.add(s.nama);
-    for (const m of mediaList) names.add(m.nama);
-    return Array.from(names);
-  }, [schools, mediaList]);
-
   return (
     <div className="space-y-6">
       {/* Header Administrasi */}
-      <div className="glass-panel rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+      <div className="glass-panel rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 no-print">
         <div>
           <h2 className="font-display font-bold text-base sm:text-lg text-black dark:text-white">
             Administrasi Dinas Pendidikan Kecamatan Selaawi
@@ -279,6 +277,25 @@ export function AdministrasiView({
             Pengelolaan arsip surat resmi dan Format Daftar 1 keadaan tenaga kependidikan
           </p>
         </div>
+
+        {onTabChange && (
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl">
+            {ADMINISTRASI_SUBMENUS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onTabChange(item.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  activeTab === item.id
+                    ? 'glass-tab-active text-blue-700 dark:text-blue-300'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* === SUBMENU 1: SURAT === */}
@@ -343,23 +360,18 @@ export function AdministrasiView({
                 <input
                   id="surat-tujuan"
                   type="text"
-                  list="surat-entity-suggestions"
                   required
                   maxLength={140}
+                  autoComplete="off"
                   placeholder={
                     suratJenis === 'masuk'
-                      ? 'Alamat atau instansi pengirim surat...'
-                      : 'Tujuan sekolah / media / instansi...'
+                      ? 'Ketik manual alamat atau instansi pengirim surat...'
+                      : 'Ketik manual tujuan surat...'
                   }
                   value={suratTujuan}
                   onChange={(e) => setSuratTujuan(e.target.value)}
                   className="w-full min-h-[40px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                 />
-                <datalist id="surat-entity-suggestions">
-                  {entitySuggestions.map((name) => (
-                    <option key={name} value={name} />
-                  ))}
-                </datalist>
               </div>
 
               <div>
@@ -666,6 +678,7 @@ export function AdministrasiView({
       {activeTab === 'daftar-1' && (
         <Daftar1Section
           schools={schools}
+          profilSekolahList={profilSekolahList}
           daftar1List={daftar1List}
           daftar1SiswaList={daftar1SiswaList}
           daftar1GuruList={daftar1GuruList}

@@ -558,6 +558,8 @@ export function normalizeProfilSekolahItem(raw: unknown): ProfilSekolahItem | nu
     gugus: typeof obj.gugus === 'string' ? obj.gugus.trim() : '',
     namaPengawas:
       typeof obj.namaPengawas === 'string' ? obj.namaPengawas.trim() : '',
+    nipPengawas:
+      typeof obj.nipPengawas === 'string' ? obj.nipPengawas.trim() : '',
     alamat: typeof obj.alamat === 'string' ? obj.alamat.trim() : '',
   };
 }

@@ -150,12 +150,15 @@ export default function App() {
     return 'profil-sekolah';
   });
   const [keuanganTab, setKeuanganTab] = useState<KeuanganTab>(() => {
-    if (typeof window === 'undefined') return 'buku-kas';
+    if (typeof window === 'undefined') return 'rekap-keseluruhan';
     const tab = new URLSearchParams(window.location.search).get('tab');
-    if (tab === 'ringkasan' || tab === 'laporan' || tab === 'kategori-transaksi') {
+    if (
+      tab === 'rekap-penerimaan-sd' ||
+      tab === 'rekap-pembayaran-koran'
+    ) {
       return tab;
     }
-    return 'buku-kas';
+    return 'rekap-keseluruhan';
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
@@ -610,7 +613,7 @@ export default function App() {
   const handleEditSelect = useCallback((tx: Transaction) => {
     setEditingTransaction(tx);
     setActiveView('keuangan');
-    setKeuanganTab('buku-kas');
+    setKeuanganTab('rekap-keseluruhan');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -654,7 +657,7 @@ export default function App() {
 
   const handleFocusNewForm = useCallback(() => {
     setActiveView('keuangan');
-    setKeuanganTab('buku-kas');
+    setKeuanganTab('rekap-keseluruhan');
     window.setTimeout(() => {
       descriptionInputRef.current?.focus();
     }, 60);
@@ -1074,6 +1077,7 @@ export default function App() {
       golonganJabatan: '',
       gugus: '',
       namaPengawas: '',
+      nipPengawas: '',
       alamat: '',
     }));
 
@@ -1779,15 +1783,34 @@ export default function App() {
 
       <TopBar
         theme={theme}
+        activeView={activeView}
+        administrasiTab={administrasiTab}
+        kepegawaianTab={kepegawaianTab}
+        keuanganTab={keuanganTab}
+        onNavigate={setActiveView}
+        onSelectAdministrasiTab={(tab) => {
+          setActiveView('administrasi');
+          setAdministrasiTab(tab);
+        }}
+        onSelectKepegawaianTab={(tab) => {
+          setActiveView('kepegawaian');
+          setKepegawaianTab(tab);
+        }}
+        onSelectKeuanganTab={(tab) => {
+          setActiveView('keuangan');
+          setKeuanganTab(tab);
+        }}
         onNavigateHome={() => setActiveView('dashboard')}
         onOpenMobileMenu={() => setMobileMenuOpen(true)}
         onToggleTheme={() =>
           handleThemeChange(theme === 'dark' ? 'light' : 'dark')
         }
+        onLogout={handleLogout}
+        onNotify={pushToast}
       />
 
-      <div className="flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col lg:flex-row lg:items-start gap-6 print-container">
-        {/* Menu Navigasi di Sebelah Kiri */}
+      <div className="flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print-container">
+        {/* Drawer Navigasi Seluler (< lg) */}
         <LeftSidebar
           activeView={activeView}
           administrasiTab={administrasiTab}
@@ -1812,7 +1835,7 @@ export default function App() {
           onNotify={pushToast}
         />
 
-        <main className="flex-1 min-w-0 space-y-6 print-container">
+        <main className="w-full min-w-0 space-y-6 print-container">
           {activeView === 'dashboard' && (
             <DashboardView
               transactions={transactions}
@@ -1846,6 +1869,7 @@ export default function App() {
               activeTab={administrasiTab}
               onTabChange={setAdministrasiTab}
               schools={schools}
+              profilSekolahList={profilSekolahList}
               mediaList={mediaList}
               suratList={suratList}
               daftar1List={daftar1List}
@@ -1908,6 +1932,7 @@ export default function App() {
               onSaveTransaction={handleSaveTransaction}
               onCancelEdit={() => setEditingTransaction(null)}
               onValidationError={(msg) => pushToast(msg, 'error')}
+              onNotify={pushToast}
               onEditSelect={handleEditSelect}
               onDeleteTransaction={(tx) =>
                 setConfirmState({ kind: 'single', transaction: tx })
