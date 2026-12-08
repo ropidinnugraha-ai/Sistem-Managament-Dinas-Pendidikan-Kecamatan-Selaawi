@@ -122,7 +122,11 @@ export function MasaKerjaPensiunPanel({
         profilGuruList,
         profilTendikList,
         refDate
-      ),
+      ).filter((rec) => {
+        if (rec.category !== 'Kepala Sekolah') return true;
+        const st = (rec.statusJabatan ?? '').trim().toLowerCase();
+        return st === 'depinitip' || st === 'definitif';
+      }),
     [profilSekolahList, profilGuruList, profilTendikList, refDate]
   );
 
