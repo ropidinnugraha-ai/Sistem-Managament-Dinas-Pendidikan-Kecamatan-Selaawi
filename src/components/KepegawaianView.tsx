@@ -967,94 +967,123 @@ export function KepegawaianView({
             </div>
 
             {filteredSekolah.length > 0 ? (
-              <TopScrollArea>
-                <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                  <thead>
-                    <tr className="border-b border-white/50 dark:border-white/10 text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300 bg-white/30 dark:bg-white/[0.03]">
-                      <th className="py-3 px-4 font-semibold w-12">No</th>
-                      <th className="py-3 px-4 font-semibold">Nama Sekolah</th>
-                      <th className="py-3 px-4 font-semibold">NPSN</th>
-                      <th className="py-3 px-4 font-semibold">Status</th>
-                      <th className="py-3 px-4 font-semibold">Nama Kepala Sekolah</th>
-                      <th className="py-3 px-4 font-semibold">NIP Kepala Sekolah</th>
-                      <th className="py-3 px-4 font-semibold">Status Kepala Sekolah</th>
-                      <th className="py-3 px-4 font-semibold">Golongan/Jabatan</th>
-                      <th className="py-3 px-4 font-semibold">Gugus</th>
-                      <th className="py-3 px-4 font-semibold">Nama Pengawas</th>
-                      <th className="py-3 px-4 font-semibold">NIP Pengawas</th>
-                      <th className="py-3 px-4 font-semibold">Alamat</th>
-                      <th className="py-3 px-4 font-semibold text-right no-print">Aksi</th>
+              <TopScrollArea
+                className="max-h-[65vh] overflow-y-auto print:max-h-none print:overflow-visible"
+                hasVerticalScroll
+              >
+                <table className="w-full min-w-[1100px] table-fixed text-left border-collapse text-[10.5px] sm:text-[11px]">
+                  <thead className="sticky top-0 z-30 bg-[#EDF3E6] dark:bg-[#14251D]">
+                    <tr className="border-b border-[#C3D4BD]/80 dark:border-white/15 text-[9.5px] uppercase tracking-wider text-slate-700 dark:text-emerald-100/80 bg-[#EDF3E6] dark:bg-[#14251D]">
+                      <th className="py-2 px-1.5 font-semibold text-center w-[30px] sticky top-0 left-0 bg-[#EDF3E6] dark:bg-[#14251D] z-40">
+                        No
+                      </th>
+                      <th className="py-2 px-1.5 font-semibold w-[134px] sticky top-0 left-[30px] bg-[#EDF3E6] dark:bg-[#14251D] z-40">
+                        Nama Sekolah
+                      </th>
+                      <th className="py-2 px-1.5 font-semibold w-[68px] sticky top-0 left-[164px] bg-[#EDF3E6] dark:bg-[#14251D] z-40">
+                        NPSN
+                      </th>
+                      <th className="py-2 px-1.5 font-semibold w-[54px] sticky top-0 left-[232px] bg-[#EDF3E6] dark:bg-[#14251D] z-40 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[inset_-1px_0_0_rgba(195,212,189,0.7),2px_0_6px_-2px_rgba(24,38,30,0.08)]">
+                        Status
+                      </th>
+                      <th className="py-2 px-1.5 font-semibold w-[114px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                        Nama Kepala Sekolah
+                      </th>
+                      <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                        NIP Kepala Sekolah
+                      </th>
+                      <th className="py-2 px-1.5 font-semibold w-[58px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30 leading-tight">
+                        Status Kepsek
+                      </th>
+                      <th className="py-2 px-1.5 font-semibold w-[98px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                        Golongan/Jabatan
+                      </th>
+                      <th className="py-2 px-1.5 font-semibold w-[48px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                        Gugus
+                      </th>
+                      <th className="py-2 px-1.5 font-semibold w-[98px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                        Nama Pengawas
+                      </th>
+                      <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                        NIP Pengawas
+                      </th>
+                      <th className="py-2 px-1.5 font-semibold min-w-[102px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                        Alamat
+                      </th>
+                      <th className="py-2 px-1.5 font-semibold text-right w-[72px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30 no-print">
+                        Aksi
+                      </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/50 dark:divide-white/10">
+                  <tbody className="divide-y divide-[#D7E2D0]/70 dark:divide-white/10">
                     {filteredSekolah.map((item, idx) => (
                       <tr
                         key={item.id}
-                        className="hover:bg-white/45 dark:hover:bg-white/[0.04] transition-colors"
+                        className="group hover:bg-[#F0F5EA]/80 dark:hover:bg-white/[0.04] transition-colors"
                       >
-                        <td className="py-3 px-4 font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] sticky left-0 z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920]">
                           {idx + 1}
                         </td>
-                        <td className="py-3 px-4 font-medium text-black dark:text-white whitespace-nowrap">
+                        <td className="py-2 px-1.5 font-semibold text-black dark:text-white leading-snug break-words w-[134px] sticky left-[30px] z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920]">
                           {item.namaSekolah}
                         </td>
-                        <td className="py-3 px-4 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2 px-1.5 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[68px] sticky left-[164px] z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920]">
                           {item.npsn || '—'}
                         </td>
-                        <td className="py-3 px-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2 px-1.5 text-slate-700 dark:text-slate-300 whitespace-nowrap w-[54px] sticky left-[232px] z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920] border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[inset_-1px_0_0_rgba(195,212,189,0.7),2px_0_6px_-2px_rgba(24,38,30,0.08)]">
                           {item.status}
                         </td>
-                        <td className="py-3 px-4 text-black dark:text-white whitespace-nowrap">
+                        <td className="py-2 px-1.5 text-black dark:text-white leading-snug break-words w-[114px]">
                           {item.namaKepalaSekolah || '—'}
                         </td>
-                        <td className="py-3 px-4 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2 px-1.5 font-mono text-[10px] tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[112px]">
                           {item.nipKepalaSekolah || '—'}
                         </td>
-                        <td className="py-3 px-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2 px-1.5 text-slate-700 dark:text-slate-300 whitespace-nowrap w-[58px]">
                           {item.statusKepalaSekolah || '—'}
                         </td>
-                        <td className="py-3 px-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2 px-1.5 text-slate-700 dark:text-slate-300 leading-snug break-words w-[98px]">
                           {item.golonganJabatan || '—'}
                         </td>
-                        <td className="py-3 px-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2 px-1.5 text-slate-700 dark:text-slate-300 whitespace-nowrap w-[48px]">
                           {item.gugus || '—'}
                         </td>
-                        <td className="py-3 px-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2 px-1.5 text-slate-700 dark:text-slate-300 leading-snug break-words w-[98px]">
                           {item.namaPengawas || '—'}
                         </td>
-                        <td className="py-3 px-4 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2 px-1.5 font-mono text-[10px] tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[112px]">
                           {item.nipPengawas || '—'}
                         </td>
-                        <td className="py-3 px-4 text-slate-700 dark:text-slate-300 max-w-xs">
+                        <td className="py-2 px-1.5 text-slate-700 dark:text-slate-300 leading-snug break-words min-w-[102px]">
                           {item.alamat || '—'}
                         </td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap no-print">
+                        <td className="py-2 px-1.5 text-right whitespace-nowrap w-[72px] no-print">
                           <button
                             type="button"
                             onClick={() => setDetailTarget({ type: 'sekolah', item })}
                             aria-label={`Lihat detail profil sekolah ${item.namaSekolah}`}
                             title="Lihat Detail"
-                            className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 rounded-lg"
+                            className="p-1 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 rounded-lg"
                           >
-                            <Eye className="w-4 h-4" aria-hidden="true" />
+                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleEditSekolah(item)}
                             aria-label={`Edit profil sekolah ${item.namaSekolah}`}
                             title="Edit"
-                            className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400 rounded-lg ml-1"
+                            className="p-1 text-slate-600 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400 rounded-lg ml-0.5"
                           >
-                            <Pencil className="w-4 h-4" aria-hidden="true" />
+                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                           <button
                             type="button"
                             onClick={() => onDeleteProfilSekolah(item.id)}
                             aria-label={`Hapus profil sekolah ${item.namaSekolah}`}
                             title="Hapus"
-                            className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-400 rounded-lg ml-1"
+                            className="p-1 text-slate-600 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-400 rounded-lg ml-0.5"
                           >
-                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                         </td>
                       </tr>
