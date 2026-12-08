@@ -8,6 +8,7 @@ import {
   type Daftar1GuruItem,
   type Daftar1Item,
   type Daftar1SiswaItem,
+  type DashboardNoteItem,
   type KepegawaianStatus,
   type MediaItem,
   type ProfilGuruItem,
@@ -85,6 +86,7 @@ export const PROFIL_GURU_STORAGE_KEY = 'catatan_keuangan_profil_guru';
 export const PROFIL_TENDIK_STORAGE_KEY = 'catatan_keuangan_profil_tendik';
 export const AGENDA_STORAGE_KEY = 'catatan_keuangan_agenda';
 export const ACTIVITY_LOG_STORAGE_KEY = 'catatan_keuangan_activity_log';
+export const DASHBOARD_NOTES_STORAGE_KEY = 'catatan_keuangan_dashboard_notes';
 const MASTER_KORAN_SEEDED_KEY = 'catatan_keuangan_master_koran_seeded_v1';
 const LEGACY_KORAN_STORAGE_KEY = 'catatan_keuangan_koran';
 
@@ -526,6 +528,51 @@ export function loadActivityLogs(): ActivityLogItem[] {
 export function saveActivityLogs(items: ActivityLogItem[]): void {
   try {
     localStorage.setItem(ACTIVITY_LOG_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export function normalizeDashboardNoteItem(raw: unknown): DashboardNoteItem | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.id !== 'string' || typeof obj.isi !== 'string') {
+    return null;
+  }
+  const isi = obj.isi.trim();
+  if (!isi) return null;
+  const nowIso = new Date().toISOString();
+  const createdAt =
+    typeof obj.createdAt === 'string' && obj.createdAt ? obj.createdAt : nowIso;
+  const updatedAt =
+    typeof obj.updatedAt === 'string' && obj.updatedAt ? obj.updatedAt : createdAt;
+  return {
+    id: obj.id,
+    judul: typeof obj.judul === 'string' ? obj.judul.trim() : '',
+    isi,
+    pinned: Boolean(obj.pinned),
+    createdAt,
+    updatedAt,
+  };
+}
+
+export function loadDashboardNotes(): DashboardNoteItem[] {
+  try {
+    const raw = localStorage.getItem(DASHBOARD_NOTES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => normalizeDashboardNoteItem(item))
+      .filter((item): item is DashboardNoteItem => item !== null);
+  } catch {
+    return [];
+  }
+}
+
+export function saveDashboardNotes(items: DashboardNoteItem[]): void {
+  try {
+    localStorage.setItem(DASHBOARD_NOTES_STORAGE_KEY, JSON.stringify(items));
   } catch {
     // Ignore storage quota errors cleanly
   }

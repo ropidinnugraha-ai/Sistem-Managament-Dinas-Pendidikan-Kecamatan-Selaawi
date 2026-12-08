@@ -278,6 +278,15 @@ export interface ActivityLogItem {
   detail: string;
 }
 
+export interface DashboardNoteItem {
+  id: string;
+  judul: string;
+  isi: string;
+  pinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type KepegawaianStatus = 'ASN' | 'Non ASN';
 
 export interface ProfilSekolahItem {

@@ -120,10 +120,21 @@ export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-semibold text-emerald-100/90">
-                Password
-              </label>
+            <label className="block text-xs font-semibold text-emerald-100/90 mb-1.5">
+              Password
+            </label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-emerald-300/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Masukkan password (default: admin)"
+                className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm rounded-xl bg-white/5 border border-emerald-300/20 text-[#ECF4EF] placeholder:text-emerald-100/35 focus:outline-none focus:ring-2 focus:ring-emerald-400/40 focus:border-emerald-400/50"
+              />
+            </div>
+            <div className="flex justify-end mt-1.5">
               <button
                 type="button"
                 onClick={() => {
@@ -135,17 +146,6 @@ export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
               >
                 Lupa Password?
               </button>
-            </div>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-emerald-300/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Masukkan password (default: admin)"
-                className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm rounded-xl bg-white/5 border border-emerald-300/20 text-[#ECF4EF] placeholder:text-emerald-100/35 focus:outline-none focus:ring-2 focus:ring-emerald-400/40 focus:border-emerald-400/50"
-              />
             </div>
           </div>
 
@@ -162,7 +162,7 @@ export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
       {/* Footer Copyright */}
       <footer className="relative z-10 pt-3 pb-1 text-center">
         <p className="text-xs sm:text-[13px] text-emerald-200/60 font-medium tracking-wide">
-          @Copyright Ropidin Nugraha S
+          © 2026 Anamsel Creative Studio. All rights reserved.
         </p>
       </footer>
 

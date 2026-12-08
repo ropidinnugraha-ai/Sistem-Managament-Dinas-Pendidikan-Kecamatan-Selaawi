@@ -6,6 +6,7 @@ import {
   type Daftar1GuruItem,
   type Daftar1Item,
   type Daftar1SiswaItem,
+  type DashboardNoteItem,
   type MediaItem,
   type ProfilGuruItem,
   type ProfilSekolahItem,
@@ -28,6 +29,7 @@ import {
   loadDaftar1GuruList,
   loadDaftar1List,
   loadDaftar1SiswaList,
+  loadDashboardNotes,
   loadMedia,
   loadProfilGuruList,
   loadProfilSekolahList,
@@ -38,6 +40,7 @@ import {
   loadTransactions,
   normalizeActivityLogItem,
   normalizeAgendaItem,
+  normalizeDashboardNoteItem,
   normalizeProfilGuruItem,
   normalizeProfilSekolahItem,
   normalizeProfilTendikItem,
@@ -47,6 +50,7 @@ import {
   saveDaftar1GuruList,
   saveDaftar1List,
   saveDaftar1SiswaList,
+  saveDashboardNotes,
   saveMedia,
   saveProfilGuruList,
   saveProfilSekolahList,
@@ -87,6 +91,7 @@ export interface FinanceDatabaseSnapshot {
   profilTendikList?: ProfilTendikItem[];
   agendaList?: AgendaItem[];
   activityLogs?: ActivityLogItem[];
+  dashboardNotes?: DashboardNoteItem[];
   theme: ThemeMode;
 }
 
@@ -104,6 +109,7 @@ export interface HydratedFinanceState {
   profilTendikList: ProfilTendikItem[];
   agendaList: AgendaItem[];
   activityLogs: ActivityLogItem[];
+  dashboardNotes: DashboardNoteItem[];
   theme: ThemeMode;
   boundFileName: string | null;
   lastFileSyncAt: string | null;
@@ -227,6 +233,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       const legacyProfilTendik = loadProfilTendikList();
       const legacyAgenda = loadAgendaList();
       const legacyActivityLogs = loadActivityLogs();
+      const legacyDashboardNotes = loadDashboardNotes();
       const legacyTheme = loadTheme();
 
       await Promise.all([
@@ -243,6 +250,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
         writeMetaValue(db, 'profilTendikList', legacyProfilTendik),
         writeMetaValue(db, 'agendaList', legacyAgenda),
         writeMetaValue(db, 'activityLogs', legacyActivityLogs),
+        writeMetaValue(db, 'dashboardNotes', legacyDashboardNotes),
         writeMetaValue(db, 'theme', legacyTheme),
         writeMetaValue(db, 'migratedV1', true),
         writeMetaValue(db, 'masterKoranSchoolsSeededV1', true),
@@ -264,6 +272,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
         profilTendikList: legacyProfilTendik,
         agendaList: legacyAgenda,
         activityLogs: legacyActivityLogs,
+        dashboardNotes: legacyDashboardNotes,
         theme: legacyTheme,
         boundFileName: syncMeta?.fileName ?? null,
         lastFileSyncAt: syncMeta?.syncedAt ?? null,
@@ -284,6 +293,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       profilTendikMeta,
       agendaMeta,
       activityLogsMeta,
+      dashboardNotesMeta,
       theme,
       handle,
       syncMeta,
@@ -302,6 +312,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       readMetaValue<ProfilTendikItem[]>(db, 'profilTendikList'),
       readMetaValue<AgendaItem[]>(db, 'agendaList'),
       readMetaValue<ActivityLogItem[]>(db, 'activityLogs'),
+      readMetaValue<DashboardNoteItem[]>(db, 'dashboardNotes'),
       readMetaValue<ThemeMode>(db, 'theme'),
       readMetaValue<LocalFileHandleLike>(db, 'localFileHandle'),
       readMetaValue<LocalFileSyncStatus>(db, 'lastLocalFileSync'),
@@ -370,6 +381,11 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
           .map((item) => normalizeActivityLogItem(item))
           .filter((item): item is ActivityLogItem => item !== null)
       : loadActivityLogs();
+    const safeDashboardNotes: DashboardNoteItem[] = Array.isArray(dashboardNotesMeta)
+      ? dashboardNotesMeta
+          .map((item) => normalizeDashboardNoteItem(item))
+          .filter((item): item is DashboardNoteItem => item !== null)
+      : loadDashboardNotes();
     const safeTheme: ThemeMode = theme === 'dark' ? 'dark' : 'light';
 
     // Keep fallback cache aligned
@@ -386,6 +402,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
     saveProfilTendikList(safeProfilTendikList);
     saveAgendaList(safeAgendaList);
     saveActivityLogs(safeActivityLogs);
+    saveDashboardNotes(safeDashboardNotes);
     saveTheme(safeTheme);
 
     return {
@@ -402,6 +419,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       profilTendikList: safeProfilTendikList,
       agendaList: safeAgendaList,
       activityLogs: safeActivityLogs,
+      dashboardNotes: safeDashboardNotes,
       theme: safeTheme,
       boundFileName: handle?.name ?? syncMeta?.fileName ?? null,
       lastFileSyncAt: syncMeta?.syncedAt ?? null,
@@ -421,6 +439,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       profilTendikList: loadProfilTendikList(),
       agendaList: loadAgendaList(),
       activityLogs: loadActivityLogs(),
+      dashboardNotes: loadDashboardNotes(),
       theme: loadTheme(),
       boundFileName: null,
       lastFileSyncAt: null,
@@ -549,6 +568,17 @@ export async function persistActivityLogsToDB(items: ActivityLogItem[]): Promise
   }
 }
 
+export async function persistDashboardNotesToDB(items: DashboardNoteItem[]): Promise<void> {
+  saveDashboardNotes(items);
+  try {
+    const db = await openDatabase();
+    await writeMetaValue(db, 'dashboardNotes', items);
+    db.close();
+  } catch {
+    // Ignore IndexedDB error if unavailable
+  }
+}
+
 export async function persistProfilSekolahListToDB(
   items: ProfilSekolahItem[]
 ): Promise<void> {
@@ -614,6 +644,7 @@ export function buildDatabaseSnapshot(data: {
   profilTendikList?: ProfilTendikItem[];
   agendaList?: AgendaItem[];
   activityLogs?: ActivityLogItem[];
+  dashboardNotes?: DashboardNoteItem[];
   theme: ThemeMode;
 }): FinanceDatabaseSnapshot {
   return {
@@ -633,6 +664,7 @@ export function buildDatabaseSnapshot(data: {
     profilTendikList: data.profilTendikList ?? [],
     agendaList: data.agendaList ?? [],
     activityLogs: data.activityLogs ?? [],
+    dashboardNotes: data.dashboardNotes ?? [],
     theme: data.theme,
   };
 }
@@ -923,6 +955,12 @@ export function parseAndValidateDatabaseSnapshot(
         .filter((item): item is ActivityLogItem => item !== null)
     : [];
 
+  const dashboardNotes: DashboardNoteItem[] = Array.isArray(obj.dashboardNotes)
+    ? obj.dashboardNotes
+        .map((item) => normalizeDashboardNoteItem(item))
+        .filter((item): item is DashboardNoteItem => item !== null)
+    : [];
+
   const theme: ThemeMode = obj.theme === 'dark' ? 'dark' : 'light';
 
   return {
@@ -939,6 +977,7 @@ export function parseAndValidateDatabaseSnapshot(
     profilTendikList,
     agendaList,
     activityLogs,
+    dashboardNotes,
     theme,
   };
 }

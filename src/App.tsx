@@ -34,6 +34,7 @@ import {
   type Daftar1GuruItem,
   type Daftar1Item,
   type Daftar1SiswaItem,
+  type DashboardNoteItem,
   type KepegawaianTab,
   type KeuanganTab,
   type MediaItem,
@@ -75,6 +76,7 @@ import {
   persistDaftar1GuruListToDB,
   persistDaftar1ListToDB,
   persistDaftar1SiswaListToDB,
+  persistDashboardNotesToDB,
   persistMediaToDB,
   persistProfilGuruListToDB,
   persistProfilSekolahListToDB,
@@ -106,6 +108,7 @@ import {
   loadDaftar1GuruList,
   loadDaftar1List,
   loadDaftar1SiswaList,
+  loadDashboardNotes,
   loadMedia,
   loadProfilGuruList,
   loadProfilSekolahList,
@@ -147,6 +150,9 @@ export default function App() {
   const [agendaList, setAgendaList] = useState<AgendaItem[]>(() => loadAgendaList());
   const [activityLogs, setActivityLogs] = useState<ActivityLogItem[]>(() =>
     loadActivityLogs()
+  );
+  const [dashboardNotes, setDashboardNotes] = useState<DashboardNoteItem[]>(() =>
+    loadDashboardNotes()
   );
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
   const [activeView, setActiveView] = useState<ActiveView>(() => {
@@ -233,6 +239,7 @@ export default function App() {
       setProfilTendikList(hydrated.profilTendikList);
       setAgendaList(hydrated.agendaList);
       setActivityLogs(hydrated.activityLogs);
+      setDashboardNotes(hydrated.dashboardNotes);
       setTheme(hydrated.theme);
       setBoundFileName(hydrated.boundFileName);
       setLastFileSyncAt(hydrated.lastFileSyncAt);
@@ -309,6 +316,11 @@ export default function App() {
   }, [dbHydrated, activityLogs]);
 
   useEffect(() => {
+    if (!dbHydrated) return;
+    void persistDashboardNotesToDB(dashboardNotes);
+  }, [dbHydrated, dashboardNotes]);
+
+  useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     if (!dbHydrated) return;
     void persistThemeToDB(theme);
@@ -331,6 +343,7 @@ export default function App() {
       profilTendikList,
       agendaList,
       activityLogs,
+      dashboardNotes,
       theme,
     });
     void syncSnapshotToBoundFile(snapshot, false).then((status) => {
@@ -354,6 +367,7 @@ export default function App() {
     profilTendikList,
     agendaList,
     activityLogs,
+    dashboardNotes,
     theme,
   ]);
 
@@ -417,6 +431,7 @@ export default function App() {
         profilTendikList,
         agendaList,
         activityLogs,
+        dashboardNotes,
         theme,
       });
       const status = await bindNewLocalDatabaseFile(snapshot);
@@ -445,6 +460,7 @@ export default function App() {
     profilTendikList,
     agendaList,
     activityLogs,
+    dashboardNotes,
     theme,
     appendActivityLog,
     pushToast,
@@ -465,6 +481,7 @@ export default function App() {
       profilTendikList,
       agendaList,
       activityLogs,
+      dashboardNotes,
       theme,
     });
     const status = await syncSnapshotToBoundFile(snapshot, true);
@@ -492,6 +509,7 @@ export default function App() {
     profilTendikList,
     agendaList,
     activityLogs,
+    dashboardNotes,
     theme,
     pushToast,
   ]);
@@ -512,7 +530,8 @@ export default function App() {
     profilSekolahList.length +
     profilGuruList.length +
     profilTendikList.length +
-    agendaList.length;
+    agendaList.length +
+    dashboardNotes.length;
 
   const backupEvaluation = useMemo(() => {
     void storageTick;
@@ -551,6 +570,7 @@ export default function App() {
       profilTendikList,
       agendaList,
       activityLogs,
+      dashboardNotes,
       theme,
     });
     exportDatabaseToJsonFile(snapshot);
@@ -571,6 +591,7 @@ export default function App() {
     profilTendikList,
     agendaList,
     activityLogs,
+    dashboardNotes,
     theme,
     appendActivityLog,
     pushToast,
@@ -594,6 +615,7 @@ export default function App() {
         if (restored.profilTendikList) setProfilTendikList(restored.profilTendikList);
         if (restored.agendaList) setAgendaList(restored.agendaList);
         if (restored.activityLogs) setActivityLogs(restored.activityLogs);
+        if (restored.dashboardNotes) setDashboardNotes(restored.dashboardNotes);
         setTheme(restored.theme);
         setEditingTransaction(null);
         appendActivityLog('pengaturan', 'Pulihkan Cadangan', file.name);
@@ -1332,6 +1354,64 @@ export default function App() {
     setActivityLogs([]);
     pushToast('Riwayat aktivitas dibersihkan.');
   }, [pushToast]);
+
+  const handleSaveDashboardNote = useCallback(
+    (payload: { judul: string; isi: string; pinned: boolean }, editId?: string) => {
+      const nowIso = new Date().toISOString();
+      const cleanJudul = payload.judul.trim();
+      const cleanIsi = payload.isi.trim();
+      if (!cleanIsi) {
+        pushToast('Isi catatan tidak boleh kosong.', 'error');
+        return;
+      }
+      if (editId) {
+        setDashboardNotes((prev) =>
+          prev.map((item) =>
+            item.id === editId
+              ? {
+                  ...item,
+                  judul: cleanJudul,
+                  isi: cleanIsi,
+                  pinned: payload.pinned,
+                  updatedAt: nowIso,
+                }
+              : item
+          )
+        );
+        pushToast('Catatan manual berhasil diperbarui.');
+      } else {
+        const created: DashboardNoteItem = {
+          id: `note-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          judul: cleanJudul,
+          isi: cleanIsi,
+          pinned: payload.pinned,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        setDashboardNotes((prev) => [created, ...prev]);
+        pushToast('Catatan manual berhasil ditambahkan.');
+      }
+    },
+    [pushToast]
+  );
+
+  const handleTogglePinDashboardNote = useCallback((id: string) => {
+    setDashboardNotes((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, pinned: !item.pinned, updatedAt: new Date().toISOString() }
+          : item
+      )
+    );
+  }, []);
+
+  const handleDeleteDashboardNote = useCallback(
+    (id: string) => {
+      setDashboardNotes((prev) => prev.filter((item) => item.id !== id));
+      pushToast('Catatan manual dihapus.');
+    },
+    [pushToast]
+  );
 
   const syncUnifiedSchoolMaster = useCallback(
     (params: {
@@ -2485,10 +2565,14 @@ export default function App() {
               daftar1GuruList={daftar1GuruList}
               agendaList={agendaList}
               activityLogs={activityLogs}
+              dashboardNotes={dashboardNotes}
               onSaveAgenda={handleSaveAgenda}
               onToggleAgenda={handleToggleAgenda}
               onDeleteAgenda={handleDeleteAgenda}
               onClearActivityLogs={handleClearActivityLogs}
+              onSaveNote={handleSaveDashboardNote}
+              onTogglePinNote={handleTogglePinDashboardNote}
+              onDeleteNote={handleDeleteDashboardNote}
               onOpenKeuangan={(tab) => {
                 setActiveView('keuangan');
                 setKeuanganTab(tab);
