@@ -79,12 +79,14 @@ export function RekapPembayaranKoranPanel({
   const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
   const [addingRow, setAddingRow] = useState(false);
   const [newNamaMedia, setNewNamaMedia] = useState('');
+  const [newNamaPetugas, setNewNamaPetugas] = useState('');
   const [newTarif, setNewTarif] = useState('400.000');
   const [newKeterangan, setNewKeterangan] = useState('');
 
   // Modal Edit Baris Media
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
   const [editNamaMedia, setEditNamaMedia] = useState('');
+  const [editNamaPetugas, setEditNamaPetugas] = useState('');
   const [editTarif, setEditTarif] = useState('0');
   const [editKeterangan, setEditKeterangan] = useState('');
   const [editBulan, setEditBulan] = useState<MonthlyAmounts>(createEmptyMonthlyAmounts());
@@ -163,7 +165,7 @@ export function RekapPembayaranKoranPanel({
       if (paymentFilter === 'tunggakan' && info?.status === 'lunas') return false;
       if (paymentFilter === 'lunas' && info?.status !== 'lunas') return false;
       if (!q) return true;
-      return `${r.namaMedia} ${r.keterangan}`.toLowerCase().includes(q);
+      return `${r.namaMedia} ${r.namaPetugas ?? ''} ${r.keterangan}`.toLowerCase().includes(q);
     });
   }, [state.pembayaranKoran, search, paymentFilter, arrearsSummary.byRowId]);
 
@@ -193,6 +195,7 @@ export function RekapPembayaranKoranPanel({
     const row: RekapPembayaranKoranRow = {
       id: `koran-${Date.now()}-${Math.random().toString(16).slice(2)}`,
       namaMedia: newNamaMedia.trim(),
+      namaPetugas: newNamaPetugas.trim(),
       tarifBulanan: tarif,
       bulan: createEmptyMonthlyAmounts(),
       keterangan: newKeterangan.trim(),
@@ -202,6 +205,7 @@ export function RekapPembayaranKoranPanel({
       pembayaranKoran: [...state.pembayaranKoran, row],
     });
     setNewNamaMedia('');
+    setNewNamaPetugas('');
     setNewTarif('400.000');
     setNewKeterangan('');
     setAddingRow(false);
@@ -211,6 +215,7 @@ export function RekapPembayaranKoranPanel({
   const handleOpenEditModal = (row: RekapPembayaranKoranRow) => {
     setEditingRowId(row.id);
     setEditNamaMedia(row.namaMedia);
+    setEditNamaPetugas(row.namaPetugas ?? '');
     setEditTarif(row.tarifBulanan > 0 ? formatRibuan(row.tarifBulanan) : '');
     setEditKeterangan(row.keterangan);
     setEditBulan({ ...row.bulan });
@@ -231,6 +236,7 @@ export function RekapPembayaranKoranPanel({
           ? {
               ...row,
               namaMedia: editNamaMedia.trim(),
+              namaPetugas: editNamaPetugas.trim(),
               tarifBulanan: tarif,
               bulan: { ...editBulan },
               keterangan: editKeterangan.trim(),
@@ -381,7 +387,7 @@ export function RekapPembayaranKoranPanel({
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama media/koran..."
+                placeholder="Cari media atau petugas..."
                 className="min-h-[36px] pl-8 pr-3 py-1.5 text-xs glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400"
               />
             </div>
@@ -554,7 +560,7 @@ export function RekapPembayaranKoranPanel({
             onSubmit={handleAddRow}
             className="glass-inset rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
           >
-            <div className="sm:col-span-4">
+            <div className="sm:col-span-3">
               <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
                 Nama Media / Koran
               </label>
@@ -568,6 +574,18 @@ export function RekapPembayaranKoranPanel({
               />
             </div>
             <div className="sm:col-span-3">
+              <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                Nama Petugas
+              </label>
+              <input
+                type="text"
+                value={newNamaPetugas}
+                onChange={(e) => setNewNamaPetugas(e.target.value)}
+                placeholder="Opsional, nama petugas"
+                className="w-full min-h-[34px] px-2.5 py-1 text-xs glass-input rounded-lg text-black dark:text-white"
+              />
+            </div>
+            <div className="sm:col-span-2">
               <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
                 Besaran (Rp)
               </label>
@@ -583,7 +601,7 @@ export function RekapPembayaranKoranPanel({
                 className="w-full min-h-[34px] px-2.5 py-1 text-xs font-mono glass-input rounded-lg text-black dark:text-white text-right"
               />
             </div>
-            <div className="sm:col-span-3">
+            <div className="sm:col-span-2">
               <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
                 Keterangan
               </label>
@@ -616,36 +634,45 @@ export function RekapPembayaranKoranPanel({
       </div>
 
       <TopScrollArea className="max-h-[65vh] overflow-y-auto" hasVerticalScroll>
-        <table className="w-full text-left border-collapse text-[11px]">
+        <table
+          className={`w-full table-fixed text-left border-collapse text-[11px] ${
+            filterBulan === 'semua' ? 'min-w-[1494px]' : 'min-w-[744px]'
+          }`}
+        >
           <thead className="sticky top-0 z-30 bg-[#EDF3E6] dark:bg-[#14251D]">
             <tr className="border-b border-[#C3D4BD]/80 dark:border-white/15 text-[10px] uppercase tracking-wider text-slate-700 dark:text-emerald-100/80 bg-[#EDF3E6] dark:bg-[#14251D]">
-              <th className="py-2 px-1 font-semibold text-center w-[30px] min-w-[30px] max-w-[30px] sticky top-0 left-0 bg-[#EDF3E6] dark:bg-[#14251D] z-40">
+              <th className="py-2 px-1 font-semibold text-center w-[30px] sticky top-0 left-0 bg-[#EDF3E6] dark:bg-[#14251D] z-40">
                 No
               </th>
-              <th className="py-2 px-1.5 font-semibold w-[136px] min-w-[136px] max-w-[136px] sticky top-0 left-[30px] bg-[#EDF3E6] dark:bg-[#14251D] z-40">
+              <th className="py-2 px-1.5 font-semibold w-[132px] sticky top-0 left-[30px] bg-[#EDF3E6] dark:bg-[#14251D] z-40">
                 Nama Media / Koran
               </th>
-              <th className="py-2 px-1.5 font-semibold text-right w-[72px] min-w-[72px] max-w-[72px] sticky top-0 left-[166px] bg-[#EDF3E6] dark:bg-[#14251D] z-40 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)]">
+              <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 left-[162px] bg-[#EDF3E6] dark:bg-[#14251D] z-40">
+                Nama Petugas
+              </th>
+              <th className="py-2 px-1.5 font-semibold text-right w-[70px] sticky top-0 left-[274px] bg-[#EDF3E6] dark:bg-[#14251D] z-40 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[inset_-1px_0_0_rgba(195,212,189,0.7),2px_0_6px_-2px_rgba(24,38,30,0.08)]">
                 Besaran
               </th>
               {(filterBulan === 'semua' ? MONTH_KEYS : [filterBulan]).map((key) => (
                 <th
                   key={key}
-                  className="py-2 px-1 font-semibold text-right w-[70px] min-w-[70px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30"
+                  className={`py-2 px-1 font-semibold text-right sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30 ${
+                    filterBulan === 'semua' ? 'w-[70px]' : 'w-[90px]'
+                  }`}
                 >
                   {filterBulan === 'semua' ? MONTH_LABELS[key] : MONTH_FULL_LABELS[key]}
                 </th>
               ))}
-              <th className="py-2 px-1.5 font-semibold text-right w-[82px] min-w-[82px] sticky top-0 bg-[#F7E5E8] dark:bg-[#2F1920] text-rose-800 dark:text-rose-200 z-30">
+              <th className="py-2 px-1.5 font-semibold text-right w-[82px] sticky top-0 bg-[#F7E5E8] dark:bg-[#2F1920] text-rose-800 dark:text-rose-200 z-30">
                 {filterBulan === 'semua' ? 'Jumlah' : `Total ${state.tahun}`}
               </th>
-              <th className="py-2 px-1.5 font-semibold text-center w-[108px] min-w-[108px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+              <th className="py-2 px-1.5 font-semibold text-center w-[108px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
                 Status
               </th>
-              <th className="py-2 px-1.5 font-semibold w-[76px] min-w-[76px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+              <th className="py-2 px-1.5 font-semibold min-w-[76px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
                 Keterangan
               </th>
-              <th className="py-2 px-1.5 font-semibold text-right w-[44px] min-w-[44px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30 no-print">
+              <th className="py-2 px-1.5 font-semibold text-right w-[44px] sticky top-0 right-0 bg-[#EDF3E6] dark:bg-[#14251D] z-40 border-l border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[inset_1px_0_0_rgba(195,212,189,0.7),-2px_0_6px_-2px_rgba(24,38,30,0.08)] no-print">
                 Aksi
               </th>
             </tr>
@@ -655,7 +682,7 @@ export function RekapPembayaranKoranPanel({
               <tr>
                 <td
                   colSpan={
-                    (filterBulan === 'semua' ? MONTH_KEYS.length : 1) + 7
+                    (filterBulan === 'semua' ? MONTH_KEYS.length : 1) + 8
                   }
                   className="py-10 px-4 text-center text-xs text-slate-500 dark:text-slate-400"
                 >
@@ -686,7 +713,7 @@ export function RekapPembayaranKoranPanel({
                     }`}
                   >
                     <td
-                      className={`py-1.5 px-1 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] min-w-[30px] max-w-[30px] sticky left-0 z-20 ${stickyBg} ${
+                      className={`py-1.5 px-1 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] sticky left-0 z-20 ${stickyBg} ${
                         isSelected ? 'border-l-[3px] border-l-slate-500 dark:border-l-slate-400' : ''
                       }`}
                     >
@@ -694,7 +721,7 @@ export function RekapPembayaranKoranPanel({
                     </td>
                     <td
                       title={`${row.namaMedia} — Klik untuk menyorot baris`}
-                      className={`py-1.5 px-1.5 font-semibold text-[#18261E] dark:text-[#ECF4EF] w-[136px] min-w-[136px] max-w-[136px] sticky left-[30px] z-20 ${stickyBg}`}
+                      className={`py-1.5 px-1.5 font-semibold text-[#18261E] dark:text-[#ECF4EF] w-[132px] sticky left-[30px] z-20 ${stickyBg}`}
                     >
                       <button
                         type="button"
@@ -708,8 +735,24 @@ export function RekapPembayaranKoranPanel({
                       </button>
                     </td>
                     <td
+                      title={
+                        row.namaPetugas?.trim()
+                          ? `${row.namaPetugas} — Gunakan tombol Edit di kolom Aksi untuk mengubah`
+                          : 'Gunakan tombol Edit di kolom Aksi untuk mengisi nama petugas'
+                      }
+                      className={`py-1.5 px-1.5 text-slate-700 dark:text-slate-200 w-[112px] sticky left-[162px] z-20 ${stickyBg}`}
+                    >
+                      <span className="block truncate">
+                        {row.namaPetugas?.trim() ? (
+                          row.namaPetugas
+                        ) : (
+                          <span className="text-slate-400 dark:text-slate-500">—</span>
+                        )}
+                      </span>
+                    </td>
+                    <td
                       title="Gunakan tombol Edit di kolom Aksi untuk mengubah besaran"
-                      className={`py-1.5 px-1.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap w-[72px] min-w-[72px] max-w-[72px] sticky left-[166px] z-20 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)] ${stickyBg}`}
+                      className={`py-1.5 px-1.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap w-[70px] sticky left-[274px] z-20 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[inset_-1px_0_0_rgba(195,212,189,0.7),2px_0_6px_-2px_rgba(24,38,30,0.08)] ${stickyBg}`}
                     >
                       {row.tarifBulanan > 0 ? formatRibuan(row.tarifBulanan) : '0'}
                     </td>
@@ -738,7 +781,9 @@ export function RekapPembayaranKoranPanel({
                         <td
                           key={mKey}
                           title={cellTooltip}
-                          className={`p-0 text-right font-mono tabular-nums whitespace-nowrap w-[70px] min-w-[70px] ${
+                          className={`p-0 text-right font-mono tabular-nums whitespace-nowrap ${
+                            filterBulan === 'semua' ? 'w-[70px]' : 'w-[90px]'
+                          } ${
                             isUnpaid
                               ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 font-semibold'
                               : isUnderpaid
@@ -766,14 +811,14 @@ export function RekapPembayaranKoranPanel({
                       );
                     })}
                     <td
-                      className={`py-1.5 px-1.5 text-right font-mono tabular-nums font-bold text-rose-700 dark:text-rose-300 whitespace-nowrap w-[82px] min-w-[82px] ${
+                      className={`py-1.5 px-1.5 text-right font-mono tabular-nums font-bold text-rose-700 dark:text-rose-300 whitespace-nowrap w-[82px] ${
                         isSelected ? 'bg-slate-200/95 dark:bg-slate-700/90' : 'bg-rose-500/5'
                       }`}
                     >
                       {formatRibuan(rowTotal)}
                     </td>
                     <td
-                      className={`py-1 px-1.5 text-center whitespace-nowrap w-[108px] min-w-[108px] ${rowCellBg}`}
+                      className={`py-1 px-1.5 text-center whitespace-nowrap w-[108px] ${rowCellBg}`}
                     >
                       {!rowArrears || rowArrears.status === 'lunas' ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
@@ -798,7 +843,7 @@ export function RekapPembayaranKoranPanel({
                         </div>
                       )}
                     </td>
-                    <td className={`py-1 px-1 w-[76px] min-w-[76px] ${rowCellBg}`}>
+                    <td className={`py-1 px-1 min-w-[76px] ${rowCellBg}`}>
                       <input
                         type="text"
                         aria-label={`Keterangan ${row.namaMedia}`}
@@ -808,7 +853,9 @@ export function RekapPembayaranKoranPanel({
                         className="w-full px-1.5 py-0.5 text-[11px] glass-input rounded-md text-slate-700 dark:text-slate-200"
                       />
                     </td>
-                    <td className={`py-1.5 px-1.5 text-right whitespace-nowrap w-[44px] min-w-[44px] no-print ${rowCellBg}`}>
+                    <td
+                      className={`py-1.5 px-1.5 text-right whitespace-nowrap w-[44px] sticky right-0 z-20 border-l border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[inset_1px_0_0_rgba(195,212,189,0.7),-2px_0_6px_-2px_rgba(24,38,30,0.08)] no-print ${stickyBg}`}
+                    >
                       <button
                         type="button"
                         onClick={() => handleOpenEditModal(row)}
@@ -836,8 +883,8 @@ export function RekapPembayaranKoranPanel({
           <tfoot className="sticky bottom-0 z-30 bg-[#FDF0F2] dark:bg-[#2B141A] border-t-2 border-rose-200/80 dark:border-rose-500/30 font-bold text-[11px]">
             <tr>
               <td
-                colSpan={3}
-                className="py-2.5 px-2 text-[#18261E] dark:text-white sticky left-0 bg-[#FDF0F2] dark:bg-[#2B141A] z-40 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)]"
+                colSpan={4}
+                className="py-2.5 px-2 text-[#18261E] dark:text-white sticky left-0 bg-[#FDF0F2] dark:bg-[#2B141A] z-40 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[inset_-1px_0_0_rgba(195,212,189,0.7),2px_0_6px_-2px_rgba(24,38,30,0.08)]"
               >
                 {filterBulan === 'semua'
                   ? `TOTAL PEMBAYARAN (${state.tahun})`
@@ -859,9 +906,10 @@ export function RekapPembayaranKoranPanel({
                   ? `-${formatRibuan(arrearsSummary.totalTunggakan)}`
                   : 'Lunas'}
               </td>
-              <td colSpan={2} className="py-2.5 px-1.5 text-[10px] font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap bg-[#FDF0F2] dark:bg-[#2B141A]">
+              <td className="py-2.5 px-1.5 text-[10px] font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap bg-[#FDF0F2] dark:bg-[#2B141A]">
                 =SUM(Pembayaran)
               </td>
+              <td className="py-2.5 px-1.5 sticky right-0 z-40 bg-[#FDF0F2] dark:bg-[#2B141A] border-l border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[inset_1px_0_0_rgba(195,212,189,0.7),-2px_0_6px_-2px_rgba(24,38,30,0.08)] no-print" />
             </tr>
           </tfoot>
         </table>
@@ -888,7 +936,7 @@ export function RekapPembayaranKoranPanel({
                     Edit Data Rekap Pembayaran Koran
                   </h4>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                    Perbarui nama media/koran, besaran bulanan, rincian per bulan, atau keterangan.
+                    Perbarui nama media/koran, nama petugas, besaran bulanan, rincian per bulan, atau keterangan.
                   </p>
                 </div>
                 <button
@@ -902,7 +950,7 @@ export function RekapPembayaranKoranPanel({
               </div>
 
               <form onSubmit={handleSaveEditModal} className="p-5 space-y-4 overflow-y-auto">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                       Nama Media / Koran
@@ -912,6 +960,18 @@ export function RekapPembayaranKoranPanel({
                       required
                       value={editNamaMedia}
                       onChange={(e) => setEditNamaMedia(e.target.value)}
+                      className="w-full min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                      Nama Petugas
+                    </label>
+                    <input
+                      type="text"
+                      value={editNamaPetugas}
+                      onChange={(e) => setEditNamaPetugas(e.target.value)}
+                      placeholder="Opsional, nama petugas"
                       className="w-full min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white"
                     />
                   </div>

@@ -134,6 +134,11 @@ function parseProfilSekolahRows(rows: unknown[][]): Omit<ProfilSekolahItem, 'id'
     'nip kepsek',
     'nip',
   ]);
+  const idxStatusKepsek = findColumnIndex(headers, [
+    'status kepala sekolah',
+    'status kepsek',
+    'kepsek status',
+  ]);
   const idxGolJabatan = findColumnIndex(headers, [
     'golongan jabatan',
     'golongan/jabatan',
@@ -158,6 +163,7 @@ function parseProfilSekolahRows(rows: unknown[][]): Omit<ProfilSekolahItem, 'id'
   const colStatus = idxStatus >= 0 ? idxStatus : 3;
   const colKepsek = idxKepsek >= 0 ? idxKepsek : 4;
   const colNipKepsek = idxNipKepsek >= 0 ? idxNipKepsek : 5;
+  const colStatusKepsek = idxStatusKepsek >= 0 ? idxStatusKepsek : -1;
   const colGolJabatan = idxGolJabatan >= 0 ? idxGolJabatan : -1;
   const colGugus = idxGugus >= 0 ? idxGugus : -1;
   const colNamaPengawas = idxNamaPengawas >= 0 ? idxNamaPengawas : -1;
@@ -191,6 +197,7 @@ function parseProfilSekolahRows(rows: unknown[][]): Omit<ProfilSekolahItem, 'id'
       status,
       namaKepalaSekolah: cellStr(row, colKepsek),
       nipKepalaSekolah: cellStr(row, colNipKepsek),
+      statusKepalaSekolah: colStatusKepsek >= 0 ? cellStr(row, colStatusKepsek) : '',
       golonganJabatan: colGolJabatan >= 0 ? cellStr(row, colGolJabatan) : '',
       gugus: colGugus >= 0 ? cellStr(row, colGugus) : '',
       namaPengawas: colNamaPengawas >= 0 ? cellStr(row, colNamaPengawas) : '',

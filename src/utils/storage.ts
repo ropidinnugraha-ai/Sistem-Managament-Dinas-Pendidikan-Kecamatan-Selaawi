@@ -600,6 +600,10 @@ export function normalizeProfilSekolahItem(raw: unknown): ProfilSekolahItem | nu
       typeof obj.namaKepalaSekolah === 'string' ? obj.namaKepalaSekolah.trim() : '',
     nipKepalaSekolah:
       typeof obj.nipKepalaSekolah === 'string' ? obj.nipKepalaSekolah.trim() : '',
+    statusKepalaSekolah:
+      typeof obj.statusKepalaSekolah === 'string'
+        ? obj.statusKepalaSekolah.trim()
+        : '',
     golonganJabatan:
       typeof obj.golonganJabatan === 'string' ? obj.golonganJabatan.trim() : '',
     gugus: typeof obj.gugus === 'string' ? obj.gugus.trim() : '',

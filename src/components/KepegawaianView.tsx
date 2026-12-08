@@ -94,6 +94,23 @@ const PENDIDIKAN_TENDIK_OPTIONS = [
   'S3',
 ];
 
+const STATUS_KEPALA_SEKOLAH_OPTIONS = ['Depinitip', 'Plt.'] as const;
+
+const GOLONGAN_JABATAN_OPTIONS = [
+  'IX : PPPK',
+  'X : PPPK',
+  'III/a: Penata Muda',
+  'III/b: Penata Muda Tingkat I',
+  'III/c: Penata',
+  'III/d: Penata Tingkat I',
+  'IV/a: Pembina',
+  'IV/b: Pembina Tingkat I',
+  'IV/c: Pembina Utama Muda',
+  'IV/d: Pembina Utama Madya',
+  'IV/e: Pembina Utama',
+  'Non ASN',
+] as const;
+
 function downloadKepegawaianExcel(
   filename: string,
   sheetName: string,
@@ -200,7 +217,12 @@ export function KepegawaianView({
   const [skStatus, setSkStatus] = useState<'Negeri' | 'Swasta'>('Negeri');
   const [skKepsek, setSkKepsek] = useState('');
   const [skNipKepsek, setSkNipKepsek] = useState('');
-  const [skGolonganJabatan, setSkGolonganJabatan] = useState('');
+  const [skStatusKepsek, setSkStatusKepsek] = useState<string>(
+    STATUS_KEPALA_SEKOLAH_OPTIONS[0]
+  );
+  const [skGolonganJabatan, setSkGolonganJabatan] = useState<string>(
+    GOLONGAN_JABATAN_OPTIONS[0]
+  );
   const [skGugus, setSkGugus] = useState('');
   const [skNamaPengawas, setSkNamaPengawas] = useState('');
   const [skNipPengawas, setSkNipPengawas] = useState('');
@@ -261,7 +283,8 @@ export function KepegawaianView({
     setSkStatus('Negeri');
     setSkKepsek('');
     setSkNipKepsek('');
-    setSkGolonganJabatan('');
+    setSkStatusKepsek(STATUS_KEPALA_SEKOLAH_OPTIONS[0]);
+    setSkGolonganJabatan(GOLONGAN_JABATAN_OPTIONS[0]);
     setSkGugus('');
     setSkNamaPengawas('');
     setSkNipPengawas('');
@@ -312,6 +335,7 @@ export function KepegawaianView({
         status: skStatus,
         namaKepalaSekolah: skKepsek.trim(),
         nipKepalaSekolah: skNipKepsek.trim(),
+        statusKepalaSekolah: skStatusKepsek.trim(),
         golonganJabatan: skGolonganJabatan.trim(),
         gugus: skGugus.trim(),
         namaPengawas: skNamaPengawas.trim(),
@@ -331,7 +355,8 @@ export function KepegawaianView({
     setSkStatus(item.status);
     setSkKepsek(item.namaKepalaSekolah);
     setSkNipKepsek(item.nipKepalaSekolah);
-    setSkGolonganJabatan(item.golonganJabatan);
+    setSkStatusKepsek(item.statusKepalaSekolah?.trim() || STATUS_KEPALA_SEKOLAH_OPTIONS[0]);
+    setSkGolonganJabatan(item.golonganJabatan.trim() || GOLONGAN_JABATAN_OPTIONS[0]);
     setSkGugus(item.gugus);
     setSkNamaPengawas(item.namaPengawas);
     setSkNipPengawas(item.nipPengawas);
@@ -394,7 +419,7 @@ export function KepegawaianView({
         return false;
       }
       if (!q) return true;
-      return `${item.namaSekolah} ${item.npsn} ${item.status} ${item.namaKepalaSekolah} ${item.nipKepalaSekolah} ${item.golonganJabatan} ${item.gugus} ${item.namaPengawas} ${item.nipPengawas} ${item.alamat}`
+      return `${item.namaSekolah} ${item.npsn} ${item.status} ${item.namaKepalaSekolah} ${item.nipKepalaSekolah} ${item.statusKepalaSekolah ?? ''} ${item.golonganJabatan} ${item.gugus} ${item.namaPengawas} ${item.nipPengawas} ${item.alamat}`
         .toLowerCase()
         .includes(q);
     });
@@ -773,6 +798,7 @@ export function KepegawaianView({
                           'Status',
                           'Nama Kepala Sekolah',
                           'NIP Kepala Sekolah',
+                          'Status Kepala Sekolah',
                           'Golongan/Jabatan',
                           'Gugus',
                           'Nama Pengawas',
@@ -786,13 +812,14 @@ export function KepegawaianView({
                           s.status,
                           s.namaKepalaSekolah,
                           s.nipKepalaSekolah,
+                          s.statusKepalaSekolah || '',
                           s.golonganJabatan,
                           s.gugus,
                           s.namaPengawas,
                           s.nipPengawas,
                           s.alamat,
                         ]),
-                        [5, 26, 12, 10, 26, 20, 20, 10, 24, 20, 32]
+                        [5, 26, 12, 10, 26, 20, 18, 20, 10, 24, 20, 32]
                       )
                     }
                     disabled={filteredSekolah.length === 0}
@@ -818,6 +845,7 @@ export function KepegawaianView({
                           'Status',
                           'Kepala Sekolah',
                           'NIP Kepsek',
+                          'Status Kepsek',
                           'Gol/Jabatan',
                           'Gugus',
                           'Pengawas',
@@ -831,13 +859,14 @@ export function KepegawaianView({
                           s.status,
                           s.namaKepalaSekolah || '-',
                           s.nipKepalaSekolah || '-',
+                          s.statusKepalaSekolah || '-',
                           s.golonganJabatan || '-',
                           s.gugus || '-',
                           s.namaPengawas || '-',
                           s.nipPengawas || '-',
                           s.alamat || '-',
                         ]),
-                        [1, 4, 8, 10]
+                        [1, 4, 9, 11]
                       )
                     }
                     disabled={filteredSekolah.length === 0}
@@ -948,6 +977,7 @@ export function KepegawaianView({
                       <th className="py-3 px-4 font-semibold">Status</th>
                       <th className="py-3 px-4 font-semibold">Nama Kepala Sekolah</th>
                       <th className="py-3 px-4 font-semibold">NIP Kepala Sekolah</th>
+                      <th className="py-3 px-4 font-semibold">Status Kepala Sekolah</th>
                       <th className="py-3 px-4 font-semibold">Golongan/Jabatan</th>
                       <th className="py-3 px-4 font-semibold">Gugus</th>
                       <th className="py-3 px-4 font-semibold">Nama Pengawas</th>
@@ -979,6 +1009,9 @@ export function KepegawaianView({
                         </td>
                         <td className="py-3 px-4 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
                           {item.nipKepalaSekolah || '—'}
+                        </td>
+                        <td className="py-3 px-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                          {item.statusKepalaSekolah || '—'}
                         </td>
                         <td className="py-3 px-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">
                           {item.golonganJabatan || '—'}
@@ -1683,7 +1716,7 @@ export function KepegawaianView({
                     {editingSekolahId ? 'Edit Profil Sekolah' : 'Tambah Profil Sekolah'}
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                    Isian data identitas sekolah: Nama Sekolah, NPSN, Status, Kepala Sekolah, Golongan/Jabatan, Gugus, Nama Pengawas, NIP Pengawas, dan Alamat
+                    Isian data identitas sekolah: Nama Sekolah, NPSN, Status, Kepala Sekolah, Status Kepala Sekolah, Golongan/Jabatan, Gugus, Nama Pengawas, NIP Pengawas, dan Alamat
                   </p>
                 </div>
                 <button
@@ -1757,7 +1790,7 @@ export function KepegawaianView({
                   </select>
                 </div>
 
-                <div className="md:col-span-4">
+                <div className="md:col-span-6">
                   <label
                     htmlFor="sk-kepsek"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
@@ -1774,7 +1807,7 @@ export function KepegawaianView({
                   />
                 </div>
 
-                <div className="md:col-span-4">
+                <div className="md:col-span-6">
                   <label
                     htmlFor="sk-nip-kepsek"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
@@ -1791,24 +1824,57 @@ export function KepegawaianView({
                   />
                 </div>
 
-                <div className="md:col-span-4">
+                <div className="md:col-span-3">
+                  <label
+                    htmlFor="sk-status-kepsek"
+                    className="block text-xs font-semibold text-black dark:text-white mb-1.5"
+                  >
+                    Status Kepala Sekolah
+                  </label>
+                  <select
+                    id="sk-status-kepsek"
+                    value={skStatusKepsek}
+                    onChange={(e) => setSkStatusKepsek(e.target.value)}
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  >
+                    {skStatusKepsek &&
+                      !STATUS_KEPALA_SEKOLAH_OPTIONS.includes(
+                        skStatusKepsek as (typeof STATUS_KEPALA_SEKOLAH_OPTIONS)[number]
+                      ) && <option value={skStatusKepsek}>{skStatusKepsek}</option>}
+                    {STATUS_KEPALA_SEKOLAH_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="md:col-span-5">
                   <label
                     htmlFor="sk-golongan-jabatan"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
                     Golongan/Jabatan
                   </label>
-                  <input
+                  <select
                     id="sk-golongan-jabatan"
-                    type="text"
                     value={skGolonganJabatan}
                     onChange={(e) => setSkGolonganJabatan(e.target.value)}
-                    placeholder="Contoh: Pembina Tk. I / IV.b"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                  />
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  >
+                    {skGolonganJabatan &&
+                      !GOLONGAN_JABATAN_OPTIONS.includes(
+                        skGolonganJabatan as (typeof GOLONGAN_JABATAN_OPTIONS)[number]
+                      ) && <option value={skGolonganJabatan}>{skGolonganJabatan}</option>}
+                    {GOLONGAN_JABATAN_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
-                <div className="md:col-span-2">
+                <div className="md:col-span-4">
                   <label
                     htmlFor="sk-gugus"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
@@ -1825,7 +1891,7 @@ export function KepegawaianView({
                   />
                 </div>
 
-                <div className="md:col-span-3">
+                <div className="md:col-span-4">
                   <label
                     htmlFor="sk-pengawas"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
@@ -1842,7 +1908,7 @@ export function KepegawaianView({
                   />
                 </div>
 
-                <div className="md:col-span-3">
+                <div className="md:col-span-4">
                   <label
                     htmlFor="sk-nip-pengawas"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"

@@ -143,6 +143,10 @@ export function KepegawaianDetailModal({
                   <InfoTile label="Status" value={detail.item.status} />
                   <InfoTile label="Kepala Sekolah" value={detail.item.namaKepalaSekolah} />
                   <InfoTile label="NIP Kepala Sekolah" value={detail.item.nipKepalaSekolah} mono />
+                  <InfoTile
+                    label="Status Kepala Sekolah"
+                    value={detail.item.statusKepalaSekolah ?? ''}
+                  />
                   <InfoTile label="Golongan / Jabatan" value={detail.item.golonganJabatan} />
                 </div>
               </div>

@@ -85,6 +85,7 @@ export interface RekapPenerimaanSdRow {
 export interface RekapPembayaranKoranRow {
   id: string;
   namaMedia: string;
+  namaPetugas?: string;
   tarifBulanan: number;
   bulan: MonthlyAmounts;
   keterangan: string;
@@ -511,6 +512,7 @@ export function createSeedRekapKoranState(): RekapKoranState {
   const pembayaranKoran: RekapPembayaranKoranRow[] = SEED_MEDIA_KORAN.map((item, idx) => ({
     id: `koran-seed-${idx + 1}`,
     namaMedia: item.namaMedia,
+    namaPetugas: '',
     tarifBulanan: item.tarifBulanan,
     bulan: fillMonths(item.tarifBulanan, item.monthsActive),
     keterangan: item.keterangan,
@@ -616,6 +618,7 @@ function normalizeRekapKoranState(
         .map((i, idx) => ({
           id: typeof i.id === 'string' ? i.id : `koran-${idx}`,
           namaMedia: typeof i.namaMedia === 'string' ? i.namaMedia : '',
+          namaPetugas: typeof i.namaPetugas === 'string' ? i.namaPetugas.trim() : '',
           tarifBulanan: Number.isFinite(Number(i.tarifBulanan))
             ? Math.max(0, Number(i.tarifBulanan))
             : 0,
@@ -720,6 +723,7 @@ export function loadRekapKoranStateForYear(
       pembayaranKoran: base.pembayaranKoran.map((row, idx) => ({
         id: `koran-${year}-${idx + 1}`,
         namaMedia: row.namaMedia,
+        namaPetugas: row.namaPetugas ?? '',
         tarifBulanan: row.tarifBulanan,
         bulan: createEmptyMonthlyAmounts(),
         keterangan: row.keterangan,
@@ -1177,6 +1181,7 @@ export function syncBukuKasToRekapState(
       nextKoran.push({
         id: `koran-${Date.now()}-${Math.random().toString(16).slice(2)}`,
         namaMedia: m.nama,
+        namaPetugas: '',
         tarifBulanan: m.nominal,
         bulan: createEmptyMonthlyAmounts(),
         keterangan: '',
@@ -1388,6 +1393,7 @@ export function exportRekapKoranWorkbook(state: RekapKoranState): void {
   const koranHeaderRow = [
     'No',
     'Nama Media / Koran',
+    'Nama Petugas',
     'Tarif/Bln',
     ...MONTH_KEYS.map((k) => MONTH_LABELS[k]),
     'Jumlah',
@@ -1409,10 +1415,11 @@ export function exportRekapKoranWorkbook(state: RekapKoranState): void {
     const r0 = excelRow - 1;
     wsKoran[XLSX.utils.encode_cell({ r: r0, c: 0 })] = { t: 'n', v: idx + 1 };
     wsKoran[XLSX.utils.encode_cell({ r: r0, c: 1 })] = { t: 's', v: row.namaMedia };
-    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 2 })] = { t: 'n', v: row.tarifBulanan, z: rpFormat };
+    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 2 })] = { t: 's', v: row.namaPetugas ?? '' };
+    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 3 })] = { t: 'n', v: row.tarifBulanan, z: rpFormat };
 
     MONTH_KEYS.forEach((mKey, mIdx) => {
-      wsKoran[XLSX.utils.encode_cell({ r: r0, c: 3 + mIdx })] = {
+      wsKoran[XLSX.utils.encode_cell({ r: r0, c: 4 + mIdx })] = {
         t: 'n',
         v: row.bulan[mKey] || 0,
         z: rpFormat,
@@ -1420,21 +1427,21 @@ export function exportRekapKoranWorkbook(state: RekapKoranState): void {
     });
 
     const rowTotalVal = sumMonthlyAmounts(row.bulan);
-    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 15 })] = {
+    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 16 })] = {
       t: 'n',
-      f: `SUM(D${excelRow}:O${excelRow})`,
+      f: `SUM(E${excelRow}:P${excelRow})`,
       v: rowTotalVal,
       z: rpFormat,
     };
-    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 16 })] = { t: 's', v: row.keterangan };
+    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 17 })] = { t: 's', v: row.keterangan };
   });
 
   const koranSummary = computeMonthlyColumnTotals(state.pembayaranKoran);
   const koranTotalR0 = koranTotalRow - 1;
   wsKoran[XLSX.utils.encode_cell({ r: koranTotalR0, c: 1 })] = { t: 's', v: 'TOTAL PEMBAYARAN' };
   MONTH_KEYS.forEach((mKey, mIdx) => {
-    const colLetter = XLSX.utils.encode_col(3 + mIdx);
-    wsKoran[XLSX.utils.encode_cell({ r: koranTotalR0, c: 3 + mIdx })] = {
+    const colLetter = XLSX.utils.encode_col(4 + mIdx);
+    wsKoran[XLSX.utils.encode_cell({ r: koranTotalR0, c: 4 + mIdx })] = {
       t: 'n',
       f:
         state.pembayaranKoran.length > 0
@@ -1444,22 +1451,23 @@ export function exportRekapKoranWorkbook(state: RekapKoranState): void {
       z: rpFormat,
     };
   });
-  wsKoran[XLSX.utils.encode_cell({ r: koranTotalR0, c: 15 })] = {
+  wsKoran[XLSX.utils.encode_cell({ r: koranTotalR0, c: 16 })] = {
     t: 'n',
     f:
       state.pembayaranKoran.length > 0
-        ? `SUM(P${koranStartDataRow}:P${koranEndDataRow})`
+        ? `SUM(Q${koranStartDataRow}:Q${koranEndDataRow})`
         : '0',
     v: koranSummary.grandTotal,
     z: rpFormat,
   };
   wsKoran['!ref'] = XLSX.utils.encode_range({
     s: { r: 0, c: 0 },
-    e: { r: koranTotalR0, c: 16 },
+    e: { r: koranTotalR0, c: 17 },
   });
   wsKoran['!cols'] = [
     { wch: 5 },
     { wch: 30 },
+    { wch: 22 },
     { wch: 14 },
     ...MONTH_KEYS.map(() => ({ wch: 13 })),
     { wch: 16 },
@@ -1489,7 +1497,7 @@ export function exportRekapKoranWorkbook(state: RekapKoranState): void {
   };
   wsRekap['C3'] = {
     t: 'n',
-    f: `'Rekap Pembayaran Koran'!P${koranTotalRow}`,
+    f: `'Rekap Pembayaran Koran'!Q${koranTotalRow}`,
     v: summary.totalPembayaranKoran,
     z: rpFormat,
   };
