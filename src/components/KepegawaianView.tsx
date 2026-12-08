@@ -10,6 +10,7 @@ import {
   Printer,
   RotateCcw,
   Search,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -17,6 +18,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import type {
+  BupOption,
   KepegawaianStatus,
   KepegawaianTab,
   ProfilGuruItem,
@@ -24,6 +26,15 @@ import type {
   ProfilTendikItem,
   SchoolItem,
 } from '../types/finance';
+import {
+  BUP_OPTIONS,
+  GOLONGAN_ASN_OPTIONS,
+  calculateAsnMetrics,
+  formatDurationYM,
+  formatTanggalIndo,
+  parseAsnNipInfo,
+  suggestDefaultBup,
+} from '../utils/asnCalculations';
 import { DAFTAR1_SCHOOL_PRESETS } from '../utils/daftar1Template';
 import { formatRibuan, getTodayIso } from '../utils/formatters';
 import { findMasterKoranNominal } from '../utils/masterKoranSekolah';
@@ -32,6 +43,7 @@ import {
   KepegawaianDetailModal,
   type KepegawaianDetailTarget,
 } from './KepegawaianDetailModal';
+import { MasaKerjaPensiunPanel } from './MasaKerjaPensiunPanel';
 import { KEPEGAWAIAN_SUBMENUS } from './navItems';
 import { TopScrollArea } from './TopScrollArea';
 
@@ -191,6 +203,326 @@ function downloadKepegawaianPdf(
   doc.save(filename);
 }
 
+interface AsnSkFormSectionProps {
+  idPrefix: string;
+  title: string;
+  nipValue: string;
+  ttlText?: string;
+  showGolonganSelect?: boolean;
+  golonganValue: string;
+  onGolonganChange?: (v: string) => void;
+  tanggalLahir: string;
+  onTanggalLahirChange: (v: string) => void;
+  bup: BupOption;
+  onBupChange: (v: BupOption) => void;
+  tmtCpns: string;
+  onTmtCpnsChange: (v: string) => void;
+  tmtPns: string;
+  onTmtPnsChange: (v: string) => void;
+  tmtGolongan: string;
+  onTmtGolonganChange: (v: string) => void;
+  mkgTh: string;
+  onMkgThChange: (v: string) => void;
+  mkgBln: string;
+  onMkgBlnChange: (v: string) => void;
+  pmkTh: string;
+  onPmkThChange: (v: string) => void;
+  pmkBln: string;
+  onPmkBlnChange: (v: string) => void;
+  onAutoFillFromNip: () => void;
+}
+
+function AsnSkFormSection({
+  idPrefix,
+  title,
+  nipValue,
+  ttlText,
+  showGolonganSelect = false,
+  golonganValue,
+  onGolonganChange,
+  tanggalLahir,
+  onTanggalLahirChange,
+  bup,
+  onBupChange,
+  tmtCpns,
+  onTmtCpnsChange,
+  tmtPns,
+  onTmtPnsChange,
+  tmtGolongan,
+  onTmtGolonganChange,
+  mkgTh,
+  onMkgThChange,
+  mkgBln,
+  onMkgBlnChange,
+  pmkTh,
+  onPmkThChange,
+  pmkBln,
+  onPmkBlnChange,
+  onAutoFillFromNip,
+}: AsnSkFormSectionProps) {
+  const preview = calculateAsnMetrics({
+    nip: nipValue,
+    tempatTanggalLahir: ttlText,
+    tanggalLahir: tanggalLahir || undefined,
+    bup,
+    tmtCpns: tmtCpns || undefined,
+    tmtPns: tmtPns || undefined,
+    golongan: golonganValue,
+    tmtGolonganTerakhir: tmtGolongan || undefined,
+    mkgSkTahun: mkgTh !== '' ? Number(mkgTh) : undefined,
+    mkgSkBulan: mkgBln !== '' ? Number(mkgBln) : undefined,
+    pmkTahun: pmkTh !== '' ? Number(pmkTh) : undefined,
+    pmkBulan: pmkBln !== '' ? Number(pmkBln) : undefined,
+  });
+
+  return (
+    <div className="md:col-span-12 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white/40 dark:bg-white/[0.02] p-3.5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-xs font-bold text-black dark:text-white">{title}</p>
+          <p className="text-[11px] text-slate-600 dark:text-slate-400">
+            Kosongkan Tanggal Lahir/TMT CPNS jika ingin dibaca otomatis dari NIP 18 digit
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onAutoFillFromNip}
+          disabled={nipValue.replace(/\D/g, '').length < 8}
+          className="px-3 py-1.5 glass-btn-secondary rounded-lg text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1.5 disabled:opacity-40 whitespace-nowrap"
+        >
+          <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Isi Otomatis dari NIP</span>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+        {showGolonganSelect && onGolonganChange && (
+          <div className="sm:col-span-4">
+            <label
+              htmlFor={`${idPrefix}-golongan`}
+              className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+            >
+              Golongan / Pangkat
+            </label>
+            <select
+              id={`${idPrefix}-golongan`}
+              value={golonganValue}
+              onChange={(e) => onGolonganChange(e.target.value)}
+              className="w-full min-h-[36px] px-2.5 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white focus:outline-none"
+            >
+              <option value="">-- Pilih Golongan --</option>
+              {golonganValue &&
+                !GOLONGAN_ASN_OPTIONS.includes(
+                  golonganValue as (typeof GOLONGAN_ASN_OPTIONS)[number]
+                ) && <option value={golonganValue}>{golonganValue}</option>}
+              {GOLONGAN_ASN_OPTIONS.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        <div className={showGolonganSelect ? 'sm:col-span-4' : 'sm:col-span-4'}>
+          <label
+            htmlFor={`${idPrefix}-tgl-lahir`}
+            className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+          >
+            Tanggal Lahir (SK)
+          </label>
+          <input
+            id={`${idPrefix}-tgl-lahir`}
+            type="date"
+            value={tanggalLahir}
+            onChange={(e) => onTanggalLahirChange(e.target.value)}
+            className="w-full min-h-[36px] px-2.5 py-1.5 text-xs font-mono tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none"
+          />
+        </div>
+
+        <div className={showGolonganSelect ? 'sm:col-span-4' : 'sm:col-span-8'}>
+          <label
+            htmlFor={`${idPrefix}-bup`}
+            className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+          >
+            Batas Usia Pensiun (BUP)
+          </label>
+          <select
+            id={`${idPrefix}-bup`}
+            value={bup}
+            onChange={(e) => onBupChange(Number(e.target.value) as BupOption)}
+            className="w-full min-h-[36px] px-2.5 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white focus:outline-none"
+          >
+            {BUP_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="sm:col-span-4">
+          <label
+            htmlFor={`${idPrefix}-tmt-cpns`}
+            className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+          >
+            TMT CPNS
+          </label>
+          <input
+            id={`${idPrefix}-tmt-cpns`}
+            type="date"
+            value={tmtCpns}
+            onChange={(e) => onTmtCpnsChange(e.target.value)}
+            className="w-full min-h-[36px] px-2.5 py-1.5 text-xs font-mono tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none"
+          />
+        </div>
+
+        <div className="sm:col-span-4">
+          <label
+            htmlFor={`${idPrefix}-tmt-pns`}
+            className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+          >
+            TMT PNS (Opsional)
+          </label>
+          <input
+            id={`${idPrefix}-tmt-pns`}
+            type="date"
+            value={tmtPns}
+            onChange={(e) => onTmtPnsChange(e.target.value)}
+            className="w-full min-h-[36px] px-2.5 py-1.5 text-xs font-mono tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none"
+          />
+        </div>
+
+        <div className="sm:col-span-4">
+          <label
+            htmlFor={`${idPrefix}-tmt-gol`}
+            className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+          >
+            TMT Kepangkatan Terakhir
+          </label>
+          <input
+            id={`${idPrefix}-tmt-gol`}
+            type="date"
+            value={tmtGolongan}
+            onChange={(e) => onTmtGolonganChange(e.target.value)}
+            className="w-full min-h-[36px] px-2.5 py-1.5 text-xs font-mono tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none"
+          />
+        </div>
+
+        <div className="sm:col-span-3">
+          <label
+            htmlFor={`${idPrefix}-mkg-th`}
+            className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+          >
+            MKG SK (Th)
+          </label>
+          <input
+            id={`${idPrefix}-mkg-th`}
+            type="number"
+            min={0}
+            max={50}
+            value={mkgTh}
+            onChange={(e) => onMkgThChange(e.target.value)}
+            placeholder="0"
+            className="w-full min-h-[36px] px-2.5 py-1.5 text-xs font-mono tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none"
+          />
+        </div>
+
+        <div className="sm:col-span-3">
+          <label
+            htmlFor={`${idPrefix}-mkg-bln`}
+            className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+          >
+            MKG SK (Bln)
+          </label>
+          <input
+            id={`${idPrefix}-mkg-bln`}
+            type="number"
+            min={0}
+            max={11}
+            value={mkgBln}
+            onChange={(e) => onMkgBlnChange(e.target.value)}
+            placeholder="0"
+            className="w-full min-h-[36px] px-2.5 py-1.5 text-xs font-mono tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none"
+          />
+        </div>
+
+        <div className="sm:col-span-3">
+          <label
+            htmlFor={`${idPrefix}-pmk-th`}
+            className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+          >
+            PMK / Tambahan (Th)
+          </label>
+          <input
+            id={`${idPrefix}-pmk-th`}
+            type="number"
+            min={0}
+            max={40}
+            value={pmkTh}
+            onChange={(e) => onPmkThChange(e.target.value)}
+            placeholder="0"
+            className="w-full min-h-[36px] px-2.5 py-1.5 text-xs font-mono tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none"
+          />
+        </div>
+
+        <div className="sm:col-span-3">
+          <label
+            htmlFor={`${idPrefix}-pmk-bln`}
+            className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+          >
+            PMK / Tambahan (Bln)
+          </label>
+          <input
+            id={`${idPrefix}-pmk-bln`}
+            type="number"
+            min={0}
+            max={11}
+            value={pmkBln}
+            onChange={(e) => onPmkBlnChange(e.target.value)}
+            placeholder="0"
+            className="w-full min-h-[36px] px-2.5 py-1.5 text-xs font-mono tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none"
+          />
+        </div>
+      </div>
+
+      {/* Live Preview */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10 text-[11px]">
+        <div>
+          <span className="text-slate-500 dark:text-slate-400 block">TMT Pensiun</span>
+          <span className="font-mono tabular-nums font-bold text-black dark:text-white">
+            {formatTanggalIndo(preview.tmtPensiun, true)}
+          </span>
+        </div>
+        <div>
+          <span className="text-slate-500 dark:text-slate-400 block">MK PNS</span>
+          <span className="font-mono tabular-nums font-bold text-black dark:text-white">
+            {formatDurationYM(preview.masaKerjaPns)}
+          </span>
+        </div>
+        <div>
+          <span className="text-slate-500 dark:text-slate-400 block">MK Golongan</span>
+          <span className="font-mono tabular-nums font-bold text-black dark:text-white">
+            {formatDurationYM(preview.masaKerjaGolongan)}
+          </span>
+        </div>
+        <div>
+          <span className="text-slate-500 dark:text-slate-400 block">MK Pangkat Terakhir</span>
+          <span className="font-mono tabular-nums font-bold text-black dark:text-white">
+            {formatDurationYM(preview.masaKerjaKepangkatanTerakhir)}
+          </span>
+        </div>
+        <div>
+          <span className="text-slate-500 dark:text-slate-400 block">MK Pensiun</span>
+          <span className="font-mono tabular-nums font-bold text-emerald-800 dark:text-emerald-300">
+            {formatDurationYM(preview.masaKerjaPensiun)}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function KepegawaianView({
   activeTab,
   onTabChange,
@@ -233,6 +565,15 @@ export function KepegawaianView({
   const [skGolonganFilter, setSkGolonganFilter] = useState<string>('semua');
   const [skGugusFilter, setSkGugusFilter] = useState<string>('semua');
   const [skPengawasFilter, setSkPengawasFilter] = useState<string>('semua');
+  const [skKepsekTglLahir, setSkKepsekTglLahir] = useState('');
+  const [skKepsekBup, setSkKepsekBup] = useState<BupOption>(60);
+  const [skKepsekTmtCpns, setSkKepsekTmtCpns] = useState('');
+  const [skKepsekTmtPns, setSkKepsekTmtPns] = useState('');
+  const [skKepsekTmtGol, setSkKepsekTmtGol] = useState('');
+  const [skKepsekMkgTh, setSkKepsekMkgTh] = useState('');
+  const [skKepsekMkgBln, setSkKepsekMkgBln] = useState('');
+  const [skKepsekPmkTh, setSkKepsekPmkTh] = useState('');
+  const [skKepsekPmkBln, setSkKepsekPmkBln] = useState('');
 
   // --- State Profil Guru ---
   const [guruModalOpen, setGuruModalOpen] = useState(false);
@@ -245,6 +586,16 @@ export function KepegawaianView({
   const [grJenisPtk, setGrJenisPtk] = useState('Guru Kelas');
   const [grPendidikan, setGrPendidikan] = useState('D4 / S1');
   const [grSertifikasi, setGrSertifikasi] = useState('');
+  const [grTglLahir, setGrTglLahir] = useState('');
+  const [grBup, setGrBup] = useState<BupOption>(60);
+  const [grTmtCpns, setGrTmtCpns] = useState('');
+  const [grTmtPns, setGrTmtPns] = useState('');
+  const [grGolongan, setGrGolongan] = useState('');
+  const [grTmtGol, setGrTmtGol] = useState('');
+  const [grMkgTh, setGrMkgTh] = useState('');
+  const [grMkgBln, setGrMkgBln] = useState('');
+  const [grPmkTh, setGrPmkTh] = useState('');
+  const [grPmkBln, setGrPmkBln] = useState('');
   const [grSearch, setGrSearch] = useState('');
   const [grStatusFilter, setGrStatusFilter] = useState<'semua' | KepegawaianStatus>('semua');
   const [grAgamaFilter, setGrAgamaFilter] = useState<string>('semua');
@@ -262,6 +613,16 @@ export function KepegawaianView({
   const [tdAgama, setTdAgama] = useState('Islam');
   const [tdJenisPtk, setTdJenisPtk] = useState('Tenaga Administrasi');
   const [tdPendidikan, setTdPendidikan] = useState('SMA / Sederajat');
+  const [tdTglLahir, setTdTglLahir] = useState('');
+  const [tdBup, setTdBup] = useState<BupOption>(58);
+  const [tdTmtCpns, setTdTmtCpns] = useState('');
+  const [tdTmtPns, setTdTmtPns] = useState('');
+  const [tdGolongan, setTdGolongan] = useState('');
+  const [tdTmtGol, setTdTmtGol] = useState('');
+  const [tdMkgTh, setTdMkgTh] = useState('');
+  const [tdMkgBln, setTdMkgBln] = useState('');
+  const [tdPmkTh, setTdPmkTh] = useState('');
+  const [tdPmkBln, setTdPmkBln] = useState('');
   const [tdSearch, setTdSearch] = useState('');
   const [tdStatusFilter, setTdStatusFilter] = useState<'semua' | KepegawaianStatus>('semua');
   const [tdAgamaFilter, setTdAgamaFilter] = useState<string>('semua');
@@ -290,6 +651,15 @@ export function KepegawaianView({
     setSkNipPengawas('');
     setSkAlamat('');
     setSkNominalKoran('');
+    setSkKepsekTglLahir('');
+    setSkKepsekBup(60);
+    setSkKepsekTmtCpns('');
+    setSkKepsekTmtPns('');
+    setSkKepsekTmtGol('');
+    setSkKepsekMkgTh('');
+    setSkKepsekMkgBln('');
+    setSkKepsekPmkTh('');
+    setSkKepsekPmkBln('');
   };
 
   const openAddSekolahModal = () => {
@@ -321,6 +691,13 @@ export function KepegawaianView({
     }
   };
 
+  const parseOptInt = (v: string, maxVal: number): number | undefined => {
+    if (v.trim() === '') return undefined;
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < 0) return undefined;
+    return Math.min(maxVal, Math.floor(n));
+  };
+
   const handleSekolahSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!skNama.trim()) {
@@ -341,6 +718,15 @@ export function KepegawaianView({
         namaPengawas: skNamaPengawas.trim(),
         nipPengawas: skNipPengawas.trim(),
         alamat: skAlamat.trim(),
+        kepsekTanggalLahir: skKepsekTglLahir || undefined,
+        kepsekBup: skKepsekBup,
+        kepsekTmtCpns: skKepsekTmtCpns || undefined,
+        kepsekTmtPns: skKepsekTmtPns || undefined,
+        kepsekTmtGolongan: skKepsekTmtGol || undefined,
+        kepsekMkgSkTahun: parseOptInt(skKepsekMkgTh, 50),
+        kepsekMkgSkBulan: parseOptInt(skKepsekMkgBln, 11),
+        kepsekPmkTahun: parseOptInt(skKepsekPmkTh, 40),
+        kepsekPmkBulan: parseOptInt(skKepsekPmkBln, 11),
       },
       editingSekolahId ?? undefined,
       parsedNominal > 0 ? { nominalKoran: parsedNominal } : undefined
@@ -361,6 +747,23 @@ export function KepegawaianView({
     setSkNamaPengawas(item.namaPengawas);
     setSkNipPengawas(item.nipPengawas);
     setSkAlamat(item.alamat);
+    setSkKepsekTglLahir(item.kepsekTanggalLahir ?? '');
+    setSkKepsekBup(item.kepsekBup ?? 60);
+    setSkKepsekTmtCpns(item.kepsekTmtCpns ?? '');
+    setSkKepsekTmtPns(item.kepsekTmtPns ?? '');
+    setSkKepsekTmtGol(item.kepsekTmtGolongan ?? '');
+    setSkKepsekMkgTh(
+      item.kepsekMkgSkTahun !== undefined ? String(item.kepsekMkgSkTahun) : ''
+    );
+    setSkKepsekMkgBln(
+      item.kepsekMkgSkBulan !== undefined ? String(item.kepsekMkgSkBulan) : ''
+    );
+    setSkKepsekPmkTh(
+      item.kepsekPmkTahun !== undefined ? String(item.kepsekPmkTahun) : ''
+    );
+    setSkKepsekPmkBln(
+      item.kepsekPmkBulan !== undefined ? String(item.kepsekPmkBulan) : ''
+    );
     const norm = normalizeSchoolKey(item.namaSekolah);
     const matchedSchool = schools.find((s) => normalizeSchoolKey(s.nama) === norm);
     const nominal = matchedSchool?.nominal ?? findMasterKoranNominal(item.namaSekolah) ?? 0;
@@ -443,6 +846,16 @@ export function KepegawaianView({
     setGrJenisPtk('Guru Kelas');
     setGrPendidikan('D4 / S1');
     setGrSertifikasi('');
+    setGrTglLahir('');
+    setGrBup(60);
+    setGrTmtCpns('');
+    setGrTmtPns('');
+    setGrGolongan('');
+    setGrTmtGol('');
+    setGrMkgTh('');
+    setGrMkgBln('');
+    setGrPmkTh('');
+    setGrPmkBln('');
   };
 
   const openAddGuruModal = () => {
@@ -471,6 +884,16 @@ export function KepegawaianView({
         jenisPtk: grJenisPtk,
         pendidikanTerakhir: grPendidikan,
         tahunSertifikasi: grSertifikasi.trim(),
+        tanggalLahir: grStatus === 'ASN' && grTglLahir ? grTglLahir : undefined,
+        bup: grStatus === 'ASN' ? grBup : undefined,
+        tmtCpns: grStatus === 'ASN' && grTmtCpns ? grTmtCpns : undefined,
+        tmtPns: grStatus === 'ASN' && grTmtPns ? grTmtPns : undefined,
+        golongan: grStatus === 'ASN' && grGolongan ? grGolongan : undefined,
+        tmtGolonganTerakhir: grStatus === 'ASN' && grTmtGol ? grTmtGol : undefined,
+        mkgSkTahun: grStatus === 'ASN' ? parseOptInt(grMkgTh, 50) : undefined,
+        mkgSkBulan: grStatus === 'ASN' ? parseOptInt(grMkgBln, 11) : undefined,
+        pmkTahun: grStatus === 'ASN' ? parseOptInt(grPmkTh, 40) : undefined,
+        pmkBulan: grStatus === 'ASN' ? parseOptInt(grPmkBln, 11) : undefined,
       },
       editingGuruId ?? undefined
     );
@@ -487,6 +910,16 @@ export function KepegawaianView({
     setGrJenisPtk(item.jenisPtk);
     setGrPendidikan(item.pendidikanTerakhir);
     setGrSertifikasi(item.tahunSertifikasi);
+    setGrTglLahir(item.tanggalLahir ?? '');
+    setGrBup(item.bup ?? 60);
+    setGrTmtCpns(item.tmtCpns ?? '');
+    setGrTmtPns(item.tmtPns ?? '');
+    setGrGolongan(item.golongan ?? '');
+    setGrTmtGol(item.tmtGolonganTerakhir ?? '');
+    setGrMkgTh(item.mkgSkTahun !== undefined ? String(item.mkgSkTahun) : '');
+    setGrMkgBln(item.mkgSkBulan !== undefined ? String(item.mkgSkBulan) : '');
+    setGrPmkTh(item.pmkTahun !== undefined ? String(item.pmkTahun) : '');
+    setGrPmkBln(item.pmkBulan !== undefined ? String(item.pmkBulan) : '');
     setGuruModalOpen(true);
   };
 
@@ -587,6 +1020,16 @@ export function KepegawaianView({
     setTdAgama('Islam');
     setTdJenisPtk('Tenaga Administrasi');
     setTdPendidikan('SMA / Sederajat');
+    setTdTglLahir('');
+    setTdBup(58);
+    setTdTmtCpns('');
+    setTdTmtPns('');
+    setTdGolongan('');
+    setTdTmtGol('');
+    setTdMkgTh('');
+    setTdMkgBln('');
+    setTdPmkTh('');
+    setTdPmkBln('');
   };
 
   const openAddTendikModal = () => {
@@ -614,6 +1057,16 @@ export function KepegawaianView({
         agama: tdAgama,
         jenisPtk: tdJenisPtk,
         pendidikanTerakhir: tdPendidikan,
+        tanggalLahir: tdStatus === 'ASN' && tdTglLahir ? tdTglLahir : undefined,
+        bup: tdStatus === 'ASN' ? tdBup : undefined,
+        tmtCpns: tdStatus === 'ASN' && tdTmtCpns ? tdTmtCpns : undefined,
+        tmtPns: tdStatus === 'ASN' && tdTmtPns ? tdTmtPns : undefined,
+        golongan: tdStatus === 'ASN' && tdGolongan ? tdGolongan : undefined,
+        tmtGolonganTerakhir: tdStatus === 'ASN' && tdTmtGol ? tdTmtGol : undefined,
+        mkgSkTahun: tdStatus === 'ASN' ? parseOptInt(tdMkgTh, 50) : undefined,
+        mkgSkBulan: tdStatus === 'ASN' ? parseOptInt(tdMkgBln, 11) : undefined,
+        pmkTahun: tdStatus === 'ASN' ? parseOptInt(tdPmkTh, 40) : undefined,
+        pmkBulan: tdStatus === 'ASN' ? parseOptInt(tdPmkBln, 11) : undefined,
       },
       editingTendikId ?? undefined
     );
@@ -629,6 +1082,16 @@ export function KepegawaianView({
     setTdAgama(item.agama);
     setTdJenisPtk(item.jenisPtk);
     setTdPendidikan(item.pendidikanTerakhir);
+    setTdTglLahir(item.tanggalLahir ?? '');
+    setTdBup(item.bup ?? suggestDefaultBup(item.jenisPtk));
+    setTdTmtCpns(item.tmtCpns ?? '');
+    setTdTmtPns(item.tmtPns ?? '');
+    setTdGolongan(item.golongan ?? '');
+    setTdTmtGol(item.tmtGolonganTerakhir ?? '');
+    setTdMkgTh(item.mkgSkTahun !== undefined ? String(item.mkgSkTahun) : '');
+    setTdMkgBln(item.mkgSkBulan !== undefined ? String(item.mkgSkBulan) : '');
+    setTdPmkTh(item.pmkTahun !== undefined ? String(item.pmkTahun) : '');
+    setTdPmkBln(item.pmkBulan !== undefined ? String(item.pmkBulan) : '');
     setTendikModalOpen(true);
   };
 
@@ -1722,6 +2185,21 @@ export function KepegawaianView({
         </div>
       )}
 
+      {/* TAB 4: MASA KERJA & PENSIUN ASN */}
+      {activeTab === 'masa-pensiun' && (
+        <MasaKerjaPensiunPanel
+          profilSekolahList={profilSekolahList}
+          profilGuruList={profilGuruList}
+          profilTendikList={profilTendikList}
+          onViewDetailSekolah={(item) => setDetailTarget({ type: 'sekolah', item })}
+          onViewDetailGuru={(item) => setDetailTarget({ type: 'guru', item })}
+          onViewDetailTendik={(item) => setDetailTarget({ type: 'tendik', item })}
+          onEditSekolah={handleEditSekolah}
+          onEditGuru={handleEditGuru}
+          onEditTendik={handleEditTendik}
+        />
+      )}
+
       {/* POP-UP MODAL: PROFIL SEKOLAH */}
       {sekolahModalOpen &&
         typeof document !== 'undefined' &&
@@ -1735,7 +2213,7 @@ export function KepegawaianView({
             }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4 overflow-y-auto"
           >
-            <div className="w-full max-w-3xl glass-panel rounded-2xl p-6 my-auto shadow-2xl">
+            <div className="w-full max-w-3xl glass-panel rounded-2xl p-6 my-auto shadow-2xl max-h-[90vh] overflow-y-auto">
               <div className="flex items-start justify-between gap-3 mb-5 pb-3 border-b border-white/50 dark:border-white/10">
                 <div>
                   <h3
@@ -2001,6 +2479,39 @@ export function KepegawaianView({
                   </p>
                 </div>
 
+                {skGolonganJabatan !== 'Non ASN' && (
+                  <AsnSkFormSection
+                    idPrefix="sk-kepsek"
+                    title="Data SK &amp; Masa Kerja ASN Kepala Sekolah"
+                    nipValue={skNipKepsek}
+                    showGolonganSelect={false}
+                    golonganValue={skGolonganJabatan}
+                    tanggalLahir={skKepsekTglLahir}
+                    onTanggalLahirChange={setSkKepsekTglLahir}
+                    bup={skKepsekBup}
+                    onBupChange={setSkKepsekBup}
+                    tmtCpns={skKepsekTmtCpns}
+                    onTmtCpnsChange={setSkKepsekTmtCpns}
+                    tmtPns={skKepsekTmtPns}
+                    onTmtPnsChange={setSkKepsekTmtPns}
+                    tmtGolongan={skKepsekTmtGol}
+                    onTmtGolonganChange={setSkKepsekTmtGol}
+                    mkgTh={skKepsekMkgTh}
+                    onMkgThChange={setSkKepsekMkgTh}
+                    mkgBln={skKepsekMkgBln}
+                    onMkgBlnChange={setSkKepsekMkgBln}
+                    pmkTh={skKepsekPmkTh}
+                    onPmkThChange={setSkKepsekPmkTh}
+                    pmkBln={skKepsekPmkBln}
+                    onPmkBlnChange={setSkKepsekPmkBln}
+                    onAutoFillFromNip={() => {
+                      const info = parseAsnNipInfo(skNipKepsek);
+                      if (info.tanggalLahir) setSkKepsekTglLahir(info.tanggalLahir);
+                      if (info.tmtPengangkatan) setSkKepsekTmtCpns(info.tmtPengangkatan);
+                    }}
+                  />
+                )}
+
                 <div className="md:col-span-12 flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/40 dark:border-white/10">
                   <button
                     type="button"
@@ -2041,7 +2552,7 @@ export function KepegawaianView({
             }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4 overflow-y-auto"
           >
-            <div className="w-full max-w-3xl glass-panel rounded-2xl p-6 my-auto shadow-2xl">
+            <div className="w-full max-w-3xl glass-panel rounded-2xl p-6 my-auto shadow-2xl max-h-[90vh] overflow-y-auto">
               <div className="flex items-start justify-between gap-3 mb-5 pb-3 border-b border-white/50 dark:border-white/10">
                 <div>
                   <h3
@@ -2216,6 +2727,41 @@ export function KepegawaianView({
                   />
                 </div>
 
+                {grStatus === 'ASN' && (
+                  <AsnSkFormSection
+                    idPrefix="gr"
+                    title="Data SK &amp; Masa Kerja ASN Guru"
+                    nipValue={grNip}
+                    ttlText={grTtl}
+                    showGolonganSelect
+                    golonganValue={grGolongan}
+                    onGolonganChange={setGrGolongan}
+                    tanggalLahir={grTglLahir}
+                    onTanggalLahirChange={setGrTglLahir}
+                    bup={grBup}
+                    onBupChange={setGrBup}
+                    tmtCpns={grTmtCpns}
+                    onTmtCpnsChange={setGrTmtCpns}
+                    tmtPns={grTmtPns}
+                    onTmtPnsChange={setGrTmtPns}
+                    tmtGolongan={grTmtGol}
+                    onTmtGolonganChange={setGrTmtGol}
+                    mkgTh={grMkgTh}
+                    onMkgThChange={setGrMkgTh}
+                    mkgBln={grMkgBln}
+                    onMkgBlnChange={setGrMkgBln}
+                    pmkTh={grPmkTh}
+                    onPmkThChange={setGrPmkTh}
+                    pmkBln={grPmkBln}
+                    onPmkBlnChange={setGrPmkBln}
+                    onAutoFillFromNip={() => {
+                      const info = parseAsnNipInfo(grNip);
+                      if (info.tanggalLahir) setGrTglLahir(info.tanggalLahir);
+                      if (info.tmtPengangkatan) setGrTmtCpns(info.tmtPengangkatan);
+                    }}
+                  />
+                )}
+
                 <div className="md:col-span-12 flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/40 dark:border-white/10">
                   <button
                     type="button"
@@ -2256,7 +2802,7 @@ export function KepegawaianView({
             }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4 overflow-y-auto"
           >
-            <div className="w-full max-w-3xl glass-panel rounded-2xl p-6 my-auto shadow-2xl">
+            <div className="w-full max-w-3xl glass-panel rounded-2xl p-6 my-auto shadow-2xl max-h-[90vh] overflow-y-auto">
               <div className="flex items-start justify-between gap-3 mb-5 pb-3 border-b border-white/50 dark:border-white/10">
                 <div>
                   <h3
@@ -2413,6 +2959,41 @@ export function KepegawaianView({
                     ))}
                   </select>
                 </div>
+
+                {tdStatus === 'ASN' && (
+                  <AsnSkFormSection
+                    idPrefix="td"
+                    title="Data SK &amp; Masa Kerja ASN Tendik"
+                    nipValue={tdNip}
+                    ttlText={tdTtl}
+                    showGolonganSelect
+                    golonganValue={tdGolongan}
+                    onGolonganChange={setTdGolongan}
+                    tanggalLahir={tdTglLahir}
+                    onTanggalLahirChange={setTdTglLahir}
+                    bup={tdBup}
+                    onBupChange={setTdBup}
+                    tmtCpns={tdTmtCpns}
+                    onTmtCpnsChange={setTdTmtCpns}
+                    tmtPns={tdTmtPns}
+                    onTmtPnsChange={setTdTmtPns}
+                    tmtGolongan={tdTmtGol}
+                    onTmtGolonganChange={setTdTmtGol}
+                    mkgTh={tdMkgTh}
+                    onMkgThChange={setTdMkgTh}
+                    mkgBln={tdMkgBln}
+                    onMkgBlnChange={setTdMkgBln}
+                    pmkTh={tdPmkTh}
+                    onPmkThChange={setTdPmkTh}
+                    pmkBln={tdPmkBln}
+                    onPmkBlnChange={setTdPmkBln}
+                    onAutoFillFromNip={() => {
+                      const info = parseAsnNipInfo(tdNip);
+                      if (info.tanggalLahir) setTdTglLahir(info.tanggalLahir);
+                      if (info.tmtPengangkatan) setTdTmtCpns(info.tmtPengangkatan);
+                    }}
+                  />
+                )}
 
                 <div className="md:col-span-12 flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/40 dark:border-white/10">
                   <button

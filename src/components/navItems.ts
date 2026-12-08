@@ -1,5 +1,6 @@
 import {
   Building2,
+  CalendarClock,
   ClipboardList,
   FileSpreadsheet,
   GraduationCap,
@@ -95,6 +96,11 @@ export const KEPEGAWAIAN_SUBMENUS: SubMenuItemConfig<KepegawaianTab>[] = [
     id: 'profil-tendik',
     label: 'Profil Tendik',
     icon: UserCheck,
+  },
+  {
+    id: 'masa-pensiun',
+    label: 'Masa Kerja & Pensiun',
+    icon: CalendarClock,
   },
 ];
 

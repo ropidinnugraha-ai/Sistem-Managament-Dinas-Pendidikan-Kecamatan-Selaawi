@@ -9,7 +9,11 @@ export type ActiveView =
 
 export type AdministrasiTab = 'surat' | 'daftar-1';
 
-export type KepegawaianTab = 'profil-sekolah' | 'profil-guru' | 'profil-tendik';
+export type KepegawaianTab =
+  | 'profil-sekolah'
+  | 'profil-guru'
+  | 'profil-tendik'
+  | 'masa-pensiun';
 
 export type KeuanganTab =
   | 'rekap-keseluruhan'
@@ -289,6 +293,8 @@ export interface DashboardNoteItem {
 
 export type KepegawaianStatus = 'ASN' | 'Non ASN';
 
+export type BupOption = 58 | 60 | 65;
+
 export interface ProfilSekolahItem {
   id: string;
   namaSekolah: string;
@@ -302,6 +308,15 @@ export interface ProfilSekolahItem {
   namaPengawas: string;
   nipPengawas: string;
   alamat: string;
+  kepsekTanggalLahir?: string;
+  kepsekBup?: BupOption;
+  kepsekTmtCpns?: string;
+  kepsekTmtPns?: string;
+  kepsekTmtGolongan?: string;
+  kepsekMkgSkTahun?: number;
+  kepsekMkgSkBulan?: number;
+  kepsekPmkTahun?: number;
+  kepsekPmkBulan?: number;
 }
 
 export interface ProfilGuruItem {
@@ -314,6 +329,16 @@ export interface ProfilGuruItem {
   jenisPtk: string;
   pendidikanTerakhir: string;
   tahunSertifikasi: string;
+  tanggalLahir?: string;
+  bup?: BupOption;
+  tmtCpns?: string;
+  tmtPns?: string;
+  golongan?: string;
+  tmtGolonganTerakhir?: string;
+  mkgSkTahun?: number;
+  mkgSkBulan?: number;
+  pmkTahun?: number;
+  pmkBulan?: number;
 }
 
 export interface ProfilTendikItem {
@@ -325,5 +350,15 @@ export interface ProfilTendikItem {
   agama: string;
   jenisPtk: string;
   pendidikanTerakhir: string;
+  tanggalLahir?: string;
+  bup?: BupOption;
+  tmtCpns?: string;
+  tmtPns?: string;
+  golongan?: string;
+  tmtGolonganTerakhir?: string;
+  mkgSkTahun?: number;
+  mkgSkBulan?: number;
+  pmkTahun?: number;
+  pmkBulan?: number;
 }
 

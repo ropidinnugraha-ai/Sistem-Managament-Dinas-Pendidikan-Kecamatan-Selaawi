@@ -4,6 +4,7 @@ import {
   type ActivityModule,
   type AgendaCategory,
   type AgendaItem,
+  type BupOption,
   type CategoryConfig,
   type Daftar1GuruItem,
   type Daftar1Item,
@@ -578,6 +579,25 @@ export function saveDashboardNotes(items: DashboardNoteItem[]): void {
   }
 }
 
+function normalizeOptionalIsoDate(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : undefined;
+}
+
+function normalizeOptionalBup(raw: unknown): BupOption | undefined {
+  const num = typeof raw === 'number' ? raw : Number(raw);
+  if (num === 58 || num === 60 || num === 65) return num;
+  return undefined;
+}
+
+function normalizeOptionalInt(raw: unknown, maxVal = 60): number | undefined {
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  const num = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(num) || num < 0) return undefined;
+  return Math.min(maxVal, Math.floor(num));
+}
+
 export function normalizeProfilSekolahItem(raw: unknown): ProfilSekolahItem | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
@@ -612,6 +632,15 @@ export function normalizeProfilSekolahItem(raw: unknown): ProfilSekolahItem | nu
     nipPengawas:
       typeof obj.nipPengawas === 'string' ? obj.nipPengawas.trim() : '',
     alamat: typeof obj.alamat === 'string' ? obj.alamat.trim() : '',
+    kepsekTanggalLahir: normalizeOptionalIsoDate(obj.kepsekTanggalLahir),
+    kepsekBup: normalizeOptionalBup(obj.kepsekBup),
+    kepsekTmtCpns: normalizeOptionalIsoDate(obj.kepsekTmtCpns),
+    kepsekTmtPns: normalizeOptionalIsoDate(obj.kepsekTmtPns),
+    kepsekTmtGolongan: normalizeOptionalIsoDate(obj.kepsekTmtGolongan),
+    kepsekMkgSkTahun: normalizeOptionalInt(obj.kepsekMkgSkTahun, 50),
+    kepsekMkgSkBulan: normalizeOptionalInt(obj.kepsekMkgSkBulan, 11),
+    kepsekPmkTahun: normalizeOptionalInt(obj.kepsekPmkTahun, 40),
+    kepsekPmkBulan: normalizeOptionalInt(obj.kepsekPmkBulan, 11),
   };
 }
 
@@ -672,6 +701,16 @@ export function normalizeProfilGuruItem(raw: unknown): ProfilGuruItem | null {
         : 'D4 / S1',
     tahunSertifikasi:
       typeof obj.tahunSertifikasi === 'string' ? obj.tahunSertifikasi.trim() : '',
+    tanggalLahir: normalizeOptionalIsoDate(obj.tanggalLahir),
+    bup: normalizeOptionalBup(obj.bup),
+    tmtCpns: normalizeOptionalIsoDate(obj.tmtCpns),
+    tmtPns: normalizeOptionalIsoDate(obj.tmtPns),
+    golongan: typeof obj.golongan === 'string' ? obj.golongan.trim() : undefined,
+    tmtGolonganTerakhir: normalizeOptionalIsoDate(obj.tmtGolonganTerakhir),
+    mkgSkTahun: normalizeOptionalInt(obj.mkgSkTahun, 50),
+    mkgSkBulan: normalizeOptionalInt(obj.mkgSkBulan, 11),
+    pmkTahun: normalizeOptionalInt(obj.pmkTahun, 40),
+    pmkBulan: normalizeOptionalInt(obj.pmkBulan, 11),
   };
 }
 
@@ -723,6 +762,16 @@ export function normalizeProfilTendikItem(raw: unknown): ProfilTendikItem | null
       typeof obj.pendidikanTerakhir === 'string' && obj.pendidikanTerakhir.trim()
         ? obj.pendidikanTerakhir.trim()
         : 'SMA / Sederajat',
+    tanggalLahir: normalizeOptionalIsoDate(obj.tanggalLahir),
+    bup: normalizeOptionalBup(obj.bup),
+    tmtCpns: normalizeOptionalIsoDate(obj.tmtCpns),
+    tmtPns: normalizeOptionalIsoDate(obj.tmtPns),
+    golongan: typeof obj.golongan === 'string' ? obj.golongan.trim() : undefined,
+    tmtGolonganTerakhir: normalizeOptionalIsoDate(obj.tmtGolonganTerakhir),
+    mkgSkTahun: normalizeOptionalInt(obj.mkgSkTahun, 50),
+    mkgSkBulan: normalizeOptionalInt(obj.mkgSkBulan, 11),
+    pmkTahun: normalizeOptionalInt(obj.pmkTahun, 40),
+    pmkBulan: normalizeOptionalInt(obj.pmkBulan, 11),
   };
 }
 

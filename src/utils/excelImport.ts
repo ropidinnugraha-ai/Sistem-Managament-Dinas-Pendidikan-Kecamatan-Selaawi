@@ -232,6 +232,10 @@ function parseProfilGuruRows(rows: unknown[][]): Omit<ProfilGuruItem, 'id'>[] {
   const idxPendidikan = findColumnIndex(headers, ['pendidikan terakhir', 'pendidikan']);
   const idxSertifikasi = findColumnIndex(headers, ['tahun sertifikasi', 'sertifikasi']);
 
+  const idxGolongan = findColumnIndex(headers, ['golongan', 'pangkat', 'pangkat golongan', 'gol']);
+  const idxTmtCpns = findColumnIndex(headers, ['tmt cpns', 'cpns']);
+  const idxTmtGol = findColumnIndex(headers, ['tmt golongan', 'tmt pangkat', 'tmt kepangkatan']);
+
   const colNama = idxNama >= 0 ? idxNama : 1;
   const colNip = idxNip >= 0 ? idxNip : 2;
   const colTtl = idxTtl >= 0 ? idxTtl : 3;
@@ -249,6 +253,9 @@ function parseProfilGuruRows(rows: unknown[][]): Omit<ProfilGuruItem, 'id'>[] {
     const nama = cellStr(row, colNama);
     if (isSummaryOrEmptyName(nama)) continue;
 
+    const rawTmtCpns = idxTmtCpns >= 0 ? cellStr(row, idxTmtCpns) : '';
+    const rawTmtGol = idxTmtGol >= 0 ? cellStr(row, idxTmtGol) : '';
+
     result.push({
       nama,
       nip: cellStr(row, colNip),
@@ -258,6 +265,9 @@ function parseProfilGuruRows(rows: unknown[][]): Omit<ProfilGuruItem, 'id'>[] {
       jenisPtk: cellStr(row, colJenis) || 'Guru Kelas',
       pendidikanTerakhir: cellStr(row, colPend) || 'D4 / S1',
       tahunSertifikasi: cellStr(row, colSert),
+      golongan: idxGolongan >= 0 ? cellStr(row, idxGolongan) || undefined : undefined,
+      tmtCpns: /^\d{4}-\d{2}-\d{2}$/.test(rawTmtCpns) ? rawTmtCpns : undefined,
+      tmtGolonganTerakhir: /^\d{4}-\d{2}-\d{2}$/.test(rawTmtGol) ? rawTmtGol : undefined,
     });
   }
 
@@ -277,6 +287,9 @@ function parseProfilTendikRows(rows: unknown[][]): Omit<ProfilTendikItem, 'id'>[
   const idxAgama = findColumnIndex(headers, ['agama']);
   const idxJenisPtk = findColumnIndex(headers, ['jenis ptk', 'ptk', 'jabatan']);
   const idxPendidikan = findColumnIndex(headers, ['pendidikan terakhir', 'pendidikan']);
+  const idxGolongan = findColumnIndex(headers, ['golongan', 'pangkat', 'pangkat golongan', 'gol']);
+  const idxTmtCpns = findColumnIndex(headers, ['tmt cpns', 'cpns']);
+  const idxTmtGol = findColumnIndex(headers, ['tmt golongan', 'tmt pangkat', 'tmt kepangkatan']);
 
   const colNama = idxNama >= 0 ? idxNama : 1;
   const colNip = idxNip >= 0 ? idxNip : 2;
@@ -294,6 +307,9 @@ function parseProfilTendikRows(rows: unknown[][]): Omit<ProfilTendikItem, 'id'>[
     const nama = cellStr(row, colNama);
     if (isSummaryOrEmptyName(nama)) continue;
 
+    const rawTmtCpns = idxTmtCpns >= 0 ? cellStr(row, idxTmtCpns) : '';
+    const rawTmtGol = idxTmtGol >= 0 ? cellStr(row, idxTmtGol) : '';
+
     result.push({
       nama,
       nip: cellStr(row, colNip),
@@ -302,6 +318,9 @@ function parseProfilTendikRows(rows: unknown[][]): Omit<ProfilTendikItem, 'id'>[
       agama: cellStr(row, colAgama) || 'Islam',
       jenisPtk: cellStr(row, colJenis) || 'Tenaga Administrasi',
       pendidikanTerakhir: cellStr(row, colPend) || 'SMA / Sederajat',
+      golongan: idxGolongan >= 0 ? cellStr(row, idxGolongan) || undefined : undefined,
+      tmtCpns: /^\d{4}-\d{2}-\d{2}$/.test(rawTmtCpns) ? rawTmtCpns : undefined,
+      tmtGolonganTerakhir: /^\d{4}-\d{2}-\d{2}$/.test(rawTmtGol) ? rawTmtGol : undefined,
     });
   }
 

@@ -178,7 +178,13 @@ export default function App() {
   const [kepegawaianTab, setKepegawaianTab] = useState<KepegawaianTab>(() => {
     if (typeof window === 'undefined') return 'profil-sekolah';
     const tab = new URLSearchParams(window.location.search).get('tab');
-    if (tab === 'profil-guru' || tab === 'profil-tendik') return tab;
+    if (
+      tab === 'profil-guru' ||
+      tab === 'profil-tendik' ||
+      tab === 'masa-pensiun'
+    ) {
+      return tab;
+    }
     return 'profil-sekolah';
   });
   const [keuanganTab, setKeuanganTab] = useState<KeuanganTab>(() => {

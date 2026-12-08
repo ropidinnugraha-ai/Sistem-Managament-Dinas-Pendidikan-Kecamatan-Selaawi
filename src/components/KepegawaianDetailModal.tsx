@@ -6,6 +6,15 @@ import type {
   ProfilSekolahItem,
   ProfilTendikItem,
 } from '../types/finance';
+import {
+  calculateAsnMetrics,
+  formatDurationYM,
+  formatDurationYMD,
+  formatTanggalIndo,
+  isKepalaSekolahAsn,
+  suggestDefaultBup,
+  type AsnCalculationResult,
+} from '../utils/asnCalculations';
 
 export type KepegawaianDetailTarget =
   | { type: 'sekolah'; item: ProfilSekolahItem }
@@ -45,6 +54,91 @@ function InfoTile({
       >
         {value.trim() ? value : '—'}
       </p>
+    </div>
+  );
+}
+
+function AsnRetirementBreakdown({ calc }: { calc: AsnCalculationResult }) {
+  return (
+    <div>
+      <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">
+        Perhitungan Masa Kerja &amp; Pensiun ASN
+      </h4>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        {calc.golongan && (
+          <InfoTile label="Golongan / Pangkat Terakhir" value={calc.golongan} />
+        )}
+        <InfoTile
+          label={`Tanggal Lahir (${
+            calc.tanggalLahirSource === 'nip'
+              ? 'dari NIP'
+              : calc.tanggalLahirSource === 'ttl'
+                ? 'dari TTL'
+                : calc.tanggalLahirSource === 'manual'
+                  ? 'Manual'
+                  : 'Belum diisi'
+          })`}
+          value={
+            calc.tanggalLahir
+              ? `${formatTanggalIndo(calc.tanggalLahir, true)} · BUP ${calc.bup} Th`
+              : '—'
+          }
+          mono
+        />
+        <InfoTile
+          label="TMT Pensiun (BUP)"
+          value={formatTanggalIndo(calc.tmtPensiun, true)}
+          mono
+        />
+        <InfoTile
+          label="Sisa Masa Kerja Menjelang Pensiun"
+          value={
+            calc.tmtPensiun
+              ? calc.isSudahPensiun
+                ? 'Sudah Memasuki BUP'
+                : formatDurationYMD(calc.sisaMenjelangPensiun)
+              : '—'
+          }
+          mono
+        />
+        <InfoTile
+          label={
+            calc.tmtCpnsResolved
+              ? `Masa Kerja PNS (TMT ${formatTanggalIndo(calc.tmtCpnsResolved, true)})`
+              : 'Masa Kerja PNS'
+          }
+          value={formatDurationYMD(calc.masaKerjaPns)}
+          mono
+        />
+        <InfoTile
+          label={
+            calc.masaKerjaGolonganSource === 'sk-terakhir'
+              ? 'Masa Kerja Golongan (Sesuai SK)'
+              : 'Masa Kerja Golongan (Est. CPNS)'
+          }
+          value={formatDurationYMD(calc.masaKerjaGolongan)}
+          mono
+        />
+        <InfoTile
+          label={
+            calc.tmtGolonganTerakhir
+              ? `MK Kepangkatan Terakhir (TMT ${formatTanggalIndo(calc.tmtGolonganTerakhir, true)})`
+              : 'Masa Kerja Kepangkatan Terakhir'
+          }
+          value={formatDurationYMD(calc.masaKerjaKepangkatanTerakhir)}
+          mono
+        />
+        <InfoTile
+          label="Masa Kerja Pensiun (Total sampai BUP)"
+          value={formatDurationYM(calc.masaKerjaPensiun)}
+          mono
+        />
+        <InfoTile
+          label="Proyeksi MKG Saat Pensiun"
+          value={formatDurationYM(calc.proyeksiMkgPensiun)}
+          mono
+        />
+      </div>
     </div>
   );
 }
@@ -166,6 +260,25 @@ export function KepegawaianDetailModal({
                 </div>
               </div>
 
+              {isKepalaSekolahAsn(detail.item) && (
+                <AsnRetirementBreakdown
+                  calc={calculateAsnMetrics({
+                    nip: detail.item.nipKepalaSekolah,
+                    tanggalLahir: detail.item.kepsekTanggalLahir,
+                    bup: detail.item.kepsekBup,
+                    defaultBup: 60,
+                    tmtCpns: detail.item.kepsekTmtCpns,
+                    tmtPns: detail.item.kepsekTmtPns,
+                    golongan: detail.item.golonganJabatan,
+                    tmtGolonganTerakhir: detail.item.kepsekTmtGolongan,
+                    mkgSkTahun: detail.item.kepsekMkgSkTahun,
+                    mkgSkBulan: detail.item.kepsekMkgSkBulan,
+                    pmkTahun: detail.item.kepsekPmkTahun,
+                    pmkBulan: detail.item.kepsekPmkBulan,
+                  })}
+                />
+              )}
+
               <div>
                 <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">
                   Keaktifan &amp; Status Sekolah
@@ -239,6 +352,26 @@ export function KepegawaianDetailModal({
                 </div>
               </div>
 
+              {detail.item.status === 'ASN' && (
+                <AsnRetirementBreakdown
+                  calc={calculateAsnMetrics({
+                    nip: detail.item.nip,
+                    tempatTanggalLahir: detail.item.tempatTanggalLahir,
+                    tanggalLahir: detail.item.tanggalLahir,
+                    bup: detail.item.bup,
+                    defaultBup: 60,
+                    tmtCpns: detail.item.tmtCpns,
+                    tmtPns: detail.item.tmtPns,
+                    golongan: detail.item.golongan,
+                    tmtGolonganTerakhir: detail.item.tmtGolonganTerakhir,
+                    mkgSkTahun: detail.item.mkgSkTahun,
+                    mkgSkBulan: detail.item.mkgSkBulan,
+                    pmkTahun: detail.item.pmkTahun,
+                    pmkBulan: detail.item.pmkBulan,
+                  })}
+                />
+              )}
+
               <div>
                 <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">
                   Keaktifan &amp; Kepegawaian
@@ -306,6 +439,26 @@ export function KepegawaianDetailModal({
                   </div>
                 </div>
               </div>
+
+              {detail.item.status === 'ASN' && (
+                <AsnRetirementBreakdown
+                  calc={calculateAsnMetrics({
+                    nip: detail.item.nip,
+                    tempatTanggalLahir: detail.item.tempatTanggalLahir,
+                    tanggalLahir: detail.item.tanggalLahir,
+                    bup: detail.item.bup,
+                    defaultBup: suggestDefaultBup(detail.item.jenisPtk),
+                    tmtCpns: detail.item.tmtCpns,
+                    tmtPns: detail.item.tmtPns,
+                    golongan: detail.item.golongan,
+                    tmtGolonganTerakhir: detail.item.tmtGolonganTerakhir,
+                    mkgSkTahun: detail.item.mkgSkTahun,
+                    mkgSkBulan: detail.item.mkgSkBulan,
+                    pmkTahun: detail.item.pmkTahun,
+                    pmkBulan: detail.item.pmkBulan,
+                  })}
+                />
+              )}
 
               <div>
                 <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">
