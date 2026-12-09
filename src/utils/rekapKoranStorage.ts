@@ -1136,6 +1136,256 @@ export function buildMediaMonthlyTransactionIndex(
     }
   }
 
+    for (const key of Object.keys(index)) {
+    index[key].sort((a, b) => a.isoDate.localeCompare(b.isoDate));
+  }
+
+  return index;
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function extractStandaloneMonthKeys(text: string): MonthKey[] {
+  const tokens = text
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter(Boolean);
+  if (tokens.length === 0) return [];
+  const found = new Set<MonthKey>();
+  for (const tok of tokens) {
+    const k = TEXT_TO_MONTH_KEY[tok];
+    if (k) found.add(k);
+  }
+  return MONTH_KEYS.filter((k) => found.has(k));
+}
+
+function textMatchesSchool(haystackLower: string, schoolLower: string): boolean {
+  if (!haystackLower || !schoolLower) return false;
+  const boundaryRe = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(schoolLower)}(?:$|[^a-z0-9])`);
+  if (boundaryRe.test(haystackLower)) return true;
+  return haystackLower.includes(schoolLower);
+}
+
+export function findMatchingSdForText(
+  category: string,
+  keterangan: string,
+  penerimaanSd: RekapPenerimaanSdRow[]
+): RekapPenerimaanSdRow | null {
+  const catLower = category.trim().toLowerCase();
+  const ketLower = keterangan.trim().toLowerCase();
+  if (!catLower && !ketLower) return null;
+
+  const sortedCandidates = [...penerimaanSd].sort(
+    (a, b) => b.namaSekolah.trim().length - a.namaSekolah.trim().length
+  );
+
+  return (
+    sortedCandidates.find((sd) => {
+      const sdLower = sd.namaSekolah.trim().toLowerCase();
+      return (
+        sdLower.length > 0 &&
+        (textMatchesSchool(catLower, sdLower) || textMatchesSchool(ketLower, sdLower))
+      );
+    }) ?? null
+  );
+}
+
+function extractSdMonthKeys(
+  item: Pick<RekapPemasukanItem, 'category' | 'keterangan' | 'tanggal'>,
+  matchedSd?: RekapPenerimaanSdRow | null
+): MonthKey[] {
+  let months = parseMonthKeysFromText(item.category);
+  if (months.length === 0) {
+    let cleanedCat = item.category;
+    if (matchedSd?.namaSekolah.trim()) {
+      cleanedCat = cleanedCat.replace(
+        new RegExp(escapeRegExp(matchedSd.namaSekolah.trim()), 'gi'),
+        ' '
+      );
+    }
+    months = extractStandaloneMonthKeys(cleanedCat);
+  }
+  if (months.length === 0) {
+    months = parseMonthKeysFromText(item.keterangan);
+  }
+  if (months.length === 0) {
+    const dateMeta = parseItemDateMeta(item.tanggal);
+    if (dateMeta.monthKey) months = [dateMeta.monthKey];
+  }
+  return months;
+}
+
+export function applySdPaymentTransaction(
+  state: RekapKoranState,
+  params: {
+    editingId?: string | null;
+    tanggalInput: string;
+    schoolId: string;
+    selectedMonths: MonthKey[];
+    manualCategory: string;
+    amount: number;
+    keterangan: string;
+  }
+): RekapKoranState {
+  const formattedTanggal = /^\d{4}-\d{2}-\d{2}$/.test(params.tanggalInput.trim())
+    ? formatTanggalHariIndo(params.tanggalInput.trim())
+    : params.tanggalInput.trim();
+  const val = Math.max(0, Math.round(params.amount));
+  const ketLabel = params.keterangan.trim();
+
+  let nextSd = state.penerimaanSd.map((row) => ({
+    ...row,
+    bulan: { ...row.bulan },
+  }));
+
+  if (params.editingId) {
+    const prevItem = state.rincianPemasukan.find((i) => i.id === params.editingId);
+    if (prevItem && !prevItem.id.startsWith('in-seed-')) {
+      const prevSd = findMatchingSdForText(prevItem.category, prevItem.keterangan, nextSd);
+      const prevMonths = parseMonthKeysFromText(prevItem.category);
+      if (prevSd && prevMonths.length > 0) {
+        const prevAlloc = splitAmountAcrossMonths(
+          prevItem.pemasukan,
+          prevMonths,
+          prevSd.tarifBulanan
+        );
+        nextSd = nextSd.map((row) => {
+          if (row.id !== prevSd.id) return row;
+          const nextBulan = { ...row.bulan };
+          for (const mKey of prevMonths) {
+            nextBulan[mKey] = Math.max(0, (nextBulan[mKey] || 0) - (prevAlloc[mKey] || 0));
+          }
+          return { ...row, bulan: nextBulan };
+        });
+      }
+    }
+  }
+
+  let categoryLabel = params.manualCategory.trim();
+
+  if (params.schoolId !== '__manual__') {
+    const targetSd = nextSd.find((s) => s.id === params.schoolId);
+    if (targetSd && params.selectedMonths.length > 0) {
+      const monthNames = params.selectedMonths.map((k) => MONTH_LABELS[k]).join(', ');
+      categoryLabel = `${targetSd.namaSekolah} — Koran ${params.selectedMonths.length} Bln (${monthNames})`;
+      const addAlloc = splitAmountAcrossMonths(
+        val,
+        params.selectedMonths,
+        targetSd.tarifBulanan
+      );
+      nextSd = nextSd.map((row) => {
+        if (row.id !== targetSd.id) return row;
+        const nextBulan = { ...row.bulan };
+        for (const mKey of params.selectedMonths) {
+          nextBulan[mKey] = (nextBulan[mKey] || 0) + (addAlloc[mKey] || 0);
+        }
+        return { ...row, bulan: nextBulan };
+      });
+    }
+  }
+
+  const nextRincian: RekapPemasukanItem[] = params.editingId
+    ? state.rincianPemasukan.map((item) =>
+        item.id === params.editingId
+          ? {
+              ...item,
+              tanggal: formattedTanggal,
+              category: categoryLabel,
+              pemasukan: val,
+              keterangan: ketLabel,
+            }
+          : item
+      )
+    : [
+        {
+          id: `in-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          tanggal: formattedTanggal,
+          category: categoryLabel,
+          pemasukan: val,
+          keterangan: ketLabel,
+        },
+        ...state.rincianPemasukan,
+      ];
+
+  return {
+    ...state,
+    rincianPemasukan: nextRincian,
+    penerimaanSd: nextSd,
+  };
+}
+
+export function deletePemasukanTransaction(
+  state: RekapKoranState,
+  id: string
+): RekapKoranState {
+  const targetItem = state.rincianPemasukan.find((i) => i.id === id);
+  const nextRincian = state.rincianPemasukan.filter((i) => i.id !== id);
+  let nextSd = state.penerimaanSd;
+
+  if (targetItem && !targetItem.id.startsWith('in-seed-')) {
+    const linkedSd = findMatchingSdForText(
+      targetItem.category,
+      targetItem.keterangan,
+      state.penerimaanSd
+    );
+    const linkedMonths = parseMonthKeysFromText(targetItem.category);
+    if (linkedSd && linkedMonths.length > 0) {
+      const alloc = splitAmountAcrossMonths(
+        targetItem.pemasukan,
+        linkedMonths,
+        linkedSd.tarifBulanan
+      );
+      nextSd = state.penerimaanSd.map((row) => {
+        if (row.id !== linkedSd.id) return row;
+        const nextBulan = { ...row.bulan };
+        for (const mKey of linkedMonths) {
+          nextBulan[mKey] = Math.max(0, (nextBulan[mKey] || 0) - (alloc[mKey] || 0));
+        }
+        return { ...row, bulan: nextBulan };
+      });
+    }
+  }
+
+  return {
+    ...state,
+    rincianPemasukan: nextRincian,
+    penerimaanSd: nextSd,
+  };
+}
+
+export interface SdMonthTransactionDetail {
+  item: RekapPemasukanItem;
+  allocatedAmount: number;
+  isoDate: string;
+}
+
+export function buildSdMonthlyTransactionIndex(
+  state: RekapKoranState
+): Record<string, SdMonthTransactionDetail[]> {
+  const index: Record<string, SdMonthTransactionDetail[]> = {};
+
+  for (const item of state.rincianPemasukan) {
+    const sd = findMatchingSdForText(item.category, item.keterangan, state.penerimaanSd);
+    if (!sd) continue;
+
+    const dateMeta = parseItemDateMeta(item.tanggal);
+    const months = extractSdMonthKeys(item, sd);
+    if (months.length === 0) continue;
+
+    const alloc = splitAmountAcrossMonths(item.pemasukan, months, sd.tarifBulanan);
+    for (const mKey of months) {
+      const key = `${sd.id}:${mKey}`;
+      if (!index[key]) index[key] = [];
+      index[key].push({
+        item,
+        allocatedAmount: alloc[mKey] ?? 0,
+        isoDate: dateMeta.iso,
+      });
+    }
+  }
+
   for (const key of Object.keys(index)) {
     index[key].sort((a, b) => a.isoDate.localeCompare(b.isoDate));
   }

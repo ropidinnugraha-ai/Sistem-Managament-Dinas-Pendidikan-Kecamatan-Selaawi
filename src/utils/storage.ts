@@ -687,6 +687,10 @@ export function normalizeProfilGuruItem(raw: unknown): ProfilGuruItem | null {
     id: obj.id,
     nama: obj.nama.trim(),
     nip: typeof obj.nip === 'string' ? obj.nip.trim() : '',
+    asalSekolah:
+      typeof obj.asalSekolah === 'string' && obj.asalSekolah.trim()
+        ? obj.asalSekolah.trim()
+        : undefined,
     tempatTanggalLahir:
       typeof obj.tempatTanggalLahir === 'string' ? obj.tempatTanggalLahir.trim() : '',
     status: normalizeKepegawaianStatus(obj.status),
@@ -750,6 +754,10 @@ export function normalizeProfilTendikItem(raw: unknown): ProfilTendikItem | null
     id: obj.id,
     nama: obj.nama.trim(),
     nip: typeof obj.nip === 'string' ? obj.nip.trim() : '',
+    asalSekolah:
+      typeof obj.asalSekolah === 'string' && obj.asalSekolah.trim()
+        ? obj.asalSekolah.trim()
+        : undefined,
     tempatTanggalLahir:
       typeof obj.tempatTanggalLahir === 'string' ? obj.tempatTanggalLahir.trim() : '',
     status: normalizeKepegawaianStatus(obj.status),

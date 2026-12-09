@@ -15,10 +15,13 @@ import {
 import { formatRupiah } from '../utils/formatters';
 import {
   applyMediaPaymentTransaction,
+  applySdPaymentTransaction,
   AVAILABLE_REKAP_YEARS,
   computeRekapKoranSummary,
+  deletePemasukanTransaction,
   deletePengeluaranTransaction,
   exportRekapKoranWorkbook,
+  findMatchingSdForText,
   formatTanggalHariIndo,
   MONTH_FULL_LABELS,
   MONTH_KEYS,
@@ -286,10 +289,6 @@ export function RekapKeseluruhanPanel({
       return;
     }
 
-    const formattedTanggal = /^\d{4}-\d{2}-\d{2}$/.test(inTanggal.trim())
-      ? formatTanggalHariIndo(inTanggal.trim())
-      : inTanggal.trim();
-
     const val = Number(inNominal.replace(/[^\d]/g, ''));
 
     if (inSchoolId !== '__manual__') {
@@ -307,54 +306,19 @@ export function RekapKeseluruhanPanel({
       }
 
       const monthNames = inSelectedMonths.map((k) => MONTH_LABELS[k]).join(', ');
-      const categoryLabel = `${selectedInSchool.namaSekolah} — Koran ${inSelectedMonths.length} Bln (${monthNames})`;
-      const ketLabel = inKeterangan.trim();
-
-      const expectedTotal = selectedInSchool.tarifBulanan * inSelectedMonths.length;
-      const perMonthVal =
-        val === expectedTotal
-          ? selectedInSchool.tarifBulanan
-          : Math.round(val / inSelectedMonths.length);
-
-      const nextSd = state.penerimaanSd.map((row) => {
-        if (row.id !== selectedInSchool.id) return row;
-        const nextBulan = { ...row.bulan };
-        for (const mKey of inSelectedMonths) {
-          nextBulan[mKey] = perMonthVal;
-        }
-        return { ...row, bulan: nextBulan };
+      const nextState = applySdPaymentTransaction(state, {
+        editingId: editingInId,
+        tanggalInput: inTanggal.trim(),
+        schoolId: selectedInSchool.id,
+        selectedMonths: inSelectedMonths,
+        manualCategory: '',
+        amount: val,
+        keterangan: inKeterangan,
       });
 
-      const nextRincian = editingInId
-        ? state.rincianPemasukan.map((item) =>
-            item.id === editingInId
-              ? {
-                  ...item,
-                  tanggal: formattedTanggal,
-                  category: categoryLabel,
-                  pemasukan: val,
-                  keterangan: ketLabel,
-                }
-              : item
-          )
-        : [
-            {
-              id: `in-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-              tanggal: formattedTanggal,
-              category: categoryLabel,
-              pemasukan: val,
-              keterangan: ketLabel,
-            },
-            ...state.rincianPemasukan,
-          ];
-
-      onChangeState({
-        ...state,
-        rincianPemasukan: nextRincian,
-        penerimaanSd: nextSd,
-      });
+      onChangeState(nextState);
       onNotify(
-        `${editingInId ? 'Pemasukan diperbarui' : 'Pemasukan ditambahkan'} & tersinkron ke ${selectedInSchool.namaSekolah} (${monthNames}).`
+        `${editingInId ? 'Pemasukan diperbarui' : 'Pemasukan ditambahkan'} & diakumulasikan ke ${selectedInSchool.namaSekolah} (${monthNames}).`
       );
       resetInForm();
       return;
@@ -365,36 +329,17 @@ export function RekapKeseluruhanPanel({
       return;
     }
 
-    if (editingInId) {
-      onChangeState({
-        ...state,
-        rincianPemasukan: state.rincianPemasukan.map((item) =>
-          item.id === editingInId
-            ? {
-                ...item,
-                tanggal: formattedTanggal,
-                category: inManualCategory.trim(),
-                pemasukan: val,
-                keterangan: inKeterangan.trim(),
-              }
-            : item
-        ),
-      });
-      onNotify('Rincian pemasukan diperbarui.');
-    } else {
-      const nextItem: RekapPemasukanItem = {
-        id: `in-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-        tanggal: formattedTanggal,
-        category: inManualCategory.trim(),
-        pemasukan: val,
-        keterangan: inKeterangan.trim(),
-      };
-      onChangeState({
-        ...state,
-        rincianPemasukan: [nextItem, ...state.rincianPemasukan],
-      });
-      onNotify('Rincian pemasukan ditambahkan.');
-    }
+    const nextState = applySdPaymentTransaction(state, {
+      editingId: editingInId,
+      tanggalInput: inTanggal.trim(),
+      schoolId: '__manual__',
+      selectedMonths: [],
+      manualCategory: inManualCategory,
+      amount: val,
+      keterangan: inKeterangan,
+    });
+    onChangeState(nextState);
+    onNotify(editingInId ? 'Rincian pemasukan diperbarui.' : 'Rincian pemasukan ditambahkan.');
     resetInForm();
   };
 
@@ -404,15 +349,11 @@ export function RekapKeseluruhanPanel({
     setEditingInId(item.id);
     setInTanggal(parseIndoTanggalToIso(item.tanggal) || getTodayIsoDate());
 
-    const catLower = item.category.toLowerCase();
-    const ketLower = item.keterangan.toLowerCase();
-    const matchedSchool = state.penerimaanSd.find((sd) => {
-      const sdLower = sd.namaSekolah.trim().toLowerCase();
-      return (
-        sdLower.length > 0 &&
-        (catLower.includes(sdLower) || ketLower.includes(sdLower))
-      );
-    });
+    const matchedSchool = findMatchingSdForText(
+      item.category,
+      item.keterangan,
+      state.penerimaanSd
+    );
 
     if (matchedSchool) {
       setInSchoolId(matchedSchool.id);
@@ -431,10 +372,7 @@ export function RekapKeseluruhanPanel({
   };
 
   const handleDeleteIn = (id: string) => {
-    onChangeState({
-      ...state,
-      rincianPemasukan: state.rincianPemasukan.filter((i) => i.id !== id),
-    });
+    onChangeState(deletePemasukanTransaction(state, id));
     if (editingInId === id) resetInForm();
     onNotify('Baris rincian pemasukan dihapus.');
   };

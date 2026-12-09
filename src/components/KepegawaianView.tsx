@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Check,
+  Download,
   Eye,
   FileSpreadsheet,
   FileText,
@@ -36,6 +37,7 @@ import {
   suggestDefaultBup,
 } from '../utils/asnCalculations';
 import { DAFTAR1_SCHOOL_PRESETS } from '../utils/daftar1Template';
+import { downloadExcelTemplateForTarget } from '../utils/excelImport';
 import { formatRibuan, getTodayIso } from '../utils/formatters';
 import { findMasterKoranNominal } from '../utils/masterKoranSekolah';
 import { normalizeSchoolKey } from '../utils/schoolMasterSync';
@@ -580,6 +582,7 @@ export function KepegawaianView({
   const [editingGuruId, setEditingGuruId] = useState<string | null>(null);
   const [grNama, setGrNama] = useState('');
   const [grNip, setGrNip] = useState('');
+  const [grAsalSekolah, setGrAsalSekolah] = useState('');
   const [grTtl, setGrTtl] = useState('');
   const [grStatus, setGrStatus] = useState<KepegawaianStatus>('ASN');
   const [grAgama, setGrAgama] = useState('Islam');
@@ -597,6 +600,7 @@ export function KepegawaianView({
   const [grPmkTh, setGrPmkTh] = useState('');
   const [grPmkBln, setGrPmkBln] = useState('');
   const [grSearch, setGrSearch] = useState('');
+  const [grSekolahFilter, setGrSekolahFilter] = useState<string>('semua');
   const [grStatusFilter, setGrStatusFilter] = useState<'semua' | KepegawaianStatus>('semua');
   const [grAgamaFilter, setGrAgamaFilter] = useState<string>('semua');
   const [grJenisPtkFilter, setGrJenisPtkFilter] = useState<string>('semua');
@@ -608,6 +612,7 @@ export function KepegawaianView({
   const [editingTendikId, setEditingTendikId] = useState<string | null>(null);
   const [tdNama, setTdNama] = useState('');
   const [tdNip, setTdNip] = useState('');
+  const [tdAsalSekolah, setTdAsalSekolah] = useState('');
   const [tdTtl, setTdTtl] = useState('');
   const [tdStatus, setTdStatus] = useState<KepegawaianStatus>('Non ASN');
   const [tdAgama, setTdAgama] = useState('Islam');
@@ -624,17 +629,25 @@ export function KepegawaianView({
   const [tdPmkTh, setTdPmkTh] = useState('');
   const [tdPmkBln, setTdPmkBln] = useState('');
   const [tdSearch, setTdSearch] = useState('');
+  const [tdSekolahFilter, setTdSekolahFilter] = useState<string>('semua');
   const [tdStatusFilter, setTdStatusFilter] = useState<'semua' | KepegawaianStatus>('semua');
   const [tdAgamaFilter, setTdAgamaFilter] = useState<string>('semua');
   const [tdJenisPtkFilter, setTdJenisPtkFilter] = useState<string>('semua');
   const [tdPendidikanFilter, setTdPendidikanFilter] = useState<string>('semua');
 
   const schoolSuggestions = useMemo(() => {
-    const names = new Set<string>();
-    for (const preset of DAFTAR1_SCHOOL_PRESETS) names.add(preset.namaSekolah);
-    for (const s of schools) names.add(s.nama);
-    return Array.from(names);
-  }, [schools]);
+    const byKey = new Map<string, string>();
+    const register = (raw: string) => {
+      const cleaned = raw.trim();
+      if (!cleaned) return;
+      const key = normalizeSchoolKey(cleaned);
+      if (!byKey.has(key)) byKey.set(key, cleaned);
+    };
+    for (const preset of DAFTAR1_SCHOOL_PRESETS) register(preset.namaSekolah);
+    for (const ps of profilSekolahList) register(ps.namaSekolah);
+    for (const s of schools) register(s.nama);
+    return Array.from(byKey.values());
+  }, [schools, profilSekolahList]);
 
   // --- Sekolah Handlers ---
   const resetSekolahForm = () => {
@@ -840,6 +853,7 @@ export function KepegawaianView({
     setEditingGuruId(null);
     setGrNama('');
     setGrNip('');
+    setGrAsalSekolah('');
     setGrTtl('');
     setGrStatus('ASN');
     setGrAgama('Islam');
@@ -878,6 +892,7 @@ export function KepegawaianView({
       {
         nama: grNama.trim(),
         nip: grNip.trim(),
+        asalSekolah: grAsalSekolah.trim() || undefined,
         tempatTanggalLahir: grTtl.trim(),
         status: grStatus,
         agama: grAgama,
@@ -904,6 +919,7 @@ export function KepegawaianView({
     setEditingGuruId(item.id);
     setGrNama(item.nama);
     setGrNip(item.nip);
+    setGrAsalSekolah(item.asalSekolah ?? '');
     setGrTtl(item.tempatTanggalLahir);
     setGrStatus(item.status);
     setGrAgama(item.agama);
@@ -929,6 +945,14 @@ export function KepegawaianView({
       if (g.tahunSertifikasi.trim()) years.add(g.tahunSertifikasi.trim());
     }
     return Array.from(years).sort((a, b) => b.localeCompare(a));
+  }, [profilGuruList]);
+
+  const availableGuruSekolah = useMemo(() => {
+    const vals = new Set<string>();
+    for (const g of profilGuruList) {
+      if (g.asalSekolah?.trim()) vals.add(g.asalSekolah.trim());
+    }
+    return Array.from(vals).sort((a, b) => a.localeCompare(b));
   }, [profilGuruList]);
 
   const availableGuruAgama = useMemo(() => {
@@ -957,6 +981,7 @@ export function KepegawaianView({
 
   const grHasActiveFilter =
     grSearch.trim() !== '' ||
+    grSekolahFilter !== 'semua' ||
     grStatusFilter !== 'semua' ||
     grAgamaFilter !== 'semua' ||
     grJenisPtkFilter !== 'semua' ||
@@ -965,6 +990,7 @@ export function KepegawaianView({
 
   const resetGuruFilters = () => {
     setGrSearch('');
+    setGrSekolahFilter('semua');
     setGrStatusFilter('semua');
     setGrAgamaFilter('semua');
     setGrJenisPtkFilter('semua');
@@ -975,6 +1001,15 @@ export function KepegawaianView({
   const filteredGuru = useMemo(() => {
     const q = grSearch.trim().toLowerCase();
     return profilGuruList.filter((item) => {
+      if (grSekolahFilter !== 'semua') {
+        if (grSekolahFilter === '__kosong__') {
+          if (item.asalSekolah?.trim()) return false;
+        } else if (
+          normalizeSchoolKey(item.asalSekolah ?? '') !== normalizeSchoolKey(grSekolahFilter)
+        ) {
+          return false;
+        }
+      }
       if (grStatusFilter !== 'semua' && item.status !== grStatusFilter) return false;
       if (grAgamaFilter !== 'semua' && item.agama.trim() !== grAgamaFilter) return false;
       if (grJenisPtkFilter !== 'semua' && item.jenisPtk.trim() !== grJenisPtkFilter) return false;
@@ -996,13 +1031,14 @@ export function KepegawaianView({
         }
       }
       if (!q) return true;
-      return `${item.nama} ${item.nip} ${item.tempatTanggalLahir} ${item.status} ${item.agama} ${item.jenisPtk} ${item.pendidikanTerakhir} ${item.tahunSertifikasi}`
+      return `${item.nama} ${item.nip} ${item.asalSekolah ?? ''} ${item.tempatTanggalLahir} ${item.status} ${item.agama} ${item.jenisPtk} ${item.pendidikanTerakhir} ${item.tahunSertifikasi}`
         .toLowerCase()
         .includes(q);
     });
   }, [
     profilGuruList,
     grSearch,
+    grSekolahFilter,
     grStatusFilter,
     grAgamaFilter,
     grJenisPtkFilter,
@@ -1015,6 +1051,7 @@ export function KepegawaianView({
     setEditingTendikId(null);
     setTdNama('');
     setTdNip('');
+    setTdAsalSekolah('');
     setTdTtl('');
     setTdStatus('Non ASN');
     setTdAgama('Islam');
@@ -1052,6 +1089,7 @@ export function KepegawaianView({
       {
         nama: tdNama.trim(),
         nip: tdNip.trim(),
+        asalSekolah: tdAsalSekolah.trim() || undefined,
         tempatTanggalLahir: tdTtl.trim(),
         status: tdStatus,
         agama: tdAgama,
@@ -1077,6 +1115,7 @@ export function KepegawaianView({
     setEditingTendikId(item.id);
     setTdNama(item.nama);
     setTdNip(item.nip);
+    setTdAsalSekolah(item.asalSekolah ?? '');
     setTdTtl(item.tempatTanggalLahir);
     setTdStatus(item.status);
     setTdAgama(item.agama);
@@ -1107,6 +1146,14 @@ export function KepegawaianView({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [sekolahModalOpen, guruModalOpen, tendikModalOpen]);
 
+  const availableTendikSekolah = useMemo(() => {
+    const vals = new Set<string>();
+    for (const t of profilTendikList) {
+      if (t.asalSekolah?.trim()) vals.add(t.asalSekolah.trim());
+    }
+    return Array.from(vals).sort((a, b) => a.localeCompare(b));
+  }, [profilTendikList]);
+
   const availableTendikAgama = useMemo(() => {
     const vals = new Set<string>(AGAMA_OPTIONS);
     for (const t of profilTendikList) {
@@ -1133,6 +1180,7 @@ export function KepegawaianView({
 
   const tdHasActiveFilter =
     tdSearch.trim() !== '' ||
+    tdSekolahFilter !== 'semua' ||
     tdStatusFilter !== 'semua' ||
     tdAgamaFilter !== 'semua' ||
     tdJenisPtkFilter !== 'semua' ||
@@ -1140,6 +1188,7 @@ export function KepegawaianView({
 
   const resetTendikFilters = () => {
     setTdSearch('');
+    setTdSekolahFilter('semua');
     setTdStatusFilter('semua');
     setTdAgamaFilter('semua');
     setTdJenisPtkFilter('semua');
@@ -1149,6 +1198,15 @@ export function KepegawaianView({
   const filteredTendik = useMemo(() => {
     const q = tdSearch.trim().toLowerCase();
     return profilTendikList.filter((item) => {
+      if (tdSekolahFilter !== 'semua') {
+        if (tdSekolahFilter === '__kosong__') {
+          if (item.asalSekolah?.trim()) return false;
+        } else if (
+          normalizeSchoolKey(item.asalSekolah ?? '') !== normalizeSchoolKey(tdSekolahFilter)
+        ) {
+          return false;
+        }
+      }
       if (tdStatusFilter !== 'semua' && item.status !== tdStatusFilter) return false;
       if (tdAgamaFilter !== 'semua' && item.agama.trim() !== tdAgamaFilter) return false;
       if (tdJenisPtkFilter !== 'semua' && item.jenisPtk.trim() !== tdJenisPtkFilter) return false;
@@ -1159,13 +1217,14 @@ export function KepegawaianView({
         return false;
       }
       if (!q) return true;
-      return `${item.nama} ${item.nip} ${item.tempatTanggalLahir} ${item.status} ${item.agama} ${item.jenisPtk} ${item.pendidikanTerakhir}`
+      return `${item.nama} ${item.nip} ${item.asalSekolah ?? ''} ${item.tempatTanggalLahir} ${item.status} ${item.agama} ${item.jenisPtk} ${item.pendidikanTerakhir}`
         .toLowerCase()
         .includes(q);
     });
   }, [
     profilTendikList,
     tdSearch,
+    tdSekolahFilter,
     tdStatusFilter,
     tdAgamaFilter,
     tdJenisPtkFilter,
@@ -1217,6 +1276,17 @@ export function KepegawaianView({
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>Tambah Profil Sekolah</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  downloadExcelTemplateForTarget('profil-sekolah');
+                  onNotify('Template Excel Profil Sekolah berhasil diunduh.');
+                }}
+                className="min-h-[40px] px-3.5 py-2 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <span>Template Excel</span>
               </button>
             </div>
           </div>
@@ -1569,14 +1639,27 @@ export function KepegawaianView({
       {activeTab === 'profil-guru' && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2.5 no-print">
-            <button
-              type="button"
-              onClick={openAddGuruModal}
-              className="min-h-[40px] px-4 py-2 glass-btn-primary text-white rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-sm"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              <span>Tambah Data Guru</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={openAddGuruModal}
+                className="min-h-[40px] px-4 py-2 glass-btn-primary text-white rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-sm"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>Tambah Data Guru</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  downloadExcelTemplateForTarget('profil-guru');
+                  onNotify('Template Excel Profil Guru berhasil diunduh.');
+                }}
+                className="min-h-[40px] px-3.5 py-2 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <span>Template Excel</span>
+              </button>
+            </div>
           </div>
 
           <section className="glass-panel rounded-2xl overflow-hidden print-surface">
@@ -1601,7 +1684,7 @@ export function KepegawaianView({
                       type="search"
                       value={grSearch}
                       onChange={(e) => setGrSearch(e.target.value)}
-                      placeholder="Cari nama, NIP, TTL..."
+                      placeholder="Cari nama, NIP, sekolah, TTL..."
                       className="min-h-[36px] pl-8 pr-3 py-1.5 text-xs glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400"
                     />
                   </div>
@@ -1617,6 +1700,7 @@ export function KepegawaianView({
                           'No',
                           'Nama',
                           'NIP',
+                          'Asal Sekolah',
                           'Tempat Tanggal Lahir',
                           'Status',
                           'Agama',
@@ -1628,6 +1712,7 @@ export function KepegawaianView({
                           String(idx + 1),
                           g.nama,
                           g.nip,
+                          g.asalSekolah ?? '',
                           g.tempatTanggalLahir,
                           g.status,
                           g.agama,
@@ -1635,7 +1720,7 @@ export function KepegawaianView({
                           g.pendidikanTerakhir,
                           g.tahunSertifikasi,
                         ]),
-                        [5, 28, 22, 24, 12, 12, 22, 18, 16]
+                        [5, 28, 22, 24, 24, 12, 12, 22, 18, 16]
                       )
                     }
                     disabled={filteredGuru.length === 0}
@@ -1658,6 +1743,7 @@ export function KepegawaianView({
                           'No',
                           'Nama',
                           'NIP',
+                          'Asal Sekolah',
                           'Tempat Tanggal Lahir',
                           'Status',
                           'Agama',
@@ -1669,6 +1755,7 @@ export function KepegawaianView({
                           String(idx + 1),
                           g.nama,
                           g.nip || '-',
+                          g.asalSekolah || '-',
                           g.tempatTanggalLahir || '-',
                           g.status,
                           g.agama,
@@ -1676,7 +1763,7 @@ export function KepegawaianView({
                           g.pendidikanTerakhir,
                           g.tahunSertifikasi || '-',
                         ]),
-                        [1, 3, 6]
+                        [1, 3, 4, 7]
                       )
                     }
                     disabled={filteredGuru.length === 0}
@@ -1720,6 +1807,23 @@ export function KepegawaianView({
                     </button>
                   ))}
                 </div>
+
+                <select
+                  aria-label="Filter Asal Sekolah Guru"
+                  value={grSekolahFilter}
+                  onChange={(e) => setGrSekolahFilter(e.target.value)}
+                  className="min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-xl text-black dark:text-white focus:outline-none max-w-[200px]"
+                >
+                  <option value="semua">Semua Sekolah</option>
+                  {availableGuruSekolah.map((sek) => (
+                    <option key={sek} value={sek}>
+                      {sek}
+                    </option>
+                  ))}
+                  {profilGuruList.some((g) => !g.asalSekolah?.trim()) && (
+                    <option value="__kosong__">Belum Diisi Sekolah</option>
+                  )}
+                </select>
 
                 <select
                   aria-label="Filter Agama Guru"
@@ -1800,6 +1904,7 @@ export function KepegawaianView({
                       <th className="py-3 px-4 font-semibold w-12">No</th>
                       <th className="py-3 px-4 font-semibold">Nama</th>
                       <th className="py-3 px-4 font-semibold">NIP</th>
+                      <th className="py-3 px-4 font-semibold">Asal Sekolah</th>
                       <th className="py-3 px-4 font-semibold">Tempat Tanggal Lahir</th>
                       <th className="py-3 px-4 font-semibold">Status</th>
                       <th className="py-3 px-4 font-semibold">Agama</th>
@@ -1823,6 +1928,9 @@ export function KepegawaianView({
                         </td>
                         <td className="py-3 px-4 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
                           {item.nip || '—'}
+                        </td>
+                        <td className="py-3 px-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                          {item.asalSekolah || '—'}
                         </td>
                         <td className="py-3 px-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">
                           {item.tempatTanggalLahir || '—'}
@@ -1891,14 +1999,27 @@ export function KepegawaianView({
       {activeTab === 'profil-tendik' && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2.5 no-print">
-            <button
-              type="button"
-              onClick={openAddTendikModal}
-              className="min-h-[40px] px-4 py-2 glass-btn-primary text-white rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-sm"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              <span>Tambah Data Tendik</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={openAddTendikModal}
+                className="min-h-[40px] px-4 py-2 glass-btn-primary text-white rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-sm"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>Tambah Data Tendik</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  downloadExcelTemplateForTarget('profil-tendik');
+                  onNotify('Template Excel Profil Tendik berhasil diunduh.');
+                }}
+                className="min-h-[40px] px-3.5 py-2 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <span>Template Excel</span>
+              </button>
+            </div>
           </div>
 
           <section className="glass-panel rounded-2xl overflow-hidden print-surface">
@@ -1923,7 +2044,7 @@ export function KepegawaianView({
                       type="search"
                       value={tdSearch}
                       onChange={(e) => setTdSearch(e.target.value)}
-                      placeholder="Cari nama, NIP, TTL, PTK..."
+                      placeholder="Cari nama, NIP, sekolah, PTK..."
                       className="min-h-[36px] pl-8 pr-3 py-1.5 text-xs glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400"
                     />
                   </div>
@@ -1939,6 +2060,7 @@ export function KepegawaianView({
                           'No',
                           'Nama',
                           'NIP',
+                          'Asal Sekolah',
                           'Tempat Tanggal Lahir',
                           'Status',
                           'Agama',
@@ -1949,13 +2071,14 @@ export function KepegawaianView({
                           String(idx + 1),
                           t.nama,
                           t.nip,
+                          t.asalSekolah ?? '',
                           t.tempatTanggalLahir,
                           t.status,
                           t.agama,
                           t.jenisPtk,
                           t.pendidikanTerakhir,
                         ]),
-                        [5, 28, 22, 24, 12, 12, 24, 18]
+                        [5, 28, 22, 24, 24, 12, 12, 24, 18]
                       )
                     }
                     disabled={filteredTendik.length === 0}
@@ -1978,6 +2101,7 @@ export function KepegawaianView({
                           'No',
                           'Nama',
                           'NIP',
+                          'Asal Sekolah',
                           'Tempat Tanggal Lahir',
                           'Status',
                           'Agama',
@@ -1988,13 +2112,14 @@ export function KepegawaianView({
                           String(idx + 1),
                           t.nama,
                           t.nip || '-',
+                          t.asalSekolah || '-',
                           t.tempatTanggalLahir || '-',
                           t.status,
                           t.agama,
                           t.jenisPtk,
                           t.pendidikanTerakhir,
                         ]),
-                        [1, 3, 6]
+                        [1, 3, 4, 7]
                       )
                     }
                     disabled={filteredTendik.length === 0}
@@ -2038,6 +2163,23 @@ export function KepegawaianView({
                     </button>
                   ))}
                 </div>
+
+                <select
+                  aria-label="Filter Asal Sekolah Tendik"
+                  value={tdSekolahFilter}
+                  onChange={(e) => setTdSekolahFilter(e.target.value)}
+                  className="min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-xl text-black dark:text-white focus:outline-none max-w-[200px]"
+                >
+                  <option value="semua">Semua Sekolah</option>
+                  {availableTendikSekolah.map((sek) => (
+                    <option key={sek} value={sek}>
+                      {sek}
+                    </option>
+                  ))}
+                  {profilTendikList.some((t) => !t.asalSekolah?.trim()) && (
+                    <option value="__kosong__">Belum Diisi Sekolah</option>
+                  )}
+                </select>
 
                 <select
                   aria-label="Filter Agama Tendik"
@@ -2102,6 +2244,7 @@ export function KepegawaianView({
                       <th className="py-3 px-4 font-semibold w-12">No</th>
                       <th className="py-3 px-4 font-semibold">Nama</th>
                       <th className="py-3 px-4 font-semibold">NIP</th>
+                      <th className="py-3 px-4 font-semibold">Asal Sekolah</th>
                       <th className="py-3 px-4 font-semibold">Tempat Tanggal Lahir</th>
                       <th className="py-3 px-4 font-semibold">Status</th>
                       <th className="py-3 px-4 font-semibold">Agama</th>
@@ -2124,6 +2267,9 @@ export function KepegawaianView({
                         </td>
                         <td className="py-3 px-4 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
                           {item.nip || '—'}
+                        </td>
+                        <td className="py-3 px-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                          {item.asalSekolah || '—'}
                         </td>
                         <td className="py-3 px-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">
                           {item.tempatTanggalLahir || '—'}
@@ -2614,6 +2760,24 @@ export function KepegawaianView({
 
                 <div className="md:col-span-4">
                   <label
+                    htmlFor="gr-asal-sekolah"
+                    className="block text-xs font-semibold text-black dark:text-white mb-1.5"
+                  >
+                    Asal Sekolah / Unit Kerja
+                  </label>
+                  <input
+                    id="gr-asal-sekolah"
+                    type="text"
+                    list="kepegawaian-school-presets"
+                    value={grAsalSekolah}
+                    onChange={(e) => setGrAsalSekolah(e.target.value)}
+                    placeholder="Pilih / ketik nama sekolah"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  />
+                </div>
+
+                <div className="md:col-span-4">
+                  <label
                     htmlFor="gr-ttl"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
@@ -2668,7 +2832,7 @@ export function KepegawaianView({
                   </select>
                 </div>
 
-                <div className="md:col-span-3">
+                <div className="md:col-span-4">
                   <label
                     htmlFor="gr-ptk"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
@@ -2689,7 +2853,7 @@ export function KepegawaianView({
                   </select>
                 </div>
 
-                <div className="md:col-span-3">
+                <div className="md:col-span-6">
                   <label
                     htmlFor="gr-pendidikan"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
@@ -2710,7 +2874,7 @@ export function KepegawaianView({
                   </select>
                 </div>
 
-                <div className="md:col-span-2">
+                <div className="md:col-span-6">
                   <label
                     htmlFor="gr-sertifikasi"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
@@ -2864,6 +3028,24 @@ export function KepegawaianView({
 
                 <div className="md:col-span-4">
                   <label
+                    htmlFor="td-asal-sekolah"
+                    className="block text-xs font-semibold text-black dark:text-white mb-1.5"
+                  >
+                    Asal Sekolah / Unit Kerja
+                  </label>
+                  <input
+                    id="td-asal-sekolah"
+                    type="text"
+                    list="kepegawaian-school-presets"
+                    value={tdAsalSekolah}
+                    onChange={(e) => setTdAsalSekolah(e.target.value)}
+                    placeholder="Pilih / ketik nama sekolah"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  />
+                </div>
+
+                <div className="md:col-span-4">
+                  <label
                     htmlFor="td-ttl"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
@@ -2879,7 +3061,7 @@ export function KepegawaianView({
                   />
                 </div>
 
-                <div className="md:col-span-3">
+                <div className="md:col-span-2">
                   <label
                     htmlFor="td-status"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
@@ -2897,7 +3079,7 @@ export function KepegawaianView({
                   </select>
                 </div>
 
-                <div className="md:col-span-3">
+                <div className="md:col-span-2">
                   <label
                     htmlFor="td-agama"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
@@ -2918,7 +3100,7 @@ export function KepegawaianView({
                   </select>
                 </div>
 
-                <div className="md:col-span-3">
+                <div className="md:col-span-2">
                   <label
                     htmlFor="td-ptk"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
@@ -2939,7 +3121,7 @@ export function KepegawaianView({
                   </select>
                 </div>
 
-                <div className="md:col-span-3">
+                <div className="md:col-span-2">
                   <label
                     htmlFor="td-pendidikan"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
@@ -3021,6 +3203,13 @@ export function KepegawaianView({
           </div>,
           document.body
         )}
+      {/* Datalist Sekolah Bersama untuk Profil Sekolah, Guru, & Tendik */}
+      <datalist id="kepegawaian-school-presets">
+        {schoolSuggestions.map((nama) => (
+          <option key={nama} value={nama} />
+        ))}
+      </datalist>
+
       {/* POP-UP DETAIL INFORMASI (VIEW) */}
       <KepegawaianDetailModal
         detail={detailTarget}

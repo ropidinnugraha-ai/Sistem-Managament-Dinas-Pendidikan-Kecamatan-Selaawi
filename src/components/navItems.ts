@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Building2,
   CalendarClock,
   ClipboardList,
@@ -20,6 +21,7 @@ import type {
   AdministrasiTab,
   KepegawaianTab,
   KeuanganTab,
+  SettingsTab,
 } from '../types/finance';
 
 export interface NavItemConfig {
@@ -63,7 +65,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   {
     id: 'pengaturan',
     label: 'Pengaturan',
-    subtitle: 'Tema & database lokal',
+    subtitle: 'Sistem, panduan & bantuan',
     icon: Settings,
   },
 ];
@@ -119,6 +121,19 @@ export const KEUANGAN_SUBMENUS: SubMenuItemConfig<KeuanganTab>[] = [
     id: 'rekap-pembayaran-koran',
     label: 'Rekap Pembayaran Koran',
     icon: Newspaper,
+  },
+];
+
+export const SETTINGS_SUBMENUS: SubMenuItemConfig<SettingsTab>[] = [
+  {
+    id: 'pengaturan-umum',
+    label: 'Pengaturan Sistem',
+    icon: Settings,
+  },
+  {
+    id: 'panduan-bantuan',
+    label: 'Panduan & Bantuan',
+    icon: BookOpen,
   },
 ];
 

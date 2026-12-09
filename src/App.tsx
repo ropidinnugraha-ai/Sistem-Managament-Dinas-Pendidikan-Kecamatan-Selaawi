@@ -42,12 +42,14 @@ import {
   type ProfilSekolahItem,
   type ProfilTendikItem,
   type SchoolItem,
+  type SettingsTab,
   type SuratItem,
   type ThemeMode,
   type Transaction,
   type TransactionType,
   type TypeFilter,
 } from './types/finance';
+import type { GuideTargetRoute } from './utils/userGuideRegistry';
 import { exportTransactionsToCsv } from './utils/csv';
 import {
   createEmptyDaftar1GuruPayload,
@@ -197,6 +199,11 @@ export default function App() {
       return tab;
     }
     return 'rekap-keseluruhan';
+  });
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => {
+    if (typeof window === 'undefined') return 'pengaturan-umum';
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    return tab === 'panduan-bantuan' ? 'panduan-bantuan' : 'pengaturan-umum';
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
@@ -2446,6 +2453,7 @@ export default function App() {
         administrasiTab={administrasiTab}
         kepegawaianTab={kepegawaianTab}
         keuanganTab={keuanganTab}
+        settingsTab={settingsTab}
         onNavigate={setActiveView}
         onSelectAdministrasiTab={(tab) => {
           setActiveView('administrasi');
@@ -2458,6 +2466,10 @@ export default function App() {
         onSelectKeuanganTab={(tab) => {
           setActiveView('keuangan');
           setKeuanganTab(tab);
+        }}
+        onSelectSettingsTab={(tab) => {
+          setActiveView('pengaturan');
+          setSettingsTab(tab);
         }}
         onNavigateHome={() => setActiveView('dashboard')}
         onOpenMobileMenu={() => setMobileMenuOpen(true)}
@@ -2475,6 +2487,7 @@ export default function App() {
           administrasiTab={administrasiTab}
           kepegawaianTab={kepegawaianTab}
           keuanganTab={keuanganTab}
+          settingsTab={settingsTab}
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
           onNavigate={setActiveView}
@@ -2489,6 +2502,10 @@ export default function App() {
           onSelectKeuanganTab={(tab) => {
             setActiveView('keuangan');
             setKeuanganTab(tab);
+          }}
+          onSelectSettingsTab={(tab) => {
+            setActiveView('pengaturan');
+            setSettingsTab(tab);
           }}
           onLogout={handleLogout}
           onNotify={pushToast}
@@ -2572,6 +2589,9 @@ export default function App() {
               daftar1List={daftar1List}
               daftar1SiswaList={daftar1SiswaList}
               daftar1GuruList={daftar1GuruList}
+              profilSekolahList={profilSekolahList}
+              profilGuruList={profilGuruList}
+              profilTendikList={profilTendikList}
               agendaList={agendaList}
               activityLogs={activityLogs}
               dashboardNotes={dashboardNotes}
@@ -2589,6 +2609,10 @@ export default function App() {
               onOpenAdministrasi={(tab) => {
                 setActiveView('administrasi');
                 setAdministrasiTab(tab);
+              }}
+              onOpenKepegawaian={(tab) => {
+                setActiveView('kepegawaian');
+                setKepegawaianTab(tab);
               }}
               onStartRecording={handleFocusNewForm}
               onNotify={pushToast}
@@ -2722,6 +2746,25 @@ export default function App() {
               }}
               onImportExcelComplete={handleImportExcelComplete}
               onNavigateAfterImport={handleNavigateAfterImport}
+              activeTab={settingsTab}
+              onTabChange={setSettingsTab}
+              onNavigateGuideRoute={(route: GuideTargetRoute) => {
+                if (route.view === 'dashboard') {
+                  setActiveView('dashboard');
+                } else if (route.view === 'administrasi') {
+                  setActiveView('administrasi');
+                  setAdministrasiTab(route.tab);
+                } else if (route.view === 'kepegawaian') {
+                  setActiveView('kepegawaian');
+                  setKepegawaianTab(route.tab);
+                } else if (route.view === 'keuangan') {
+                  setActiveView('keuangan');
+                  setKeuanganTab(route.tab);
+                } else if (route.view === 'pengaturan') {
+                  setActiveView('pengaturan');
+                  setSettingsTab(route.tab);
+                }
+              }}
               onNotify={pushToast}
             />
           )}

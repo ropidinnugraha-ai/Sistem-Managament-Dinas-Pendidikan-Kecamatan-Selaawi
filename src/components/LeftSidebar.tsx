@@ -5,12 +5,14 @@ import type {
   AdministrasiTab,
   KepegawaianTab,
   KeuanganTab,
+  SettingsTab,
 } from '../types/finance';
 import {
   ADMINISTRASI_SUBMENUS,
   KEPEGAWAIAN_SUBMENUS,
   KEUANGAN_SUBMENUS,
   NAV_ITEMS,
+  SETTINGS_SUBMENUS,
 } from './navItems';
 import { UserProfileControl } from './UserProfileControl';
 
@@ -19,12 +21,14 @@ interface LeftSidebarProps {
   administrasiTab: AdministrasiTab;
   kepegawaianTab: KepegawaianTab;
   keuanganTab: KeuanganTab;
+  settingsTab?: SettingsTab;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onNavigate: (view: ActiveView) => void;
   onSelectAdministrasiTab: (tab: AdministrasiTab) => void;
   onSelectKepegawaianTab: (tab: KepegawaianTab) => void;
   onSelectKeuanganTab: (tab: KeuanganTab) => void;
+  onSelectSettingsTab?: (tab: SettingsTab) => void;
   onLogout?: () => void;
   onNotify?: (message: string, variant?: 'success' | 'error') => void;
 }
@@ -38,23 +42,27 @@ export function LeftSidebar({
   administrasiTab,
   kepegawaianTab,
   keuanganTab,
+  settingsTab = 'pengaturan-umum',
   mobileOpen,
   onCloseMobile,
   onNavigate,
   onSelectAdministrasiTab,
   onSelectKepegawaianTab,
   onSelectKeuanganTab,
+  onSelectSettingsTab,
   onLogout,
   onNotify,
 }: LeftSidebarProps) {
   const [adminExpanded, setAdminExpanded] = useState(true);
   const [kepegawaianExpanded, setKepegawaianExpanded] = useState(true);
   const [keuanganExpanded, setKeuanganExpanded] = useState(true);
+  const [settingsExpanded, setSettingsExpanded] = useState(true);
 
   useEffect(() => {
     if (activeView === 'administrasi') setAdminExpanded(true);
     if (activeView === 'kepegawaian') setKepegawaianExpanded(true);
     if (activeView === 'keuangan') setKeuanganExpanded(true);
+    if (activeView === 'pengaturan') setSettingsExpanded(true);
   }, [activeView]);
 
   useEffect(() => {
@@ -103,7 +111,8 @@ export function LeftSidebar({
               const hasSubmenu =
                 item.id === 'administrasi' ||
                 item.id === 'kepegawaian' ||
-                item.id === 'keuangan';
+                item.id === 'keuangan' ||
+                item.id === 'pengaturan';
               const isExpanded =
                 item.id === 'administrasi'
                   ? adminExpanded
@@ -111,7 +120,9 @@ export function LeftSidebar({
                     ? kepegawaianExpanded
                     : item.id === 'keuangan'
                       ? keuanganExpanded
-                      : false;
+                      : item.id === 'pengaturan'
+                        ? settingsExpanded
+                        : false;
 
               const handleMainClick = () => {
                 if (item.id === 'administrasi') {
@@ -138,6 +149,15 @@ export function LeftSidebar({
                   } else {
                     setKeuanganExpanded(true);
                     onNavigate('keuangan');
+                  }
+                  return;
+                }
+                if (item.id === 'pengaturan') {
+                  if (activeView === 'pengaturan') {
+                    setSettingsExpanded((prev) => !prev);
+                  } else {
+                    setSettingsExpanded(true);
+                    onNavigate('pengaturan');
                   }
                   return;
                 }
@@ -257,6 +277,38 @@ export function LeftSidebar({
                             type="button"
                             onClick={() => {
                               onSelectKeuanganTab(sub.id);
+                              onCloseMobile();
+                            }}
+                            className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all ${
+                              subActive
+                                ? 'bg-[#2D6A4F]/15 dark:bg-emerald-500/20 text-[#1B4332] dark:text-emerald-300 font-semibold'
+                                : 'text-[#31453A] dark:text-emerald-100/80 hover:bg-white/55 dark:hover:bg-emerald-500/10'
+                            }`}
+                          >
+                            <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{sub.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {item.id === 'pengaturan' && isExpanded && (
+                    <div className="ml-4 pl-3 border-l border-white/60 dark:border-white/10 space-y-1">
+                      {SETTINGS_SUBMENUS.map((sub) => {
+                        const subActive =
+                          activeView === 'pengaturan' && settingsTab === sub.id;
+                        const SubIcon = sub.icon;
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => {
+                              if (onSelectSettingsTab) {
+                                onSelectSettingsTab(sub.id);
+                              } else {
+                                onNavigate('pengaturan');
+                              }
                               onCloseMobile();
                             }}
                             className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all ${

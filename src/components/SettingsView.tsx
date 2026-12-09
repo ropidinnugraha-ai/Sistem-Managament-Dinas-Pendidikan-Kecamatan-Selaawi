@@ -18,6 +18,7 @@ import {
   Move,
   Phone,
   RotateCcw,
+  Settings,
   Shield,
   Sliders,
   Sun,
@@ -30,7 +31,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import type { ThemeMode } from '../types/finance';
+import type { SettingsTab, ThemeMode } from '../types/finance';
 import type {
   ExcelImportMode,
   ExcelImportResult,
@@ -59,9 +60,12 @@ import type {
   BackupReminderIntervalDays,
   LocalStorageUsageStats,
 } from '../utils/backupReminder';
+import type { GuideTargetRoute } from '../utils/userGuideRegistry';
 import { DatabaseStorageSection } from './DatabaseStorageSection';
 import { ExcelImportSection } from './ExcelImportSection';
+import { SETTINGS_SUBMENUS } from './navItems';
 import { PWAInstallButton } from './PWAInstallButton';
+import { SettingsGuidePanel } from './SettingsGuidePanel';
 
 interface SettingsViewProps {
   theme: ThemeMode;
@@ -93,6 +97,9 @@ interface SettingsViewProps {
     mode: ExcelImportMode
   ) => { added: number; updated: number; total: number };
   onNavigateAfterImport: (target: ExcelImportTarget) => void;
+  activeTab?: SettingsTab;
+  onTabChange?: (tab: SettingsTab) => void;
+  onNavigateGuideRoute?: (route: GuideTargetRoute) => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
 }
 
@@ -125,8 +132,21 @@ export function SettingsView({
   excelCounts,
   onImportExcelComplete,
   onNavigateAfterImport,
+  activeTab = 'pengaturan-umum',
+  onTabChange,
+  onNavigateGuideRoute,
   onNotify,
 }: SettingsViewProps) {
+  const [internalTab, setInternalTab] = useState<SettingsTab>('pengaturan-umum');
+  const currentTab = onTabChange ? activeTab : internalTab;
+  const handleSelectTab = (tab: SettingsTab) => {
+    if (onTabChange) {
+      onTabChange(tab);
+    } else {
+      setInternalTab(tab);
+    }
+  };
+
   const { isInstalled } = usePWAInstall();
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -436,18 +456,57 @@ export function SettingsView({
 
   return (
     <div className="max-w-5xl space-y-6">
-      {/* Header Ringkas */}
-      <header className="px-1">
-        <h2 className="font-display font-bold text-lg sm:text-xl tracking-tight text-black dark:text-white">
-          Pengaturan
-        </h2>
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-          Preferensi tampilan, akun login, nama headbar, icon, format jam, dan data lokal
-        </p>
+      {/* Header & Submenu Pengaturan */}
+      <header className="px-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display font-bold text-lg sm:text-xl tracking-tight text-black dark:text-white">
+            Pengaturan
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+            {currentTab === 'panduan-bantuan'
+              ? 'Buku Panduan penggunaan lengkap, FAQ, dan pembaruan fitur otomatis'
+              : 'Preferensi tampilan, akun login, nama headbar, icon, format jam, dan data lokal'}
+          </p>
+        </div>
+
+        <div className="inline-flex items-center p-1 glass-inset rounded-xl self-start sm:self-center no-print">
+          {SETTINGS_SUBMENUS.map((sub) => {
+            const SubIcon = sub.icon ?? Settings;
+            const isActive = currentTab === sub.id;
+            return (
+              <button
+                key={sub.id}
+                type="button"
+                onClick={() => handleSelectTab(sub.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
+                  isActive
+                    ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
+                }`}
+              >
+                <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{sub.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </header>
 
-      {/* Panel Preferensi Kustomisasi */}
-      <div className="glass-panel rounded-2xl divide-y divide-black/[0.06] dark:divide-white/10 transition-colors">
+      {currentTab === 'panduan-bantuan' ? (
+        <SettingsGuidePanel
+          onNavigateRoute={(route) => {
+            if (onNavigateGuideRoute) {
+              onNavigateGuideRoute(route);
+            } else if (route.view === 'pengaturan') {
+              handleSelectTab(route.tab);
+            }
+          }}
+          onNotify={onNotify}
+        />
+      ) : (
+        <>
+          {/* Panel Preferensi Kustomisasi */}
+          <div className="glass-panel rounded-2xl divide-y divide-black/[0.06] dark:divide-white/10 transition-colors">
         {/* Akun Login (Username, Password, HP, Email) */}
         <section aria-label="Pengaturan Akun & Login" className="px-6 py-5 space-y-4">
           <div>
@@ -1286,6 +1345,8 @@ export function SettingsView({
         onExportBackup={onExportBackup}
         onRestoreBackup={onRestoreBackup}
       />
+        </>
+      )}
     </div>
   );
 }

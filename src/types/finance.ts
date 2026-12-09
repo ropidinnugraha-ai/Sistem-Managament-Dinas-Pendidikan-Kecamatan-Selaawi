@@ -20,6 +20,8 @@ export type KeuanganTab =
   | 'rekap-penerimaan-sd'
   | 'rekap-pembayaran-koran';
 
+export type SettingsTab = 'pengaturan-umum' | 'panduan-bantuan';
+
 export type TypeFilter = 'semua' | TransactionType;
 
 export type ThemeMode = 'light' | 'dark';
@@ -323,6 +325,7 @@ export interface ProfilGuruItem {
   id: string;
   nama: string;
   nip: string;
+  asalSekolah?: string;
   tempatTanggalLahir: string;
   status: KepegawaianStatus;
   agama: string;
@@ -345,6 +348,7 @@ export interface ProfilTendikItem {
   id: string;
   nama: string;
   nip: string;
+  asalSekolah?: string;
   tempatTanggalLahir: string;
   status: KepegawaianStatus;
   agama: string;

@@ -225,6 +225,12 @@ function parseProfilGuruRows(rows: unknown[][]): Omit<ProfilGuruItem, 'id'>[] {
 
   const idxNama = findColumnIndex(headers, ['nama guru', 'nama lengkap', 'nama']);
   const idxNip = findColumnIndex(headers, ['nip']);
+  const idxAsalSekolah = findColumnIndex(headers, [
+    'asal sekolah',
+    'unit kerja',
+    'nama sekolah',
+    'sekolah',
+  ]);
   const idxTtl = findColumnIndex(headers, ['tempat tanggal lahir', 'ttl', 'tanggal lahir']);
   const idxStatus = findColumnIndex(headers, ['status kepegawaian', 'status']);
   const idxAgama = findColumnIndex(headers, ['agama']);
@@ -259,6 +265,7 @@ function parseProfilGuruRows(rows: unknown[][]): Omit<ProfilGuruItem, 'id'>[] {
     result.push({
       nama,
       nip: cellStr(row, colNip),
+      asalSekolah: idxAsalSekolah >= 0 ? cellStr(row, idxAsalSekolah) || undefined : undefined,
       tempatTanggalLahir: cellStr(row, colTtl),
       status: normalizeKepegawaianStatusValue(cellStr(row, colStatus)),
       agama: cellStr(row, colAgama) || 'Islam',
@@ -282,6 +289,12 @@ function parseProfilTendikRows(rows: unknown[][]): Omit<ProfilTendikItem, 'id'>[
 
   const idxNama = findColumnIndex(headers, ['nama tendik', 'nama lengkap', 'nama']);
   const idxNip = findColumnIndex(headers, ['nip']);
+  const idxAsalSekolah = findColumnIndex(headers, [
+    'asal sekolah',
+    'unit kerja',
+    'nama sekolah',
+    'sekolah',
+  ]);
   const idxTtl = findColumnIndex(headers, ['tempat tanggal lahir', 'ttl', 'tanggal lahir']);
   const idxStatus = findColumnIndex(headers, ['status kepegawaian', 'status']);
   const idxAgama = findColumnIndex(headers, ['agama']);
@@ -313,6 +326,7 @@ function parseProfilTendikRows(rows: unknown[][]): Omit<ProfilTendikItem, 'id'>[
     result.push({
       nama,
       nip: cellStr(row, colNip),
+      asalSekolah: idxAsalSekolah >= 0 ? cellStr(row, idxAsalSekolah) || undefined : undefined,
       tempatTanggalLahir: cellStr(row, colTtl),
       status: normalizeKepegawaianStatusValue(cellStr(row, colStatus) || 'Non ASN'),
       agama: cellStr(row, colAgama) || 'Islam',
@@ -860,9 +874,48 @@ export function downloadExcelTemplateForTarget(target: ExcelImportTarget): void 
       sheetTitle = 'Profil Sekolah';
       filename = 'template-profil-sekolah.xlsx';
       sheetData = [
-        ['No', 'Nama Sekolah', 'NPSN', 'Status', 'Nama Kepala Sekolah', 'NIP Kepala Sekolah', 'Golongan/Jabatan', 'Gugus', 'Nama Pengawas', 'NIP Pengawas', 'Alamat'],
-        [1, 'SDN 1 SELAAWI', '20226702', 'Negeri', 'Contoh Kepala Sekolah, S.Pd.', '197501012000031001', 'Pembina Tk. I / IV.b', 'Gugus I', 'Contoh Pengawas, M.Pd.', '196805151993031004', 'Jl. Raya Selaawi No. 1'],
-        [2, 'SD LINZANI', '20270427', 'Swasta', 'Contoh Kepala Sekolah, M.Pd.', '', 'Kepala Sekolah', 'Gugus II', 'Contoh Pengawas, M.Pd.', '196805151993031004', 'Kec. Selaawi Kab. Garut'],
+        [
+          'No',
+          'Nama Sekolah',
+          'NPSN',
+          'Status',
+          'Nama Kepala Sekolah',
+          'NIP Kepala Sekolah',
+          'Status Kepala Sekolah',
+          'Golongan/Jabatan',
+          'Gugus',
+          'Nama Pengawas',
+          'NIP Pengawas',
+          'Alamat',
+        ],
+        [
+          1,
+          'SDN 1 SELAAWI',
+          '20226702',
+          'Negeri',
+          'Contoh Kepala Sekolah, S.Pd.',
+          '197501012000031001',
+          'Depinitip',
+          'IV/b: Pembina Tingkat I',
+          'Gugus I',
+          'Contoh Pengawas, M.Pd.',
+          '196805151993031004',
+          'Jl. Raya Selaawi No. 1',
+        ],
+        [
+          2,
+          'SD LINZANI',
+          '20270427',
+          'Swasta',
+          'Contoh Kepala Sekolah, M.Pd.',
+          '',
+          'Depinitip',
+          'Non ASN',
+          'Gugus II',
+          'Contoh Pengawas, M.Pd.',
+          '196805151993031004',
+          'Kec. Selaawi Kab. Garut',
+        ],
       ];
       break;
 
@@ -870,9 +923,51 @@ export function downloadExcelTemplateForTarget(target: ExcelImportTarget): void 
       sheetTitle = 'Profil Guru';
       filename = 'template-profil-guru.xlsx';
       sheetData = [
-        ['No', 'Nama', 'NIP', 'Tempat Tanggal Lahir', 'Status', 'Agama', 'Jenis PTK', 'Pendidikan Terakhir', 'Tahun Sertifikasi'],
-        [1, 'Ahmad Fauzi, S.Pd.', '198505122010011012', 'Garut, 12 Mei 1985', 'ASN', 'Islam', 'Guru Kelas', 'D4 / S1', '2018'],
-        [2, 'Siti Nurhaliza, S.Pd.I', '', 'Garut, 20 Agustus 1994', 'Non ASN', 'Islam', 'Guru PAI', 'D4 / S1', ''],
+        [
+          'No',
+          'Nama',
+          'NIP',
+          'Asal Sekolah',
+          'Tempat Tanggal Lahir',
+          'Status',
+          'Agama',
+          'Jenis PTK',
+          'Pendidikan Terakhir',
+          'Tahun Sertifikasi',
+          'Golongan',
+          'TMT CPNS',
+          'TMT Golongan',
+        ],
+        [
+          1,
+          'Ahmad Fauzi, S.Pd.',
+          '198505122010011012',
+          'SDN 1 SELAAWI',
+          'Garut, 12 Mei 1985',
+          'ASN',
+          'Islam',
+          'Guru Kelas',
+          'D4 / S1',
+          '2018',
+          'III/c: Penata',
+          '2010-01-01',
+          '2022-04-01',
+        ],
+        [
+          2,
+          'Siti Nurhaliza, S.Pd.I',
+          '',
+          'SDN 1 SELAAWI',
+          'Garut, 20 Agustus 1994',
+          'Non ASN',
+          'Islam',
+          'Guru PAI',
+          'D4 / S1',
+          '',
+          '',
+          '',
+          '',
+        ],
       ];
       break;
 
@@ -880,9 +975,48 @@ export function downloadExcelTemplateForTarget(target: ExcelImportTarget): void 
       sheetTitle = 'Profil Tendik';
       filename = 'template-profil-tendik.xlsx';
       sheetData = [
-        ['No', 'Nama', 'NIP', 'Tempat Tanggal Lahir', 'Status', 'Agama', 'Jenis PTK', 'Pendidikan Terakhir'],
-        [1, 'Dede Kurniawan', '', 'Garut, 03 April 1992', 'Non ASN', 'Islam', 'Operator Sekolah', 'D4 / S1'],
-        [2, 'Asep Saepudin', '197809102007011005', 'Garut, 10 September 1978', 'ASN', 'Islam', 'Tenaga Administrasi', 'SMA / Sederajat'],
+        [
+          'No',
+          'Nama',
+          'NIP',
+          'Asal Sekolah',
+          'Tempat Tanggal Lahir',
+          'Status',
+          'Agama',
+          'Jenis PTK',
+          'Pendidikan Terakhir',
+          'Golongan',
+          'TMT CPNS',
+          'TMT Golongan',
+        ],
+        [
+          1,
+          'Dede Kurniawan',
+          '',
+          'SDN 1 SELAAWI',
+          'Garut, 03 April 1992',
+          'Non ASN',
+          'Islam',
+          'Operator Sekolah',
+          'D4 / S1',
+          '',
+          '',
+          '',
+        ],
+        [
+          2,
+          'Asep Saepudin',
+          '197809102007011005',
+          'SDN 2 SELAAWI',
+          'Garut, 10 September 1978',
+          'ASN',
+          'Islam',
+          'Tenaga Administrasi',
+          'SMA / Sederajat',
+          'II/d: Pengatur Tingkat I',
+          '2007-01-01',
+          '2021-10-01',
+        ],
       ];
       break;
 

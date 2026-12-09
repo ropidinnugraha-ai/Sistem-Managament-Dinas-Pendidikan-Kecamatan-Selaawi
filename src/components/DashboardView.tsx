@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowRight,
   Calendar as CalendarIcon,
+  CalendarClock,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -30,12 +31,21 @@ import type {
   Daftar1Item,
   Daftar1SiswaItem,
   DashboardNoteItem,
+  KepegawaianTab,
   KeuanganTab,
   MediaItem,
+  ProfilGuruItem,
+  ProfilSekolahItem,
+  ProfilTendikItem,
   SchoolItem,
   SuratItem,
   Transaction,
 } from '../types/finance';
+import {
+  collectUnifiedAsnRecords,
+  formatDurationYM,
+  formatTanggalIndo as formatAsnTanggalIndo,
+} from '../utils/asnCalculations';
 import {
   computeDaftar1GuruSubtotals,
   computeDaftar1RowSubtotals,
@@ -59,6 +69,9 @@ interface DashboardViewProps {
   daftar1List: Daftar1Item[];
   daftar1SiswaList: Daftar1SiswaItem[];
   daftar1GuruList: Daftar1GuruItem[];
+  profilSekolahList?: ProfilSekolahItem[];
+  profilGuruList?: ProfilGuruItem[];
+  profilTendikList?: ProfilTendikItem[];
   agendaList: AgendaItem[];
   activityLogs: ActivityLogItem[];
   dashboardNotes: DashboardNoteItem[];
@@ -74,6 +87,7 @@ interface DashboardViewProps {
   onDeleteNote: (id: string) => void;
   onOpenKeuangan: (tab: KeuanganTab) => void;
   onOpenAdministrasi: (tab: AdministrasiTab) => void;
+  onOpenKepegawaian?: (tab: KepegawaianTab) => void;
   onStartRecording: () => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
 }
@@ -180,6 +194,9 @@ export function DashboardView({
   daftar1List,
   daftar1SiswaList,
   daftar1GuruList,
+  profilSekolahList = [],
+  profilGuruList = [],
+  profilTendikList = [],
   agendaList,
   activityLogs,
   dashboardNotes,
@@ -192,6 +209,7 @@ export function DashboardView({
   onDeleteNote,
   onOpenKeuangan,
   onOpenAdministrasi,
+  onOpenKepegawaian,
   onStartRecording,
   onNotify,
 }: DashboardViewProps) {
@@ -288,6 +306,32 @@ export function DashboardView({
       totalTendik,
     };
   }, [daftar1SiswaList, daftar1GuruList, daftar1List]);
+
+  // --- Pengingat Pensiun ASN (Kepala Sekolah Depinitip, Pengawas, Guru & Tendik ASN) ---
+  const asnRetirementSummary = useMemo(() => {
+    const eligibleRecords = collectUnifiedAsnRecords(
+      profilSekolahList,
+      profilGuruList,
+      profilTendikList,
+      todayIso
+    ).filter((rec) => {
+      if (rec.category !== 'Kepala Sekolah') return true;
+      const st = (rec.statusJabatan ?? '').trim().toLowerCase();
+      return st === 'depinitip' || st === 'definitif';
+    });
+
+    const lewat = eligibleRecords.filter((r) => r.calc.urgency === 'lewat');
+    const segera = eligibleRecords.filter((r) => r.calc.urgency === 'segera');
+    const menengah = eligibleRecords.filter((r) => r.calc.urgency === 'menengah');
+
+    return {
+      totalAsn: eligibleRecords.length,
+      sudahBupCount: lewat.length,
+      segeraCount: segera.length,
+      menengahCount: menengah.length,
+      urgentRecords: [...lewat, ...segera].slice(0, 6),
+    };
+  }, [profilSekolahList, profilGuruList, profilTendikList, todayIso]);
 
   // --- Rekap Keuangan (Tersinkron dengan Submenu Rekap Keseluruhan) ---
   const keuanganRecap = useMemo(() => {
@@ -935,6 +979,109 @@ export function DashboardView({
             </button>
           </div>
         </article>
+      </section>
+
+      {/* Pengingat Pensiun ASN */}
+      <section
+        aria-label="Pengingat Pensiun ASN"
+        className="glass-panel rounded-2xl p-5 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <div className="p-2 rounded-xl bg-amber-500/12 text-amber-700 dark:text-amber-300 shrink-0">
+              <CalendarClock className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="font-display font-bold text-base text-black dark:text-white">
+                Pengingat Pensiun ASN
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                Pemantauan ASN mendekati Batas Usia Pensiun (≤ 12 bulan) &amp; yang sudah memasuki BUP
+              </p>
+            </div>
+          </div>
+          {onOpenKepegawaian && (
+            <button
+              type="button"
+              onClick={() => onOpenKepegawaian('masa-pensiun')}
+              className="min-h-[34px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-[#2D6A4F] dark:text-emerald-300 inline-flex items-center gap-1.5"
+            >
+              <span>Kelola Masa Pensiun</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="glass-inset rounded-xl px-4 py-3">
+            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+              Total ASN Terdata
+            </p>
+            <p className="font-mono font-bold text-xl tabular-nums text-black dark:text-white mt-1">
+              {asnRetirementSummary.totalAsn}
+            </p>
+          </div>
+          <div className="rounded-xl px-4 py-3 bg-rose-500/10 border border-rose-500/20">
+            <p className="text-[11px] font-medium text-rose-700 dark:text-rose-300">
+              Sudah Masuk BUP
+            </p>
+            <p className="font-mono font-bold text-xl tabular-nums text-rose-700 dark:text-rose-300 mt-1">
+              {asnRetirementSummary.sudahBupCount}
+            </p>
+          </div>
+          <div className="rounded-xl px-4 py-3 bg-amber-500/10 border border-amber-500/20">
+            <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
+              Pensiun ≤ 12 Bulan
+            </p>
+            <p className="font-mono font-bold text-xl tabular-nums text-amber-800 dark:text-amber-300 mt-1">
+              {asnRetirementSummary.segeraCount}
+            </p>
+          </div>
+        </div>
+
+        {asnRetirementSummary.urgentRecords.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {asnRetirementSummary.urgentRecords.map((rec) => {
+              const isOverdue = rec.calc.urgency === 'lewat';
+              return (
+                <div
+                  key={rec.uid}
+                  className="glass-inset rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-black dark:text-white truncate">
+                      {rec.nama}
+                    </p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                      {rec.category} · {rec.unitKerja || '—'}
+                      {rec.calc.golongan ? ` · ${rec.calc.golongan}` : ''}
+                    </p>
+                    <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
+                      TMT Pensiun: {formatAsnTanggalIndo(rec.calc.tmtPensiun, true)}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 px-2 py-1 rounded-md text-[11px] font-mono font-semibold tabular-nums ${
+                      isOverdue
+                        ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                        : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                    }`}
+                  >
+                    {isOverdue
+                      ? `Lewat ${formatDurationYM(rec.calc.sisaMenjelangPensiun)}`
+                      : `Sisa ${formatDurationYM(rec.calc.sisaMenjelangPensiun)}`}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="glass-inset rounded-xl px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+            {asnRetirementSummary.totalAsn > 0
+              ? `Tidak ada ASN yang sudah masuk BUP atau pensiun dalam 12 bulan ke depan (${asnRetirementSummary.menengahCount} ASN berstatus 1–3 tahun ke depan).`
+              : 'Belum ada data ASN yang tercatat di menu Kepegawaian (Kepala Sekolah Depinitip, Guru ASN, atau Tendik ASN).'}
+          </div>
+        )}
       </section>
 
       {/* Bagian 2: Kalender & Agenda */}

@@ -629,7 +629,7 @@ export function collectUnifiedAsnRecords(
       category: 'Guru',
       nama: g.nama,
       nip: g.nip,
-      unitKerja: g.jenisPtk || 'Guru SD',
+      unitKerja: g.asalSekolah?.trim() || g.jenisPtk || 'Guru SD',
       jabatan: g.jenisPtk || 'Guru',
       calc: calculateAsnMetrics(
         {
@@ -662,7 +662,7 @@ export function collectUnifiedAsnRecords(
       category: 'Tendik',
       nama: t.nama,
       nip: t.nip,
-      unitKerja: t.jenisPtk || 'Tenaga Kependidikan',
+      unitKerja: t.asalSekolah?.trim() || t.jenisPtk || 'Tenaga Kependidikan',
       jabatan: t.jenisPtk || 'Tenaga Administrasi',
       calc: calculateAsnMetrics(
         {

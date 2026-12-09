@@ -339,7 +339,13 @@ export function KepegawaianDetailModal({
                   Penugasan &amp; Sertifikasi
                 </h4>
                 <div className="space-y-2.5">
-                  <InfoTile label="Jenis PTK" value={detail.item.jenisPtk} />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <InfoTile
+                      label="Asal Sekolah / Unit Kerja"
+                      value={detail.item.asalSekolah ?? ''}
+                    />
+                    <InfoTile label="Jenis PTK" value={detail.item.jenisPtk} />
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <InfoTile
                       label="Tahun Sertifikasi"
@@ -431,7 +437,13 @@ export function KepegawaianDetailModal({
                   Penugasan &amp; Wilayah
                 </h4>
                 <div className="space-y-2.5">
-                  <InfoTile label="Jenis PTK" value={detail.item.jenisPtk} />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <InfoTile
+                      label="Asal Sekolah / Unit Kerja"
+                      value={detail.item.asalSekolah ?? ''}
+                    />
+                    <InfoTile label="Jenis PTK" value={detail.item.jenisPtk} />
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <InfoTile label="Provinsi" value="Jawa Barat" />
                     <InfoTile label="Kabupaten" value="Kab. Garut" />

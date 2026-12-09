@@ -16,6 +16,7 @@ import type {
   AdministrasiTab,
   KepegawaianTab,
   KeuanganTab,
+  SettingsTab,
   ThemeMode,
 } from '../types/finance';
 import { loadClockFormat, loadCustomIcon, loadCustomTitle } from '../utils/storage';
@@ -24,6 +25,7 @@ import {
   KEPEGAWAIAN_SUBMENUS,
   KEUANGAN_SUBMENUS,
   NAV_ITEMS,
+  SETTINGS_SUBMENUS,
 } from './navItems';
 import { UserProfileControl } from './UserProfileControl';
 
@@ -33,10 +35,12 @@ interface TopBarProps {
   administrasiTab: AdministrasiTab;
   kepegawaianTab: KepegawaianTab;
   keuanganTab: KeuanganTab;
+  settingsTab?: SettingsTab;
   onNavigate: (view: ActiveView) => void;
   onSelectAdministrasiTab: (tab: AdministrasiTab) => void;
   onSelectKepegawaianTab: (tab: KepegawaianTab) => void;
   onSelectKeuanganTab: (tab: KeuanganTab) => void;
+  onSelectSettingsTab?: (tab: SettingsTab) => void;
   onNavigateHome: () => void;
   onOpenMobileMenu: () => void;
   onToggleTheme: () => void;
@@ -73,10 +77,12 @@ export function TopBar({
   administrasiTab,
   kepegawaianTab,
   keuanganTab,
+  settingsTab = 'pengaturan-umum',
   onNavigate,
   onSelectAdministrasiTab,
   onSelectKepegawaianTab,
   onSelectKeuanganTab,
+  onSelectSettingsTab,
   onNavigateHome,
   onOpenMobileMenu,
   onToggleTheme,
@@ -166,6 +172,9 @@ export function TopBar({
     if (id === 'keuangan' && activeView === 'keuangan') {
       return KEUANGAN_SUBMENUS.find((s) => s.id === keuanganTab)?.label ?? null;
     }
+    if (id === 'pengaturan' && activeView === 'pengaturan') {
+      return SETTINGS_SUBMENUS.find((s) => s.id === settingsTab)?.label ?? null;
+    }
     return null;
   };
 
@@ -237,7 +246,8 @@ export function TopBar({
               const hasSubmenu =
                 item.id === 'administrasi' ||
                 item.id === 'kepegawaian' ||
-                item.id === 'keuangan';
+                item.id === 'keuangan' ||
+                item.id === 'pengaturan';
               const isDropdownOpen = openDropdown === item.id;
               const activeSubLabel = getActiveSubLabel(item.id);
 
@@ -360,6 +370,35 @@ export function TopBar({
                                 type="button"
                                 onClick={() => {
                                   onSelectKeuanganTab(sub.id);
+                                  setOpenDropdown(null);
+                                }}
+                                className={`w-full text-left px-3 py-2 rounded-xl flex items-center gap-2.5 text-xs font-medium transition-all ${
+                                  subActive
+                                    ? 'bg-[#2D6A4F] dark:bg-emerald-600 text-white font-semibold shadow-xs'
+                                    : 'text-[#2B3E33] dark:text-emerald-100/85 hover:bg-[#E8F1E4]/75 dark:hover:bg-emerald-500/15'
+                                }`}
+                              >
+                                <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span>{sub.label}</span>
+                              </button>
+                            );
+                          })}
+
+                        {item.id === 'pengaturan' &&
+                          SETTINGS_SUBMENUS.map((sub) => {
+                            const SubIcon = sub.icon;
+                            const subActive =
+                              activeView === 'pengaturan' && settingsTab === sub.id;
+                            return (
+                              <button
+                                key={sub.id}
+                                type="button"
+                                onClick={() => {
+                                  if (onSelectSettingsTab) {
+                                    onSelectSettingsTab(sub.id);
+                                  } else {
+                                    onNavigate('pengaturan');
+                                  }
                                   setOpenDropdown(null);
                                 }}
                                 className={`w-full text-left px-3 py-2 rounded-xl flex items-center gap-2.5 text-xs font-medium transition-all ${

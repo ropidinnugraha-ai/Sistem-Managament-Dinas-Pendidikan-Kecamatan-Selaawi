@@ -3,10 +3,12 @@ import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   ArrowLeft,
+  Calendar,
   CalendarDays,
   Check,
   CheckCircle2,
   FileSpreadsheet,
+  History,
   Pencil,
   Plus,
   Search,
@@ -16,7 +18,9 @@ import {
 } from 'lucide-react';
 import { formatRibuan, formatRupiah } from '../utils/formatters';
 import {
+  applySdPaymentTransaction,
   AVAILABLE_REKAP_YEARS,
+  buildSdMonthlyTransactionIndex,
   computeMonthlyColumnTotals,
   computeRekapArrearsSummary,
   createEmptyMonthlyAmounts,
@@ -29,6 +33,7 @@ import {
   type MonthKey,
   type RekapKoranState,
   type RekapPenerimaanSdRow,
+  type SdMonthTransactionDetail,
 } from '../utils/rekapKoranStorage';
 import { normalizeSchoolKey, type UnifiedSchoolOption } from '../utils/schoolMasterSync';
 import { TopScrollArea } from './TopScrollArea';
@@ -45,6 +50,27 @@ interface RekapPenerimaanSdPanelProps {
   }) => void;
   onBackToRekap: () => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
+}
+
+function getTodayIsoDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function sortMonthKeys(keys: MonthKey[]): MonthKey[] {
+  const set = new Set(keys);
+  return MONTH_KEYS.filter((k) => set.has(k));
+}
+
+function openDatePicker(input: HTMLInputElement) {
+  try {
+    input.showPicker?.();
+  } catch {
+    // Fallback gracefully if browser disallows programmatic showPicker
+  }
 }
 
 export function RekapPenerimaanSdPanel({
@@ -73,14 +99,36 @@ export function RekapPenerimaanSdPanel({
   const [editKeterangan, setEditKeterangan] = useState('');
   const [editBulan, setEditBulan] = useState<MonthlyAmounts>(createEmptyMonthlyAmounts());
 
+  // Modal Catat Transaksi Penerimaan Sekolah
+  const [payModalOpen, setPayModalOpen] = useState(false);
+  const [payTanggal, setPayTanggal] = useState(getTodayIsoDate());
+  const [paySchoolId, setPaySchoolId] = useState('');
+  const [paySelectedMonths, setPaySelectedMonths] = useState<MonthKey[]>([]);
+  const [payNominal, setPayNominal] = useState('');
+  const [payKeterangan, setPayKeterangan] = useState('');
+
+  // Modal Rincian Transaksi per Sel Bulan
+  const [detailModal, setDetailModal] = useState<{
+    rowId: string;
+    monthKey: MonthKey;
+  } | null>(null);
+
   useEffect(() => {
-    if (!editingRowId) return;
+    if (!editingRowId && !payModalOpen && !detailModal) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setEditingRowId(null);
+      if (e.key === 'Escape') {
+        if (detailModal) {
+          setDetailModal(null);
+        } else if (payModalOpen) {
+          setPayModalOpen(false);
+        } else if (editingRowId) {
+          setEditingRowId(null);
+        }
+      }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [editingRowId]);
+  }, [editingRowId, payModalOpen, detailModal]);
 
   const arrearsSummary = useMemo(
     () => computeRekapArrearsSummary(state.penerimaanSd, state.tahun, filterBulan),
@@ -90,6 +138,32 @@ export function RekapPenerimaanSdPanel({
   const dueMonthSet = useMemo(
     () => new Set<MonthKey>(arrearsSummary.checkMonthKeys),
     [arrearsSummary.checkMonthKeys]
+  );
+
+  const sdMonthTxMap = useMemo(
+    () => buildSdMonthlyTransactionIndex(state),
+    [state]
+  );
+
+  const selectedPaySchool = useMemo(
+    () => state.penerimaanSd.find((s) => s.id === paySchoolId) ?? null,
+    [state.penerimaanSd, paySchoolId]
+  );
+
+  const detailRow = useMemo(
+    () =>
+      detailModal
+        ? state.penerimaanSd.find((s) => s.id === detailModal.rowId) ?? null
+        : null,
+    [state.penerimaanSd, detailModal]
+  );
+
+  const detailTxList = useMemo<SdMonthTransactionDetail[]>(
+    () =>
+      detailModal
+        ? sdMonthTxMap[`${detailModal.rowId}:${detailModal.monthKey}`] ?? []
+        : [],
+    [sdMonthTxMap, detailModal]
   );
 
   const filteredRows = useMemo(() => {
@@ -206,7 +280,84 @@ export function RekapPenerimaanSdPanel({
       penerimaanSd: state.penerimaanSd.filter((r) => r.id !== row.id),
     });
     if (editingRowId === row.id) setEditingRowId(null);
+    if (detailModal?.rowId === row.id) setDetailModal(null);
     onNotify(`Baris "${row.namaSekolah}" dihapus.`);
+  };
+
+  const handleOpenPayModal = (preSchoolId?: string, preMonth?: MonthKey) => {
+    const targetId = preSchoolId ?? selectedRowId ?? state.penerimaanSd[0]?.id ?? '';
+    const targetSchool = state.penerimaanSd.find((s) => s.id === targetId) ?? null;
+    const months = preMonth ? [preMonth] : [];
+    setPayTanggal(getTodayIsoDate());
+    setPaySchoolId(targetId);
+    setPaySelectedMonths(months);
+    setPayNominal(
+      targetSchool && months.length > 0 && targetSchool.tarifBulanan > 0
+        ? formatRibuan(targetSchool.tarifBulanan * months.length)
+        : ''
+    );
+    setPayKeterangan('');
+    setPayModalOpen(true);
+  };
+
+  const handleSelectPaySchool = (nextId: string) => {
+    setPaySchoolId(nextId);
+    const found = state.penerimaanSd.find((s) => s.id === nextId);
+    if (!found) {
+      setPayNominal('');
+      return;
+    }
+    if (paySelectedMonths.length > 0 && found.tarifBulanan > 0) {
+      setPayNominal(formatRibuan(found.tarifBulanan * paySelectedMonths.length));
+    }
+  };
+
+  const handleTogglePayMonth = (mKey: MonthKey) => {
+    const next = paySelectedMonths.includes(mKey)
+      ? paySelectedMonths.filter((k) => k !== mKey)
+      : sortMonthKeys([...paySelectedMonths, mKey]);
+    setPaySelectedMonths(next);
+    if (selectedPaySchool && selectedPaySchool.tarifBulanan > 0) {
+      setPayNominal(
+        next.length > 0 ? formatRibuan(selectedPaySchool.tarifBulanan * next.length) : ''
+      );
+    }
+  };
+
+  const handleSubmitPayModal = (e: FormEvent) => {
+    e.preventDefault();
+    if (!payTanggal.trim()) {
+      onNotify('Pilih tanggal transaksi terlebih dahulu.', 'error');
+      return;
+    }
+    if (!selectedPaySchool) {
+      onNotify('Pilih nama sekolah terlebih dahulu.', 'error');
+      return;
+    }
+    if (paySelectedMonths.length === 0) {
+      onNotify('Pilih minimal 1 bulan penerimaan.', 'error');
+      return;
+    }
+    const val = Number(payNominal.replace(/[^\d]/g, '')) || 0;
+    if (val <= 0) {
+      onNotify('Nominal penerimaan harus lebih dari nol.', 'error');
+      return;
+    }
+
+    const nextState = applySdPaymentTransaction(state, {
+      tanggalInput: payTanggal.trim(),
+      schoolId: selectedPaySchool.id,
+      selectedMonths: paySelectedMonths,
+      manualCategory: '',
+      amount: val,
+      keterangan: payKeterangan,
+    });
+    onChangeState(nextState);
+    const monthNames = paySelectedMonths.map((k) => MONTH_LABELS[k]).join(', ');
+    onNotify(
+      `Penerimaan ${selectedPaySchool.namaSekolah} (${monthNames}) Rp${formatRibuan(val)} dicatat & diakumulasikan.`
+    );
+    setPayModalOpen(false);
   };
 
   return (
@@ -224,7 +375,7 @@ export function RekapPenerimaanSdPanel({
               </span>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-              Nominal transaksi pada tabel bersifat terkunci; gunakan tombol Edit di kolom Aksi untuk memperbarui data dan menyinkronkan ke Rekap Keseluruhan.
+              Klik nominal bulan pada tabel untuk melihat tanggal transaksi, nominal &amp; keterangan, atau catat penerimaan baru.
             </p>
           </div>
 
@@ -316,6 +467,14 @@ export function RekapPenerimaanSdPanel({
             >
               <Plus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               <span>Tambah Sekolah</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleOpenPayModal()}
+              className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+            >
+              <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Catat Penerimaan</span>
             </button>
           </div>
 
@@ -600,17 +759,20 @@ export function RekapPenerimaanSdPanel({
                       const isDue = dueMonthSet.has(mKey) && row.tarifBulanan > 0;
                       const isUnpaid = isDue && paid === 0;
                       const isUnderpaid = isDue && paid > 0 && paid < row.tarifBulanan;
+                      const txCount = (sdMonthTxMap[`${row.id}:${mKey}`] ?? []).length;
                       const cellTooltip = isUnpaid
-                        ? `Belum bayar ${MONTH_FULL_LABELS[mKey]} (Tagihan ${formatRupiah(row.tarifBulanan)}). Klik Edit di kolom Aksi untuk mencatat.`
+                        ? `Belum bayar ${MONTH_FULL_LABELS[mKey]} (Tagihan ${formatRupiah(row.tarifBulanan)}). Klik sel untuk melihat/catat penerimaan.`
                         : isUnderpaid
-                          ? `Kurang bayar ${MONTH_FULL_LABELS[mKey]} sebesar ${formatRupiah(row.tarifBulanan - paid)}.`
-                          : 'Nominal terkunci. Klik tombol Edit di kolom Aksi untuk mengubah.';
+                          ? `Kurang bayar ${MONTH_FULL_LABELS[mKey]} sebesar ${formatRupiah(row.tarifBulanan - paid)}. Klik sel untuk rincian transaksi.`
+                          : txCount > 0
+                            ? `Klik untuk melihat ${txCount} rincian transaksi (tanggal, nominal & keterangan) bulan ${MONTH_FULL_LABELS[mKey]}.`
+                            : `Klik untuk melihat atau mencatat penerimaan bulan ${MONTH_FULL_LABELS[mKey]}.`;
 
                       return (
                         <td
                           key={mKey}
                           title={cellTooltip}
-                          className={`py-1.5 px-1 text-right font-mono tabular-nums whitespace-nowrap w-[63px] min-w-[63px] ${
+                          className={`p-0 text-right font-mono tabular-nums whitespace-nowrap w-[63px] min-w-[63px] ${
                             isUnpaid
                               ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 font-semibold'
                               : isUnderpaid
@@ -622,7 +784,21 @@ export function RekapPenerimaanSdPanel({
                                   }`
                           }`}
                         >
-                          {paid > 0 ? formatRibuan(paid) : '0'}
+                          <button
+                            type="button"
+                            onClick={() => setDetailModal({ rowId: row.id, monthKey: mKey })}
+                            className="w-full h-full px-1 py-1.5 text-right cursor-pointer hover:underline focus:outline-none inline-flex items-center justify-end gap-1"
+                          >
+                            <span>{paid > 0 ? formatRibuan(paid) : '0'}</span>
+                            {txCount > 1 && (
+                              <span
+                                className="px-1 rounded text-[9px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-sans font-semibold"
+                                aria-label={`${txCount} transaksi`}
+                              >
+                                {txCount}×
+                              </span>
+                            )}
+                          </button>
                         </td>
                       );
                     })}
@@ -875,6 +1051,342 @@ export function RekapPenerimaanSdPanel({
                   </button>
                 </div>
               </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {payModalOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm no-print"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="catat-terima-sd-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setPayModalOpen(false);
+            }}
+          >
+            <div className="w-full max-w-xl glass-panel rounded-2xl shadow-2xl border border-white/60 dark:border-white/15 overflow-hidden max-h-[90vh] flex flex-col">
+              <div className="px-5 py-4 border-b border-white/50 dark:border-white/10 flex items-center justify-between gap-3">
+                <div>
+                  <h4
+                    id="catat-terima-sd-title"
+                    className="font-display font-bold text-base text-black dark:text-white"
+                  >
+                    Catat Transaksi Penerimaan Sekolah
+                  </h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                    Transaksi dicatat sesuai tanggal di Rincian Pemasukan dan diakumulasikan ke total bulan sekolah yang dipilih.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPayModalOpen(false)}
+                  aria-label="Tutup modal catat penerimaan"
+                  className="p-1.5 rounded-lg glass-btn-secondary text-slate-600 dark:text-slate-300"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmitPayModal} className="p-5 space-y-4 overflow-y-auto">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="pay-sd-tanggal"
+                      className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Tanggal Transaksi
+                    </label>
+                    <div className="relative">
+                      <Calendar
+                        className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="pay-sd-tanggal"
+                        type="date"
+                        required
+                        value={payTanggal}
+                        onClick={(e) => openDatePicker(e.currentTarget)}
+                        onFocus={(e) => openDatePicker(e.currentTarget)}
+                        onChange={(e) => setPayTanggal(e.target.value)}
+                        className="w-full min-h-[36px] pl-9 pr-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white cursor-pointer"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="pay-sd-school"
+                      className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Nama Sekolah
+                    </label>
+                    <select
+                      id="pay-sd-school"
+                      required
+                      value={paySchoolId}
+                      onChange={(e) => handleSelectPaySchool(e.target.value)}
+                      className="w-full min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white bg-white/80 dark:bg-slate-900/90"
+                    >
+                      <option value="">-- Pilih Nama Sekolah --</option>
+                      {state.penerimaanSd.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.namaSekolah} — Tarif {formatRupiah(s.tarifBulanan)}/bln
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {selectedPaySchool && (
+                  <div className="space-y-2 rounded-xl bg-white/50 dark:bg-white/[0.04] p-3 border border-emerald-500/20">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                          Pilih Bulan Penerimaan (Bisa lebih dari 1 bulan)
+                        </span>
+                        <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-mono mt-0.5">
+                          Bulan bertanda titik sudah terisi — transaksi baru akan diakumulasikan.
+                        </p>
+                      </div>
+                      {paySelectedMonths.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPaySelectedMonths([]);
+                            setPayNominal('');
+                          }}
+                          className="px-2 py-1 text-[10px] font-semibold rounded-md glass-btn-secondary text-rose-600 dark:text-rose-300"
+                        >
+                          Reset Bulan
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+                      {MONTH_KEYS.map((mKey) => {
+                        const isSelected = paySelectedMonths.includes(mKey);
+                        const prevAmount = selectedPaySchool.bulan[mKey] || 0;
+                        const alreadyFilled = prevAmount > 0;
+                        return (
+                          <button
+                            key={mKey}
+                            type="button"
+                            onClick={() => handleTogglePayMonth(mKey)}
+                            title={
+                              alreadyFilled
+                                ? `${MONTH_FULL_LABELS[mKey]} sudah terakumulasi ${formatRupiah(prevAmount)} (transaksi baru akan ditambahkan)`
+                                : `Pilih bulan ${MONTH_FULL_LABELS[mKey]}`
+                            }
+                            className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center justify-center gap-1 ${
+                              isSelected
+                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                : alreadyFilled
+                                  ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
+                                  : 'bg-white/70 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10 hover:border-emerald-400'
+                            }`}
+                          >
+                            <span>{MONTH_LABELS[mKey]}</span>
+                            {alreadyFilled && !isSelected && (
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-emerald-500"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="pay-sd-nominal"
+                      className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Nominal Penerimaan (Rp)
+                    </label>
+                    <input
+                      id="pay-sd-nominal"
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      value={payNominal}
+                      onChange={(e) => {
+                        const num = Number(e.target.value.replace(/[^\d]/g, '')) || 0;
+                        setPayNominal(num > 0 ? formatRibuan(num) : '');
+                      }}
+                      placeholder="0"
+                      className="w-full min-h-[36px] px-3 py-1.5 text-xs font-mono font-semibold glass-input rounded-lg text-emerald-700 dark:text-emerald-300 text-right"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="pay-sd-keterangan"
+                      className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Keterangan (Opsional)
+                    </label>
+                    <input
+                      id="pay-sd-keterangan"
+                      type="text"
+                      value={payKeterangan}
+                      onChange={(e) => setPayKeterangan(e.target.value)}
+                      placeholder="Contoh: Cicilan 1 / No. Kwitansi"
+                      className="w-full min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-white/50 dark:border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setPayModalOpen(false)}
+                    className="px-3.5 py-2 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    Simpan &amp; Akumulasikan
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {detailModal &&
+        detailRow &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm no-print"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="detail-tx-sd-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setDetailModal(null);
+            }}
+          >
+            <div className="w-full max-w-lg glass-panel rounded-2xl shadow-2xl border border-white/60 dark:border-white/15 overflow-hidden max-h-[88vh] flex flex-col">
+              <div className="px-5 py-4 border-b border-white/50 dark:border-white/10 flex items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <div className="p-2 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 shrink-0">
+                    <History className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <h4
+                      id="detail-tx-sd-title"
+                      className="font-display font-bold text-base text-black dark:text-white"
+                    >
+                      Rincian Transaksi — {detailRow.namaSekolah}
+                    </h4>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                      Bulan {MONTH_FULL_LABELS[detailModal.monthKey]} {state.tahun} · Total Akumulasi:{' '}
+                      <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                        {formatRupiah(detailRow.bulan[detailModal.monthKey] || 0)}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailModal(null)}
+                  aria-label="Tutup modal rincian transaksi"
+                  className="p-1.5 rounded-lg glass-btn-secondary text-slate-600 dark:text-slate-300"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-3 overflow-y-auto">
+                {detailTxList.length === 0 ? (
+                  <div className="glass-inset rounded-xl p-4 text-center space-y-1.5">
+                    <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      {(detailRow.bulan[detailModal.monthKey] || 0) > 0
+                        ? `Nominal ${formatRupiah(detailRow.bulan[detailModal.monthKey] || 0)} tercatat langsung pada tabel rekap (belum ada riwayat tanggal terpisah).`
+                        : 'Belum ada transaksi tercatat pada bulan ini.'}
+                    </p>
+                    {detailRow.keterangan.trim() && (
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                        Keterangan baris: {detailRow.keterangan}
+                      </p>
+                    )}
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Gunakan tombol di bawah untuk mencatat penerimaan baru beserta tanggal dan keterangannya.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {detailTxList.map((entry, idx) => (
+                      <div
+                        key={entry.item.id}
+                        className="glass-inset rounded-xl px-3.5 py-2.5 flex items-start justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-500/15 text-slate-700 dark:text-slate-200 font-mono text-[10px] font-semibold">
+                              #{idx + 1}
+                            </span>
+                            <span className="text-xs font-semibold text-black dark:text-white">
+                              {entry.item.tanggal}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                            {entry.item.category}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            Keterangan: {entry.item.keterangan.trim() || '—'}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="font-mono font-bold text-xs text-emerald-700 dark:text-emerald-300 tabular-nums">
+                            {formatRupiah(entry.allocatedAmount)}
+                          </p>
+                          {entry.item.pemasukan !== entry.allocatedAmount && (
+                            <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                              Total struk: {formatRupiah(entry.item.pemasukan)}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="px-5 py-3.5 border-t border-white/50 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rowId = detailRow.id;
+                    const monthKey = detailModal.monthKey;
+                    setDetailModal(null);
+                    handleOpenPayModal(rowId, monthKey);
+                  }}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Catat Penerimaan di Bulan Ini</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDetailModal(null)}
+                  className="px-3.5 py-2 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white"
+                >
+                  Tutup
+                </button>
+              </div>
             </div>
           </div>,
           document.body
