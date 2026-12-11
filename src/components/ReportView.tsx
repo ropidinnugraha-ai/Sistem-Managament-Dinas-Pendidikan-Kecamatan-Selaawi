@@ -41,7 +41,7 @@ function exportReportToPdf(
   // Header branding & title
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
-  doc.setTextColor(29, 78, 216);
+  doc.setTextColor(234, 88, 12);
   doc.text('Catatan Keuangan', 14, 16);
 
   doc.setFontSize(16);
@@ -76,7 +76,7 @@ function exportReportToPdf(
       color:
         endingBalance < 0
           ? ([185, 28, 28] as [number, number, number])
-          : ([29, 78, 216] as [number, number, number]),
+          : ([234, 88, 12] as [number, number, number]),
     },
   ];
 
@@ -141,7 +141,7 @@ function exportReportToPdf(
       lineWidth: 0.2,
     },
     headStyles: {
-      fillColor: [37, 99, 235],
+      fillColor: [234, 88, 12],
       textColor: [255, 255, 255],
       fontStyle: 'bold',
       fontSize: 8.5,
@@ -324,7 +324,7 @@ export function ReportView({
   return (
     <section className="glass-panel rounded-2xl overflow-hidden print-surface transition-colors">
       {/* Toolbar Laporan */}
-      <div className="px-6 py-5 border-b border-white/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
+      <div className="px-6 py-5 border-b border-slate-200 dark:border-[#2A3346] flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
         <div>
           <h2 className="font-display font-bold text-lg text-black dark:text-white">
             Laporan Arus Kas
@@ -342,7 +342,7 @@ export function ReportView({
             id="report-month"
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value)}
-            className="min-h-[40px] px-3 py-1.5 text-xs sm:text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+            className="min-h-[40px] px-3 py-1.5 text-xs sm:text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 focus:border-[#EA580C]"
           >
             <option value="">Semua Periode</option>
             {availableMonths.map((month) => (
@@ -358,7 +358,7 @@ export function ReportView({
             className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-medium text-black dark:text-white glass-btn-secondary rounded-xl transition-all whitespace-nowrap"
           >
             <Download
-              className="w-4 h-4 text-blue-600 dark:text-blue-400"
+              className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]"
               aria-hidden="true"
             />
             <span>Unduh CSV</span>
@@ -376,10 +376,10 @@ export function ReportView({
       </div>
 
       {/* Header Dokumen Laporan */}
-      <div className="px-6 sm:px-8 py-6 border-b border-white/60 dark:border-white/10 bg-white/30 dark:bg-white/[0.03]">
+      <div className="px-6 sm:px-8 py-6 border-b border-slate-200 dark:border-[#2A3346] bg-slate-50/80 dark:bg-[#10141D]">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold text-blue-700 dark:text-blue-400 tracking-wide">
+            <p className="text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] tracking-wide">
               Catatan Keuangan
             </p>
             <h3 className="font-display font-bold text-xl text-black dark:text-white mt-1">
@@ -391,7 +391,7 @@ export function ReportView({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 pt-5 border-t border-white/60 dark:border-white/10">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 pt-5 border-t border-slate-200 dark:border-[#2A3346]">
           <div>
             <span className="text-xs text-slate-700 dark:text-slate-300">
               Total Pemasukan
@@ -416,7 +416,7 @@ export function ReportView({
               className={`font-mono font-bold text-base sm:text-lg tabular-nums mt-0.5 ${
                 endingBalance < 0
                   ? 'text-rose-700 dark:text-rose-400'
-                  : 'text-blue-700 dark:text-blue-400'
+                  : 'text-[#C2410C] dark:text-[#FB923C]'
               }`}
             >
               {formatRupiah(endingBalance)}
@@ -430,7 +430,7 @@ export function ReportView({
         <TopScrollArea>
           <table className="w-full text-left border-collapse min-w-[680px]">
             <thead>
-              <tr className="bg-white/35 dark:bg-white/[0.04] border-b border-white/60 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <tr className="bg-slate-50/90 dark:bg-[#10141D] border-b border-slate-200 dark:border-[#2A3346] text-xs font-semibold text-slate-700 dark:text-slate-300">
                 <th scope="col" className="py-3 px-6">
                   Tanggal
                 </th>
@@ -451,9 +451,9 @@ export function ReportView({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/50 dark:divide-white/10 text-sm">
+            <tbody className="divide-y divide-slate-200 dark:divide-[#2A3346] text-sm">
               {statementRows.map((tx) => (
-                <tr key={tx.id} className="hover:bg-white/55 dark:hover:bg-white/[0.06] transition-colors">
+                <tr key={tx.id} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.04] transition-colors">
                   <td className="py-3 px-6 whitespace-nowrap text-xs text-slate-700 dark:text-slate-300 tabular-nums">
                     {formatTanggalIndo(tx.tanggal)}
                   </td>
@@ -538,7 +538,7 @@ export function ReportView({
               <button
                 type="button"
                 onClick={handleSavePdf}
-                className="w-full text-left p-4 rounded-xl glass-inset hover:bg-white/75 dark:hover:bg-white/10 transition-all flex items-center gap-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="w-full text-left p-4 rounded-xl glass-inset hover:bg-white/75 dark:hover:bg-white/10 transition-all flex items-center gap-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]"
               >
                 <span className="w-10 h-10 rounded-xl bg-rose-500/12 dark:bg-rose-500/20 border border-rose-500/25 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
                   <FileText className="w-5 h-5" aria-hidden="true" />
@@ -556,7 +556,7 @@ export function ReportView({
               <button
                 type="button"
                 onClick={handleSaveExcel}
-                className="w-full text-left p-4 rounded-xl glass-inset hover:bg-white/75 dark:hover:bg-white/10 transition-all flex items-center gap-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="w-full text-left p-4 rounded-xl glass-inset hover:bg-white/75 dark:hover:bg-white/10 transition-all flex items-center gap-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]"
               >
                 <span className="w-10 h-10 rounded-xl bg-emerald-500/12 dark:bg-emerald-500/20 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
                   <FileSpreadsheet className="w-5 h-5" aria-hidden="true" />

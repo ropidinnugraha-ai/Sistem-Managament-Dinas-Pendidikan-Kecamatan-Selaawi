@@ -270,7 +270,7 @@ export function AnalyticsView({
   if (transactions.length === 0) {
     return (
       <section className="glass-panel rounded-2xl py-16 px-6 text-center transition-colors">
-        <div className="w-11 h-11 rounded-xl glass-inset text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-3.5">
+        <div className="w-11 h-11 rounded-xl glass-inset text-[#EA580C] dark:text-[#FB923C] flex items-center justify-center mx-auto mb-3.5">
           <BarChart3 className="w-5 h-5" aria-hidden="true" />
         </div>
         <h2 className="font-display font-bold text-base sm:text-lg text-black dark:text-white">
@@ -313,7 +313,7 @@ export function AnalyticsView({
               id="analytics-month"
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="w-full min-h-[40px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+              className="w-full min-h-[40px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 focus:border-[#EA580C]"
             >
               <option value="">Semua Periode</option>
               {availableMonths.map((month) => (
@@ -373,7 +373,7 @@ export function AnalyticsView({
                 className={`font-mono font-bold text-base tabular-nums sm:mt-1 ${
                   netCashFlow < 0
                     ? 'text-rose-700 dark:text-rose-400'
-                    : 'text-blue-700 dark:text-blue-400'
+                    : 'text-[#C2410C] dark:text-[#FB923C]'
                 }`}
               >
                 {netCashFlow > 0 ? '+' : ''}
@@ -418,7 +418,7 @@ export function AnalyticsView({
                   <div className="h-2 glass-inset rounded-full overflow-hidden">
                     <div
                       style={{ width: `${Math.max(row.share, 2)}%` }}
-                      className="h-full bg-blue-600 dark:bg-blue-500 rounded-full"
+                      className="h-full bg-[#EA580C] dark:bg-[#F97316] rounded-full"
                     />
                   </div>
                 </div>
@@ -463,7 +463,7 @@ export function AnalyticsView({
                   <div className="h-2 glass-inset rounded-full overflow-hidden">
                     <div
                       style={{ width: `${Math.max(row.share, 2)}%` }}
-                      className="h-full bg-blue-500 dark:bg-blue-400 rounded-full"
+                      className="h-full bg-[#FB923C] dark:bg-[#F59E0B] rounded-full"
                     />
                   </div>
                 </div>
@@ -496,7 +496,7 @@ export function AnalyticsView({
               id="analytics-year"
               value={activeYear}
               onChange={(e) => setSelectedYear(e.target.value)}
-              className="w-full min-h-[40px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+              className="w-full min-h-[40px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 focus:border-[#EA580C]"
             >
               {availableYears.map((year) => (
                 <option key={year} value={year}>
@@ -510,7 +510,7 @@ export function AnalyticsView({
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
           {/* Kolom 1: Rekap Uang Masuk dari Nama Sekolah */}
           <div className="glass-panel rounded-2xl overflow-hidden transition-colors">
-            <div className="px-5 py-4 border-b border-white/60 dark:border-white/10 flex items-center justify-between gap-3">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-[#2A3346] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
                   <Building2 className="w-4 h-4" aria-hidden="true" />
@@ -533,10 +533,10 @@ export function AnalyticsView({
               <TopScrollArea>
                 <table className="w-full text-left border-collapse min-w-[980px]">
                   <thead>
-                    <tr className="bg-white/35 dark:bg-white/[0.04] border-b border-white/60 dark:border-white/10 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                    <tr className="bg-white/35 dark:bg-white/[0.04] border-b border-slate-200 dark:border-[#2A3346] text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                       <th
                         scope="col"
-                        className="py-2.5 px-4 sticky left-0 z-10 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md min-w-[160px]"
+                        className="py-2.5 px-4 sticky left-0 z-10 bg-white/95 dark:bg-[#131823]/95 backdrop-blur-md min-w-[160px]"
                       >
                         Nama Sekolah
                       </th>
@@ -550,13 +550,13 @@ export function AnalyticsView({
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/50 dark:divide-white/10 text-xs">
+                  <tbody className="divide-y divide-slate-200 dark:divide-[#2A3346] text-xs">
                     {schoolAnnualRecap.rows.map((row) => (
                       <tr
                         key={row.name}
                         className="hover:bg-white/55 dark:hover:bg-white/[0.06] transition-colors"
                       >
-                        <td className="py-2.5 px-4 font-medium text-black dark:text-white sticky left-0 z-10 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md truncate max-w-[180px]">
+                        <td className="py-2.5 px-4 font-medium text-black dark:text-white sticky left-0 z-10 bg-white/95 dark:bg-[#131823]/95 backdrop-blur-md truncate max-w-[180px]">
                           {row.name}
                         </td>
                         {row.months.map((val, idx) => (
@@ -579,7 +579,7 @@ export function AnalyticsView({
                   </tbody>
                   <tfoot>
                     <tr className="bg-white/45 dark:bg-white/[0.06] border-t border-white/60 dark:border-white/15 text-xs font-bold">
-                      <td className="py-2.5 px-4 text-black dark:text-white sticky left-0 z-10 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
+                      <td className="py-2.5 px-4 text-black dark:text-white sticky left-0 z-10 bg-slate-50/95 dark:bg-[#10141D]/95 backdrop-blur-md">
                         Total Sekolah
                       </td>
                       {schoolAnnualRecap.monthlyTotals.map((val, idx) => (
@@ -606,7 +606,7 @@ export function AnalyticsView({
 
           {/* Kolom 2: Rekap Uang Keluar dari Nama Media */}
           <div className="glass-panel rounded-2xl overflow-hidden transition-colors">
-            <div className="px-5 py-4 border-b border-white/60 dark:border-white/10 flex items-center justify-between gap-3">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-[#2A3346] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-8 h-8 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-400 flex items-center justify-center shrink-0">
                   <Newspaper className="w-4 h-4" aria-hidden="true" />
@@ -629,10 +629,10 @@ export function AnalyticsView({
               <TopScrollArea>
                 <table className="w-full text-left border-collapse min-w-[980px]">
                   <thead>
-                    <tr className="bg-white/35 dark:bg-white/[0.04] border-b border-white/60 dark:border-white/10 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                    <tr className="bg-white/35 dark:bg-white/[0.04] border-b border-slate-200 dark:border-[#2A3346] text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                       <th
                         scope="col"
-                        className="py-2.5 px-4 sticky left-0 z-10 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md min-w-[160px]"
+                        className="py-2.5 px-4 sticky left-0 z-10 bg-white/95 dark:bg-[#131823]/95 backdrop-blur-md min-w-[160px]"
                       >
                         Nama Media
                       </th>
@@ -646,13 +646,13 @@ export function AnalyticsView({
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/50 dark:divide-white/10 text-xs">
+                  <tbody className="divide-y divide-slate-200 dark:divide-[#2A3346] text-xs">
                     {mediaAnnualRecap.rows.map((row) => (
                       <tr
                         key={row.name}
                         className="hover:bg-white/55 dark:hover:bg-white/[0.06] transition-colors"
                       >
-                        <td className="py-2.5 px-4 font-medium text-black dark:text-white sticky left-0 z-10 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md truncate max-w-[180px]">
+                        <td className="py-2.5 px-4 font-medium text-black dark:text-white sticky left-0 z-10 bg-white/95 dark:bg-[#131823]/95 backdrop-blur-md truncate max-w-[180px]">
                           {row.name}
                         </td>
                         {row.months.map((val, idx) => (
@@ -675,7 +675,7 @@ export function AnalyticsView({
                   </tbody>
                   <tfoot>
                     <tr className="bg-white/45 dark:bg-white/[0.06] border-t border-white/60 dark:border-white/15 text-xs font-bold">
-                      <td className="py-2.5 px-4 text-black dark:text-white sticky left-0 z-10 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
+                      <td className="py-2.5 px-4 text-black dark:text-white sticky left-0 z-10 bg-slate-50/95 dark:bg-[#10141D]/95 backdrop-blur-md">
                         Total Media
                       </td>
                       {mediaAnnualRecap.monthlyTotals.map((val, idx) => (
@@ -704,7 +704,7 @@ export function AnalyticsView({
 
       {/* Ringkasan Bulanan */}
       <section className="glass-panel rounded-2xl overflow-hidden transition-colors">
-        <div className="px-6 py-5 border-b border-white/60 dark:border-white/10">
+        <div className="px-6 py-5 border-b border-slate-200 dark:border-[#2A3346]">
           <h3 className="font-display font-bold text-base text-black dark:text-white">
             Rekapitulasi Bulanan
           </h3>
@@ -715,7 +715,7 @@ export function AnalyticsView({
         <TopScrollArea>
           <table className="w-full text-left border-collapse min-w-[560px]">
             <thead>
-              <tr className="bg-white/35 dark:bg-white/[0.04] border-b border-white/60 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <tr className="bg-white/35 dark:bg-white/[0.04] border-b border-slate-200 dark:border-[#2A3346] text-xs font-semibold text-slate-700 dark:text-slate-300">
                 <th scope="col" className="py-3 px-6">
                   Periode
                 </th>
@@ -733,7 +733,7 @@ export function AnalyticsView({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/50 dark:divide-white/10 text-sm">
+            <tbody className="divide-y divide-slate-200 dark:divide-[#2A3346] text-sm">
               {monthlySummary.map((row) => (
                 <tr
                   key={row.month}
@@ -755,7 +755,7 @@ export function AnalyticsView({
                     className={`py-3 px-6 text-right font-mono font-bold tabular-nums ${
                       row.net < 0
                         ? 'text-rose-700 dark:text-rose-400'
-                        : 'text-blue-700 dark:text-blue-400'
+                        : 'text-[#C2410C] dark:text-[#FB923C]'
                     }`}
                   >
                     {row.net > 0 ? '+' : ''}

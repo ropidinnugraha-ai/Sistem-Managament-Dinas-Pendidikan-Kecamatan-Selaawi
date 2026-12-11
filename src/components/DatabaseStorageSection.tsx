@@ -179,7 +179,7 @@ export function DatabaseStorageSection({
               disabled={!directFileSupported || busyAction !== null}
               className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 glass-btn-secondary text-black dark:text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-45"
             >
-              <FolderSync className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+              <FolderSync className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
               <span>{busyAction === 'bind' ? 'Memilih...' : 'Tautkan File'}</span>
             </button>
           )}
@@ -211,7 +211,7 @@ export function DatabaseStorageSection({
             onClick={onExportBackup}
             className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-secondary text-black dark:text-white text-xs font-semibold rounded-xl transition-all"
           >
-            <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+            <Download className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
             <span>Ekspor</span>
           </button>
 
@@ -231,7 +231,7 @@ export function DatabaseStorageSection({
             disabled={busyAction === 'restore'}
             className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-secondary text-black dark:text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-60"
           >
-            <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <Upload className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
             <span>{busyAction === 'restore' ? 'Memulihkan...' : 'Pulihkan'}</span>
           </button>
         </div>
@@ -258,7 +258,7 @@ export function DatabaseStorageSection({
                   Number(e.target.value) as BackupReminderIntervalDays
                 )
               }
-              className="min-h-[38px] px-3 py-1.5 text-xs font-semibold glass-input rounded-xl text-black dark:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+              className="min-h-[38px] px-3 py-1.5 text-xs font-semibold glass-input rounded-xl text-black dark:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
             >
               <option value={0}>Nonaktif</option>
               <option value={3}>Setiap 3 Hari</option>

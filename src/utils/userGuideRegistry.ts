@@ -384,17 +384,18 @@ const BASE_GUIDE_MODULES: GuideModuleSection[] = [
         id: 'set-umum',
         moduleId: 'pengaturan',
         submenuId: 'pengaturan-umum',
-        featureVersionTag: '2026.12.01-v1',
-        title: 'Akun, Identitas Aplikasi, Background & Tema',
+        featureVersionTag: '2026.12.11-v2',
+        title: 'Akun, Identitas Aplikasi, Background & Tema Gelap/Terang',
         routeLabel: 'Pengaturan → Pengaturan Sistem',
         targetRoute: { view: 'pengaturan', tab: 'pengaturan-umum' },
         purpose:
-          'Menyesuaikan username/password/kontak pemulihan, nama Headbar, ikon/logo foto, foto latar belakang Halaman & Layar Login (lengkap dengan drag posisi, zoom & transparansi), format jam, dan tema Terang/Gelap.',
+          'Menyesuaikan username/password/kontak pemulihan, nama Headbar, ikon/logo foto, foto latar belakang Halaman & Layar Login (lengkap dengan drag posisi, zoom & transparansi), format jam, dan tema Gelap/Terang beraksen Ember dengan tipografi JetBrains Mono.',
         steps: [
           'Buka Pengaturan → Pengaturan Sistem.',
           'Pada bagian Akun Login & Keamanan, perbarui username, nomor HP, email pemulihan, atau ganti password.',
           'Pada bagian Nama Headbar & Icon, ubah judul instansi atau unggah logo/foto PNG/JPG dari perangkat.',
           'Pada bagian Background Halaman & Layar Login, unggah foto latar lalu seret posisi, atur zoom, dan transparansi sesuai selera.',
+          'Gunakan tombol tema Gelap/Terang di bilah atas (Headbar) untuk beralih antara tampilan Mode Gelap default dan Mode Terang.',
         ],
         tips: [
           'Nomor HP dan Email pada pengaturan akun dipakai untuk verifikasi apabila Anda menggunakan fitur Lupa Password di layar login.',
@@ -465,6 +466,17 @@ const BASE_GUIDE_MODULES: GuideModuleSection[] = [
 ];
 
 export const GUIDE_CHANGELOG: GuideChangelogEntry[] = [
+  {
+    id: 'chg-20261211-obsidian-ember',
+    date: '2026-12-11',
+    moduleId: 'pengaturan',
+    moduleLabel: 'Tampilan & Tema',
+    title: 'Pembaruan Desain Gelap Modern, Aksen Ember & Tipografi JetBrains Mono',
+    description:
+      'Memperbarui seluruh antarmuka dengan kanvas gelap obsidian, kartu berbingkai tajam, warna aksen oranye ember, banner peringatan berbingkai tegas, serta huruf monospace JetBrains Mono yang presisi untuk angka dan tabel (tetap mendukung Mode Terang).',
+    relatedChapterIds: ['set-umum'],
+    source: 'system-release',
+  },
   {
     id: 'chg-20261209-panduan',
     date: '2026-12-09',

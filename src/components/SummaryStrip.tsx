@@ -57,12 +57,12 @@ export function SummaryStrip({ transactions, periodLabel = 'Semua waktu' }: Summ
     >
       <div className="grid grid-cols-2 lg:grid-cols-4">
         {/* Saldo Saat Ini */}
-        <div className="p-5 sm:p-6 border-b border-r lg:border-b-0 border-white/60 dark:border-white/10 hover:bg-white/25 dark:hover:bg-white/[0.02] transition-colors">
+        <div className="p-5 sm:p-6 border-b border-r lg:border-b-0 border-slate-200 dark:border-[#2A3346] hover:bg-slate-50/70 dark:hover:bg-white/[0.02] transition-colors">
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               Saldo Saat Ini
             </span>
-            <span className="w-7 h-7 rounded-lg bg-blue-500/12 dark:bg-blue-400/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <span className="w-7 h-7 rounded-lg bg-[#EA580C]/15 dark:bg-[#EA580C]/20 text-[#C2410C] dark:text-[#FB923C] flex items-center justify-center shrink-0">
               <Wallet className="w-3.5 h-3.5" aria-hidden="true" />
             </span>
           </div>
@@ -70,7 +70,7 @@ export function SummaryStrip({ transactions, periodLabel = 'Semua waktu' }: Summ
             className={`font-display font-bold text-xl sm:text-2xl tracking-tight tabular-nums break-words ${
               saldo < 0
                 ? 'text-rose-700 dark:text-rose-400'
-                : 'text-blue-700 dark:text-blue-400'
+                : 'text-[#C2410C] dark:text-[#FB923C]'
             }`}
           >
             {formatRupiah(saldo)}
@@ -82,7 +82,7 @@ export function SummaryStrip({ transactions, periodLabel = 'Semua waktu' }: Summ
         </div>
 
         {/* Uang Masuk */}
-        <div className="p-5 sm:p-6 border-b lg:border-b-0 lg:border-r border-white/60 dark:border-white/10 hover:bg-white/25 dark:hover:bg-white/[0.02] transition-colors">
+        <div className="p-5 sm:p-6 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-[#2A3346] hover:bg-slate-50/70 dark:hover:bg-white/[0.02] transition-colors">
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               Uang Masuk
@@ -100,7 +100,7 @@ export function SummaryStrip({ transactions, periodLabel = 'Semua waktu' }: Summ
         </div>
 
         {/* Uang Keluar */}
-        <div className="p-5 sm:p-6 border-r border-white/60 dark:border-white/10 hover:bg-white/25 dark:hover:bg-white/[0.02] transition-colors">
+        <div className="p-5 sm:p-6 border-r border-slate-200 dark:border-[#2A3346] hover:bg-slate-50/70 dark:hover:bg-white/[0.02] transition-colors">
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               Uang Keluar
@@ -118,7 +118,7 @@ export function SummaryStrip({ transactions, periodLabel = 'Semua waktu' }: Summ
         </div>
 
         {/* Pie Chart Pemasukan vs Pengeluaran */}
-        <div className="p-5 sm:p-6 flex flex-col justify-between hover:bg-white/25 dark:hover:bg-white/[0.02] transition-colors">
+        <div className="p-5 sm:p-6 flex flex-col justify-between hover:bg-slate-50/70 dark:hover:bg-white/[0.02] transition-colors">
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               Rasio Arus Kas

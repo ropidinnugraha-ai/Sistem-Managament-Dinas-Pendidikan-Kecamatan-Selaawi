@@ -172,17 +172,17 @@ export function LeftSidebar({
                     onClick={handleMainClick}
                     aria-current={isActive ? 'page' : undefined}
                     aria-expanded={hasSubmenu ? isExpanded : undefined}
-                    className={`group w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-3 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D6A4F] ${
+                    className={`group w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-3 font-mono transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] ${
                       isActive
-                        ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
-                        : 'text-[#18261E]/85 dark:text-[#ECF4EF]/85 hover:bg-white/60 dark:hover:bg-emerald-500/10 hover:text-[#18261E] dark:hover:text-white'
+                        ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
+                        : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1A202D] hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     <span
                       className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                         isActive
-                          ? 'bg-[#2D6A4F] dark:bg-emerald-600 text-white shadow-[0_4px_12px_-2px_rgba(27,67,50,0.45)]'
-                          : 'glass-inset text-[#4A6154] dark:text-emerald-200/80 group-hover:text-[#1B4332] dark:group-hover:text-emerald-300'
+                          ? 'bg-[#EA580C] text-white shadow-[0_4px_12px_-2px_rgba(224,90,43,0.45)]'
+                          : 'glass-inset text-slate-600 dark:text-slate-400 group-hover:text-[#EA580C] dark:group-hover:text-[#FB923C]'
                       }`}
                     >
                       <Icon className="w-4 h-4" aria-hidden="true" />
@@ -195,7 +195,7 @@ export function LeftSidebar({
                       >
                         {item.label}
                       </span>
-                      <span className="block text-[11px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                      <span className="block text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                         {item.subtitle}
                       </span>
                     </span>
@@ -210,7 +210,7 @@ export function LeftSidebar({
                   </button>
 
                   {item.id === 'administrasi' && isExpanded && (
-                    <div className="ml-4 pl-3 border-l border-white/60 dark:border-white/10 space-y-1">
+                    <div className="ml-4 pl-3 border-l border-slate-200 dark:border-slate-700/70 space-y-1">
                       {ADMINISTRASI_SUBMENUS.map((sub) => {
                         const subActive =
                           activeView === 'administrasi' && administrasiTab === sub.id;
@@ -223,10 +223,10 @@ export function LeftSidebar({
                               onSelectAdministrasiTab(sub.id);
                               onCloseMobile();
                             }}
-                            className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all ${
+                            className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 font-mono text-xs transition-all ${
                               subActive
-                                ? 'bg-[#2D6A4F]/15 dark:bg-emerald-500/20 text-[#1B4332] dark:text-emerald-300 font-semibold'
-                                : 'text-[#31453A] dark:text-emerald-100/80 hover:bg-white/55 dark:hover:bg-emerald-500/10'
+                                ? 'bg-[#EA580C]/15 text-[#C2410C] dark:text-[#FB923C] font-semibold'
+                                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1A202D]'
                             }`}
                           >
                             <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -238,7 +238,7 @@ export function LeftSidebar({
                   )}
 
                   {item.id === 'kepegawaian' && isExpanded && (
-                    <div className="ml-4 pl-3 border-l border-white/60 dark:border-white/10 space-y-1">
+                    <div className="ml-4 pl-3 border-l border-slate-200 dark:border-[#2A3346] space-y-1">
                       {KEPEGAWAIAN_SUBMENUS.map((sub) => {
                         const subActive =
                           activeView === 'kepegawaian' && kepegawaianTab === sub.id;
@@ -251,10 +251,10 @@ export function LeftSidebar({
                               onSelectKepegawaianTab(sub.id);
                               onCloseMobile();
                             }}
-                            className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all ${
+                            className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 font-mono text-xs transition-all ${
                               subActive
-                                ? 'bg-[#2D6A4F]/15 dark:bg-emerald-500/20 text-[#1B4332] dark:text-emerald-300 font-semibold'
-                                : 'text-[#31453A] dark:text-emerald-100/80 hover:bg-white/55 dark:hover:bg-emerald-500/10'
+                                ? 'bg-[#EA580C]/15 text-[#C2410C] dark:text-[#FB923C] font-semibold'
+                                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1A202D]'
                             }`}
                           >
                             <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -266,7 +266,7 @@ export function LeftSidebar({
                   )}
 
                   {item.id === 'keuangan' && isExpanded && (
-                    <div className="ml-4 pl-3 border-l border-white/60 dark:border-white/10 space-y-1">
+                    <div className="ml-4 pl-3 border-l border-slate-200 dark:border-[#2A3346] space-y-1">
                       {KEUANGAN_SUBMENUS.map((sub) => {
                         const subActive =
                           activeView === 'keuangan' && keuanganTab === sub.id;
@@ -279,10 +279,10 @@ export function LeftSidebar({
                               onSelectKeuanganTab(sub.id);
                               onCloseMobile();
                             }}
-                            className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all ${
+                            className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 font-mono text-xs transition-all ${
                               subActive
-                                ? 'bg-[#2D6A4F]/15 dark:bg-emerald-500/20 text-[#1B4332] dark:text-emerald-300 font-semibold'
-                                : 'text-[#31453A] dark:text-emerald-100/80 hover:bg-white/55 dark:hover:bg-emerald-500/10'
+                                ? 'bg-[#EA580C]/15 text-[#C2410C] dark:text-[#FB923C] font-semibold'
+                                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1A202D]'
                             }`}
                           >
                             <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -294,7 +294,7 @@ export function LeftSidebar({
                   )}
 
                   {item.id === 'pengaturan' && isExpanded && (
-                    <div className="ml-4 pl-3 border-l border-white/60 dark:border-white/10 space-y-1">
+                    <div className="ml-4 pl-3 border-l border-slate-200 dark:border-[#2A3346] space-y-1">
                       {SETTINGS_SUBMENUS.map((sub) => {
                         const subActive =
                           activeView === 'pengaturan' && settingsTab === sub.id;
@@ -311,10 +311,10 @@ export function LeftSidebar({
                               }
                               onCloseMobile();
                             }}
-                            className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all ${
+                            className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 font-mono text-xs transition-all ${
                               subActive
-                                ? 'bg-[#2D6A4F]/15 dark:bg-emerald-500/20 text-[#1B4332] dark:text-emerald-300 font-semibold'
-                                : 'text-[#31453A] dark:text-emerald-100/80 hover:bg-white/55 dark:hover:bg-emerald-500/10'
+                                ? 'bg-[#EA580C]/15 text-[#C2410C] dark:text-[#FB923C] font-semibold'
+                                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1A202D]'
                             }`}
                           >
                             <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

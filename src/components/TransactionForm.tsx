@@ -401,7 +401,7 @@ export function TransactionForm({
       aria-label="Formulir Transaksi"
       className="glass-panel rounded-2xl p-6 lg:sticky lg:top-24 no-print transition-colors"
     >
-      <div className="flex items-start justify-between gap-3 mb-5 pb-3.5 border-b border-white/50 dark:border-white/10">
+      <div className="flex items-start justify-between gap-3 mb-5 pb-3.5 border-b border-slate-200 dark:border-[#2A3346]">
         <div>
           <h2 className="font-display font-bold text-base sm:text-lg text-black dark:text-white">
             {editingTransaction ? 'Edit Transaksi' : 'Tambah Transaksi'}
@@ -413,7 +413,7 @@ export function TransactionForm({
           </p>
         </div>
         {editingTransaction && (
-          <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-400 shrink-0 mt-0.5">
+          <span className="text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C] shrink-0 mt-0.5">
             Menyunting
           </span>
         )}
@@ -485,7 +485,7 @@ export function TransactionForm({
             required
             value={tanggal}
             onChange={(e) => setTanggal(e.target.value)}
-            className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-colors"
+            className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 focus:border-[#EA580C] transition-colors"
           />
         </div>
 
@@ -503,7 +503,7 @@ export function TransactionForm({
                 id="tx-sekolah"
                 value={sekolah}
                 onChange={(e) => handleSchoolSelect(e.target.value)}
-                className="w-full min-h-[42px] appearance-none px-3.5 py-2 pr-9 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-colors"
+                className="w-full min-h-[42px] appearance-none px-3.5 py-2 pr-9 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 focus:border-[#EA580C] transition-colors"
               >
                 <option value="">
                   {availableSchoolNames.length > 0
@@ -541,7 +541,7 @@ export function TransactionForm({
                   onClick={() => handleKeluarModeChange('media')}
                   className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap ${
                     keluarMode === 'media'
-                      ? 'glass-tab-active text-blue-700 dark:text-blue-300 font-semibold'
+                      ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C] font-semibold'
                       : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
                   }`}
                 >
@@ -552,7 +552,7 @@ export function TransactionForm({
                   onClick={() => handleKeluarModeChange('kategori')}
                   className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap ${
                     keluarMode === 'kategori'
-                      ? 'glass-tab-active text-blue-700 dark:text-blue-300 font-semibold'
+                      ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C] font-semibold'
                       : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
                   }`}
                 >
@@ -574,7 +574,7 @@ export function TransactionForm({
                     id="tx-media"
                     value={media}
                     onChange={(e) => handleMediaSelect(e.target.value)}
-                    className="w-full min-h-[42px] appearance-none px-3.5 py-2 pr-9 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-colors"
+                    className="w-full min-h-[42px] appearance-none px-3.5 py-2 pr-9 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 focus:border-[#EA580C] transition-colors"
                   >
                     <option value="">
                       {availableMedia.length > 0
@@ -606,7 +606,7 @@ export function TransactionForm({
                     id="tx-kategori-keluar"
                     value={kategori}
                     onChange={(e) => setKategori(e.target.value)}
-                    className="w-full min-h-[42px] appearance-none px-3.5 py-2 pr-9 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-colors"
+                    className="w-full min-h-[42px] appearance-none px-3.5 py-2 pr-9 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 focus:border-[#EA580C] transition-colors"
                   >
                     {availableCategories.map((kat) => (
                       <option key={kat} value={kat}>
@@ -641,7 +641,7 @@ export function TransactionForm({
             placeholder="Contoh: Pembayaran langganan koran bulan ini"
             value={keterangan}
             onChange={(e) => setKeterangan(e.target.value)}
-            className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-colors"
+            className="w-full min-h-[42px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 focus:border-[#EA580C] transition-colors"
           />
         </div>
 
@@ -668,7 +668,7 @@ export function TransactionForm({
                   placeholder="150000"
                   value={nominalRaw}
                   onChange={(e) => setNominalRaw(e.target.value)}
-                  className="w-full min-h-[42px] pl-9 pr-2.5 py-2 text-sm font-mono font-semibold tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:font-normal placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-colors"
+                  className="w-full min-h-[42px] pl-9 pr-2.5 py-2 text-sm font-mono font-semibold tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:font-normal placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 focus:border-[#EA580C] transition-colors"
                 />
               </div>
             </div>
@@ -683,14 +683,14 @@ export function TransactionForm({
                 aria-expanded={monthPickerOpen}
                 aria-haspopup="listbox"
                 onClick={() => setMonthPickerOpen((prev) => !prev)}
-                className={`w-full min-h-[42px] px-2.5 py-2 text-xs font-medium glass-input rounded-xl flex items-center justify-between gap-1.5 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 ${
+                className={`w-full min-h-[42px] px-2.5 py-2 text-xs font-medium glass-input rounded-xl flex items-center justify-between gap-1.5 transition-colors focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 focus:border-[#EA580C] ${
                   selectedMonthKeys.length > 0
-                    ? 'text-blue-700 dark:text-blue-300 font-semibold'
+                    ? 'text-[#C2410C] dark:text-[#FB923C] font-semibold'
                     : 'text-black dark:text-white'
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-                  <CalendarDays className="w-3.5 h-3.5 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                  <CalendarDays className="w-3.5 h-3.5 shrink-0 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
                   <span className="truncate tabular-nums">{monthSummaryLabel}</span>
                 </span>
                 <ChevronDown
@@ -751,7 +751,7 @@ export function TransactionForm({
                           {pickerYear}
                         </span>
                         {selectedCountInCurrentPickerYear > 0 && (
-                          <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-400 tabular-nums">
+                          <span className="text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C] tabular-nums">
                             · {selectedCountInCurrentPickerYear} bln
                           </span>
                         )}
@@ -791,7 +791,7 @@ export function TransactionForm({
                       })}
                     </div>
 
-                    <div className="pt-2 border-t border-white/50 dark:border-white/10 flex items-center justify-between gap-2 text-[11px]">
+                    <div className="pt-2 border-t border-slate-200 dark:border-[#2A3346] flex items-center justify-between gap-2 text-[11px]">
                       <span className="text-slate-600 dark:text-slate-300 tabular-nums truncate">
                         {selectedMonthKeys.length > 0
                           ? `Total ${selectedMonthKeys.length} bulan (×${monthMultiplier})`
@@ -800,7 +800,7 @@ export function TransactionForm({
                       <button
                         type="button"
                         onClick={() => setMonthPickerOpen(false)}
-                        className="font-semibold text-blue-700 dark:text-blue-400 hover:underline shrink-0"
+                        className="font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline shrink-0"
                       >
                         Selesai
                       </button>
@@ -820,7 +820,7 @@ export function TransactionForm({
                     ? `Bulan ${selectedMonthLabels[0]}`
                     : 'Total tersimpan'}
               </span>
-              <span className="font-mono font-semibold text-blue-700 dark:text-blue-400 shrink-0">
+              <span className="font-mono font-semibold text-[#C2410C] dark:text-[#FB923C] shrink-0">
                 {formatRupiah(totalNominal)}
               </span>
             </div>
@@ -831,7 +831,7 @@ export function TransactionForm({
         <div className="pt-2 space-y-2">
           <button
             type="submit"
-            className="w-full min-h-[44px] px-4 py-2.5 glass-btn-primary text-white text-sm font-semibold rounded-xl transition-all duration-150 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
+            className="w-full min-h-[44px] px-4 py-2.5 glass-btn-primary text-white text-sm font-semibold rounded-xl transition-all duration-150 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0B0E14]"
           >
             {editingTransaction ? (
               <Check className="w-4 h-4" aria-hidden="true" />
@@ -853,7 +853,7 @@ export function TransactionForm({
         </div>
       </form>
 
-      <div className="mt-5 pt-4 border-t border-white/50 dark:border-white/10 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+      <div className="mt-5 pt-4 border-t border-slate-200 dark:border-[#2A3346] text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
         Data tersimpan otomatis secara offline di penyimpanan lokal perangkat ini.
       </div>
     </aside>

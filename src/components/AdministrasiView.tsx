@@ -299,9 +299,9 @@ export function AdministrasiView({
                 key={item.id}
                 type="button"
                 onClick={() => onTabChange(item.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors ${
                   activeTab === item.id
-                    ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
+                    ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -327,7 +327,7 @@ export function AdministrasiView({
                 </p>
               </div>
               {editingSuratId && (
-                <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-400">
+                <span className="text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C]">
                   Menyunting
                 </span>
               )}
@@ -344,7 +344,7 @@ export function AdministrasiView({
                     onClick={() => setSuratJenis('masuk')}
                     className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                       suratJenis === 'masuk'
-                        ? 'glass-tab-active text-emerald-700 dark:text-emerald-300 font-semibold'
+                        ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C] font-semibold'
                         : 'text-slate-700 dark:text-slate-300'
                     }`}
                   >
@@ -355,7 +355,7 @@ export function AdministrasiView({
                     onClick={() => setSuratJenis('keluar')}
                     className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                       suratJenis === 'keluar'
-                        ? 'glass-tab-active text-blue-700 dark:text-blue-300 font-semibold'
+                        ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C] font-semibold'
                         : 'text-slate-700 dark:text-slate-300'
                     }`}
                   >
@@ -384,7 +384,7 @@ export function AdministrasiView({
                   }
                   value={suratTujuan}
                   onChange={(e) => setSuratTujuan(e.target.value)}
-                  className="w-full min-h-[40px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  className="w-full min-h-[40px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                 />
               </div>
 
@@ -401,7 +401,7 @@ export function AdministrasiView({
                   required
                   value={suratTanggal}
                   onChange={(e) => setSuratTanggal(e.target.value)}
-                  className="w-full min-h-[40px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  className="w-full min-h-[40px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                 />
               </div>
 
@@ -420,7 +420,7 @@ export function AdministrasiView({
                   placeholder="Contoh: 421/012/Disdik-Slw/2026"
                   value={suratNomor}
                   onChange={(e) => setSuratNomor(e.target.value)}
-                  className="w-full min-h-[40px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  className="w-full min-h-[40px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                 />
               </div>
 
@@ -443,7 +443,7 @@ export function AdministrasiView({
                   }
                   value={suratPerihal}
                   onChange={(e) => setSuratPerihal(e.target.value)}
-                  className="w-full min-h-[40px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  className="w-full min-h-[40px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                 />
               </div>
 
@@ -461,7 +461,7 @@ export function AdministrasiView({
                   placeholder="Contoh: 1 Berkas / 2 Lembar / -"
                   value={suratLampiran}
                   onChange={(e) => setSuratLampiran(e.target.value)}
-                  className="w-full min-h-[40px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  className="w-full min-h-[40px] px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                 />
               </div>
 
@@ -479,7 +479,7 @@ export function AdministrasiView({
                   placeholder="Tuliskan keterangan atau catatan surat..."
                   value={suratIsi}
                   onChange={(e) => setSuratIsi(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  className="w-full px-3.5 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                 />
               </div>
 
@@ -516,7 +516,7 @@ export function AdministrasiView({
 
           {/* Daftar Arsip Surat */}
           <section className="lg:col-span-8 glass-panel rounded-2xl overflow-hidden print-surface">
-            <div className="px-6 py-5 border-b border-white/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="px-6 py-5 border-b border-slate-200 dark:border-[#2A3346] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="font-display font-bold text-base sm:text-lg text-black dark:text-white">
                   Arsip Surat Masuk & Keluar
@@ -531,7 +531,7 @@ export function AdministrasiView({
                   onClick={() => downloadSuratAgendaExcel(filteredSurat)}
                   className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-black dark:text-white glass-btn-secondary rounded-xl"
                 >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
                   <span>Excel</span>
                 </button>
                 <button
@@ -539,13 +539,13 @@ export function AdministrasiView({
                   onClick={() => window.print()}
                   className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-black dark:text-white glass-btn-secondary rounded-xl"
                 >
-                  <Printer className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                  <Printer className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
                   <span>Cetak Daftar</span>
                 </button>
               </div>
             </div>
 
-            <div className="px-6 py-3.5 bg-white/30 dark:bg-white/[0.03] border-b border-white/60 dark:border-white/10 flex flex-col sm:flex-row gap-3 no-print">
+            <div className="px-6 py-3.5 bg-slate-50/70 dark:bg-[#171E2C]/60 border-b border-slate-200 dark:border-[#2A3346] flex flex-col sm:flex-row gap-3 no-print">
               <div className="inline-flex items-center p-1 glass-inset rounded-xl shrink-0 self-start">
                 {(
                   [
@@ -560,7 +560,7 @@ export function AdministrasiView({
                     onClick={() => setSuratFilterJenis(tab.id)}
                     className={`min-h-[32px] px-3 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
                       suratFilterJenis === tab.id
-                        ? 'glass-tab-active text-blue-700 dark:text-blue-300 font-semibold'
+                        ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C] font-semibold'
                         : 'text-slate-700 dark:text-slate-300'
                     }`}
                   >
@@ -579,24 +579,24 @@ export function AdministrasiView({
                   placeholder="Cari nomor, perihal, pengirim/tujuan, atau lampiran..."
                   value={suratSearch}
                   onChange={(e) => setSuratSearch(e.target.value)}
-                  className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-xs sm:text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-xs sm:text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                 />
               </div>
             </div>
 
             {filteredSurat.length > 0 ? (
-              <div className="divide-y divide-white/50 dark:divide-white/10">
+              <div className="divide-y divide-slate-200 dark:divide-[#2A3346]">
                 {filteredSurat.map((item) => (
                   <div
                     key={item.id}
-                    className="px-6 py-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4 hover:bg-white/45 dark:hover:bg-white/[0.04] transition-colors"
+                    className="px-6 py-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-[#1B2232]/60 transition-colors"
                   >
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span
                           className={`font-semibold ${
                             item.jenis === 'keluar'
-                              ? 'text-blue-700 dark:text-blue-400'
+                              ? 'text-[#C2410C] dark:text-[#FB923C]'
                               : 'text-emerald-700 dark:text-emerald-400'
                           }`}
                         >
@@ -646,7 +646,7 @@ export function AdministrasiView({
                         type="button"
                         onClick={() => downloadSuratPdf(item)}
                         title="Unduh Surat PDF"
-                        className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-xs font-medium text-blue-700 dark:text-blue-300 glass-btn-secondary rounded-lg"
+                        className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-xs font-medium text-[#C2410C] dark:text-[#FB923C] glass-btn-secondary rounded-lg"
                       >
                         <Download className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>PDF</span>
@@ -655,7 +655,7 @@ export function AdministrasiView({
                         type="button"
                         onClick={() => handleEditSurat(item)}
                         aria-label={`Edit surat ${item.nomorSurat}`}
-                        className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400 rounded-lg"
+                        className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-[#FB923C] rounded-lg"
                       >
                         <Pencil className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -673,7 +673,7 @@ export function AdministrasiView({
               </div>
             ) : (
               <div className="py-16 px-6 text-center">
-                <div className="w-11 h-11 rounded-xl glass-inset text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-3.5">
+                <div className="w-11 h-11 rounded-xl glass-inset text-[#EA580C] dark:text-[#FB923C] flex items-center justify-center mx-auto mb-3.5">
                   <Mail className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <h4 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white">

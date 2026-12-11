@@ -845,7 +845,7 @@ export function Daftar1Section({
               onClick={() => handleCategorySwitch('siswa')}
               className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
                 category === 'siswa'
-                  ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
+                  ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
                   : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -860,7 +860,7 @@ export function Daftar1Section({
               onClick={() => handleCategorySwitch('guru')}
               className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
                 category === 'guru'
-                  ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
+                  ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
                   : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -875,7 +875,7 @@ export function Daftar1Section({
               onClick={() => handleCategorySwitch('tendik')}
               className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
                 category === 'tendik'
-                  ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
+                  ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
                   : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -996,7 +996,7 @@ export function Daftar1Section({
                   aria-label="Filter Bulan Laporan Tendik"
                   value={bulanLabel}
                   onChange={(e) => handlePeriodBulanChange(e.target.value)}
-                  className="min-h-[36px] px-2.5 py-1 text-xs glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  className="min-h-[36px] px-2.5 py-1 text-xs glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                 >
                   <option value="SEMUA">Semua Bulan</option>
                   {SISWA_BULAN_OPTIONS.map((b) => (
@@ -1009,7 +1009,7 @@ export function Daftar1Section({
                   aria-label="Filter Tahun Laporan Tendik"
                   value={tahunLabel}
                   onChange={(e) => handlePeriodTahunChange(e.target.value)}
-                  className="min-h-[36px] px-2.5 py-1 text-xs font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  className="min-h-[36px] px-2.5 py-1 text-xs font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                 >
                   <option value="SEMUA">Semua Tahun</option>
                   {tendikYearOptions.map((y) => (
@@ -1026,7 +1026,7 @@ export function Daftar1Section({
                       ? `Salin data dari ${tendikPrevPeriod.bulan} ${tendikPrevPeriod.tahun} ke ${bulanLabel} ${tahunLabel}`
                       : 'Pilih bulan dan tahun tertentu untuk menyalin data bulan sebelumnya'
                   }
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold glass-btn-secondary text-indigo-700 dark:text-indigo-300 rounded-xl whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold glass-btn-secondary text-[#A78BFA] rounded-xl whitespace-nowrap"
                 >
                   <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Salin Bulan Sebelumnya</span>
@@ -1045,7 +1045,7 @@ export function Daftar1Section({
                   className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
                 >
                   <FileSpreadsheet
-                    className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"
+                    className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]"
                     aria-hidden="true"
                   />
                   <span>Excel</span>
@@ -1075,7 +1075,7 @@ export function Daftar1Section({
                   className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
                 >
                   <Printer
-                    className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"
+                    className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]"
                     aria-hidden="true"
                   />
                   <span>Cetak</span>
@@ -1100,7 +1100,7 @@ export function Daftar1Section({
                     onClick={() => setTableViewMode(mode.id)}
                     className={`min-h-[30px] px-2.5 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
                       tableViewMode === mode.id
-                        ? 'glass-tab-active text-blue-700 dark:text-blue-300 font-semibold'
+                        ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C] font-semibold'
                         : 'text-slate-700 dark:text-slate-300'
                     }`}
                   >
@@ -1119,7 +1119,7 @@ export function Daftar1Section({
                   placeholder="Cari nama sekolah atau NPSN..."
                   value={tableSearch}
                   onChange={(e) => setTableSearch(e.target.value)}
-                  className="w-full min-h-[36px] pl-8 pr-3 py-1 text-xs glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                  className="w-full min-h-[36px] pl-8 pr-3 py-1 text-xs glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                 />
               </div>
             </div>
@@ -1133,55 +1133,55 @@ export function Daftar1Section({
                   hasVerticalScroll
                 >
                   <table className="w-full text-left border-collapse min-w-[740px] text-[10.5px] sm:text-[11px]">
-                    <thead className="sticky top-0 z-30 bg-[#EDF3E6] dark:bg-[#14251D]">
-                      <tr className="border-b border-[#C3D4BD]/80 dark:border-white/15 text-[9.5px] uppercase tracking-wider font-semibold text-slate-700 dark:text-emerald-100/80 bg-[#EDF3E6] dark:bg-[#14251D]">
-                        <th className="py-2 px-1.5 text-center w-[30px] min-w-[30px] max-w-[30px] sticky top-0 left-0 z-40 bg-[#EDF3E6] dark:bg-[#14251D]">
+                    <thead className="sticky top-0 z-30 bg-[#F1F5F9] dark:bg-[#171E2C]">
+                      <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9.5px] uppercase tracking-wider font-semibold text-slate-700 dark:text-slate-200 bg-[#F1F5F9] dark:bg-[#171E2C]">
+                        <th className="py-2 px-1.5 text-center w-[30px] min-w-[30px] max-w-[30px] sticky top-0 left-0 z-40 bg-[#F1F5F9] dark:bg-[#171E2C]">
                           NO
                         </th>
-                        <th className="py-2 px-1.5 w-[136px] min-w-[136px] max-w-[136px] sticky top-0 left-[30px] z-40 bg-[#EDF3E6] dark:bg-[#14251D]">
+                        <th className="py-2 px-1.5 w-[136px] min-w-[136px] max-w-[136px] sticky top-0 left-[30px] z-40 bg-[#F1F5F9] dark:bg-[#171E2C]">
                           NAMA SEKOLAH
                         </th>
-                        <th className="py-2 px-1 text-center w-[46px] min-w-[46px] max-w-[46px] sticky top-0 left-[166px] z-40 bg-[#EDF3E6] dark:bg-[#14251D]">
+                        <th className="py-2 px-1 text-center w-[46px] min-w-[46px] max-w-[46px] sticky top-0 left-[166px] z-40 bg-[#F1F5F9] dark:bg-[#171E2C]">
                           STATUS
                         </th>
-                        <th className="py-2 px-1.5 text-center w-[66px] min-w-[66px] max-w-[66px] sticky top-0 left-[212px] z-40 bg-[#EDF3E6] dark:bg-[#14251D] border-r border-[#C3D4BD]/80 dark:border-emerald-400/25 shadow-[inset_-1px_0_0_rgba(195,212,189,0.7),2px_0_6px_-2px_rgba(24,38,30,0.08)]">
+                        <th className="py-2 px-1.5 text-center w-[66px] min-w-[66px] max-w-[66px] sticky top-0 left-[212px] z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                           NPSN
                         </th>
-                        <th className="py-2 px-1.5 text-center sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                        <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                           ASN (L/P)
                         </th>
-                        <th className="py-2 px-1.5 text-center sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                        <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                           NON ASN (L/P)
                         </th>
-                        <th className="py-2 px-1.5 text-center sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                        <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                           AGAMA (L/P)
                         </th>
-                        <th className="py-2 px-1.5 text-center sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                        <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                           PTK (ASN/Non)
                         </th>
-                        <th className="py-2 px-1.5 text-center sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                        <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                           PDD (ASN/Non)
                         </th>
-                        <th className="py-2 px-1.5 text-center sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                        <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                           TOTAL
                         </th>
-                        <th className="py-2 px-1.5 text-center w-[72px] min-w-[72px] sticky top-0 right-0 z-40 bg-[#EDF3E6] dark:bg-[#14251D] border-l border-[#C3D4BD]/80 dark:border-emerald-400/25 shadow-[inset_1px_0_0_rgba(195,212,189,0.7),-2px_0_6px_-2px_rgba(24,38,30,0.08)] no-print">
+                        <th className="py-2 px-1.5 text-center w-[72px] min-w-[72px] sticky top-0 right-0 z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
                           AKSI
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#D7E2D0]/70 dark:divide-white/10">
+                    <tbody className="divide-y divide-slate-200 dark:divide-[#2A3346]">
                       {filteredRows.map((item, idx) => {
                         const sub = computeDaftar1RowSubtotals(item);
                         return (
                           <tr
                             key={item.id}
-                            className="group hover:bg-[#F0F5EA]/80 dark:hover:bg-white/[0.04] transition-colors"
+                            className="group hover:bg-[#F8FAFC] dark:hover:bg-[#1B2232]/80 transition-colors"
                           >
-                            <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300 w-[30px] min-w-[30px] max-w-[30px] sticky left-0 z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920]">
+                            <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300 w-[30px] min-w-[30px] max-w-[30px] sticky left-0 z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232]">
                               {idx + 1}
                             </td>
-                            <td className="py-2 px-1.5 font-medium text-black dark:text-white leading-snug break-words w-[136px] min-w-[136px] max-w-[136px] sticky left-[30px] z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920]">
+                            <td className="py-2 px-1.5 font-medium text-black dark:text-white leading-snug break-words w-[136px] min-w-[136px] max-w-[136px] sticky left-[30px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232]">
                               <div>{item.namaSekolah}</div>
                               {(item.bulan || item.tahun) && (
                                 <span className="text-[9.5px] font-normal text-slate-500 dark:text-slate-400">
@@ -1189,10 +1189,10 @@ export function Daftar1Section({
                                 </span>
                               )}
                             </td>
-                            <td className="py-2 px-1 text-center font-semibold w-[46px] min-w-[46px] max-w-[46px] sticky left-[166px] z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920]">
+                            <td className="py-2 px-1 text-center font-semibold w-[46px] min-w-[46px] max-w-[46px] sticky left-[166px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232]">
                               {item.statusSekolah}
                             </td>
-                            <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[66px] min-w-[66px] max-w-[66px] sticky left-[212px] z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920] border-r border-[#C3D4BD]/80 dark:border-emerald-400/25 shadow-[inset_-1px_0_0_rgba(195,212,189,0.7),2px_0_6px_-2px_rgba(24,38,30,0.08)]">
+                            <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[66px] min-w-[66px] max-w-[66px] sticky left-[212px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                               {item.npsn || '—'}
                             </td>
                             <td className="py-2 px-1.5 text-center font-mono tabular-nums whitespace-nowrap">
@@ -1218,10 +1218,10 @@ export function Daftar1Section({
                               {sub.pendidikanJml.asn.l + sub.pendidikanJml.asn.p}/
                               {sub.pendidikanJml.nonAsn.l + sub.pendidikanJml.nonAsn.p}
                             </td>
-                            <td className="py-2 px-1.5 text-center font-mono font-bold text-blue-700 dark:text-blue-400 tabular-nums">
+                            <td className="py-2 px-1.5 text-center font-mono font-bold text-[#C2410C] dark:text-[#FB923C] tabular-nums">
                               {sub.totalTendik}
                             </td>
-                            <td className="py-1.5 px-1.5 text-center whitespace-nowrap w-[72px] min-w-[72px] sticky right-0 z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920] border-l border-[#C3D4BD]/80 dark:border-emerald-400/25 shadow-[inset_1px_0_0_rgba(195,212,189,0.7),-2px_0_6px_-2px_rgba(24,38,30,0.08)] no-print">
+                            <td className="py-1.5 px-1.5 text-center whitespace-nowrap w-[72px] min-w-[72px] sticky right-0 z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
                               <div className="inline-flex items-center gap-0.5">
                                 <button
                                   type="button"
@@ -1237,7 +1237,7 @@ export function Daftar1Section({
                                   onClick={() => setEditTarget({ type: 'tendik', item })}
                                   aria-label={`Edit ${item.namaSekolah}`}
                                   title="Edit"
-                                  className="p-1 inline-flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400 rounded-lg"
+                                  className="p-1 inline-flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-[#FB923C] rounded-lg"
                                 >
                                   <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
@@ -1256,11 +1256,11 @@ export function Daftar1Section({
                         );
                       })}
                     </tbody>
-                    <tfoot className="sticky bottom-0 z-30 bg-[#EDF3E6] dark:bg-[#14251D]">
-                      <tr className="bg-[#EDF3E6] dark:bg-[#14251D] border-t-2 border-[#C3D4BD]/80 dark:border-white/15 text-[10.5px] font-bold text-black dark:text-white">
+                    <tfoot className="sticky bottom-0 z-30 bg-[#F1F5F9] dark:bg-[#171E2C]">
+                      <tr className="bg-[#F1F5F9] dark:bg-[#171E2C] border-t-2 border-[#CBD5E1] dark:border-[#2A3346] text-[10.5px] font-bold text-black dark:text-white">
                         <td
                           colSpan={4}
-                          className="py-2 px-2.5 sticky left-0 z-40 bg-[#EDF3E6] dark:bg-[#14251D] border-r border-[#C3D4BD]/80 dark:border-emerald-400/25 shadow-[inset_-1px_0_0_rgba(195,212,189,0.7),2px_0_6px_-2px_rgba(24,38,30,0.08)]"
+                          className="py-2 px-2.5 sticky left-0 z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
                         >
                           J U M L A H ({filteredRows.length} sekolah)
                         </td>
@@ -1287,10 +1287,10 @@ export function Daftar1Section({
                           {grandMetrics[88] + grandMetrics[89]}/
                           {grandMetrics[90] + grandMetrics[91]}
                         </td>
-                        <td className="py-2 px-1.5 text-center font-mono text-blue-700 dark:text-blue-400 tabular-nums">
+                        <td className="py-2 px-1.5 text-center font-mono text-[#C2410C] dark:text-[#FB923C] tabular-nums">
                           {totalTendikSemua}
                         </td>
-                        <td className="sticky right-0 z-40 bg-[#EDF3E6] dark:bg-[#14251D] border-l border-[#C3D4BD]/80 dark:border-emerald-400/25 shadow-[inset_1px_0_0_rgba(195,212,189,0.7),-2px_0_6px_-2px_rgba(24,38,30,0.08)] no-print" />
+                        <td className="sticky right-0 z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print" />
                       </tr>
                     </tfoot>
                   </table>
@@ -1301,30 +1301,30 @@ export function Daftar1Section({
                   hasVerticalScroll
                 >
                   <table className="w-full text-left border-collapse text-[10px]">
-                    <thead className="sticky top-0 z-30 bg-[#EDF3E6] dark:bg-[#14251D] text-slate-800 dark:text-slate-200 font-semibold">
-                      <tr className="border-b border-[#C3D4BD]/80 dark:border-white/15 text-[9.5px]">
+                    <thead className="sticky top-0 z-30 bg-[#F1F5F9] dark:bg-[#171E2C] text-slate-800 dark:text-slate-200 font-semibold">
+                      <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9.5px]">
                         <th
                           rowSpan={5}
-                          className="py-1.5 px-1 text-center w-[28px] min-w-[28px] max-w-[28px] sticky left-0 z-40 bg-[#EDF3E6] dark:bg-[#14251D] border-r border-[#C3D4BD]/60 dark:border-white/15"
+                          className="py-1.5 px-1 text-center w-[28px] min-w-[28px] max-w-[28px] sticky left-0 z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
                         >
                           NO
                         </th>
                         <th
                           rowSpan={5}
-                          className="py-1.5 px-1.5 w-[132px] min-w-[132px] max-w-[132px] sticky left-[28px] z-40 bg-[#EDF3E6] dark:bg-[#14251D] border-r border-[#C3D4BD]/60 dark:border-white/15"
+                          className="py-1.5 px-1.5 w-[132px] min-w-[132px] max-w-[132px] sticky left-[28px] z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
                         >
                           NAMA SEKOLAH
                         </th>
                         <th
                           colSpan={2}
                           rowSpan={2}
-                          className="py-1 px-1 text-center w-[44px] min-w-[44px] max-w-[44px] sticky left-[160px] z-40 bg-[#EDF3E6] dark:bg-[#14251D] border-r border-[#C3D4BD]/60 dark:border-white/15"
+                          className="py-1 px-1 text-center w-[44px] min-w-[44px] max-w-[44px] sticky left-[160px] z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
                         >
                           STATUS
                         </th>
                         <th
                           rowSpan={5}
-                          className="py-1.5 px-1 text-center w-[62px] min-w-[62px] max-w-[62px] sticky left-[204px] z-40 bg-[#EDF3E6] dark:bg-[#14251D] border-r border-[#C3D4BD]/80 dark:border-emerald-400/25 shadow-[inset_-1px_0_0_rgba(195,212,189,0.7),2px_0_6px_-2px_rgba(24,38,30,0.08)]"
+                          className="py-1.5 px-1 text-center w-[62px] min-w-[62px] max-w-[62px] sticky left-[204px] z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
                         >
                           NPSN
                         </th>
@@ -1339,7 +1339,7 @@ export function Daftar1Section({
                         {showJenisPtkCols && (
                           <th
                             colSpan={20}
-                            className="py-1.5 px-2 text-center border-l border-emerald-400/30 bg-emerald-500/10"
+                            className="py-1.5 px-2 text-center border-l border-[#EA580C]/35 bg-[#EA580C]/10"
                           >
                             TENAGA KEPENDIDIKAN
                           </th>
@@ -1354,7 +1354,7 @@ export function Daftar1Section({
                         )}
                         <th
                           rowSpan={5}
-                          className="py-1.5 px-1.5 text-center w-[68px] min-w-[68px] sticky right-0 z-40 bg-[#EDF3E6] dark:bg-[#14251D] border-l border-[#C3D4BD]/80 dark:border-emerald-400/25 shadow-[inset_1px_0_0_rgba(195,212,189,0.7),-2px_0_6px_-2px_rgba(24,38,30,0.08)] no-print"
+                          className="py-1.5 px-1.5 text-center w-[68px] min-w-[68px] sticky right-0 z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print"
                         >
                           AKSI
                         </th>
@@ -1382,14 +1382,14 @@ export function Daftar1Section({
                           <>
                             <th
                               colSpan={16}
-                              className="py-1 px-2 text-center border-l border-emerald-400/30"
+                              className="py-1 px-2 text-center border-l border-[#EA580C]/35"
                             >
                               JENIS PTK
                             </th>
                             <th
                               colSpan={4}
                               rowSpan={2}
-                              className="py-1 px-2 text-center border-l border-emerald-400/30 bg-blue-500/10"
+                              className="py-1 px-2 text-center border-l border-[#EA580C]/35 bg-[#EA580C]/15"
                             >
                               JUMLAH
                             </th>
@@ -1414,16 +1414,16 @@ export function Daftar1Section({
                         )}
                       </tr>
 
-                      <tr className="border-b border-[#C3D4BD]/80 dark:border-white/15 text-[9px]">
+                      <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9px]">
                         <th
                           rowSpan={3}
-                          className="py-1 px-1 text-center w-[22px] min-w-[22px] max-w-[22px] sticky left-[160px] z-40 bg-[#EDF3E6] dark:bg-[#14251D] border-r border-[#C3D4BD]/60 dark:border-white/15"
+                          className="py-1 px-1 text-center w-[22px] min-w-[22px] max-w-[22px] sticky left-[160px] z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
                         >
                           N
                         </th>
                         <th
                           rowSpan={3}
-                          className="py-1 px-1 text-center w-[22px] min-w-[22px] max-w-[22px] sticky left-[182px] z-40 bg-[#EDF3E6] dark:bg-[#14251D] border-r border-[#C3D4BD]/60 dark:border-white/15"
+                          className="py-1 px-1 text-center w-[22px] min-w-[22px] max-w-[22px] sticky left-[182px] z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
                         >
                           S
                         </th>
@@ -1448,7 +1448,7 @@ export function Daftar1Section({
                             <th
                               key={row.key}
                               colSpan={4}
-                              className="py-1 px-1.5 text-center border-l border-emerald-400/30 whitespace-nowrap"
+                              className="py-1 px-1.5 text-center border-l border-[#EA580C]/35 whitespace-nowrap"
                             >
                               {row.label}
                             </th>
@@ -1525,7 +1525,7 @@ export function Daftar1Section({
                           ))}
                       </tr>
 
-                      <tr className="border-b border-[#C3D4BD]/80 dark:border-white/15 text-[9px]">
+                      <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9px]">
                         {showStatusAgamaCols &&
                           Array.from({ length: 18 }).map((_, i) => (
                             <GenderLpHeaders key={`sa-lp-${i}`} />
@@ -1541,18 +1541,18 @@ export function Daftar1Section({
                       </tr>
                     </thead>
 
-                    <tbody className="divide-y divide-[#D7E2D0]/70 dark:divide-white/10">
+                    <tbody className="divide-y divide-slate-200 dark:divide-[#2A3346]">
                       {filteredRows.map((item, idx) => {
                         const sub = computeDaftar1RowSubtotals(item);
                         return (
                           <tr
                             key={item.id}
-                            className="group hover:bg-[#F0F5EA]/80 dark:hover:bg-white/[0.04] transition-colors"
+                            className="group hover:bg-[#F8FAFC] dark:hover:bg-[#1B2232]/80 transition-colors"
                           >
-                            <td className="py-1.5 px-1 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300 w-[28px] min-w-[28px] max-w-[28px] sticky left-0 z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920] border-r border-[#C3D4BD]/60 dark:border-white/15">
+                            <td className="py-1.5 px-1 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300 w-[28px] min-w-[28px] max-w-[28px] sticky left-0 z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
                               {idx + 1}
                             </td>
-                            <td className="py-1.5 px-1.5 font-medium text-black dark:text-white leading-tight break-words w-[132px] min-w-[132px] max-w-[132px] sticky left-[28px] z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920] border-r border-[#C3D4BD]/60 dark:border-white/15">
+                            <td className="py-1.5 px-1.5 font-medium text-black dark:text-white leading-tight break-words w-[132px] min-w-[132px] max-w-[132px] sticky left-[28px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
                               <span>{item.namaSekolah}</span>
                               {(item.bulan || item.tahun) && (
                                 <span className="ml-1 text-[9px] font-normal text-slate-500 dark:text-slate-400">
@@ -1560,13 +1560,13 @@ export function Daftar1Section({
                                 </span>
                               )}
                             </td>
-                            <td className="py-1.5 px-1 text-center font-mono w-[22px] min-w-[22px] max-w-[22px] sticky left-[160px] z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920] border-r border-[#C3D4BD]/60 dark:border-white/15">
+                            <td className="py-1.5 px-1 text-center font-mono w-[22px] min-w-[22px] max-w-[22px] sticky left-[160px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
                               {item.statusSekolah === 'N' ? 'v' : '-'}
                             </td>
-                            <td className="py-1.5 px-1 text-center font-mono w-[22px] min-w-[22px] max-w-[22px] sticky left-[182px] z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920] border-r border-[#C3D4BD]/60 dark:border-white/15">
+                            <td className="py-1.5 px-1 text-center font-mono w-[22px] min-w-[22px] max-w-[22px] sticky left-[182px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
                               {item.statusSekolah === 'S' ? 'v' : '-'}
                             </td>
-                            <td className="py-1.5 px-1 text-center font-mono tabular-nums whitespace-nowrap w-[62px] min-w-[62px] max-w-[62px] sticky left-[204px] z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920] border-r border-[#C3D4BD]/80 dark:border-emerald-400/25 shadow-[inset_-1px_0_0_rgba(195,212,189,0.7),2px_0_6px_-2px_rgba(24,38,30,0.08)]">
+                            <td className="py-1.5 px-1 text-center font-mono tabular-nums whitespace-nowrap w-[62px] min-w-[62px] max-w-[62px] sticky left-[204px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                               {item.npsn || '—'}
                             </td>
 
@@ -1669,7 +1669,7 @@ export function Daftar1Section({
                               </>
                             )}
 
-                            <td className="py-1.5 px-1 text-center whitespace-nowrap w-[68px] min-w-[68px] sticky right-0 z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920] border-l border-[#C3D4BD]/80 dark:border-emerald-400/25 shadow-[inset_1px_0_0_rgba(195,212,189,0.7),-2px_0_6px_-2px_rgba(24,38,30,0.08)] no-print">
+                            <td className="py-1.5 px-1 text-center whitespace-nowrap w-[68px] min-w-[68px] sticky right-0 z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
                               <div className="inline-flex items-center gap-0.5">
                                 <button
                                   type="button"
@@ -1685,7 +1685,7 @@ export function Daftar1Section({
                                   onClick={() => setEditTarget({ type: 'tendik', item })}
                                   aria-label={`Edit ${item.namaSekolah}`}
                                   title="Edit"
-                                  className="p-1 inline-flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400 rounded-lg"
+                                  className="p-1 inline-flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-[#FB923C] rounded-lg"
                                 >
                                   <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
@@ -1705,11 +1705,11 @@ export function Daftar1Section({
                       })}
                     </tbody>
 
-                    <tfoot className="sticky bottom-0 z-30 bg-[#EDF3E6] dark:bg-[#14251D]">
-                      <tr className="bg-[#EDF3E6] dark:bg-[#14251D] border-t-2 border-[#C3D4BD]/80 dark:border-white/15 font-bold text-black dark:text-white">
+                    <tfoot className="sticky bottom-0 z-30 bg-[#F1F5F9] dark:bg-[#171E2C]">
+                      <tr className="bg-[#F1F5F9] dark:bg-[#171E2C] border-t-2 border-[#CBD5E1] dark:border-[#2A3346] font-bold text-black dark:text-white">
                         <td
                           colSpan={5}
-                          className="py-2 px-3 text-center tracking-widest sticky left-0 z-40 bg-[#EDF3E6] dark:bg-[#14251D] border-r border-[#C3D4BD]/80 dark:border-emerald-400/25 shadow-[inset_-1px_0_0_rgba(195,212,189,0.7),2px_0_6px_-2px_rgba(24,38,30,0.08)]"
+                          className="py-2 px-3 text-center tracking-widest sticky left-0 z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
                         >
                           J U M L A H
                         </td>
@@ -1752,7 +1752,7 @@ export function Daftar1Section({
                               {val}
                             </td>
                           ))}
-                        <td className="sticky right-0 z-40 bg-[#EDF3E6] dark:bg-[#14251D] border-l border-[#C3D4BD]/80 dark:border-emerald-400/25 shadow-[inset_1px_0_0_rgba(195,212,189,0.7),-2px_0_6px_-2px_rgba(24,38,30,0.08)] no-print" />
+                        <td className="sticky right-0 z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print" />
                       </tr>
                     </tfoot>
                   </table>
@@ -1804,7 +1804,7 @@ export function Daftar1Section({
             </>
           ) : (
             <div className="py-16 px-6 text-center">
-              <div className="w-11 h-11 rounded-xl glass-inset text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-3.5">
+              <div className="w-11 h-11 rounded-xl glass-inset text-[#EA580C] dark:text-[#FB923C] flex items-center justify-center mx-auto mb-3.5">
                 <ListChecks className="w-5 h-5" aria-hidden="true" />
               </div>
               <h4 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white">

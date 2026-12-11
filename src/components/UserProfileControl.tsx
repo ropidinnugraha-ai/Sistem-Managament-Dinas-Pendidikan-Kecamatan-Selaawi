@@ -113,7 +113,7 @@ export function UserProfileControl({
           className="flex items-center gap-2 min-w-0 text-left group cursor-pointer focus-visible:outline-none rounded-lg px-1 py-0.5"
           title="Buka & Edit Profil Pengguna"
         >
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg overflow-hidden bg-gradient-to-br from-[#40916C] to-[#1B4332] flex items-center justify-center text-white shrink-0 shadow-xs border border-white/40 dark:border-white/10">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg overflow-hidden bg-gradient-to-br from-[#F97316] to-[#C2410C] flex items-center justify-center text-white shrink-0 shadow-xs border border-white/40 dark:border-white/10">
             {userProfile.foto ? (
               <img
                 src={userProfile.foto}
@@ -125,7 +125,7 @@ export function UserProfileControl({
             )}
           </div>
           <div className={`min-w-0 ${compact ? 'hidden sm:block max-w-[140px]' : 'flex-1'}`}>
-            <span className="block text-xs font-semibold text-[#18261E] dark:text-[#ECF4EF] truncate group-hover:text-[#2D6A4F] dark:group-hover:text-emerald-400 transition-colors leading-tight">
+            <span className="block text-xs font-semibold text-slate-900 dark:text-[#F1F5F9] truncate group-hover:text-[#EA580C] dark:group-hover:text-[#FB923C] transition-colors leading-tight">
               {userProfile.nama}
             </span>
             <span className="block text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 leading-tight">
@@ -156,7 +156,7 @@ export function UserProfileControl({
             <div className="relative glass-panel rounded-3xl max-w-md w-full p-6 sm:p-7 border border-white/20 dark:border-white/10 shadow-2xl my-8">
               <div className="flex items-center justify-between pb-3.5 border-b border-black/[0.08] dark:border-white/10">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#40916C] to-[#1B4332] text-white flex items-center justify-center shadow-xs">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#F97316] to-[#C2410C] text-white flex items-center justify-center shadow-xs">
                     <User className="w-4 h-4" />
                   </div>
                   <div>
@@ -187,7 +187,7 @@ export function UserProfileControl({
                   className="hidden"
                 />
                 <div className="relative group">
-                  <div className="w-20 h-20 rounded-2xl overflow-hidden glass-inset bg-gradient-to-br from-[#40916C] to-[#1B4332] shadow-md border-2 border-white/60 dark:border-white/20 flex items-center justify-center text-white">
+                  <div className="w-20 h-20 rounded-2xl overflow-hidden glass-inset bg-gradient-to-br from-[#F97316] to-[#C2410C] shadow-md border-2 border-white/60 dark:border-white/20 flex items-center justify-center text-white">
                     {editFoto ? (
                       <img
                         src={editFoto}
@@ -201,7 +201,7 @@ export function UserProfileControl({
                   <button
                     type="button"
                     onClick={() => profileFileInputRef.current?.click()}
-                    className="absolute -bottom-1 -right-1 w-7 h-7 rounded-lg bg-[#2D6A4F] hover:bg-[#1B4332] text-white shadow-md flex items-center justify-center transition-transform hover:scale-110 cursor-pointer"
+                    className="absolute -bottom-1 -right-1 w-7 h-7 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white shadow-md flex items-center justify-center transition-transform hover:scale-110 cursor-pointer"
                     title="Upload / Ganti Foto Profil"
                     aria-label="Upload / Ganti Foto Profil"
                   >

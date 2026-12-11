@@ -298,6 +298,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       handle,
       syncMeta,
       masterKoranSeeded,
+      obsidianEmberDefault,
     ] = await Promise.all([
       readAllFromStore<Transaction>(db, STORE_TRANSACTIONS),
       readAllFromStore<SchoolItem>(db, STORE_SCHOOLS),
@@ -317,6 +318,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       readMetaValue<LocalFileHandleLike>(db, 'localFileHandle'),
       readMetaValue<LocalFileSyncStatus>(db, 'lastLocalFileSync'),
       readMetaValue<boolean>(db, 'masterKoranSchoolsSeededV1'),
+      readMetaValue<boolean>(db, 'obsidianEmberDefaultV1'),
     ]);
 
     let safeSchools = schools;
@@ -326,6 +328,13 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
         await replaceStoreItems(db, STORE_SCHOOLS, safeSchools);
       }
       await writeMetaValue(db, 'masterKoranSchoolsSeededV1', true);
+    }
+
+    let resolvedTheme: ThemeMode = theme === 'light' ? 'light' : 'dark';
+    if (!obsidianEmberDefault) {
+      resolvedTheme = 'dark';
+      await writeMetaValue(db, 'theme', 'dark');
+      await writeMetaValue(db, 'obsidianEmberDefaultV1', true);
     }
 
     db.close();
@@ -386,7 +395,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
           .map((item) => normalizeDashboardNoteItem(item))
           .filter((item): item is DashboardNoteItem => item !== null)
       : loadDashboardNotes();
-    const safeTheme: ThemeMode = theme === 'dark' ? 'dark' : 'light';
+    const safeTheme: ThemeMode = resolvedTheme;
 
     // Keep fallback cache aligned
     saveTransactions(transactions);

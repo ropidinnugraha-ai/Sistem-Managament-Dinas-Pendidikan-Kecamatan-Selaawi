@@ -28,7 +28,7 @@ import {
 import { cloneMasterKoranSekolah } from './masterKoranSekolah';
 
 export const STORAGE_KEY = 'catatan_keuangan_v2';
-export const THEME_STORAGE_KEY = 'catatan_keuangan_theme';
+export const THEME_STORAGE_KEY = 'catatan_keuangan_theme_v2';
 export const CUSTOM_TITLE_STORAGE_KEY = 'catatan_keuangan_custom_title_v1';
 export const CLOCK_FORMAT_STORAGE_KEY = 'catatan_keuangan_clock_format_v1';
 export const CUSTOM_ICON_STORAGE_KEY = 'catatan_keuangan_custom_icon_v1';
@@ -161,9 +161,9 @@ export function saveTransactions(items: Transaction[]): void {
 export function loadTheme(): ThemeMode {
   try {
     const raw = localStorage.getItem(THEME_STORAGE_KEY);
-    return raw === 'dark' ? 'dark' : 'light';
+    return raw === 'light' ? 'light' : 'dark';
   } catch {
-    return 'light';
+    return 'dark';
   }
 }
 

@@ -26,14 +26,14 @@ export function ToastRegion({ toasts }: ToastRegionProps) {
             key={toast.id}
             className={`pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border backdrop-blur-xl text-xs sm:text-sm font-medium ${
               isError
-                ? 'bg-rose-600/90 dark:bg-rose-900/90 text-white border-rose-300/50 dark:border-rose-400/30 shadow-[0_12px_32px_-8px_rgba(225,29,72,0.4)]'
-                : 'bg-[#FCFCF8]/92 dark:bg-[#101E17]/92 text-[#18261E] dark:text-[#ECF4EF] border-[#C3D4BD]/85 dark:border-emerald-400/20 shadow-[0_12px_32px_-8px_rgba(27,67,50,0.2)]'
+                ? 'bg-rose-600/95 dark:bg-[#261314]/95 text-white border-rose-300/50 dark:border-rose-500/60 shadow-[0_12px_32px_-8px_rgba(225,29,72,0.4)]'
+                : 'bg-white/95 dark:bg-[#141923]/95 text-[#0F172A] dark:text-[#F1F5F9] border-slate-200 dark:border-[#E05A2B]/60 shadow-[0_12px_32px_-8px_rgba(11,14,20,0.45)]'
             }`}
           >
             {isError ? (
-              <XCircle className="w-4 h-4 text-rose-100 shrink-0" aria-hidden="true" />
+              <XCircle className="w-4 h-4 text-rose-200 shrink-0" aria-hidden="true" />
             ) : (
-              <CheckCircle2 className="w-4 h-4 text-[#2D6A4F] dark:text-emerald-400 shrink-0" aria-hidden="true" />
+              <CheckCircle2 className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C] shrink-0" aria-hidden="true" />
             )}
             <span>{toast.message}</span>
           </div>

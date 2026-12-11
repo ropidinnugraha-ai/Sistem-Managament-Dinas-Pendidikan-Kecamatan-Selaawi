@@ -146,9 +146,9 @@ export function KeuanganView({
                 key={item.id}
                 type="button"
                 onClick={() => onTabChange(item.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors ${
                   activeTab === item.id
-                    ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
+                    ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >

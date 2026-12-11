@@ -2443,8 +2443,8 @@ export default function App() {
   }
 
   return (
-    <div className="relative min-h-screen flex flex-col text-[#18261E] dark:text-[#ECF4EF] transition-colors overflow-x-clip">
-      {/* Latar Belakang Atmosferik Bambu Elegan */}
+    <div className="relative min-h-screen flex flex-col text-[#0F172A] dark:text-[#F1F5F9] transition-colors overflow-x-clip">
+      {/* Latar Belakang Obsidian & Ember */}
       <BambooBackdrop target="page" />
 
       <TopBar
@@ -2515,18 +2515,18 @@ export default function App() {
           {backupEvaluation.shouldShowBanner && (
             <section
               aria-label="Pengingat Cadangan Data"
-              className={`no-print glass-panel rounded-2xl px-4 sm:px-5 py-3.5 border flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+              className={`no-print rounded-2xl px-4 sm:px-5 py-3.5 border-[1.5px] flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
                 backupEvaluation.storage.isCritical
-                  ? 'border-rose-300/80 dark:border-rose-500/40 bg-rose-50/70 dark:bg-rose-950/35'
-                  : 'border-amber-300/80 dark:border-amber-500/40 bg-amber-50/70 dark:bg-amber-950/30'
+                  ? 'border-[#E05A2B] bg-[#FFF1F2] dark:bg-[#261314]'
+                  : 'border-[#F59E0B]/70 bg-[#FFFBEB] dark:bg-[#1E1911]'
               }`}
             >
               <div className="flex items-start gap-3 min-w-0">
                 <div
                   className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
                     backupEvaluation.storage.isCritical
-                      ? 'bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300'
-                      : 'bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300'
+                      ? 'bg-rose-100 dark:bg-[#E05A2B]/20 text-rose-700 dark:text-[#FB923C]'
+                      : 'bg-amber-100 dark:bg-[#F59E0B]/20 text-amber-700 dark:text-[#FBBF24]'
                   }`}
                 >
                   {backupEvaluation.storage.isCritical ? (

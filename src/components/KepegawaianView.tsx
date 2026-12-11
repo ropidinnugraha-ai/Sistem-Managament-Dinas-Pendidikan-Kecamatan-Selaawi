@@ -290,7 +290,7 @@ function AsnSkFormSection({
           type="button"
           onClick={onAutoFillFromNip}
           disabled={nipValue.replace(/\D/g, '').length < 8}
-          className="px-3 py-1.5 glass-btn-secondary rounded-lg text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1.5 disabled:opacity-40 whitespace-nowrap"
+          className="px-3 py-1.5 glass-btn-secondary rounded-lg text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C] inline-flex items-center gap-1.5 disabled:opacity-40 whitespace-nowrap"
         >
           <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Isi Otomatis dari NIP</span>
@@ -516,7 +516,7 @@ function AsnSkFormSection({
         </div>
         <div>
           <span className="text-slate-500 dark:text-slate-400 block">MK Pensiun</span>
-          <span className="font-mono tabular-nums font-bold text-emerald-800 dark:text-emerald-300">
+          <span className="font-mono tabular-nums font-bold text-[#C2410C] dark:text-[#FB923C]">
             {formatDurationYM(preview.masaKerjaPensiun)}
           </span>
         </div>
@@ -1253,7 +1253,7 @@ export function KepegawaianView({
                 onClick={() => onTabChange(item.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   activeTab === item.id
-                    ? 'glass-tab-active text-[#1B4332] dark:text-emerald-300'
+                    ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -1285,7 +1285,7 @@ export function KepegawaianView({
                 }}
                 className="min-h-[40px] px-3.5 py-2 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5"
               >
-                <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <Download className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
                 <span>Template Excel</span>
               </button>
             </div>
@@ -1359,7 +1359,7 @@ export function KepegawaianView({
                     className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
                   >
                     <FileSpreadsheet
-                      className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"
+                      className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]"
                       aria-hidden="true"
                     />
                     <span>Excel</span>
@@ -1418,7 +1418,7 @@ export function KepegawaianView({
                     className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
                   >
                     <Printer
-                      className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"
+                      className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]"
                       aria-hidden="true"
                     />
                     <span>Cetak</span>
@@ -1435,7 +1435,7 @@ export function KepegawaianView({
                       onClick={() => setSkStatusFilter(st)}
                       className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
                         skStatusFilter === st
-                          ? 'glass-tab-active text-blue-700 dark:text-blue-300'
+                          ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
                           : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                       }`}
                     >
@@ -1505,65 +1505,65 @@ export function KepegawaianView({
                 hasVerticalScroll
               >
                 <table className="w-full min-w-[1100px] table-fixed text-left border-collapse text-[10.5px] sm:text-[11px]">
-                  <thead className="sticky top-0 z-30 bg-[#EDF3E6] dark:bg-[#14251D]">
-                    <tr className="border-b border-[#C3D4BD]/80 dark:border-white/15 text-[9.5px] uppercase tracking-wider text-slate-700 dark:text-emerald-100/80 bg-[#EDF3E6] dark:bg-[#14251D]">
-                      <th className="py-2 px-1.5 font-semibold text-center w-[30px] sticky top-0 left-0 bg-[#EDF3E6] dark:bg-[#14251D] z-40">
+                  <thead className="sticky top-0 z-30 bg-[#F1F5F9] dark:bg-[#171E2C]">
+                    <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9.5px] uppercase tracking-wider text-slate-700 dark:text-slate-200 bg-[#F1F5F9] dark:bg-[#171E2C]">
+                      <th className="py-2 px-1.5 font-semibold text-center w-[30px] sticky top-0 left-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-40">
                         No
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[134px] sticky top-0 left-[30px] bg-[#EDF3E6] dark:bg-[#14251D] z-40">
+                      <th className="py-2 px-1.5 font-semibold w-[134px] sticky top-0 left-[30px] bg-[#F1F5F9] dark:bg-[#171E2C] z-40">
                         Nama Sekolah
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[68px] sticky top-0 left-[164px] bg-[#EDF3E6] dark:bg-[#14251D] z-40">
+                      <th className="py-2 px-1.5 font-semibold w-[68px] sticky top-0 left-[164px] bg-[#F1F5F9] dark:bg-[#171E2C] z-40">
                         NPSN
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[54px] sticky top-0 left-[232px] bg-[#EDF3E6] dark:bg-[#14251D] z-40 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[inset_-1px_0_0_rgba(195,212,189,0.7),2px_0_6px_-2px_rgba(24,38,30,0.08)]">
+                      <th className="py-2 px-1.5 font-semibold w-[54px] sticky top-0 left-[232px] bg-[#F1F5F9] dark:bg-[#171E2C] z-40 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                         Status
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[114px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[114px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                         Nama Kepala Sekolah
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                         NIP Kepala Sekolah
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[58px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30 leading-tight">
+                      <th className="py-2 px-1.5 font-semibold w-[58px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30 leading-tight">
                         Status Kepsek
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[98px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[98px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                         Golongan/Jabatan
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[48px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[48px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                         Gugus
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[98px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[98px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                         Nama Pengawas
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                         NIP Pengawas
                       </th>
-                      <th className="py-2 px-1.5 font-semibold min-w-[102px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+                      <th className="py-2 px-1.5 font-semibold min-w-[102px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                         Alamat
                       </th>
-                      <th className="py-2 px-1.5 font-semibold text-right w-[72px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30 no-print">
+                      <th className="py-2 px-1.5 font-semibold text-right w-[72px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30 no-print">
                         Aksi
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#D7E2D0]/70 dark:divide-white/10">
+                  <tbody className="divide-y divide-slate-200 dark:divide-[#2A3346]">
                     {filteredSekolah.map((item, idx) => (
                       <tr
                         key={item.id}
-                        className="group hover:bg-[#F0F5EA]/80 dark:hover:bg-white/[0.04] transition-colors"
+                        className="group hover:bg-[#F8FAFC] dark:hover:bg-[#1B2232] transition-colors"
                       >
-                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] sticky left-0 z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920]">
+                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] sticky left-0 z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232]">
                           {idx + 1}
                         </td>
-                        <td className="py-2 px-1.5 font-semibold text-black dark:text-white leading-snug break-words w-[134px] sticky left-[30px] z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920]">
+                        <td className="py-2 px-1.5 font-semibold text-black dark:text-white leading-snug break-words w-[134px] sticky left-[30px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232]">
                           {item.namaSekolah}
                         </td>
-                        <td className="py-2 px-1.5 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[68px] sticky left-[164px] z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920]">
+                        <td className="py-2 px-1.5 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[68px] sticky left-[164px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232]">
                           {item.npsn || '—'}
                         </td>
-                        <td className="py-2 px-1.5 text-slate-700 dark:text-slate-300 whitespace-nowrap w-[54px] sticky left-[232px] z-20 bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920] border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[inset_-1px_0_0_rgba(195,212,189,0.7),2px_0_6px_-2px_rgba(24,38,30,0.08)]">
+                        <td className="py-2 px-1.5 text-slate-700 dark:text-slate-300 whitespace-nowrap w-[54px] sticky left-[232px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                           {item.status}
                         </td>
                         <td className="py-2 px-1.5 text-black dark:text-white leading-snug break-words w-[114px]">
@@ -1596,7 +1596,7 @@ export function KepegawaianView({
                             onClick={() => setDetailTarget({ type: 'sekolah', item })}
                             aria-label={`Lihat detail profil sekolah ${item.namaSekolah}`}
                             title="Lihat Detail"
-                            className="p-1 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 rounded-lg"
+                            className="p-1 text-slate-600 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-[#FB923C] rounded-lg"
                           >
                             <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
@@ -1605,7 +1605,7 @@ export function KepegawaianView({
                             onClick={() => handleEditSekolah(item)}
                             aria-label={`Edit profil sekolah ${item.namaSekolah}`}
                             title="Edit"
-                            className="p-1 text-slate-600 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400 rounded-lg ml-0.5"
+                            className="p-1 text-slate-600 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-[#FB923C] rounded-lg ml-0.5"
                           >
                             <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
@@ -1656,7 +1656,7 @@ export function KepegawaianView({
                 }}
                 className="min-h-[40px] px-3.5 py-2 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5"
               >
-                <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <Download className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
                 <span>Template Excel</span>
               </button>
             </div>
@@ -1727,7 +1727,7 @@ export function KepegawaianView({
                     className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
                   >
                     <FileSpreadsheet
-                      className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"
+                      className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]"
                       aria-hidden="true"
                     />
                     <span>Excel</span>
@@ -1782,7 +1782,7 @@ export function KepegawaianView({
                     className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
                   >
                     <Printer
-                      className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"
+                      className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]"
                       aria-hidden="true"
                     />
                     <span>Cetak</span>
@@ -1799,7 +1799,7 @@ export function KepegawaianView({
                       onClick={() => setGrStatusFilter(st)}
                       className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
                         grStatusFilter === st
-                          ? 'glass-tab-active text-blue-700 dark:text-blue-300'
+                          ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
                           : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                       }`}
                     >
@@ -1956,7 +1956,7 @@ export function KepegawaianView({
                             onClick={() => setDetailTarget({ type: 'guru', item })}
                             aria-label={`Lihat detail data guru ${item.nama}`}
                             title="Lihat Detail"
-                            className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 rounded-lg"
+                            className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-[#FB923C] rounded-lg"
                           >
                             <Eye className="w-4 h-4" aria-hidden="true" />
                           </button>
@@ -1965,7 +1965,7 @@ export function KepegawaianView({
                             onClick={() => handleEditGuru(item)}
                             aria-label={`Edit data guru ${item.nama}`}
                             title="Edit"
-                            className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400 rounded-lg ml-1"
+                            className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-[#FB923C] rounded-lg ml-1"
                           >
                             <Pencil className="w-4 h-4" aria-hidden="true" />
                           </button>
@@ -2016,7 +2016,7 @@ export function KepegawaianView({
                 }}
                 className="min-h-[40px] px-3.5 py-2 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5"
               >
-                <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <Download className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
                 <span>Template Excel</span>
               </button>
             </div>
@@ -2085,7 +2085,7 @@ export function KepegawaianView({
                     className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
                   >
                     <FileSpreadsheet
-                      className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"
+                      className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]"
                       aria-hidden="true"
                     />
                     <span>Excel</span>
@@ -2138,7 +2138,7 @@ export function KepegawaianView({
                     className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
                   >
                     <Printer
-                      className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"
+                      className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]"
                       aria-hidden="true"
                     />
                     <span>Cetak</span>
@@ -2155,7 +2155,7 @@ export function KepegawaianView({
                       onClick={() => setTdStatusFilter(st)}
                       className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
                         tdStatusFilter === st
-                          ? 'glass-tab-active text-blue-700 dark:text-blue-300'
+                          ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
                           : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                       }`}
                     >
@@ -2292,7 +2292,7 @@ export function KepegawaianView({
                             onClick={() => setDetailTarget({ type: 'tendik', item })}
                             aria-label={`Lihat detail data tendik ${item.nama}`}
                             title="Lihat Detail"
-                            className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-400 rounded-lg"
+                            className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-[#FB923C] rounded-lg"
                           >
                             <Eye className="w-4 h-4" aria-hidden="true" />
                           </button>
@@ -2301,7 +2301,7 @@ export function KepegawaianView({
                             onClick={() => handleEditTendik(item)}
                             aria-label={`Edit data tendik ${item.nama}`}
                             title="Edit"
-                            className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-400 rounded-lg ml-1"
+                            className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-[#FB923C] rounded-lg ml-1"
                           >
                             <Pencil className="w-4 h-4" aria-hidden="true" />
                           </button>
@@ -2399,7 +2399,7 @@ export function KepegawaianView({
                     value={skNama}
                     onChange={(e) => handleSekolahNameChange(e.target.value)}
                     placeholder="Contoh: SDN 1 SELAAWI"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                   <datalist id="kepegawaian-school-presets">
                     {schoolSuggestions.map((nama) => (
@@ -2421,7 +2421,7 @@ export function KepegawaianView({
                     value={skNpsn}
                     onChange={(e) => setSkNpsn(e.target.value)}
                     placeholder="Contoh: 20226702"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
@@ -2436,7 +2436,7 @@ export function KepegawaianView({
                     id="sk-status"
                     value={skStatus}
                     onChange={(e) => setSkStatus(e.target.value as 'Negeri' | 'Swasta')}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   >
                     <option value="Negeri">Negeri</option>
                     <option value="Swasta">Swasta</option>
@@ -2456,7 +2456,7 @@ export function KepegawaianView({
                     value={skKepsek}
                     onChange={(e) => setSkKepsek(e.target.value)}
                     placeholder="Nama lengkap & gelar"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
@@ -2473,7 +2473,7 @@ export function KepegawaianView({
                     value={skNipKepsek}
                     onChange={(e) => setSkNipKepsek(e.target.value)}
                     placeholder="Contoh: 19750101..."
-                    className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
@@ -2488,7 +2488,7 @@ export function KepegawaianView({
                     id="sk-status-kepsek"
                     value={skStatusKepsek}
                     onChange={(e) => setSkStatusKepsek(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   >
                     {skStatusKepsek &&
                       !STATUS_KEPALA_SEKOLAH_OPTIONS.includes(
@@ -2513,7 +2513,7 @@ export function KepegawaianView({
                     id="sk-golongan-jabatan"
                     value={skGolonganJabatan}
                     onChange={(e) => setSkGolonganJabatan(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   >
                     {skGolonganJabatan &&
                       !GOLONGAN_JABATAN_OPTIONS.includes(
@@ -2540,7 +2540,7 @@ export function KepegawaianView({
                     value={skGugus}
                     onChange={(e) => setSkGugus(e.target.value)}
                     placeholder="Gugus I"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
@@ -2557,7 +2557,7 @@ export function KepegawaianView({
                     value={skNamaPengawas}
                     onChange={(e) => setSkNamaPengawas(e.target.value)}
                     placeholder="Nama pengawas pembina"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
@@ -2574,7 +2574,7 @@ export function KepegawaianView({
                     value={skNipPengawas}
                     onChange={(e) => setSkNipPengawas(e.target.value)}
                     placeholder="Contoh: 19680515..."
-                    className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
@@ -2591,7 +2591,7 @@ export function KepegawaianView({
                     value={skAlamat}
                     onChange={(e) => setSkAlamat(e.target.value)}
                     placeholder="Alamat lengkap sekolah"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
@@ -2612,13 +2612,13 @@ export function KepegawaianView({
                       setSkNominalKoran(digits ? formatRibuan(Number(digits)) : '');
                     }}
                     placeholder="Contoh: 185.000"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
                 <div className="md:col-span-8 flex items-end">
                   <p className="text-[11px] text-slate-600 dark:text-slate-300 glass-inset rounded-xl px-3 py-2 w-full">
-                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                    <span className="font-semibold text-[#C2410C] dark:text-[#FB923C]">
                       Satu Data Induk:
                     </span>{' '}
                     Perubahan nama, status, NPSN, dan tarif koran otomatis tersinkron ke Daftar 1 &amp; Rekap Penerimaan SD.
@@ -2737,7 +2737,7 @@ export function KepegawaianView({
                     value={grNama}
                     onChange={(e) => setGrNama(e.target.value)}
                     placeholder="Nama lengkap & gelar"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
@@ -2754,7 +2754,7 @@ export function KepegawaianView({
                     value={grNip}
                     onChange={(e) => setGrNip(e.target.value)}
                     placeholder="NIP / NUPTK (jika ada)"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
@@ -2772,7 +2772,7 @@ export function KepegawaianView({
                     value={grAsalSekolah}
                     onChange={(e) => setGrAsalSekolah(e.target.value)}
                     placeholder="Pilih / ketik nama sekolah"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
@@ -2789,7 +2789,7 @@ export function KepegawaianView({
                     value={grTtl}
                     onChange={(e) => setGrTtl(e.target.value)}
                     placeholder="Contoh: Garut, 14 Mei 1985"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
@@ -2804,7 +2804,7 @@ export function KepegawaianView({
                     id="gr-status"
                     value={grStatus}
                     onChange={(e) => setGrStatus(e.target.value as KepegawaianStatus)}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   >
                     <option value="ASN">ASN</option>
                     <option value="Non ASN">Non ASN</option>
@@ -2822,7 +2822,7 @@ export function KepegawaianView({
                     id="gr-agama"
                     value={grAgama}
                     onChange={(e) => setGrAgama(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   >
                     {AGAMA_OPTIONS.map((ag) => (
                       <option key={ag} value={ag}>
@@ -2843,7 +2843,7 @@ export function KepegawaianView({
                     id="gr-ptk"
                     value={grJenisPtk}
                     onChange={(e) => setGrJenisPtk(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   >
                     {JENIS_PTK_GURU_OPTIONS.map((ptk) => (
                       <option key={ptk} value={ptk}>
@@ -2864,7 +2864,7 @@ export function KepegawaianView({
                     id="gr-pendidikan"
                     value={grPendidikan}
                     onChange={(e) => setGrPendidikan(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   >
                     {PENDIDIKAN_GURU_OPTIONS.map((p) => (
                       <option key={p} value={p}>
@@ -2887,7 +2887,7 @@ export function KepegawaianView({
                     value={grSertifikasi}
                     onChange={(e) => setGrSertifikasi(e.target.value)}
                     placeholder="Contoh: 2019 / Belum"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
@@ -3005,7 +3005,7 @@ export function KepegawaianView({
                     value={tdNama}
                     onChange={(e) => setTdNama(e.target.value)}
                     placeholder="Nama lengkap tendik"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
@@ -3022,7 +3022,7 @@ export function KepegawaianView({
                     value={tdNip}
                     onChange={(e) => setTdNip(e.target.value)}
                     placeholder="NIP / NUPTK (jika ada)"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
@@ -3040,7 +3040,7 @@ export function KepegawaianView({
                     value={tdAsalSekolah}
                     onChange={(e) => setTdAsalSekolah(e.target.value)}
                     placeholder="Pilih / ketik nama sekolah"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
@@ -3057,7 +3057,7 @@ export function KepegawaianView({
                     value={tdTtl}
                     onChange={(e) => setTdTtl(e.target.value)}
                     placeholder="Contoh: Garut, 08 Juni 1990"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   />
                 </div>
 
@@ -3072,7 +3072,7 @@ export function KepegawaianView({
                     id="td-status"
                     value={tdStatus}
                     onChange={(e) => setTdStatus(e.target.value as KepegawaianStatus)}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   >
                     <option value="ASN">ASN</option>
                     <option value="Non ASN">Non ASN</option>
@@ -3090,7 +3090,7 @@ export function KepegawaianView({
                     id="td-agama"
                     value={tdAgama}
                     onChange={(e) => setTdAgama(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   >
                     {AGAMA_OPTIONS.map((ag) => (
                       <option key={ag} value={ag}>
@@ -3111,7 +3111,7 @@ export function KepegawaianView({
                     id="td-ptk"
                     value={tdJenisPtk}
                     onChange={(e) => setTdJenisPtk(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   >
                     {JENIS_PTK_TENDIK_OPTIONS.map((ptk) => (
                       <option key={ptk} value={ptk}>
@@ -3132,7 +3132,7 @@ export function KepegawaianView({
                     id="td-pendidikan"
                     value={tdPendidikan}
                     onChange={(e) => setTdPendidikan(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
                   >
                     {PENDIDIKAN_TENDIK_OPTIONS.map((p) => (
                       <option key={p} value={p}>

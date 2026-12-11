@@ -369,7 +369,7 @@ export function RekapPenerimaanSdPanel({
               <h3 className="font-display font-bold text-base sm:text-lg text-black dark:text-white">
                 REKAP PENERIMAAN SD ({state.tahun})
               </h3>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-[#EA580C]/12 text-[#C2410C] dark:text-[#FB923C] border border-[#EA580C]/25">
                 <Sigma className="w-3 h-3" aria-hidden="true" />
                 Terhubung ke Total Penerimaan
               </span>
@@ -419,7 +419,7 @@ export function RekapPenerimaanSdPanel({
             </div>
 
             <div className="inline-flex items-center gap-1.5 glass-inset rounded-xl px-2.5 py-1">
-              <CalendarDays className="w-3.5 h-3.5 text-[#2D6A4F] dark:text-emerald-400 shrink-0" aria-hidden="true" />
+              <CalendarDays className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C] shrink-0" aria-hidden="true" />
               <select
                 aria-label="Filter Rekap Tahunan SD"
                 value={state.tahun}
@@ -454,7 +454,7 @@ export function RekapPenerimaanSdPanel({
               <button
                 type="button"
                 onClick={() => setFilterBulan('semua')}
-                className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-[#1B4332] dark:text-emerald-300"
+                className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-[#C2410C] dark:text-[#FB923C]"
               >
                 Tampilkan 12 Bulan
               </button>
@@ -465,13 +465,13 @@ export function RekapPenerimaanSdPanel({
               onClick={() => setAddingRow((v) => !v)}
               className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5"
             >
-              <Plus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <Plus className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
               <span>Tambah Sekolah</span>
             </button>
             <button
               type="button"
               onClick={() => handleOpenPayModal()}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+              className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-white glass-btn-primary inline-flex items-center gap-1.5 shadow-sm"
             >
               <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Catat Penerimaan</span>
@@ -658,40 +658,40 @@ export function RekapPenerimaanSdPanel({
 
       <TopScrollArea className="max-h-[65vh] overflow-y-auto" hasVerticalScroll>
         <table className="w-full text-left border-collapse text-[11px]">
-          <thead className="sticky top-0 z-30 bg-[#EDF3E6] dark:bg-[#14251D]">
-            <tr className="border-b border-[#C3D4BD]/80 dark:border-white/15 text-[10px] uppercase tracking-wider text-slate-700 dark:text-emerald-100/80 bg-[#EDF3E6] dark:bg-[#14251D]">
-              <th className="py-2 px-1 font-semibold text-center w-[30px] min-w-[30px] max-w-[30px] sticky top-0 left-0 bg-[#EDF3E6] dark:bg-[#14251D] z-40">
+          <thead className="sticky top-0 z-30 bg-[#F1F5F9] dark:bg-[#171E2C]">
+            <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[10px] uppercase tracking-wider text-slate-700 dark:text-slate-200 bg-[#F1F5F9] dark:bg-[#171E2C]">
+              <th className="py-2 px-1 font-semibold text-center w-[30px] min-w-[30px] max-w-[30px] sticky top-0 left-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-40">
                 No
               </th>
-              <th className="py-2 px-1.5 font-semibold w-[136px] min-w-[136px] max-w-[136px] sticky top-0 left-[30px] bg-[#EDF3E6] dark:bg-[#14251D] z-40">
+              <th className="py-2 px-1.5 font-semibold w-[136px] min-w-[136px] max-w-[136px] sticky top-0 left-[30px] bg-[#F1F5F9] dark:bg-[#171E2C] z-40">
                 Nama Sekolah
               </th>
-              <th className="py-2 px-1.5 font-semibold text-right w-[72px] min-w-[72px] max-w-[72px] sticky top-0 left-[166px] bg-[#EDF3E6] dark:bg-[#14251D] z-40 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)]">
+              <th className="py-2 px-1.5 font-semibold text-right w-[72px] min-w-[72px] max-w-[72px] sticky top-0 left-[166px] bg-[#F1F5F9] dark:bg-[#171E2C] z-40 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                 Besaran
               </th>
               {(filterBulan === 'semua' ? MONTH_KEYS : [filterBulan]).map((key) => (
                 <th
                   key={key}
-                  className="py-2 px-1 font-semibold text-right w-[63px] min-w-[63px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30"
+                  className="py-2 px-1 font-semibold text-right w-[63px] min-w-[63px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30"
                 >
                   {filterBulan === 'semua' ? MONTH_LABELS[key] : MONTH_FULL_LABELS[key]}
                 </th>
               ))}
-              <th className="py-2 px-1.5 font-semibold text-right w-[82px] min-w-[82px] sticky top-0 bg-[#DCF0E4] dark:bg-[#163326] text-emerald-800 dark:text-emerald-200 z-30">
+              <th className="py-2 px-1.5 font-semibold text-right w-[82px] min-w-[82px] sticky top-0 bg-emerald-50 dark:bg-[#132821] text-emerald-800 dark:text-emerald-300 z-30">
                 {filterBulan === 'semua' ? 'Jumlah' : `Total ${state.tahun}`}
               </th>
-              <th className="py-2 px-1.5 font-semibold text-center w-[108px] min-w-[108px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+              <th className="py-2 px-1.5 font-semibold text-center w-[108px] min-w-[108px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                 Status
               </th>
-              <th className="py-2 px-1.5 font-semibold w-[76px] min-w-[76px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+              <th className="py-2 px-1.5 font-semibold w-[76px] min-w-[76px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                 Keterangan
               </th>
-              <th className="py-2 px-1.5 font-semibold text-right w-[44px] min-w-[44px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30 no-print">
+              <th className="py-2 px-1.5 font-semibold text-right w-[44px] min-w-[44px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30 no-print">
                 Aksi
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#D7E2D0]/70 dark:divide-white/10">
+          <tbody className="divide-y divide-slate-200 dark:divide-[#2A3346]">
             {filteredRows.length === 0 ? (
               <tr>
                 <td
@@ -712,30 +712,30 @@ export function RekapPenerimaanSdPanel({
                 const isSelected = selectedRowId === row.id;
                 const rowArrears = arrearsSummary.byRowId[row.id];
                 const stickyBg = isSelected
-                  ? 'bg-slate-200 dark:bg-slate-700'
-                  : 'bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920]';
+                  ? 'bg-slate-200 dark:bg-[#232D3F]'
+                  : 'bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232]';
                 const rowCellBg = isSelected
-                  ? 'bg-slate-200/85 dark:bg-slate-700/80'
+                  ? 'bg-slate-200/85 dark:bg-[#232D3F]/90'
                   : '';
                 return (
                   <tr
                     key={row.id}
                     className={`group transition-colors ${
                       isSelected
-                        ? 'bg-slate-200/85 dark:bg-slate-700/80'
-                        : 'hover:bg-[#F0F5EA]/80 dark:hover:bg-white/[0.04]'
+                        ? 'bg-slate-200/85 dark:bg-[#232D3F]/90'
+                        : 'hover:bg-[#F8FAFC] dark:hover:bg-[#1B2232]'
                     }`}
                   >
                     <td
                       className={`py-1.5 px-1 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] min-w-[30px] max-w-[30px] sticky left-0 z-20 ${stickyBg} ${
-                        isSelected ? 'border-l-[3px] border-l-slate-500 dark:border-l-slate-400' : ''
+                        isSelected ? 'border-l-[3px] border-l-[#EA580C]' : ''
                       }`}
                     >
                       {idx + 1}
                     </td>
                     <td
                       title={`${row.namaSekolah} — Klik untuk menyorot baris`}
-                      className={`py-1.5 px-1.5 font-semibold text-[#18261E] dark:text-[#ECF4EF] w-[136px] min-w-[136px] max-w-[136px] sticky left-[30px] z-20 ${stickyBg}`}
+                      className={`py-1.5 px-1.5 font-semibold text-[#0F172A] dark:text-[#F1F5F9] w-[136px] min-w-[136px] max-w-[136px] sticky left-[30px] z-20 ${stickyBg}`}
                     >
                       <button
                         type="button"
@@ -750,7 +750,7 @@ export function RekapPenerimaanSdPanel({
                     </td>
                     <td
                       title="Gunakan tombol Edit di kolom Aksi untuk mengubah besaran"
-                      className={`py-1.5 px-1.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap w-[72px] min-w-[72px] max-w-[72px] sticky left-[166px] z-20 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)] ${stickyBg}`}
+                      className={`py-1.5 px-1.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap w-[72px] min-w-[72px] max-w-[72px] sticky left-[166px] z-20 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] ${stickyBg}`}
                     >
                       {row.tarifBulanan > 0 ? formatRibuan(row.tarifBulanan) : '0'}
                     </td>
@@ -779,7 +779,7 @@ export function RekapPenerimaanSdPanel({
                                 ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold'
                                 : `${rowCellBg} ${
                                     paid > 0
-                                      ? 'text-[#18261E] dark:text-[#ECF4EF] font-medium'
+                                      ? 'text-[#0F172A] dark:text-[#F1F5F9] font-medium'
                                       : 'text-slate-400 dark:text-slate-500'
                                   }`
                           }`}
@@ -792,7 +792,7 @@ export function RekapPenerimaanSdPanel({
                             <span>{paid > 0 ? formatRibuan(paid) : '0'}</span>
                             {txCount > 1 && (
                               <span
-                                className="px-1 rounded text-[9px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-sans font-semibold"
+                                className="px-1 rounded text-[9px] bg-[#EA580C]/15 text-[#C2410C] dark:text-[#FB923C] font-sans font-semibold"
                                 aria-label={`${txCount} transaksi`}
                               >
                                 {txCount}×
@@ -851,7 +851,7 @@ export function RekapPenerimaanSdPanel({
                         onClick={() => handleOpenEditModal(row)}
                         aria-label={`Edit ${row.namaSekolah}`}
                         title={`Edit ${row.namaSekolah}`}
-                        className="p-0.5 text-slate-500 hover:text-[#2D6A4F] dark:text-slate-300 dark:hover:text-emerald-400"
+                        className="p-0.5 text-slate-500 hover:text-[#EA580C] dark:text-slate-300 dark:hover:text-[#FB923C]"
                       >
                         <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -870,11 +870,11 @@ export function RekapPenerimaanSdPanel({
               })
             )}
           </tbody>
-          <tfoot className="sticky bottom-0 z-30 bg-[#E7F5EC] dark:bg-[#122D21] border-t-2 border-emerald-300/70 dark:border-emerald-500/30 font-bold text-[11px]">
+          <tfoot className="sticky bottom-0 z-30 bg-[#F1F5F9] dark:bg-[#171E2C] border-t-2 border-[#CBD5E1] dark:border-[#2A3346] font-bold text-[11px]">
             <tr>
               <td
                 colSpan={3}
-                className="py-2.5 px-2 text-[#18261E] dark:text-white sticky left-0 bg-[#E7F5EC] dark:bg-[#122D21] z-40 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[2px_0_6px_-2px_rgba(24,38,30,0.08)]"
+                className="py-2.5 px-2 text-[#0F172A] dark:text-white sticky left-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-40 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)]"
               >
                 {filterBulan === 'semua'
                   ? `TOTAL PENERIMAAN (${state.tahun})`
@@ -883,20 +883,20 @@ export function RekapPenerimaanSdPanel({
               {(filterBulan === 'semua' ? MONTH_KEYS : [filterBulan]).map((key) => (
                 <td
                   key={key}
-                  className="py-2.5 px-1 text-right font-mono tabular-nums text-emerald-800 dark:text-emerald-200 whitespace-nowrap bg-[#E7F5EC] dark:bg-[#122D21]"
+                  className="py-2.5 px-1 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-300 whitespace-nowrap bg-[#F1F5F9] dark:bg-[#171E2C]"
                 >
                   {formatRibuan(totals.perMonth[key])}
                 </td>
               ))}
-              <td className="py-2.5 px-1.5 text-right font-mono tabular-nums text-emerald-800 dark:text-emerald-200 bg-[#D7EEDF] dark:bg-[#15392A] whitespace-nowrap">
+              <td className="py-2.5 px-1.5 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-[#132821] whitespace-nowrap">
                 {formatRibuan(totals.grandTotal)}
               </td>
-              <td className="py-2.5 px-1.5 text-center font-mono tabular-nums text-rose-700 dark:text-rose-300 whitespace-nowrap bg-[#E7F5EC] dark:bg-[#122D21]">
+              <td className="py-2.5 px-1.5 text-center font-mono tabular-nums text-rose-700 dark:text-rose-300 whitespace-nowrap bg-[#F1F5F9] dark:bg-[#171E2C]">
                 {arrearsSummary.totalTunggakan > 0
                   ? `-${formatRibuan(arrearsSummary.totalTunggakan)}`
                   : 'Lunas'}
               </td>
-              <td colSpan={2} className="py-2.5 px-1.5 text-[10px] font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap bg-[#E7F5EC] dark:bg-[#122D21]">
+              <td colSpan={2} className="py-2.5 px-1.5 text-[10px] font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap bg-[#F1F5F9] dark:bg-[#171E2C]">
                 =SUM(Penerimaan)
               </td>
             </tr>
@@ -993,7 +993,7 @@ export function RekapPenerimaanSdPanel({
                           return next;
                         });
                       }}
-                      className="px-2.5 py-1 text-[11px] font-semibold rounded-lg glass-btn-secondary text-emerald-700 dark:text-emerald-300"
+                      className="px-2.5 py-1 text-[11px] font-semibold rounded-lg glass-btn-secondary text-[#C2410C] dark:text-[#FB923C]"
                     >
                       Isi Bulan Kosong sesuai Besaran
                     </button>
@@ -1142,13 +1142,13 @@ export function RekapPenerimaanSdPanel({
                 </div>
 
                 {selectedPaySchool && (
-                  <div className="space-y-2 rounded-xl bg-white/50 dark:bg-white/[0.04] p-3 border border-emerald-500/20">
+                  <div className="space-y-2 rounded-xl bg-white/50 dark:bg-[#0D1118]/70 p-3 border border-slate-200 dark:border-[#2A3346]">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                           Pilih Bulan Penerimaan (Bisa lebih dari 1 bulan)
                         </span>
-                        <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-mono mt-0.5">
+                        <p className="text-[11px] text-[#C2410C] dark:text-[#FB923C] font-mono mt-0.5">
                           Bulan bertanda titik sudah terisi — transaksi baru akan diakumulasikan.
                         </p>
                       </div>
@@ -1183,16 +1183,16 @@ export function RekapPenerimaanSdPanel({
                             }
                             className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center justify-center gap-1 ${
                               isSelected
-                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                ? 'bg-[#EA580C] text-white border-[#EA580C] shadow-sm'
                                 : alreadyFilled
-                                  ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
-                                  : 'bg-white/70 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10 hover:border-emerald-400'
+                                  ? 'bg-[#EA580C]/10 text-[#C2410C] dark:text-[#FB923C] border-[#EA580C]/30 hover:bg-[#EA580C]/20'
+                                  : 'bg-white/70 dark:bg-[#141923] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#2A3346] hover:border-[#EA580C]/60'
                             }`}
                           >
                             <span>{MONTH_LABELS[mKey]}</span>
                             {alreadyFilled && !isSelected && (
                               <span
-                                className="w-1.5 h-1.5 rounded-full bg-emerald-500"
+                                className="w-1.5 h-1.5 rounded-full bg-[#EA580C]"
                                 aria-hidden="true"
                               />
                             )}
@@ -1254,7 +1254,7 @@ export function RekapPenerimaanSdPanel({
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+                    className="px-4 py-2 rounded-xl text-xs font-semibold text-white glass-btn-primary inline-flex items-center gap-1.5 shadow-sm"
                   >
                     <Check className="w-3.5 h-3.5" aria-hidden="true" />
                     Simpan &amp; Akumulasikan
@@ -1281,7 +1281,7 @@ export function RekapPenerimaanSdPanel({
             <div className="w-full max-w-lg glass-panel rounded-2xl shadow-2xl border border-white/60 dark:border-white/15 overflow-hidden max-h-[88vh] flex flex-col">
               <div className="px-5 py-4 border-b border-white/50 dark:border-white/10 flex items-center justify-between gap-3">
                 <div className="flex items-start gap-2.5">
-                  <div className="p-2 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 shrink-0">
+                  <div className="p-2 rounded-xl bg-[#EA580C]/15 text-[#EA580C] dark:text-[#FB923C] shrink-0">
                     <History className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <div>
@@ -1374,7 +1374,7 @@ export function RekapPenerimaanSdPanel({
                     setDetailModal(null);
                     handleOpenPayModal(rowId, monthKey);
                   }}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white glass-btn-primary inline-flex items-center gap-1.5 shadow-sm"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Catat Penerimaan di Bulan Ini</span>

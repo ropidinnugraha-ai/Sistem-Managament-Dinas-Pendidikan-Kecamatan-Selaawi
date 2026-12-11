@@ -393,7 +393,7 @@ export function RekapPembayaranKoranPanel({
             </div>
 
             <div className="inline-flex items-center gap-1.5 glass-inset rounded-xl px-2.5 py-1">
-              <CalendarDays className="w-3.5 h-3.5 text-[#2D6A4F] dark:text-emerald-400 shrink-0" aria-hidden="true" />
+              <CalendarDays className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C] shrink-0" aria-hidden="true" />
               <select
                 aria-label="Filter Rekap Tahunan Koran"
                 value={state.tahun}
@@ -428,7 +428,7 @@ export function RekapPembayaranKoranPanel({
               <button
                 type="button"
                 onClick={() => setFilterBulan('semua')}
-                className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-[#1B4332] dark:text-emerald-300"
+                className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-[#C2410C] dark:text-[#FB923C]"
               >
                 Tampilkan 12 Bulan
               </button>
@@ -639,24 +639,24 @@ export function RekapPembayaranKoranPanel({
             filterBulan === 'semua' ? 'min-w-[1494px]' : 'min-w-[744px]'
           }`}
         >
-          <thead className="sticky top-0 z-30 bg-[#EDF3E6] dark:bg-[#14251D]">
-            <tr className="border-b border-[#C3D4BD]/80 dark:border-white/15 text-[10px] uppercase tracking-wider text-slate-700 dark:text-emerald-100/80 bg-[#EDF3E6] dark:bg-[#14251D]">
-              <th className="py-2 px-1 font-semibold text-center w-[30px] sticky top-0 left-0 bg-[#EDF3E6] dark:bg-[#14251D] z-40">
+          <thead className="sticky top-0 z-30 bg-[#F1F5F9] dark:bg-[#171E2C]">
+            <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[10px] uppercase tracking-wider text-slate-700 dark:text-slate-200 bg-[#F1F5F9] dark:bg-[#171E2C]">
+              <th className="py-2 px-1 font-semibold text-center w-[30px] sticky top-0 left-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-40">
                 No
               </th>
-              <th className="py-2 px-1.5 font-semibold w-[132px] sticky top-0 left-[30px] bg-[#EDF3E6] dark:bg-[#14251D] z-40">
+              <th className="py-2 px-1.5 font-semibold w-[132px] sticky top-0 left-[30px] bg-[#F1F5F9] dark:bg-[#171E2C] z-40">
                 Nama Media / Koran
               </th>
-              <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 left-[162px] bg-[#EDF3E6] dark:bg-[#14251D] z-40">
+              <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 left-[162px] bg-[#F1F5F9] dark:bg-[#171E2C] z-40">
                 Nama Petugas
               </th>
-              <th className="py-2 px-1.5 font-semibold text-right w-[70px] sticky top-0 left-[274px] bg-[#EDF3E6] dark:bg-[#14251D] z-40 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[inset_-1px_0_0_rgba(195,212,189,0.7),2px_0_6px_-2px_rgba(24,38,30,0.08)]">
+              <th className="py-2 px-1.5 font-semibold text-right w-[70px] sticky top-0 left-[274px] bg-[#F1F5F9] dark:bg-[#171E2C] z-40 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                 Besaran
               </th>
               {(filterBulan === 'semua' ? MONTH_KEYS : [filterBulan]).map((key) => (
                 <th
                   key={key}
-                  className={`py-2 px-1 font-semibold text-right sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30 ${
+                  className={`py-2 px-1 font-semibold text-right sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30 ${
                     filterBulan === 'semua' ? 'w-[70px]' : 'w-[90px]'
                   }`}
                 >
@@ -666,18 +666,18 @@ export function RekapPembayaranKoranPanel({
               <th className="py-2 px-1.5 font-semibold text-right w-[82px] sticky top-0 bg-[#F7E5E8] dark:bg-[#2F1920] text-rose-800 dark:text-rose-200 z-30">
                 {filterBulan === 'semua' ? 'Jumlah' : `Total ${state.tahun}`}
               </th>
-              <th className="py-2 px-1.5 font-semibold text-center w-[108px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+              <th className="py-2 px-1.5 font-semibold text-center w-[108px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                 Status
               </th>
-              <th className="py-2 px-1.5 font-semibold min-w-[76px] sticky top-0 bg-[#EDF3E6] dark:bg-[#14251D] z-30">
+              <th className="py-2 px-1.5 font-semibold min-w-[76px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
                 Keterangan
               </th>
-              <th className="py-2 px-1.5 font-semibold text-right w-[44px] sticky top-0 right-0 bg-[#EDF3E6] dark:bg-[#14251D] z-40 border-l border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[inset_1px_0_0_rgba(195,212,189,0.7),-2px_0_6px_-2px_rgba(24,38,30,0.08)] no-print">
+              <th className="py-2 px-1.5 font-semibold text-right w-[44px] sticky top-0 right-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-40 border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
                 Aksi
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#D7E2D0]/70 dark:divide-white/10">
+          <tbody className="divide-y divide-slate-200 dark:divide-[#2A3346]">
             {filteredRows.length === 0 ? (
               <tr>
                 <td
@@ -698,30 +698,30 @@ export function RekapPembayaranKoranPanel({
                 const isSelected = selectedRowId === row.id;
                 const rowArrears = arrearsSummary.byRowId[row.id];
                 const stickyBg = isSelected
-                  ? 'bg-slate-200 dark:bg-slate-700'
-                  : 'bg-[#FAFBF6] dark:bg-[#101F18] group-hover:bg-[#F0F5EA] dark:group-hover:bg-[#162920]';
+                  ? 'bg-slate-200 dark:bg-[#232D3F]'
+                  : 'bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232]';
                 const rowCellBg = isSelected
-                  ? 'bg-slate-200/85 dark:bg-slate-700/80'
+                  ? 'bg-slate-200/85 dark:bg-[#232D3F]/90'
                   : '';
                 return (
                   <tr
                     key={row.id}
                     className={`group transition-colors ${
                       isSelected
-                        ? 'bg-slate-200/85 dark:bg-slate-700/80'
-                        : 'hover:bg-[#F0F5EA]/80 dark:hover:bg-white/[0.04]'
+                        ? 'bg-slate-200/85 dark:bg-[#232D3F]/90'
+                        : 'hover:bg-[#F8FAFC] dark:hover:bg-[#1B2232]'
                     }`}
                   >
                     <td
                       className={`py-1.5 px-1 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] sticky left-0 z-20 ${stickyBg} ${
-                        isSelected ? 'border-l-[3px] border-l-slate-500 dark:border-l-slate-400' : ''
+                        isSelected ? 'border-l-[3px] border-l-[#EA580C]' : ''
                       }`}
                     >
                       {idx + 1}
                     </td>
                     <td
                       title={`${row.namaMedia} — Klik untuk menyorot baris`}
-                      className={`py-1.5 px-1.5 font-semibold text-[#18261E] dark:text-[#ECF4EF] w-[132px] sticky left-[30px] z-20 ${stickyBg}`}
+                      className={`py-1.5 px-1.5 font-semibold text-[#0F172A] dark:text-[#F1F5F9] w-[132px] sticky left-[30px] z-20 ${stickyBg}`}
                     >
                       <button
                         type="button"
@@ -752,7 +752,7 @@ export function RekapPembayaranKoranPanel({
                     </td>
                     <td
                       title="Gunakan tombol Edit di kolom Aksi untuk mengubah besaran"
-                      className={`py-1.5 px-1.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap w-[70px] sticky left-[274px] z-20 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[inset_-1px_0_0_rgba(195,212,189,0.7),2px_0_6px_-2px_rgba(24,38,30,0.08)] ${stickyBg}`}
+                      className={`py-1.5 px-1.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap w-[70px] sticky left-[274px] z-20 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)] ${stickyBg}`}
                     >
                       {row.tarifBulanan > 0 ? formatRibuan(row.tarifBulanan) : '0'}
                     </td>
@@ -790,7 +790,7 @@ export function RekapPembayaranKoranPanel({
                                 ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold'
                                 : `${rowCellBg} ${
                                     paid > 0
-                                      ? 'text-[#18261E] dark:text-[#ECF4EF] font-medium'
+                                      ? 'text-[#0F172A] dark:text-[#F1F5F9] font-medium'
                                       : 'text-slate-400 dark:text-slate-500'
                                   }`
                           }`}
@@ -802,7 +802,7 @@ export function RekapPembayaranKoranPanel({
                           >
                             <span>{paid > 0 ? formatRibuan(paid) : '0'}</span>
                             {txCount > 1 && (
-                              <span className="px-1 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300 text-[9px] font-bold leading-tight">
+                              <span className="px-1 rounded bg-[#EA580C]/15 text-[#C2410C] dark:text-[#FB923C] text-[9px] font-bold leading-tight">
                                 {txCount}×
                               </span>
                             )}
@@ -854,14 +854,14 @@ export function RekapPembayaranKoranPanel({
                       />
                     </td>
                     <td
-                      className={`py-1.5 px-1.5 text-right whitespace-nowrap w-[44px] sticky right-0 z-20 border-l border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[inset_1px_0_0_rgba(195,212,189,0.7),-2px_0_6px_-2px_rgba(24,38,30,0.08)] no-print ${stickyBg}`}
+                      className={`py-1.5 px-1.5 text-right whitespace-nowrap w-[44px] sticky right-0 z-20 border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print ${stickyBg}`}
                     >
                       <button
                         type="button"
                         onClick={() => handleOpenEditModal(row)}
                         aria-label={`Edit ${row.namaMedia}`}
                         title={`Edit ${row.namaMedia}`}
-                        className="p-0.5 text-slate-500 hover:text-[#2D6A4F] dark:text-slate-300 dark:hover:text-emerald-400"
+                        className="p-0.5 text-slate-500 hover:text-[#EA580C] dark:text-slate-300 dark:hover:text-[#FB923C]"
                       >
                         <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -884,7 +884,7 @@ export function RekapPembayaranKoranPanel({
             <tr>
               <td
                 colSpan={4}
-                className="py-2.5 px-2 text-[#18261E] dark:text-white sticky left-0 bg-[#FDF0F2] dark:bg-[#2B141A] z-40 border-r border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[inset_-1px_0_0_rgba(195,212,189,0.7),2px_0_6px_-2px_rgba(24,38,30,0.08)]"
+                className="py-2.5 px-2 text-[#0F172A] dark:text-white sticky left-0 bg-[#FDF0F2] dark:bg-[#2B141A] z-40 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
               >
                 {filterBulan === 'semua'
                   ? `TOTAL PEMBAYARAN (${state.tahun})`
@@ -909,7 +909,7 @@ export function RekapPembayaranKoranPanel({
               <td className="py-2.5 px-1.5 text-[10px] font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap bg-[#FDF0F2] dark:bg-[#2B141A]">
                 =SUM(Pembayaran)
               </td>
-              <td className="py-2.5 px-1.5 sticky right-0 z-40 bg-[#FDF0F2] dark:bg-[#2B141A] border-l border-[#C3D4BD]/70 dark:border-emerald-400/20 shadow-[inset_1px_0_0_rgba(195,212,189,0.7),-2px_0_6px_-2px_rgba(24,38,30,0.08)] no-print" />
+              <td className="py-2.5 px-1.5 sticky right-0 z-40 bg-[#FDF0F2] dark:bg-[#2B141A] border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print" />
             </tr>
           </tfoot>
         </table>

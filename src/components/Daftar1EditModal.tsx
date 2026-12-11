@@ -97,12 +97,12 @@ export function Daftar1EditModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#06080C]/75 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
     >
-      <div className="w-full max-w-5xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col">
-        <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 dark:border-white/10 flex items-start justify-between gap-4 shrink-0">
+      <div className="w-full max-w-5xl rounded-2xl bg-white dark:bg-[#141923] border border-slate-200 dark:border-[#2A3346] shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col">
+        <div className="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-[#2A3346] flex items-start justify-between gap-4 shrink-0">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#C2410C] dark:text-[#FB923C]">
               {categoryLabel}
             </p>
             <h3

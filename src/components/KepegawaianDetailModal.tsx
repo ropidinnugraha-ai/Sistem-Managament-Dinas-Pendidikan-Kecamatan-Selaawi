@@ -294,7 +294,7 @@ export function KepegawaianDetailModal({
                           Sekolah · {detail.item.status}
                         </span>
                         {detail.item.gugus && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#EA580C]/10 text-[#C2410C] border border-[#EA580C]/30 dark:bg-[#EA580C]/15 dark:text-[#FB923C] dark:border-[#EA580C]/35">
                             {detail.item.gugus}
                           </span>
                         )}
@@ -392,7 +392,7 @@ export function KepegawaianDetailModal({
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30">
                           Guru · {detail.item.status}
                         </span>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#EA580C]/10 text-[#C2410C] border border-[#EA580C]/30 dark:bg-[#EA580C]/15 dark:text-[#FB923C] dark:border-[#EA580C]/35">
                           {detail.item.jenisPtk}
                         </span>
                       </div>
@@ -486,7 +486,7 @@ export function KepegawaianDetailModal({
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30">
                           Tendik · {detail.item.status}
                         </span>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#EA580C]/10 text-[#C2410C] border border-[#EA580C]/30 dark:bg-[#EA580C]/15 dark:text-[#FB923C] dark:border-[#EA580C]/35">
                           {detail.item.jenisPtk}
                         </span>
                       </div>
