@@ -362,7 +362,7 @@ export function RekapPenerimaanSdPanel({
 
   return (
     <section className="glass-panel rounded-2xl overflow-hidden">
-      <div className="px-5 sm:px-6 py-4 border-b border-white/50 dark:border-white/10 space-y-4">
+      <div className="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-[#263042] space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -915,8 +915,8 @@ export function RekapPenerimaanSdPanel({
               if (e.target === e.currentTarget) setEditingRowId(null);
             }}
           >
-            <div className="w-full max-w-2xl glass-panel rounded-2xl shadow-2xl border border-white/60 dark:border-white/15 overflow-hidden max-h-[90vh] flex flex-col">
-              <div className="px-5 py-4 border-b border-white/50 dark:border-white/10 flex items-center justify-between gap-3">
+            <div className="w-full max-w-2xl glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#263042] overflow-hidden max-h-[90vh] flex flex-col">
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] flex items-center justify-between gap-3">
                 <div>
                   <h4
                     id="edit-sd-modal-title"
@@ -1033,7 +1033,7 @@ export function RekapPenerimaanSdPanel({
                   />
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-white/50 dark:border-white/10">
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-[#263042]">
                   <button
                     type="button"
                     onClick={() => setEditingRowId(null)}
@@ -1067,8 +1067,8 @@ export function RekapPenerimaanSdPanel({
               if (e.target === e.currentTarget) setPayModalOpen(false);
             }}
           >
-            <div className="w-full max-w-xl glass-panel rounded-2xl shadow-2xl border border-white/60 dark:border-white/15 overflow-hidden max-h-[90vh] flex flex-col">
-              <div className="px-5 py-4 border-b border-white/50 dark:border-white/10 flex items-center justify-between gap-3">
+            <div className="w-full max-w-xl glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#263042] overflow-hidden max-h-[90vh] flex flex-col">
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] flex items-center justify-between gap-3">
                 <div>
                   <h4
                     id="catat-terima-sd-title"
@@ -1243,7 +1243,7 @@ export function RekapPenerimaanSdPanel({
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-white/50 dark:border-white/10">
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-[#263042]">
                   <button
                     type="button"
                     onClick={() => setPayModalOpen(false)}
@@ -1278,8 +1278,8 @@ export function RekapPenerimaanSdPanel({
               if (e.target === e.currentTarget) setDetailModal(null);
             }}
           >
-            <div className="w-full max-w-lg glass-panel rounded-2xl shadow-2xl border border-white/60 dark:border-white/15 overflow-hidden max-h-[88vh] flex flex-col">
-              <div className="px-5 py-4 border-b border-white/50 dark:border-white/10 flex items-center justify-between gap-3">
+            <div className="w-full max-w-lg glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#263042] overflow-hidden max-h-[88vh] flex flex-col">
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] flex items-center justify-between gap-3">
                 <div className="flex items-start gap-2.5">
                   <div className="p-2 rounded-xl bg-[#EA580C]/15 text-[#EA580C] dark:text-[#FB923C] shrink-0">
                     <History className="w-4 h-4" aria-hidden="true" />
@@ -1365,7 +1365,7 @@ export function RekapPenerimaanSdPanel({
                 )}
               </div>
 
-              <div className="px-5 py-3.5 border-t border-white/50 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+              <div className="px-5 py-3.5 border-t border-slate-200 dark:border-[#263042] flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => {

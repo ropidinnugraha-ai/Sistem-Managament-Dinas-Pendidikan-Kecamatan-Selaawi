@@ -135,7 +135,7 @@ export function ExcelImportSection({
       className="glass-panel rounded-2xl p-6 transition-colors space-y-5"
     >
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-black/[0.06] dark:border-white/10">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-[#263042]">
         <div>
           <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white">
             Impor Data Excel
@@ -298,7 +298,7 @@ export function ExcelImportSection({
 
       {/* Ringkasan Impor Terbaru */}
       {lastSummary && (
-        <div className="pt-3 border-t border-black/[0.06] dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <CheckCircle2
               className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"

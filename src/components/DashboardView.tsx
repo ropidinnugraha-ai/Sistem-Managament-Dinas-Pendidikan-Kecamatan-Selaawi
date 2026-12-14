@@ -5,8 +5,10 @@ import {
   Calendar as CalendarIcon,
   CalendarClock,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ClipboardList,
   Clock,
   IdCard,
@@ -171,6 +173,35 @@ function formatSignedRupiah(value: number): string {
   return formatRupiah(value);
 }
 
+type DashboardSectionKey = 'ringkasan' | 'pensiun' | 'kalender' | 'catatan' | 'aktivitas';
+
+const DASHBOARD_COLLAPSED_STORAGE_KEY = 'selaawi_dashboard_collapsed_v1';
+
+const DEFAULT_COLLAPSED_SECTIONS: Record<DashboardSectionKey, boolean> = {
+  ringkasan: false,
+  pensiun: false,
+  kalender: false,
+  catatan: false,
+  aktivitas: false,
+};
+
+function loadCollapsedSections(): Record<DashboardSectionKey, boolean> {
+  try {
+    const raw = localStorage.getItem(DASHBOARD_COLLAPSED_STORAGE_KEY);
+    if (!raw) return DEFAULT_COLLAPSED_SECTIONS;
+    const parsed = JSON.parse(raw) as Partial<Record<DashboardSectionKey, boolean>>;
+    return {
+      ringkasan: Boolean(parsed.ringkasan),
+      pensiun: Boolean(parsed.pensiun),
+      kalender: Boolean(parsed.kalender),
+      catatan: Boolean(parsed.catatan),
+      aktivitas: Boolean(parsed.aktivitas),
+    };
+  } catch {
+    return DEFAULT_COLLAPSED_SECTIONS;
+  }
+}
+
 function buildPieSlicePath(
   cx: number,
   cy: number,
@@ -242,6 +273,37 @@ export function DashboardView({
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>('semua');
   const [rekapState, setRekapState] = useState<RekapKoranState>(() => loadRekapKoranState());
   const [hoveredPieSlice, setHoveredPieSlice] = useState<'penerimaan' | 'pembayaran' | null>(null);
+  const [collapsedSections, setCollapsedSections] = useState<Record<DashboardSectionKey, boolean>>(
+    () => loadCollapsedSections()
+  );
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DASHBOARD_COLLAPSED_STORAGE_KEY, JSON.stringify(collapsedSections));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [collapsedSections]);
+
+  const toggleSection = (key: DashboardSectionKey) => {
+    setCollapsedSections((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
+  };
+
+  const allSectionsCollapsed = Object.values(collapsedSections).every(Boolean);
+
+  const handleToggleAllSections = () => {
+    const nextState = !allSectionsCollapsed;
+    setCollapsedSections({
+      ringkasan: nextState,
+      pensiun: nextState,
+      kalender: nextState,
+      catatan: nextState,
+      aktivitas: nextState,
+    });
+  };
 
   useEffect(() => {
     const syncRekap = () => setRekapState(loadRekapKoranState());
@@ -605,19 +667,87 @@ export function DashboardView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Bilah Pengaturan Tampilan Dashboard Ringkas */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white tracking-tight">
+            Ringkasan Kerja
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Pantau administrasi, kepegawaian, dan keuangan dalam satu tampilan.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleToggleAllSections}
+          className="h-8 px-3 rounded-lg glass-btn-secondary text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 no-print"
+          title={allSectionsCollapsed ? 'Tampilkan seluruh bagian Dashboard' : 'Ringkas seluruh bagian Dashboard'}
+        >
+          {allSectionsCollapsed ? (
+            <>
+              <ChevronDown className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+              <span>Bentangkan Semua</span>
+            </>
+          ) : (
+            <>
+              <ChevronUp className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+              <span>Ringkas Semua</span>
+            </>
+          )}
+        </button>
+      </div>
+
       {/* Bagian 1: Rekap Data Surat, Daftar 1 & Keuangan */}
-      <section aria-label="Rekap Data Utama" className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <section aria-label="Rekap Data Utama" className="space-y-3">
+        {collapsedSections.ringkasan ? (
+          <div className="glass-panel rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="font-display font-bold text-sm text-slate-900 dark:text-white">
+                Rekap Data Utama
+              </span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                Surat {suratRecap.total} · Siswa {daftar1Recap.totalSiswa} · Penerimaan {formatRupiah(keuanganRecap.totalPenerimaan)}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => toggleSection('ringkasan')}
+              aria-expanded={false}
+              className="h-8 px-2.5 rounded-lg glass-btn-secondary text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 shrink-0"
+            >
+              <span>Tampilkan</span>
+              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Rekap Data Utama
+              </span>
+              <button
+                type="button"
+                onClick={() => toggleSection('ringkasan')}
+                aria-expanded={true}
+                className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 no-print"
+              >
+                <span>Ringkas</span>
+                <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {/* Rekap Surat */}
         <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                   Administrasi · Surat
                 </p>
                 <div className="mt-1 flex items-baseline gap-2">
-                  <span className="font-display font-bold text-2xl sm:text-3xl text-black dark:text-white tabular-nums">
+                  <span className="font-mono font-bold text-2xl sm:text-3xl text-black dark:text-white tabular-nums">
                     {suratRecap.total}
                   </span>
                   <span className="text-xs text-slate-600 dark:text-slate-300">
@@ -630,7 +760,7 @@ export function DashboardView({
               </span>
             </div>
 
-            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-3 text-xs">
+            <div className="pt-3 border-t border-slate-200 dark:border-[#263042] grid grid-cols-2 gap-3 text-xs">
               <div>
                 <span className="text-slate-600 dark:text-slate-400">Surat Masuk</span>
                 <p className="font-mono font-semibold text-sm text-black dark:text-white tabular-nums mt-0.5">
@@ -652,14 +782,14 @@ export function DashboardView({
             </p>
           </div>
 
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <span className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
+          <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex items-center justify-between">
+            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
               {suratRecap.latest ? formatTanggalIndo(suratRecap.latest.tanggal) : 'Siap dicatat'}
             </span>
             <button
               type="button"
               onClick={() => onOpenAdministrasi('surat')}
-              className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
             >
               <span>Kelola Surat</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -672,7 +802,7 @@ export function DashboardView({
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                   Administrasi · Daftar 1
                 </p>
               </div>
@@ -681,7 +811,7 @@ export function DashboardView({
               </span>
             </div>
 
-            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+            <div className="pt-3 border-t border-slate-200 dark:border-[#263042] space-y-1.5 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-600 dark:text-slate-300">Siswa</span>
                 <span className="font-mono font-medium text-black dark:text-white tabular-nums">
@@ -703,14 +833,14 @@ export function DashboardView({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <span className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
+          <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex items-center justify-between">
+            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
               {daftar1Recap.totalRombel} rombel · {schools.length} binaan
             </span>
             <button
               type="button"
               onClick={() => onOpenAdministrasi('daftar-1')}
-              className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
             >
               <span>Buka Daftar 1</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -723,10 +853,10 @@ export function DashboardView({
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                   Keuangan · Rekap Keseluruhan
                 </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
                   Tahun {keuanganRecap.tahun} · {keuanganRecap.sdCount} SD · {keuanganRecap.koranCount || mediaList.length} media
                 </p>
               </div>
@@ -874,7 +1004,7 @@ export function DashboardView({
             </div>
 
             {/* 4 Nilai Tersinkron dengan Rekap Keseluruhan */}
-            <div className="pt-3 border-t border-white/50 dark:border-white/10 grid grid-cols-2 gap-2 text-xs">
+            <div className="pt-3 border-t border-slate-200 dark:border-[#263042] grid grid-cols-2 gap-2 text-xs">
               <div className="glass-inset rounded-xl p-2.5 min-w-0">
                 <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate">
                   Total Penerimaan
@@ -960,11 +1090,11 @@ export function DashboardView({
             )}
           </div>
 
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={onStartRecording}
-              className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#0F172A] dark:text-slate-200 hover:text-[#EA580C] dark:hover:text-[#FB923C]"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F172A] dark:text-slate-200 hover:text-[#EA580C] dark:hover:text-[#FB923C]"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Catat Kas</span>
@@ -972,119 +1102,150 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onOpenKeuangan('rekap-keseluruhan')}
-              className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
             >
               <span>Rekap Keuangan</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
         </article>
+            </div>
+          </>
+        )}
       </section>
 
       {/* Pengingat Pensiun ASN */}
       <section
         aria-label="Pengingat Pensiun ASN"
-        className={`glass-panel rounded-2xl p-5 space-y-4 ${
+        className={`glass-panel rounded-2xl p-5 ${
+          collapsedSections.pensiun ? '' : 'space-y-4'
+        } ${
           asnRetirementSummary.sudahBupCount > 0 || asnRetirementSummary.segeraCount > 0
-            ? 'dark:border-[#E05A2B]/65'
+            ? 'dark:border-[#EA580C]/55'
             : ''
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            <div className="p-2 rounded-xl bg-[#EA580C]/12 text-[#C2410C] dark:text-[#FB923C] shrink-0">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="p-2 rounded-xl bg-[#EA580C]/10 text-[#C2410C] dark:text-[#FB923C] shrink-0">
               <CalendarClock className="w-4 h-4" aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="font-display font-bold text-base text-black dark:text-white">
                 Pengingat Pensiun ASN
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                Pemantauan ASN mendekati Batas Usia Pensiun (≤ 12 bulan) &amp; yang sudah memasuki BUP
+                {collapsedSections.pensiun ? (
+                  <span className="font-mono tabular-nums">
+                    Total {asnRetirementSummary.totalAsn} ASN · Masuk BUP: {asnRetirementSummary.sudahBupCount} · ≤ 12 bln: {asnRetirementSummary.segeraCount}
+                  </span>
+                ) : (
+                  'Pemantauan ASN mendekati Batas Usia Pensiun (≤ 12 bulan) & yang sudah memasuki BUP'
+                )}
               </p>
             </div>
           </div>
-          {onOpenKepegawaian && (
+          <div className="flex items-center gap-2 shrink-0 no-print">
+            {onOpenKepegawaian && !collapsedSections.pensiun && (
+              <button
+                type="button"
+                onClick={() => onOpenKepegawaian('masa-pensiun')}
+                className="min-h-[32px] px-3 py-1.5 glass-btn-secondary rounded-lg text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] inline-flex items-center gap-1.5"
+              >
+                <span>Kelola Masa Pensiun</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => onOpenKepegawaian('masa-pensiun')}
-              className="min-h-[34px] px-3 py-1.5 glass-btn-secondary rounded-xl font-mono text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] inline-flex items-center gap-1.5"
+              onClick={() => toggleSection('pensiun')}
+              aria-expanded={!collapsedSections.pensiun}
+              aria-label={collapsedSections.pensiun ? 'Tampilkan Pengingat Pensiun ASN' : 'Ringkas Pengingat Pensiun ASN'}
+              className="h-8 px-2.5 rounded-lg glass-btn-secondary text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1"
             >
-              <span>Kelola Masa Pensiun</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{collapsedSections.pensiun ? 'Tampilkan' : 'Ringkas'}</span>
+              {collapsedSections.pensiun ? (
+                <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
             </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="glass-inset rounded-xl px-4 py-3">
-            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-              Total ASN Terdata
-            </p>
-            <p className="font-mono font-bold text-xl tabular-nums text-black dark:text-white mt-1">
-              {asnRetirementSummary.totalAsn}
-            </p>
-          </div>
-          <div className="rounded-xl px-4 py-3 bg-rose-500/10 border border-rose-500/20">
-            <p className="text-[11px] font-medium text-rose-700 dark:text-rose-300">
-              Sudah Masuk BUP
-            </p>
-            <p className="font-mono font-bold text-xl tabular-nums text-rose-700 dark:text-rose-300 mt-1">
-              {asnRetirementSummary.sudahBupCount}
-            </p>
-          </div>
-          <div className="rounded-xl px-4 py-3 bg-amber-500/10 border border-amber-500/20">
-            <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
-              Pensiun ≤ 12 Bulan
-            </p>
-            <p className="font-mono font-bold text-xl tabular-nums text-amber-800 dark:text-amber-300 mt-1">
-              {asnRetirementSummary.segeraCount}
-            </p>
           </div>
         </div>
 
-        {asnRetirementSummary.urgentRecords.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-            {asnRetirementSummary.urgentRecords.map((rec) => {
-              const isOverdue = rec.calc.urgency === 'lewat';
-              return (
-                <div
-                  key={rec.uid}
-                  className="glass-inset rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-black dark:text-white truncate">
-                      {rec.nama}
-                    </p>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
-                      {rec.category} · {rec.unitKerja || '—'}
-                      {rec.calc.golongan ? ` · ${rec.calc.golongan}` : ''}
-                    </p>
-                    <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
-                      TMT Pensiun: {formatAsnTanggalIndo(rec.calc.tmtPensiun, true)}
-                    </p>
-                  </div>
-                  <span
-                    className={`shrink-0 px-2 py-1 rounded-md text-[11px] font-mono font-semibold tabular-nums ${
-                      isOverdue
-                        ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                        : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                    }`}
-                  >
-                    {isOverdue
-                      ? `Lewat ${formatDurationYM(rec.calc.sisaMenjelangPensiun)}`
-                      : `Sisa ${formatDurationYM(rec.calc.sisaMenjelangPensiun)}`}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="glass-inset rounded-xl px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
-            {asnRetirementSummary.totalAsn > 0
-              ? `Tidak ada ASN yang sudah masuk BUP atau pensiun dalam 12 bulan ke depan (${asnRetirementSummary.menengahCount} ASN berstatus 1–3 tahun ke depan).`
-              : 'Belum ada data ASN yang tercatat di menu Kepegawaian (Kepala Sekolah Depinitip, Guru ASN, atau Tendik ASN).'}
-          </div>
+        {!collapsedSections.pensiun && (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="glass-inset rounded-xl px-4 py-3">
+                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                  Total ASN Terdata
+                </p>
+                <p className="font-mono font-bold text-xl tabular-nums text-black dark:text-white mt-1">
+                  {asnRetirementSummary.totalAsn}
+                </p>
+              </div>
+              <div className="rounded-xl px-4 py-3 bg-rose-500/10 border border-rose-500/20">
+                <p className="text-[11px] font-medium text-rose-700 dark:text-rose-300">
+                  Sudah Masuk BUP
+                </p>
+                <p className="font-mono font-bold text-xl tabular-nums text-rose-700 dark:text-rose-300 mt-1">
+                  {asnRetirementSummary.sudahBupCount}
+                </p>
+              </div>
+              <div className="rounded-xl px-4 py-3 bg-amber-500/10 border border-amber-500/20">
+                <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                  Pensiun ≤ 12 Bulan
+                </p>
+                <p className="font-mono font-bold text-xl tabular-nums text-amber-800 dark:text-amber-300 mt-1">
+                  {asnRetirementSummary.segeraCount}
+                </p>
+              </div>
+            </div>
+
+            {asnRetirementSummary.urgentRecords.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {asnRetirementSummary.urgentRecords.map((rec) => {
+                  const isOverdue = rec.calc.urgency === 'lewat';
+                  return (
+                    <div
+                      key={rec.uid}
+                      className="glass-inset rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-black dark:text-white truncate">
+                          {rec.nama}
+                        </p>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                          {rec.category} · {rec.unitKerja || '—'}
+                          {rec.calc.golongan ? ` · ${rec.calc.golongan}` : ''}
+                        </p>
+                        <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
+                          TMT Pensiun: {formatAsnTanggalIndo(rec.calc.tmtPensiun, true)}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 px-2 py-1 rounded-md text-[11px] font-mono font-semibold tabular-nums ${
+                          isOverdue
+                            ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                            : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                        }`}
+                      >
+                        {isOverdue
+                          ? `Lewat ${formatDurationYM(rec.calc.sisaMenjelangPensiun)}`
+                          : `Sisa ${formatDurationYM(rec.calc.sisaMenjelangPensiun)}`}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="glass-inset rounded-xl px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                {asnRetirementSummary.totalAsn > 0
+                  ? `Tidak ada ASN yang sudah masuk BUP atau pensiun dalam 12 bulan ke depan (${asnRetirementSummary.menengahCount} ASN berstatus 1–3 tahun ke depan).`
+                  : 'Belum ada data ASN yang tercatat di menu Kepegawaian (Kepala Sekolah Depinitip, Guru ASN, atau Tendik ASN).'}
+              </div>
+            )}
+          </>
         )}
       </section>
 
@@ -1093,14 +1254,47 @@ export function DashboardView({
         aria-label="Kalender dan Agenda"
         className="glass-panel rounded-2xl overflow-hidden"
       >
-        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-white/50 dark:divide-white/10">
+        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-[#263042] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0">
+              <CalendarIcon className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="font-display font-bold text-base text-black dark:text-white">
+                Kalender &amp; Agenda Kerja
+              </h2>
+              {collapsedSections.kalender && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums truncate">
+                  {formatTanggalIndo(selectedDate)} · {openAgendaCount} agenda aktif
+                </p>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => toggleSection('kalender')}
+            aria-expanded={!collapsedSections.kalender}
+            aria-label={collapsedSections.kalender ? 'Tampilkan Kalender dan Agenda' : 'Ringkas Kalender dan Agenda'}
+            className="h-8 px-2.5 rounded-lg glass-btn-secondary text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 shrink-0 no-print"
+          >
+            <span>{collapsedSections.kalender ? 'Tampilkan' : 'Ringkas'}</span>
+            {collapsedSections.kalender ? (
+              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+          </button>
+        </div>
+
+        {!collapsedSections.kalender && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-[#263042]">
           {/* Kalender */}
           <div className="lg:col-span-5 p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="font-display font-bold text-base text-black dark:text-white">
+                  <h3 className="font-display font-bold text-sm sm:text-base text-black dark:text-white">
                     {BULAN_INDO[calendarMonth.month]} {calendarMonth.year}
-                  </h2>
+                  </h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                     Pilih tanggal untuk lihat atau tambah agenda
                   </p>
@@ -1223,7 +1417,7 @@ export function DashboardView({
                 })}
               </div>
 
-              <div className="pt-3 border-t border-white/50 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+              <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
@@ -1416,7 +1610,7 @@ export function DashboardView({
                     </p>
                   </div>
                   {visibleAgenda.length > 0 ? (
-                    <div className="divide-y divide-white/50 dark:divide-white/10 max-h-[180px] overflow-y-auto pr-1">
+                    <div className="divide-y divide-slate-200 dark:divide-[#263042] max-h-[180px] overflow-y-auto pr-1">
                       {visibleAgenda.map((item) => (
                         <div
                           key={item.id}
@@ -1533,14 +1727,15 @@ export function DashboardView({
               </div>
             </div>
           </div>
-        </section>
+        )}
+      </section>
 
       {/* Bagian 3: Catatan Manual (Di atas Riwayat Aktivitas / Transaksi) */}
       <section
         aria-label="Catatan Manual"
         className="glass-panel rounded-2xl overflow-hidden"
       >
-        <div className="px-5 py-4 border-b border-white/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${collapsedSections.catatan ? '' : 'border-b border-slate-200 dark:border-[#263042]'}`}>
           <div className="flex items-start gap-2.5">
             <span className="w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0 mt-0.5">
               <StickyNote className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
@@ -1563,7 +1758,7 @@ export function DashboardView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 no-print">
-            {dashboardNotes.length > 3 && (
+            {!collapsedSections.catatan && dashboardNotes.length > 3 && (
               <div className="relative">
                 <Search
                   className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -1578,26 +1773,43 @@ export function DashboardView({
                 />
               </div>
             )}
+            {!collapsedSections.catatan && (
+              <button
+                type="button"
+                onClick={() => (showNoteForm ? resetNoteForm() : handleOpenNewNote())}
+                className="h-8 px-3 rounded-lg glass-btn-primary text-white text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                {showNoteForm ? (
+                  <>
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Tutup</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Tambah Catatan</span>
+                  </>
+                )}
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => (showNoteForm ? resetNoteForm() : handleOpenNewNote())}
-              className="h-8 px-3 rounded-lg glass-btn-primary text-white text-xs font-semibold inline-flex items-center gap-1.5"
+              onClick={() => toggleSection('catatan')}
+              aria-expanded={!collapsedSections.catatan}
+              aria-label={collapsedSections.catatan ? 'Tampilkan Catatan Manual' : 'Ringkas Catatan Manual'}
+              className="h-8 px-2.5 rounded-lg glass-btn-secondary text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 shrink-0"
             >
-              {showNoteForm ? (
-                <>
-                  <X className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Tutup</span>
-                </>
+              <span>{collapsedSections.catatan ? 'Tampilkan' : 'Ringkas'}</span>
+              {collapsedSections.catatan ? (
+                <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
               ) : (
-                <>
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Tambah Catatan</span>
-                </>
+                <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
               )}
             </button>
           </div>
         </div>
 
+        {!collapsedSections.catatan && (
         <div className="p-5 space-y-4">
           {showNoteForm && (
             <form
@@ -1685,7 +1897,7 @@ export function DashboardView({
                   className={`rounded-xl p-3.5 flex flex-col justify-between gap-2.5 border transition-colors ${
                     note.pinned
                       ? 'bg-amber-50/75 dark:bg-amber-950/25 border-amber-300/70 dark:border-amber-500/35'
-                      : 'glass-inset border-white/40 dark:border-white/10'
+                      : 'glass-inset border-slate-200 dark:border-[#263042]'
                   }`}
                 >
                   <div className="space-y-1.5 min-w-0">
@@ -1745,7 +1957,7 @@ export function DashboardView({
                     </p>
                   </div>
 
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums pt-1 border-t border-black/5 dark:border-white/10">
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums pt-1 border-t border-slate-200 dark:border-[#263042]">
                     {formatActivityTime(note.updatedAt)}
                   </p>
                 </article>
@@ -1773,6 +1985,7 @@ export function DashboardView({
             )
           )}
         </div>
+        )}
       </section>
 
       {/* Bagian 4: Riwayat Aktivitas */}
@@ -1780,79 +1993,105 @@ export function DashboardView({
         aria-label="Riwayat Aktivitas"
         className="glass-panel rounded-2xl overflow-hidden"
       >
-          <div className="px-5 py-4 border-b border-white/60 dark:border-white/10 space-y-3">
+          <div className={`px-5 py-4 space-y-3 ${collapsedSections.aktivitas ? '' : 'border-b border-slate-200 dark:border-[#263042]'}`}>
             <div className="flex items-center justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <h2 className="font-display font-bold text-base text-black dark:text-white">
                   Riwayat Aktivitas
                 </h2>
-                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                  Jejak pembaruan data Surat, Daftar 1, Keuangan, dan Agenda
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 truncate">
+                  {collapsedSections.aktivitas ? (
+                    <span className="font-mono tabular-nums">
+                      {effectiveActivities.length} aktivitas terakhir
+                    </span>
+                  ) : (
+                    'Jejak pembaruan data Surat, Daftar 1, Keuangan, dan Agenda'
+                  )}
                 </p>
               </div>
-              {activityLogs.length > 0 && (
+              <div className="flex items-center gap-2 shrink-0 no-print">
+                {!collapsedSections.aktivitas && activityLogs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={onClearActivityLogs}
+                    className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 whitespace-nowrap"
+                  >
+                    Bersihkan
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={onClearActivityLogs}
-                  className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 whitespace-nowrap"
+                  onClick={() => toggleSection('aktivitas')}
+                  aria-expanded={!collapsedSections.aktivitas}
+                  aria-label={collapsedSections.aktivitas ? 'Tampilkan Riwayat Aktivitas' : 'Ringkas Riwayat Aktivitas'}
+                  className="h-8 px-2.5 rounded-lg glass-btn-secondary text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1"
                 >
-                  Bersihkan
+                  <span>{collapsedSections.aktivitas ? 'Tampilkan' : 'Ringkas'}</span>
+                  {collapsedSections.aktivitas ? (
+                    <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                  ) : (
+                    <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
                 </button>
-              )}
+              </div>
             </div>
 
-            <div className="flex items-center gap-1 p-1 rounded-xl glass-inset overflow-x-auto">
-              {ACTIVITY_FILTER_TABS.map((tab) => {
-                const active = activityFilter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActivityFilter(tab.id)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors ${
-                      active
-                        ? 'glass-tab-active text-black dark:text-white'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+            {!collapsedSections.aktivitas && (
+              <div className="flex items-center gap-1 p-1 rounded-xl glass-inset overflow-x-auto">
+                {ACTIVITY_FILTER_TABS.map((tab) => {
+                  const active = activityFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActivityFilter(tab.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                        active
+                          ? 'glass-tab-active text-black dark:text-white'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {filteredActivities.length > 0 ? (
-            <div className="divide-y divide-white/50 dark:divide-white/10 max-h-[410px] overflow-y-auto">
-              {filteredActivities.map((log) => (
-                <div
-                  key={log.id}
-                  className="px-5 py-3 flex items-start gap-3 hover:bg-white/40 dark:hover:bg-white/[0.03] transition-colors"
-                >
-                  <span className="mt-0.5 w-7 h-7 rounded-lg glass-inset flex items-center justify-center shrink-0">
-                    {renderActivityIcon(log.module)}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs sm:text-sm font-medium text-black dark:text-white truncate">
-                      {log.action}
-                    </p>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 truncate mt-0.5">
-                      {log.detail}
-                    </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1.5 tabular-nums">
-                      <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      <span>
-                        {getModuleLabel(log.module)} · {formatActivityTime(log.timestamp)}
-                      </span>
-                    </p>
+          {!collapsedSections.aktivitas && (
+            filteredActivities.length > 0 ? (
+              <div className="divide-y divide-slate-200 dark:divide-[#263042] max-h-[410px] overflow-y-auto">
+                {filteredActivities.map((log) => (
+                  <div
+                    key={log.id}
+                    className="px-5 py-3 flex items-start gap-3 hover:bg-slate-50 dark:hover:bg-[#171D29] transition-colors"
+                  >
+                    <span className="mt-0.5 w-7 h-7 rounded-lg glass-inset flex items-center justify-center shrink-0">
+                      {renderActivityIcon(log.module)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs sm:text-sm font-medium text-black dark:text-white truncate">
+                        {log.action}
+                      </p>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 truncate mt-0.5">
+                        {log.detail}
+                      </p>
+                      <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1.5 tabular-nums">
+                        <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>
+                          {getModuleLabel(log.module)} · {formatActivityTime(log.timestamp)}
+                        </span>
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="py-12 px-5 text-center text-xs text-slate-600 dark:text-slate-400">
-              Belum ada riwayat aktivitas untuk kategori ini.
-            </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-12 px-5 text-center text-xs text-slate-600 dark:text-slate-400">
+                Belum ada riwayat aktivitas untuk kategori ini.
+              </div>
+            )
           )}
         </section>
     </div>

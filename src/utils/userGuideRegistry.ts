@@ -114,19 +114,21 @@ const BASE_GUIDE_MODULES: GuideModuleSection[] = [
       {
         id: 'dashboard-ringkasan',
         moduleId: 'dashboard',
-        featureVersionTag: '2026.12.01-v1',
-        title: 'Ringkasan Data Utama & Kalender Agenda',
-        routeLabel: 'Dashboard → Bagian Atas & Kalender',
+        featureVersionTag: '2026.12.13-v2',
+        title: 'Ringkasan Data Utama, Mode Ringkas & Kalender Agenda',
+        routeLabel: 'Dashboard → Ringkasan Kerja & Kalender',
         targetRoute: { view: 'dashboard' },
         purpose:
-          'Menampilkan statistik real-time Surat Masuk/Keluar, Daftar 1 (Siswa, Guru, Tendik), Rekap Keuangan, serta Kalender Agenda lengkap dengan Hari Libur Nasional & Cuti Bersama.',
+          'Menampilkan statistik real-time Surat Masuk/Keluar, Daftar 1 (Siswa, Guru, Tendik), Rekap Keuangan, serta Kalender Agenda dengan opsi Ringkas/Tampilkan tiap bagian agar tampilan tetap lega di berbagai ukuran layar.',
         steps: [
           'Buka menu Dashboard dari bilah navigasi atas untuk melihat seluruh ringkasan modul dalam satu layar.',
+          'Gunakan tombol "Ringkas" atau "Tampilkan" di pojok tiap bagian Dashboard (atau tombol "Ringkas Semua" / "Bentangkan Semua" di kanan atas) untuk menyederhanakan tampilan sesuai fokus kerja.',
           'Klik tanggal pada Kalender untuk memeriksa agenda atau menambahkan jadwal kegiatan baru beserta kategori dan waktunya.',
-          'Gunakan panel Catatan Cepat untuk menyimpan memo penting yang dapat disematkan (Pin) di bagian atas daftar.',
+          'Gunakan panel Catatan Manual untuk menyimpan memo penting yang dapat disematkan (Pin) di bagian atas daftar.',
           'Klik tombol navigasi cepat pada setiap kartu ringkasan untuk langsung melompat ke modul Surat, Daftar 1, atau Keuangan.',
         ],
         tips: [
+          'Pilihan bagian Dashboard yang diringkas otomatis tersimpan di browser sehingga tetap rapi saat halaman dibuka kembali.',
           'Gunakan tombol "Catat Kas" atau "Rekap Keuangan" langsung dari kartu ringkasan untuk mempercepat input.',
           'Log Aktivitas di bagian bawah mencatat riwayat perubahan data dan dapat difilter per modul.',
         ],
@@ -466,6 +468,17 @@ const BASE_GUIDE_MODULES: GuideModuleSection[] = [
 ];
 
 export const GUIDE_CHANGELOG: GuideChangelogEntry[] = [
+  {
+    id: 'chg-20261213-elegan-simple',
+    date: '2026-12-13',
+    moduleId: 'dashboard',
+    moduleLabel: 'Desain & Dashboard',
+    title: 'Penyempurnaan Desain Profesional, Elegan & Ringkas + Mode Lipat Dashboard',
+    description:
+      'Memadukan Plus Jakarta Sans untuk teks bacaan dengan JetBrains Mono untuk angka dan tabel, menyeragamkan garis batas panel, menyederhanakan tampilan latar dan tombol, serta menambahkan tombol Ringkas/Tampilkan pada setiap bagian Dashboard.',
+    relatedChapterIds: ['dashboard-ringkasan', 'set-umum'],
+    source: 'system-release',
+  },
   {
     id: 'chg-20261211-obsidian-ember',
     date: '2026-12-11',

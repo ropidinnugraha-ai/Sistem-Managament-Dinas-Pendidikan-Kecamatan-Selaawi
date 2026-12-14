@@ -822,7 +822,7 @@ export function Daftar1Section({
     <div className="space-y-6">
       {/* Formulir Pilihan Isian Format Daftar 1 */}
       <section aria-label="Formulir Format Daftar 1" className="glass-panel rounded-2xl p-6 no-print">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-4 pb-4 border-b border-white/50 dark:border-white/10">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-200 dark:border-[#263042]">
           <div>
             <h3 className="font-display font-bold text-base text-black dark:text-white">
               {headerTitle}
@@ -977,7 +977,7 @@ export function Daftar1Section({
         />
       ) : (
         <section className="glass-panel rounded-2xl overflow-hidden print-surface">
-          <div className="px-6 py-4 border-b border-white/60 dark:border-white/10 space-y-3">
+          <div className="px-6 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
                 <h3 className="font-display font-bold text-sm sm:text-base text-black dark:text-white uppercase">
@@ -1360,7 +1360,7 @@ export function Daftar1Section({
                         </th>
                       </tr>
 
-                      <tr className="border-b border-white/60 dark:border-white/15">
+                      <tr className="border-b border-slate-200 dark:border-[#263042]">
                         {showStatusAgamaCols && (
                           <>
                             <th
@@ -1465,14 +1465,14 @@ export function Daftar1Section({
                           ))}
                       </tr>
 
-                      <tr className="border-b border-white/60 dark:border-white/15 text-[9px]">
+                      <tr className="border-b border-slate-200 dark:border-[#263042] text-[9px]">
                         {showStatusAgamaCols && (
                           <>
                             {STATUS_ASN_ROWS.map((f) => (
                               <th
                                 key={f.key}
                                 colSpan={2}
-                                className="py-1 px-1 text-center border-l border-white/40 dark:border-white/10 whitespace-nowrap"
+                                className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#263042] whitespace-nowrap"
                               >
                                 {f.label}
                               </th>
@@ -1487,7 +1487,7 @@ export function Daftar1Section({
                               <th
                                 key={f.key}
                                 colSpan={2}
-                                className="py-1 px-1 text-center border-l border-white/40 dark:border-white/10 whitespace-nowrap"
+                                className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#263042] whitespace-nowrap"
                               >
                                 {f.label}
                               </th>
@@ -1502,7 +1502,7 @@ export function Daftar1Section({
                               <th
                                 key={f.key}
                                 colSpan={2}
-                                className="py-1 px-1 text-center border-l border-white/40 dark:border-white/10 whitespace-nowrap"
+                                className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#263042] whitespace-nowrap"
                               >
                                 {f.label}
                               </th>
@@ -1760,7 +1760,7 @@ export function Daftar1Section({
               )}
 
               {/* Footer Keterangan & Penandatangan Resmi Format Daftar 1 */}
-              <div className="px-6 py-5 border-t border-white/50 dark:border-white/10 flex flex-col sm:flex-row sm:items-start justify-between gap-6 text-xs text-slate-700 dark:text-slate-300">
+              <div className="px-6 py-5 border-t border-slate-200 dark:border-[#263042] flex flex-col sm:flex-row sm:items-start justify-between gap-6 text-xs text-slate-700 dark:text-slate-300">
                 <div className="space-y-2">
                   <p className="italic">* Operator yang tidak merangkap dengan guru</p>
                   {pengawasList.length > 1 && (
@@ -1865,13 +1865,13 @@ function FragmentPairHeader() {
     <>
       <th
         colSpan={2}
-        className="py-1 px-1 text-center border-l border-white/40 dark:border-white/10 whitespace-nowrap"
+        className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#263042] whitespace-nowrap"
       >
         ASN
       </th>
       <th
         colSpan={2}
-        className="py-1 px-1 text-center border-l border-white/40 dark:border-white/10 whitespace-nowrap"
+        className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#263042] whitespace-nowrap"
       >
         NON ASN
       </th>

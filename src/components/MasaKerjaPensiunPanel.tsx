@@ -472,7 +472,7 @@ export function MasaKerjaPensiunPanel({
 
       {/* Main Data Table Card */}
       <section className="glass-panel rounded-2xl overflow-hidden print-surface">
-        <div className="px-6 py-4 border-b border-white/50 dark:border-white/10 space-y-3">
+        <div className="px-6 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="font-display font-bold text-base text-black dark:text-white">
@@ -772,7 +772,7 @@ export function MasaKerjaPensiunPanel({
           </div>
         )}
 
-        <div className="px-6 py-3 border-t border-white/40 dark:border-white/10 text-[11px] text-slate-600 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2">
+        <div className="px-6 py-3 border-t border-slate-200 dark:border-[#263042] text-[11px] text-slate-600 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2">
           <span>
             Rumus TMT Pensiun BKN: tanggal 1 bulan berikutnya setelah mencapai Batas Usia Pensiun (BUP).
           </span>
@@ -796,7 +796,7 @@ export function MasaKerjaPensiunPanel({
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
           >
             <div className="w-full max-w-3xl glass-panel rounded-2xl p-5 sm:p-6 my-auto shadow-2xl">
-              <div className="flex items-start justify-between gap-3 mb-4 pb-3 border-b border-white/50 dark:border-white/10">
+              <div className="flex items-start justify-between gap-3 mb-4 pb-3 border-b border-slate-200 dark:border-[#263042]">
                 <div>
                   <h3
                     id="modal-sim-asn-title"
@@ -1031,7 +1031,7 @@ export function MasaKerjaPensiunPanel({
               </div>
 
               {/* Live Calculation Output Grid */}
-              <div className="mt-5 pt-4 border-t border-white/40 dark:border-white/10">
+              <div className="mt-5 pt-4 border-t border-slate-200 dark:border-[#263042]">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">
                   Hasil Perhitungan Otomatis
                 </p>

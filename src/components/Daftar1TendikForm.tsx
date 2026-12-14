@@ -647,7 +647,7 @@ export function Daftar1TendikForm({
         )}
       </div>
 
-      <div className="pt-2 flex flex-wrap items-center justify-end gap-2 border-t border-white/50 dark:border-white/10">
+      <div className="pt-2 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 dark:border-[#263042]">
         <button
           type="button"
           onClick={onResetForm}

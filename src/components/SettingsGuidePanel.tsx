@@ -218,7 +218,7 @@ export function SettingsGuidePanel({
             </div>
 
             {ch.tips.length > 0 && (
-              <div className="space-y-1.5 pt-2 border-t border-black/[0.06] dark:border-white/10">
+              <div className="space-y-1.5 pt-2 border-t border-slate-200 dark:border-[#263042]">
                 <h5 className="text-xs font-semibold text-black dark:text-white">
                   Catatan Penting
                 </h5>
@@ -231,7 +231,7 @@ export function SettingsGuidePanel({
             )}
 
             {ch.liveSpecs && ch.liveSpecs.length > 0 && (
-              <div className="pt-2 border-t border-black/[0.06] dark:border-white/10 space-y-1">
+              <div className="pt-2 border-t border-slate-200 dark:border-[#263042] space-y-1">
                 <h5 className="text-xs font-semibold text-black dark:text-white">
                   Konfigurasi Aktif Saat Ini
                 </h5>
@@ -445,7 +445,7 @@ export function SettingsGuidePanel({
               <section
                 key={mod.id}
                 aria-label={`Panduan Menu ${mod.title}`}
-                className="glass-panel rounded-2xl overflow-hidden divide-y divide-black/[0.06] dark:divide-white/10"
+                className="glass-panel rounded-2xl overflow-hidden divide-y divide-slate-200 dark:divide-[#263042]"
               >
                 <div className="px-5 sm:px-6 py-4 space-y-1">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -472,7 +472,7 @@ export function SettingsGuidePanel({
       {activeTab === 'pembaruan' && (
         <section
           aria-label="Riwayat Pembaruan Fitur Otomatis"
-          className="glass-panel rounded-2xl overflow-hidden divide-y divide-black/[0.06] dark:divide-white/10"
+          className="glass-panel rounded-2xl overflow-hidden divide-y divide-slate-200 dark:divide-[#263042]"
         >
           <div className="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -545,7 +545,7 @@ export function SettingsGuidePanel({
       {activeTab === 'faq' && (
         <section
           aria-label="Tanya Jawab dan Bantuan Cepat"
-          className="glass-panel rounded-2xl overflow-hidden divide-y divide-black/[0.06] dark:divide-white/10"
+          className="glass-panel rounded-2xl overflow-hidden divide-y divide-slate-200 dark:divide-[#263042]"
         >
           <div className="px-5 sm:px-6 py-4">
             <h4 className="font-display font-bold text-base text-black dark:text-white">

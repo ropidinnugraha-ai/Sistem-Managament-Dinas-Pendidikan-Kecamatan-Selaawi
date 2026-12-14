@@ -103,7 +103,7 @@ export function UserProfileControl({
   return (
     <>
       <div
-        className={`flex items-center justify-between gap-1.5 rounded-xl glass-inset border border-black/[0.05] dark:border-white/[0.08] ${
+        className={`flex items-center justify-between gap-1.5 rounded-xl glass-inset ${
           compact ? 'p-1 pr-1.5' : 'p-1.5'
         }`}
       >
@@ -113,7 +113,7 @@ export function UserProfileControl({
           className="flex items-center gap-2 min-w-0 text-left group cursor-pointer focus-visible:outline-none rounded-lg px-1 py-0.5"
           title="Buka & Edit Profil Pengguna"
         >
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg overflow-hidden bg-gradient-to-br from-[#F97316] to-[#C2410C] flex items-center justify-center text-white shrink-0 shadow-xs border border-white/40 dark:border-white/10">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg overflow-hidden bg-[#EA580C] flex items-center justify-center text-white shrink-0 border border-[#C2410C]/40">
             {userProfile.foto ? (
               <img
                 src={userProfile.foto}
@@ -128,7 +128,7 @@ export function UserProfileControl({
             <span className="block text-xs font-semibold text-slate-900 dark:text-[#F1F5F9] truncate group-hover:text-[#EA580C] dark:group-hover:text-[#FB923C] transition-colors leading-tight">
               {userProfile.nama}
             </span>
-            <span className="block text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 leading-tight">
+            <span className="block font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 leading-tight tabular-nums">
               {userProfile.nip ? `NIP. ${userProfile.nip}` : 'Administrator'}
             </span>
           </div>
@@ -151,12 +151,12 @@ export function UserProfileControl({
           <div
             role="dialog"
             aria-modal="true"
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 dark:bg-black/70 backdrop-blur-md overflow-y-auto"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-black/75 backdrop-blur-md overflow-y-auto"
           >
-            <div className="relative glass-panel rounded-3xl max-w-md w-full p-6 sm:p-7 border border-white/20 dark:border-white/10 shadow-2xl my-8">
-              <div className="flex items-center justify-between pb-3.5 border-b border-black/[0.08] dark:border-white/10">
+            <div className="relative glass-panel rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl my-8">
+              <div className="flex items-center justify-between pb-3.5 border-b border-slate-200 dark:border-[#263042]">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#F97316] to-[#C2410C] text-white flex items-center justify-center shadow-xs">
+                  <div className="w-9 h-9 rounded-xl bg-[#EA580C] text-white flex items-center justify-center">
                     <User className="w-4 h-4" />
                   </div>
                   <div>
@@ -171,7 +171,7 @@ export function UserProfileControl({
                 <button
                   type="button"
                   onClick={() => setShowProfileModal(false)}
-                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center glass-btn-secondary text-black dark:text-white hover:bg-black/10 dark:hover:bg-white/10"
+                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center glass-btn-secondary text-black dark:text-white"
                   aria-label="Tutup modal profil"
                 >
                   <X className="w-4 h-4" />
@@ -187,7 +187,7 @@ export function UserProfileControl({
                   className="hidden"
                 />
                 <div className="relative group">
-                  <div className="w-20 h-20 rounded-2xl overflow-hidden glass-inset bg-gradient-to-br from-[#F97316] to-[#C2410C] shadow-md border-2 border-white/60 dark:border-white/20 flex items-center justify-center text-white">
+                  <div className="w-20 h-20 rounded-2xl overflow-hidden glass-inset bg-[#EA580C] shadow-sm border border-slate-200 dark:border-[#263042] flex items-center justify-center text-white">
                     {editFoto ? (
                       <img
                         src={editFoto}
@@ -312,7 +312,7 @@ export function UserProfileControl({
                   </div>
                 </div>
 
-                <div className="pt-3.5 border-t border-black/[0.08] dark:border-white/10 flex items-center justify-between gap-2.5">
+                <div className="pt-3.5 border-t border-slate-200 dark:border-[#263042] flex items-center justify-between gap-2.5">
                   <button
                     type="button"
                     onClick={() => setShowLogoutConfirm(true)}

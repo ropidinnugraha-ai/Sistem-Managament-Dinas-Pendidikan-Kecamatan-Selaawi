@@ -87,34 +87,29 @@ export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
       {/* Spacer for vertical balance */}
       <div className="w-full h-1 shrink-0 pointer-events-none" aria-hidden="true" />
 
-      <div className="w-full max-w-md my-auto relative z-10 rounded-2xl p-6 sm:p-7 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.9)] border-[1.5px] border-[#E05A2B]/80 bg-[#121721]/95 backdrop-blur-md">
-        {/* Reference-style top alert/system header bar */}
-        <div className="mb-6 rounded-xl bg-[#261314] border border-[#E05A2B]/75 px-3.5 py-2 flex items-center justify-center gap-2 text-[#FED7AA]">
-          <ShieldCheck className="w-4 h-4 text-[#FB923C] shrink-0" aria-hidden="true" />
-          <span className="font-mono text-[11px] font-bold uppercase tracking-wider truncate">
-            PORTAL SISTEM · DISDIK SELAAWI
-          </span>
-        </div>
-
+      <div className="w-full max-w-md my-auto relative z-10 rounded-2xl p-6 sm:p-8 shadow-2xl border border-[#263042] bg-[#121721]/95 backdrop-blur-md">
         <div className="text-center mb-7">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#F97316] to-[#C2410C] shadow-[0_8px_24px_-6px_rgba(224,90,43,0.65)] border border-[#FB923C]/50 flex items-center justify-center mx-auto mb-4 overflow-hidden">
+          <div className="w-14 h-14 rounded-2xl bg-[#EA580C] border border-[#FB923C]/30 shadow-md flex items-center justify-center mx-auto mb-4 overflow-hidden">
             {renderAppIcon()}
           </div>
-          <h1 className="font-display font-bold text-base sm:text-lg text-[#F8FAFC] tracking-tight leading-snug">
+          <p className="text-xs font-medium text-[#FB923C]">
+            Portal Administrasi · Disdik Kecamatan Selaawi
+          </p>
+          <h1 className="font-display font-bold text-lg sm:text-xl text-[#F8FAFC] tracking-tight leading-snug mt-1">
             {customTitle}
           </h1>
-          <p className="font-mono text-[11px] uppercase tracking-wider text-[#FBBF24] mt-1.5">
-            OTENTIKASI AKSES ADMINISTRATOR
+          <p className="text-xs text-slate-400 mt-1.5">
+            Masuk untuk mengelola surat, kepegawaian, dan keuangan.
           </p>
         </div>
 
         <form onSubmit={handleLoginSubmit} className="space-y-4">
           <div>
-            <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-200 mb-1.5">
               Username
             </label>
             <div className="relative">
-              <User className="w-4 h-4 text-[#FB923C]/80 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 required
@@ -122,24 +117,24 @@ export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Masukkan username (default: admin)"
-                className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm font-mono rounded-xl bg-[#0D1118] border border-[#2A3346] text-[#F1F5F9] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#F97316]/35 focus:border-[#F97316]"
+                className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm font-mono rounded-xl bg-[#0D1118] border border-[#2A3447] text-[#F1F5F9] placeholder:font-sans placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-200 mb-1.5">
               Password
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-[#FB923C]/80 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Masukkan password (default: admin)"
-                className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm font-mono rounded-xl bg-[#0D1118] border border-[#2A3346] text-[#F1F5F9] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#F97316]/35 focus:border-[#F97316]"
+                className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm font-mono rounded-xl bg-[#0D1118] border border-[#2A3447] text-[#F1F5F9] placeholder:font-sans placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316]"
               />
             </div>
             <div className="flex justify-end mt-1.5">
@@ -150,7 +145,7 @@ export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
                   setForgotInput('');
                   setShowForgotModal(true);
                 }}
-                className="font-mono text-xs text-[#FBBF24] hover:text-[#FDE68A] hover:underline"
+                className="text-xs font-medium text-[#FB923C] hover:text-[#FDBA74] hover:underline"
               >
                 Lupa Password?
               </button>
@@ -159,7 +154,7 @@ export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
 
           <button
             type="submit"
-            className="w-full min-h-[44px] px-4 py-3 glass-btn-primary text-white rounded-xl text-xs sm:text-sm font-mono font-bold uppercase tracking-wider shadow-md flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full min-h-[44px] px-4 py-3 glass-btn-primary text-white rounded-xl text-sm font-semibold shadow-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4" />
             <span>Masuk Sistem</span>
@@ -169,7 +164,7 @@ export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
 
       {/* Footer Copyright */}
       <footer className="relative z-10 pt-3 pb-1 text-center">
-        <p className="font-mono text-xs text-slate-400 tracking-wide">
+        <p className="text-xs text-slate-500">
           © 2026 Anamsel Creative Studio. All rights reserved.
         </p>
       </footer>
@@ -183,17 +178,17 @@ export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
           }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#07090D]/85 backdrop-blur-md p-4 overflow-y-auto"
         >
-          <div className="w-full max-w-md rounded-2xl p-6 bg-[#121721] border border-[#E05A2B]/65 shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl p-6 bg-[#121721] border border-[#263042] shadow-2xl">
             <h3 className="font-display font-bold text-base text-white mb-1">
               Reset Password
             </h3>
-            <p className="text-xs text-slate-400 mb-4">
-              Masukkan Nomor HP atau Email terdaftar untuk menggenerate password baru secara otomatis.
+            <p className="text-xs text-slate-400 mb-4 leading-relaxed">
+              Masukkan Nomor HP atau Email terdaftar untuk menghasilkan password baru secara otomatis.
             </p>
 
             <form onSubmit={handleGenerateReset} className="space-y-4">
               <div>
-                <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-200 mb-1.5">
                   Nomor HP atau Email
                 </label>
                 <div className="relative">
@@ -210,27 +205,27 @@ export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
               </div>
 
               {generatedResetPass && (
-                <div className="p-3.5 rounded-xl bg-[#261314] border border-[#E05A2B]/60 text-[#FED7AA] text-xs space-y-1">
-                  <p className="font-semibold text-[#FBBF24]">Password Baru Berhasil Digenerate:</p>
+                <div className="p-3.5 rounded-xl bg-[#1A1310] border border-[#EA580C]/45 text-[#FED7AA] text-xs space-y-1">
+                  <p className="font-semibold text-[#FB923C]">Password Baru Berhasil Dibuat:</p>
                   <p className="font-mono font-bold text-sm text-white select-all">{generatedResetPass}</p>
-                  <p className="text-[11px] opacity-80">Gunakan password di atas untuk masuk ke sistem.</p>
+                  <p className="text-[11px] text-slate-300">Gunakan password di atas untuk masuk ke sistem.</p>
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#263042]">
                 <button
                   type="button"
                   onClick={() => setShowForgotModal(false)}
-                  className="px-4 py-2 glass-btn-secondary rounded-xl text-xs font-mono font-medium text-white cursor-pointer"
+                  className="px-4 py-2 glass-btn-secondary rounded-xl text-xs font-medium text-white cursor-pointer"
                 >
                   Tutup
                 </button>
                 {!generatedResetPass && (
                   <button
                     type="submit"
-                    className="px-4 py-2 glass-btn-primary text-white rounded-xl text-xs font-mono font-bold uppercase tracking-wider cursor-pointer"
+                    className="px-4 py-2 glass-btn-primary text-white rounded-xl text-xs font-semibold cursor-pointer"
                   >
-                    Generate Password
+                    Buat Password Baru
                   </button>
                 )}
               </div>

@@ -1273,7 +1273,7 @@ export function Daftar1GuruForm({
         )}
       </div>
 
-      <div className="pt-2 flex flex-wrap items-center justify-end gap-2 border-t border-white/50 dark:border-white/10">
+      <div className="pt-2 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 dark:border-[#263042]">
         <button
           type="button"
           onClick={onResetForm}
@@ -1423,7 +1423,7 @@ export function Daftar1GuruTable({
 
   return (
     <section className="glass-panel rounded-2xl overflow-hidden print-surface">
-      <div className="px-6 py-4 border-b border-white/60 dark:border-white/10 space-y-3">
+      <div className="px-6 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <h3 className="font-display font-bold text-sm sm:text-base text-black dark:text-white uppercase">
@@ -1804,7 +1804,7 @@ export function Daftar1GuruTable({
                   </tr>
 
                   {/* Row 2 Header */}
-                  <tr className="border-b border-white/60 dark:border-white/15">
+                  <tr className="border-b border-slate-200 dark:border-[#263042]">
                     {showStatusAgama && (
                       <>
                         <th
@@ -1938,14 +1938,14 @@ export function Daftar1GuruTable({
                   </tr>
 
                   {/* Row 4 Header */}
-                  <tr className="border-b border-white/60 dark:border-white/15 text-[9px]">
+                  <tr className="border-b border-slate-200 dark:border-[#263042] text-[9px]">
                     {showStatusAgama && (
                       <>
                         {GURU_ASN_ROWS.map((f) => (
                           <th
                             key={f.key}
                             colSpan={2}
-                            className="py-1 px-1 text-center border-l border-white/40 dark:border-white/10 whitespace-nowrap"
+                            className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#263042] whitespace-nowrap"
                           >
                             {f.label}
                           </th>
@@ -1960,7 +1960,7 @@ export function Daftar1GuruTable({
                           <th
                             key={f.key}
                             colSpan={2}
-                            className="py-1 px-1 text-center border-l border-white/40 dark:border-white/10 whitespace-nowrap"
+                            className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#263042] whitespace-nowrap"
                           >
                             {f.label}
                           </th>
@@ -1975,7 +1975,7 @@ export function Daftar1GuruTable({
                           <th
                             key={f.key}
                             colSpan={2}
-                            className="py-1 px-1 text-center border-l border-white/40 dark:border-white/10 whitespace-nowrap"
+                            className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#263042] whitespace-nowrap"
                           >
                             {f.label}
                           </th>
@@ -2279,7 +2279,7 @@ export function Daftar1GuruTable({
           )}
 
           {/* Footer Penandatangan Resmi Format Daftar 1 */}
-          <div className="px-6 py-5 border-t border-white/50 dark:border-white/10 flex flex-col sm:flex-row sm:items-start justify-between gap-6 text-xs text-slate-700 dark:text-slate-300">
+          <div className="px-6 py-5 border-t border-slate-200 dark:border-[#263042] flex flex-col sm:flex-row sm:items-start justify-between gap-6 text-xs text-slate-700 dark:text-slate-300">
             <div className="space-y-2">
               <p className="italic">Format Daftar 1 Guru / Tenaga Pendidik (113 kolom)</p>
               {pengawasList && pengawasList.length > 1 && onChangePengawasIdx && (
@@ -2360,13 +2360,13 @@ function AsnNonAsnSubHeader() {
     <>
       <th
         colSpan={2}
-        className="py-1 px-1 text-center border-l border-white/40 dark:border-white/10 text-blue-700 dark:text-blue-400"
+        className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#263042] text-blue-700 dark:text-blue-400"
       >
         ASN
       </th>
       <th
         colSpan={2}
-        className="py-1 px-1 text-center border-l border-white/40 dark:border-white/10 text-[#C2410C] dark:text-[#FB923C]"
+        className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#263042] text-[#C2410C] dark:text-[#FB923C]"
       >
         NON ASN
       </th>

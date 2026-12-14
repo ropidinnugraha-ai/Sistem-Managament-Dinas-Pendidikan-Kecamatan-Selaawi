@@ -336,7 +336,7 @@ export function RekapPembayaranKoranPanel({
 
   return (
     <section className="glass-panel rounded-2xl overflow-hidden">
-      <div className="px-5 sm:px-6 py-4 border-b border-white/50 dark:border-white/10 space-y-4">
+      <div className="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-[#263042] space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -926,8 +926,8 @@ export function RekapPembayaranKoranPanel({
               if (e.target === e.currentTarget) setEditingRowId(null);
             }}
           >
-            <div className="w-full max-w-2xl glass-panel rounded-2xl shadow-2xl border border-white/60 dark:border-white/15 overflow-hidden max-h-[90vh] flex flex-col">
-              <div className="px-5 py-4 border-b border-white/50 dark:border-white/10 flex items-center justify-between gap-3">
+            <div className="w-full max-w-2xl glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#263042] overflow-hidden max-h-[90vh] flex flex-col">
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] flex items-center justify-between gap-3">
                 <div>
                   <h4
                     id="edit-koran-modal-title"
@@ -1055,7 +1055,7 @@ export function RekapPembayaranKoranPanel({
                   />
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-white/50 dark:border-white/10">
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-[#263042]">
                   <button
                     type="button"
                     onClick={() => setEditingRowId(null)}
@@ -1089,8 +1089,8 @@ export function RekapPembayaranKoranPanel({
               if (e.target === e.currentTarget) setPayModalOpen(false);
             }}
           >
-            <div className="w-full max-w-xl glass-panel rounded-2xl shadow-2xl border border-white/60 dark:border-white/15 overflow-hidden max-h-[90vh] flex flex-col">
-              <div className="px-5 py-4 border-b border-white/50 dark:border-white/10 flex items-center justify-between gap-3">
+            <div className="w-full max-w-xl glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#263042] overflow-hidden max-h-[90vh] flex flex-col">
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] flex items-center justify-between gap-3">
                 <div>
                   <h4
                     id="catat-bayar-koran-title"
@@ -1208,7 +1208,7 @@ export function RekapPembayaranKoranPanel({
                                 ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
                                 : alreadyFilled
                                   ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30 hover:bg-rose-500/20'
-                                  : 'bg-white/70 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10 hover:border-rose-400'
+                                  : 'bg-white/70 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#263042] hover:border-rose-400'
                             }`}
                           >
                             <span>{MONTH_LABELS[mKey]}</span>
@@ -1265,7 +1265,7 @@ export function RekapPembayaranKoranPanel({
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-white/50 dark:border-white/10">
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-[#263042]">
                   <button
                     type="button"
                     onClick={() => setPayModalOpen(false)}
@@ -1300,8 +1300,8 @@ export function RekapPembayaranKoranPanel({
               if (e.target === e.currentTarget) setDetailModal(null);
             }}
           >
-            <div className="w-full max-w-lg glass-panel rounded-2xl shadow-2xl border border-white/60 dark:border-white/15 overflow-hidden max-h-[88vh] flex flex-col">
-              <div className="px-5 py-4 border-b border-white/50 dark:border-white/10 flex items-center justify-between gap-3">
+            <div className="w-full max-w-lg glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#263042] overflow-hidden max-h-[88vh] flex flex-col">
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] flex items-center justify-between gap-3">
                 <div className="flex items-start gap-2.5">
                   <div className="p-2 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 shrink-0">
                     <History className="w-4 h-4" aria-hidden="true" />
@@ -1384,7 +1384,7 @@ export function RekapPembayaranKoranPanel({
                 )}
               </div>
 
-              <div className="px-5 py-3.5 border-t border-white/50 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+              <div className="px-5 py-3.5 border-t border-slate-200 dark:border-[#263042] flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => {

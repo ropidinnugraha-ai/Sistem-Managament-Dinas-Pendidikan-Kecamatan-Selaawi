@@ -490,7 +490,7 @@ export function RekapKeseluruhanPanel({
     <div className="space-y-5">
       {/* Header & Aksi Utama */}
       <section ref={topSectionRef} className="glass-panel rounded-2xl p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-white/50 dark:border-white/10">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-[#263042]">
           <div>
             <div className="flex items-center gap-2">
               <h3 className="font-display font-bold text-base sm:text-lg text-black dark:text-white tracking-tight">
@@ -923,7 +923,7 @@ export function RekapKeseluruhanPanel({
                             ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
                             : alreadyFilled
                               ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30 hover:bg-rose-500/20'
-                              : 'bg-white/70 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10 hover:border-rose-400'
+                              : 'bg-white/70 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#263042] hover:border-rose-400'
                         }`}
                       >
                         <span>{MONTH_LABELS[mKey]}</span>
@@ -1090,7 +1090,7 @@ export function RekapKeseluruhanPanel({
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
         {/* TOP FULL-WIDTH TABLE: RINCIAN PEMASUKAN */}
         <section className="glass-panel rounded-2xl overflow-hidden w-full">
-          <div className="px-5 py-4 border-b border-white/50 dark:border-white/10 space-y-3">
+          <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h4 className="font-display font-bold text-sm sm:text-base text-black dark:text-white">
@@ -1175,7 +1175,7 @@ export function RekapKeseluruhanPanel({
           <TopScrollArea className="max-h-[540px] overflow-y-auto" hasVerticalScroll>
             <table className="w-full text-left border-collapse text-xs">
               <thead className="sticky top-0 z-10 bg-[#F1F5F9] dark:bg-[#171E2C]">
-                <tr className="border-b border-white/50 dark:border-white/10 text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <tr className="border-b border-slate-200 dark:border-[#263042] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   <th className="py-2.5 px-4 font-semibold">Tanggal</th>
                   <th className="py-2.5 px-4 font-semibold">Category</th>
                   <th className="py-2.5 px-4 font-semibold text-right">Pemasukan</th>
@@ -1183,7 +1183,7 @@ export function RekapKeseluruhanPanel({
                   <th className="py-2.5 px-4 font-semibold text-right no-print">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/50 dark:divide-white/10">
+              <tbody className="divide-y divide-slate-200 dark:divide-[#263042]">
                 {filteredIn.map((item) => (
                   <tr
                     key={item.id}
@@ -1254,7 +1254,7 @@ export function RekapKeseluruhanPanel({
 
         {/* BOTTOM FULL-WIDTH TABLE: RINCIAN PENGELUARAN */}
         <section className="glass-panel rounded-2xl overflow-hidden w-full">
-          <div className="px-5 py-4 border-b border-white/50 dark:border-white/10 space-y-3">
+          <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h4 className="font-display font-bold text-sm sm:text-base text-black dark:text-white">
@@ -1339,7 +1339,7 @@ export function RekapKeseluruhanPanel({
           <TopScrollArea className="max-h-[540px] overflow-y-auto" hasVerticalScroll>
             <table className="w-full text-left border-collapse text-xs">
               <thead className="sticky top-0 z-10 bg-[#F1F5F9] dark:bg-[#171E2C]">
-                <tr className="border-b border-white/50 dark:border-white/10 text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <tr className="border-b border-slate-200 dark:border-[#263042] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   <th className="py-2.5 px-4 font-semibold">Tanggal</th>
                   <th className="py-2.5 px-4 font-semibold">Category</th>
                   <th className="py-2.5 px-4 font-semibold text-right">Pengeluaran</th>
@@ -1347,7 +1347,7 @@ export function RekapKeseluruhanPanel({
                   <th className="py-2.5 px-4 font-semibold text-right no-print">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/50 dark:divide-white/10">
+              <tbody className="divide-y divide-slate-200 dark:divide-[#263042]">
                 {filteredOut.map((item) => (
                   <tr
                     key={item.id}

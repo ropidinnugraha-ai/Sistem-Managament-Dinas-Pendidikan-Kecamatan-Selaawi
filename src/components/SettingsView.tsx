@@ -506,7 +506,7 @@ export function SettingsView({
       ) : (
         <>
           {/* Panel Preferensi Kustomisasi */}
-          <div className="glass-panel rounded-2xl divide-y divide-black/[0.06] dark:divide-white/10 transition-colors">
+          <div className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#263042] transition-colors">
         {/* Akun Login (Username, Password, HP, Email) */}
         <section aria-label="Pengaturan Akun & Login" className="px-6 py-5 space-y-4">
           <div>
@@ -1103,7 +1103,7 @@ export function SettingsView({
               </div>
 
               {/* Geser Posisi Horizontal & Vertikal */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 pt-1 border-t border-slate-200 dark:border-white/10">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 pt-1 border-t border-slate-200 dark:border-[#263042]">
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
                     <label
@@ -1160,7 +1160,7 @@ export function SettingsView({
               </div>
 
               {/* Tombol Simpan & Terapkan */}
-              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200 dark:border-white/10">
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200 dark:border-[#263042]">
                 <button
                   type="button"
                   disabled={!activeBg.imageDataUrl}

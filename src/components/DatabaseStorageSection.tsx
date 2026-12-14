@@ -97,7 +97,7 @@ export function DatabaseStorageSection({
   return (
     <section
       aria-label="Database Lokal dan Penyimpanan Laptop"
-      className="glass-panel rounded-2xl divide-y divide-black/[0.06] dark:divide-white/10 transition-colors"
+      className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#263042] transition-colors"
     >
       {/* Header */}
       <div className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">

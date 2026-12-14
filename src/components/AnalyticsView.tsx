@@ -578,7 +578,7 @@ export function AnalyticsView({
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr className="bg-white/45 dark:bg-white/[0.06] border-t border-white/60 dark:border-white/15 text-xs font-bold">
+                    <tr className="bg-white/45 dark:bg-white/[0.06] border-t border-slate-200 dark:border-[#263042] text-xs font-bold">
                       <td className="py-2.5 px-4 text-black dark:text-white sticky left-0 z-10 bg-slate-50/95 dark:bg-[#10141D]/95 backdrop-blur-md">
                         Total Sekolah
                       </td>
@@ -674,7 +674,7 @@ export function AnalyticsView({
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr className="bg-white/45 dark:bg-white/[0.06] border-t border-white/60 dark:border-white/15 text-xs font-bold">
+                    <tr className="bg-white/45 dark:bg-white/[0.06] border-t border-slate-200 dark:border-[#263042] text-xs font-bold">
                       <td className="py-2.5 px-4 text-black dark:text-white sticky left-0 z-10 bg-slate-50/95 dark:bg-[#10141D]/95 backdrop-blur-md">
                         Total Media
                       </td>

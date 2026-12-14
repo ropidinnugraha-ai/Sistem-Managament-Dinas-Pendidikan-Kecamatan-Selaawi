@@ -278,7 +278,7 @@ function AsnSkFormSection({
   });
 
   return (
-    <div className="md:col-span-12 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white/40 dark:bg-white/[0.02] p-3.5 space-y-3">
+    <div className="md:col-span-12 rounded-xl border border-slate-200 dark:border-[#263042] bg-white/40 dark:bg-white/[0.02] p-3.5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-bold text-black dark:text-white">{title}</p>
@@ -489,7 +489,7 @@ function AsnSkFormSection({
       </div>
 
       {/* Live Preview */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10 text-[11px]">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-slate-200 dark:border-[#263042] text-[11px]">
         <div>
           <span className="text-slate-500 dark:text-slate-400 block">TMT Pensiun</span>
           <span className="font-mono tabular-nums font-bold text-black dark:text-white">
@@ -1292,7 +1292,7 @@ export function KepegawaianView({
           </div>
 
           <section className="glass-panel rounded-2xl overflow-hidden print-surface">
-            <div className="px-6 py-4 border-b border-white/50 dark:border-white/10 space-y-3">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="font-display font-bold text-base text-black dark:text-white">
@@ -1663,7 +1663,7 @@ export function KepegawaianView({
           </div>
 
           <section className="glass-panel rounded-2xl overflow-hidden print-surface">
-            <div className="px-6 py-4 border-b border-white/50 dark:border-white/10 space-y-3">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="font-display font-bold text-base text-black dark:text-white">
@@ -1900,7 +1900,7 @@ export function KepegawaianView({
               <TopScrollArea>
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
-                    <tr className="border-b border-white/50 dark:border-white/10 text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300 bg-white/30 dark:bg-white/[0.03]">
+                    <tr className="border-b border-slate-200 dark:border-[#263042] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300 bg-white/30 dark:bg-white/[0.03]">
                       <th className="py-3 px-4 font-semibold w-12">No</th>
                       <th className="py-3 px-4 font-semibold">Nama</th>
                       <th className="py-3 px-4 font-semibold">NIP</th>
@@ -1914,7 +1914,7 @@ export function KepegawaianView({
                       <th className="py-3 px-4 font-semibold text-right no-print">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/50 dark:divide-white/10">
+                  <tbody className="divide-y divide-slate-200 dark:divide-[#263042]">
                     {filteredGuru.map((item, idx) => (
                       <tr
                         key={item.id}
@@ -2023,7 +2023,7 @@ export function KepegawaianView({
           </div>
 
           <section className="glass-panel rounded-2xl overflow-hidden print-surface">
-            <div className="px-6 py-4 border-b border-white/50 dark:border-white/10 space-y-3">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="font-display font-bold text-base text-black dark:text-white">
@@ -2240,7 +2240,7 @@ export function KepegawaianView({
               <TopScrollArea>
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
-                    <tr className="border-b border-white/50 dark:border-white/10 text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300 bg-white/30 dark:bg-white/[0.03]">
+                    <tr className="border-b border-slate-200 dark:border-[#263042] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300 bg-white/30 dark:bg-white/[0.03]">
                       <th className="py-3 px-4 font-semibold w-12">No</th>
                       <th className="py-3 px-4 font-semibold">Nama</th>
                       <th className="py-3 px-4 font-semibold">NIP</th>
@@ -2253,7 +2253,7 @@ export function KepegawaianView({
                       <th className="py-3 px-4 font-semibold text-right no-print">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/50 dark:divide-white/10">
+                  <tbody className="divide-y divide-slate-200 dark:divide-[#263042]">
                     {filteredTendik.map((item, idx) => (
                       <tr
                         key={item.id}
@@ -2360,7 +2360,7 @@ export function KepegawaianView({
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4 overflow-y-auto"
           >
             <div className="w-full max-w-3xl glass-panel rounded-2xl p-6 my-auto shadow-2xl max-h-[90vh] overflow-y-auto">
-              <div className="flex items-start justify-between gap-3 mb-5 pb-3 border-b border-white/50 dark:border-white/10">
+              <div className="flex items-start justify-between gap-3 mb-5 pb-3 border-b border-slate-200 dark:border-[#263042]">
                 <div>
                   <h3
                     id="modal-sekolah-title"
@@ -2658,7 +2658,7 @@ export function KepegawaianView({
                   />
                 )}
 
-                <div className="md:col-span-12 flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/40 dark:border-white/10">
+                <div className="md:col-span-12 flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-[#263042]">
                   <button
                     type="button"
                     onClick={closeSekolahModal}
@@ -2699,7 +2699,7 @@ export function KepegawaianView({
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4 overflow-y-auto"
           >
             <div className="w-full max-w-3xl glass-panel rounded-2xl p-6 my-auto shadow-2xl max-h-[90vh] overflow-y-auto">
-              <div className="flex items-start justify-between gap-3 mb-5 pb-3 border-b border-white/50 dark:border-white/10">
+              <div className="flex items-start justify-between gap-3 mb-5 pb-3 border-b border-slate-200 dark:border-[#263042]">
                 <div>
                   <h3
                     id="modal-guru-title"
@@ -2926,7 +2926,7 @@ export function KepegawaianView({
                   />
                 )}
 
-                <div className="md:col-span-12 flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/40 dark:border-white/10">
+                <div className="md:col-span-12 flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-[#263042]">
                   <button
                     type="button"
                     onClick={closeGuruModal}
@@ -2967,7 +2967,7 @@ export function KepegawaianView({
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4 overflow-y-auto"
           >
             <div className="w-full max-w-3xl glass-panel rounded-2xl p-6 my-auto shadow-2xl max-h-[90vh] overflow-y-auto">
-              <div className="flex items-start justify-between gap-3 mb-5 pb-3 border-b border-white/50 dark:border-white/10">
+              <div className="flex items-start justify-between gap-3 mb-5 pb-3 border-b border-slate-200 dark:border-[#263042]">
                 <div>
                   <h3
                     id="modal-tendik-title"
@@ -3177,7 +3177,7 @@ export function KepegawaianView({
                   />
                 )}
 
-                <div className="md:col-span-12 flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/40 dark:border-white/10">
+                <div className="md:col-span-12 flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-[#263042]">
                   <button
                     type="button"
                     onClick={closeTendikModal}

@@ -51,22 +51,14 @@ export function BambooBackdrop({
     <div
       aria-hidden="true"
       className={`pointer-events-none fixed inset-0 z-0 overflow-hidden no-print transition-colors ${
-        forceDark ? 'bg-[#0B0E14]' : 'bg-[#F3F5F8] dark:bg-[#0B0E14]'
+        forceDark ? 'bg-[#0B0E14]' : 'bg-[#F8FAFC] dark:bg-[#0B0E14]'
       }`}
     >
-      {/* Subtle ember & indigo ambient glow */}
+      {/* Subtle quiet radial ambient tint */}
       {forceDark ? (
-        <>
-          <div className="absolute -top-44 -left-32 w-[540px] h-[540px] rounded-full bg-[#E05A2B]/12 blur-[130px]" />
-          <div className="absolute top-1/3 -right-40 w-[480px] h-[480px] rounded-full bg-[#F59E0B]/7 blur-[140px]" />
-          <div className="absolute -bottom-44 left-1/3 w-[560px] h-[480px] rounded-full bg-[#6366F1]/8 blur-[150px]" />
-        </>
+        <div className="absolute -top-48 left-1/2 -translate-x-1/2 w-[720px] h-[360px] rounded-full bg-[#EA580C]/[0.07] blur-[140px]" />
       ) : (
-        <>
-          <div className="absolute -top-40 -left-32 w-[540px] h-[540px] rounded-full bg-[#FDBA74]/25 dark:bg-[#E05A2B]/11 blur-[130px]" />
-          <div className="absolute top-1/3 -right-40 w-[480px] h-[480px] rounded-full bg-[#E2E8F0]/60 dark:bg-[#F59E0B]/6 blur-[140px]" />
-          <div className="absolute -bottom-44 left-1/3 w-[560px] h-[480px] rounded-full bg-[#C7D2FE]/30 dark:bg-[#6366F1]/8 blur-[150px]" />
-        </>
+        <div className="absolute -top-48 left-1/2 -translate-x-1/2 w-[720px] h-[360px] rounded-full bg-[#FDBA74]/[0.14] dark:bg-[#EA580C]/[0.07] blur-[140px]" />
       )}
 
       {/* Foto Background Kustom jika diunggah */}
@@ -85,24 +77,15 @@ export function BambooBackdrop({
         />
       )}
 
-      {/* Technical dot matrix & subtle obsidian border frame */}
+      {/* Ultra-subtle dot pattern when no custom image is set */}
       {!hasCustomImage && (
-        <>
-          <div
-            className={`absolute inset-0 ${
-              forceDark
-                ? 'opacity-[0.22] bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:24px_24px]'
-                : 'opacity-[0.35] dark:opacity-[0.2] bg-[radial-gradient(#CBD5E1_1px,transparent_1px)] dark:bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:24px_24px]'
-            }`}
-          />
-          <div
-            className={`absolute inset-3 sm:inset-4 rounded-2xl border ${
-              forceDark
-                ? 'border-[#E05A2B]/25'
-                : 'border-slate-300/60 dark:border-[#E05A2B]/20'
-            }`}
-          />
-        </>
+        <div
+          className={`absolute inset-0 ${
+            forceDark
+              ? 'opacity-[0.14] bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:28px_28px]'
+              : 'opacity-[0.28] dark:opacity-[0.14] bg-[radial-gradient(#CBD5E1_1px,transparent_1px)] dark:bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:28px_28px]'
+          }`}
+        />
       )}
     </div>
   );

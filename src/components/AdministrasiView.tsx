@@ -317,7 +317,7 @@ export function AdministrasiView({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Formulir Surat */}
           <aside className="lg:col-span-4 glass-panel rounded-2xl p-6 lg:sticky lg:top-24 no-print">
-            <div className="flex items-start justify-between gap-2 mb-5 pb-3.5 border-b border-white/50 dark:border-white/10">
+            <div className="flex items-start justify-between gap-2 mb-5 pb-3.5 border-b border-slate-200 dark:border-[#263042]">
               <div>
                 <h3 className="font-display font-bold text-base text-black dark:text-white">
                   {editingSuratId ? 'Edit Surat' : 'Input Surat Masuk & Keluar'}
