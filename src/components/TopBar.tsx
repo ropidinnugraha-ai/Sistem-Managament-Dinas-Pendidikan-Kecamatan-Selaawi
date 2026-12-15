@@ -106,6 +106,10 @@ export function TopBar({
   assignedSchool = null,
   cloudSyncStatus,
 }: TopBarProps) {
+  const isAdmin = currentAccount
+    ? currentAccount.role === 'admin'
+    : workspaceRole === 'admin';
+
   const [now, setNow] = useState<Date>(() => new Date());
   const [customTitle, setCustomTitle] = useState(() => loadCustomTitle());
   const [clockFormat, setClockFormat] = useState<'24h' | '12h'>(() => loadClockFormat());
@@ -181,7 +185,8 @@ export function TopBar({
 
   const getActiveSubLabel = (id: ActiveView): string | null => {
     if (id === 'administrasi' && activeView === 'administrasi') {
-      return ADMINISTRASI_SUBMENUS.find((s) => s.id === administrasiTab)?.label ?? null;
+      const effectiveAdminTab = !isAdmin && administrasiTab === 'surat' ? 'daftar-1' : administrasiTab;
+      return ADMINISTRASI_SUBMENUS.find((s) => s.id === effectiveAdminTab)?.label ?? null;
     }
     if (id === 'kepegawaian' && activeView === 'kepegawaian') {
       return KEPEGAWAIAN_SUBMENUS.find((s) => s.id === kepegawaianTab)?.label ?? null;
@@ -338,7 +343,9 @@ export function TopBar({
                     <div className="absolute left-0 top-full pt-1.5 z-40 min-w-[235px]">
                       <div className="glass-dropdown rounded-xl p-1.5 shadow-xl space-y-0.5">
                         {item.id === 'administrasi' &&
-                          ADMINISTRASI_SUBMENUS.map((sub) => {
+                          ADMINISTRASI_SUBMENUS.filter(
+                            (sub) => isAdmin || sub.id !== 'surat'
+                          ).map((sub) => {
                             const SubIcon = sub.icon;
                             const subActive =
                               activeView === 'administrasi' && administrasiTab === sub.id;

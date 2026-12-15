@@ -185,7 +185,7 @@ export function LoginScreen({
                     setUsername(e.target.value);
                     if (authError) setAuthError(null);
                   }}
-                  placeholder="Masukkan username"
+                  placeholder="Masukkan username atau NPSN sekolah"
                   className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors"
                 />
               </div>
@@ -267,7 +267,7 @@ export function LoginScreen({
                       )}
                     {defaultHints.userDefaultActive && (
                       <span>
-                        Pengguna: <span className="text-white">user</span> /{' '}
+                        Sekolah: <span className="text-white">NPSN</span> /{' '}
                         <span className="text-white">user</span>
                       </span>
                     )}

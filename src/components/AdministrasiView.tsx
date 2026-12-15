@@ -30,6 +30,7 @@ import { ADMINISTRASI_SUBMENUS } from './navItems';
 interface AdministrasiViewProps {
   activeTab: AdministrasiTab;
   onTabChange?: (tab: AdministrasiTab) => void;
+  isAdmin?: boolean;
   assignedSchool?: string | null;
   schools: SchoolItem[];
   profilSekolahList?: ProfilSekolahItem[];
@@ -180,6 +181,7 @@ function downloadSuratAgendaExcel(items: SuratItem[]): void {
 export function AdministrasiView({
   activeTab,
   onTabChange,
+  isAdmin,
   assignedSchool = null,
   schools,
   profilSekolahList = [],
@@ -282,6 +284,10 @@ export function AdministrasiView({
       });
   }, [suratList, suratFilterJenis, suratSearch]);
 
+  const canAccessSurat = isAdmin !== undefined ? isAdmin : !assignedSchool;
+  const effectiveTab: AdministrasiTab =
+    !canAccessSurat && activeTab === 'surat' ? 'daftar-1' : activeTab;
+
   return (
     <div className="space-y-6">
       {/* Header Administrasi */}
@@ -291,19 +297,23 @@ export function AdministrasiView({
             Administrasi Dinas Pendidikan Kecamatan Selaawi
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-            Pengelolaan arsip surat resmi dan Format Daftar 1 keadaan tenaga kependidikan
+            {canAccessSurat
+              ? 'Pengelolaan arsip surat resmi dan Format Daftar 1 keadaan tenaga kependidikan'
+              : 'Pengelolaan Format Daftar 1 keadaan siswa, guru, dan tenaga kependidikan sekolah'}
           </p>
         </div>
 
         {onTabChange && (
           <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl">
-            {ADMINISTRASI_SUBMENUS.map((item) => (
+            {ADMINISTRASI_SUBMENUS.filter(
+              (item) => canAccessSurat || item.id !== 'surat'
+            ).map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onTabChange(item.id)}
                 className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors ${
-                  activeTab === item.id
+                  effectiveTab === item.id
                     ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
@@ -315,8 +325,8 @@ export function AdministrasiView({
         )}
       </div>
 
-      {/* === SUBMENU 1: SURAT === */}
-      {activeTab === 'surat' && (
+      {/* === SUBMENU 1: SURAT (Khusus Admin) === */}
+      {canAccessSurat && effectiveTab === 'surat' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Formulir Surat */}
           <aside className="lg:col-span-4 glass-panel rounded-2xl p-6 lg:sticky lg:top-24 no-print">
@@ -692,7 +702,7 @@ export function AdministrasiView({
       )}
 
       {/* === SUBMENU 2: DAFTAR 1 === */}
-      {activeTab === 'daftar-1' && (
+      {effectiveTab === 'daftar-1' && (
         <Daftar1Section
           assignedSchool={assignedSchool}
           schools={schools}

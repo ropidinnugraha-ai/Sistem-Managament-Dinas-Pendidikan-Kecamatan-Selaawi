@@ -1,3 +1,11 @@
+import type { ProfilSekolahItem } from '../types/finance';
+import { DAFTAR1_SCHOOL_PRESETS } from './daftar1Template';
+import {
+  canonicalizeSchoolName,
+  normalizeSchoolKey,
+  sortByCanonicalSchool,
+} from './masterKoranSekolah';
+
 export type AppUserRole = 'admin' | 'operator';
 
 export interface LocalAuthAccount {
@@ -40,6 +48,7 @@ const ACTIVE_SESSION_STORAGE_KEY = 'catatan_keuangan_active_session_v2';
 const AUTH_STORAGE_KEY = 'catatan_keuangan_auth_config_v1';
 const AUTH_LOGGED_IN_KEY = 'catatan_keuangan_logged_in_v1';
 const USER_PROFILE_STORAGE_KEY = 'catatan_keuangan_user_profile_v1';
+const PROFIL_SEKOLAH_STORAGE_KEY = 'catatan_keuangan_profil_sekolah_v1';
 const PBKDF2_ITERATIONS = 100000;
 
 export const DEFAULT_ADMIN_USERNAME = 'admin';
@@ -164,7 +173,13 @@ export function validateUsernameFormat(raw: string): string | null {
   return null;
 }
 
-export function validatePasswordStrength(password: string): string | null {
+export function validatePasswordStrength(
+  password: string,
+  options?: { allowDefaultUserPassword?: boolean }
+): string | null {
+  if (options?.allowDefaultUserPassword && password === DEFAULT_USER_PASSWORD) {
+    return null;
+  }
   if (password.length < 6) {
     return 'Password baru minimal terdiri dari 6 karakter.';
   }
@@ -205,24 +220,84 @@ function writeStoredAccounts(accounts: LocalAuthAccount[]): void {
   }
 }
 
-let initPromise: Promise<LocalAuthAccount[]> | null = null;
+function readProfilSekolahFallback(): ProfilSekolahItem[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(PROFIL_SEKOLAH_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is ProfilSekolahItem =>
+        Boolean(item && typeof item === 'object' && typeof item.namaSekolah === 'string')
+    );
+  } catch {
+    return [];
+  }
+}
 
-export async function ensureDefaultAccountsInitialized(): Promise<LocalAuthAccount[]> {
-  if (initPromise) return initPromise;
+export function buildSyncedSchoolDirectory(
+  profilSekolahList?: ProfilSekolahItem[]
+): Array<{ namaSekolah: string; npsn: string }> {
+  const byKey = new Map<string, { namaSekolah: string; npsn: string }>();
 
-  initPromise = (async () => {
-    const existing = readStoredAccountsRaw();
-    const hasAdmin = existing.some((acc) => acc.role === 'admin');
-    const hasOperator = existing.some((acc) => acc.role === 'operator');
-
-    if (hasAdmin && existing.length >= 2) {
-      return existing;
+  for (const preset of DAFTAR1_SCHOOL_PRESETS) {
+    const namaSekolah = canonicalizeSchoolName(preset.namaSekolah);
+    const key = normalizeSchoolKey(namaSekolah);
+    const npsn = preset.npsn.trim();
+    if (key) {
+      byKey.set(key, { namaSekolah, npsn });
     }
+  }
 
+  const sourceProfils =
+    profilSekolahList !== undefined ? profilSekolahList : readProfilSekolahFallback();
+
+  for (const profil of sourceProfils) {
+    const namaSekolah = canonicalizeSchoolName(profil.namaSekolah);
+    const key = normalizeSchoolKey(namaSekolah);
+    if (!key) continue;
+    const prev = byKey.get(key);
+    const cleanNpsn = typeof profil.npsn === 'string' ? profil.npsn.trim() : '';
+    byKey.set(key, {
+      namaSekolah,
+      npsn: cleanNpsn || prev?.npsn || '',
+    });
+  }
+
+  return sortByCanonicalSchool(Array.from(byKey.values()), (item) => item.namaSekolah);
+}
+
+let syncQueue: Promise<unknown> = Promise.resolve();
+
+export function syncSchoolAccountsWithProfilSekolah(
+  profilSekolahList?: ProfilSekolahItem[]
+): Promise<{ accounts: LocalAuthAccount[]; added: number; updated: number }> {
+  const run = async () => {
+    const existing = readStoredAccountsRaw();
     const now = new Date().toISOString();
-    const next = [...existing];
 
-    if (!hasAdmin) {
+    let changed = false;
+    let added = 0;
+    let updated = 0;
+
+    // Remove legacy uncustomized generic 'user' account so non-admin logins use school NPSN accounts
+    const filtered = existing.filter((acc) => {
+      const isLegacyGeneric =
+        acc.id === 'acc-user-default' &&
+        normalizeUsername(acc.username) === DEFAULT_USER_USERNAME &&
+        !acc.assignedSchool.trim() &&
+        acc.mustChangeDefaultCredentials;
+      if (isLegacyGeneric) {
+        changed = true;
+        return false;
+      }
+      return true;
+    });
+
+    const next = filtered.map((acc) => ({ ...acc }));
+
+    if (!next.some((acc) => acc.role === 'admin')) {
       const salt = generateSaltHex();
       const hash = await hashPasswordWithSalt(DEFAULT_ADMIN_PASSWORD, salt);
       next.push({
@@ -238,29 +313,122 @@ export async function ensureDefaultAccountsInitialized(): Promise<LocalAuthAccou
         createdAt: now,
         updatedAt: now,
       });
+      changed = true;
+      added++;
     }
 
-    if (!hasOperator) {
-      const salt = generateSaltHex();
-      const hash = await hashPasswordWithSalt(DEFAULT_USER_PASSWORD, salt);
-      next.push({
-        id: 'acc-user-default',
-        username: DEFAULT_USER_USERNAME,
-        displayName: 'Pengguna / Operator',
-        role: 'operator',
-        assignedSchool: '',
-        passwordHash: hash,
-        passwordSalt: salt,
-        mustChangeDefaultCredentials: true,
-        defaultCredentialTag: 'user',
-        createdAt: now,
-        updatedAt: now,
-      });
+    const schoolEntries = buildSyncedSchoolDirectory(profilSekolahList).filter(
+      (entry) => normalizeUsername(entry.npsn).length >= 3
+    );
+
+    const pendingCreations: Array<{ namaSekolah: string; npsnUsername: string }> = [];
+    const claimedUsernames = new Set(next.map((acc) => normalizeUsername(acc.username)));
+
+    for (const entry of schoolEntries) {
+      const schoolKey = normalizeSchoolKey(entry.namaSekolah);
+      const npsnUsername = normalizeUsername(entry.npsn);
+      if (!schoolKey || !npsnUsername) continue;
+
+      const existingIdx = next.findIndex(
+        (acc) =>
+          acc.role === 'operator' &&
+          (normalizeSchoolKey(acc.assignedSchool) === schoolKey ||
+            normalizeUsername(acc.username) === npsnUsername)
+      );
+
+      if (existingIdx !== -1) {
+        const cur = next[existingIdx];
+        let rowChanged = false;
+        let nextAcc = { ...cur };
+
+        if (cur.assignedSchool !== entry.namaSekolah) {
+          nextAcc.assignedSchool = entry.namaSekolah;
+          rowChanged = true;
+        }
+
+        if (cur.mustChangeDefaultCredentials && cur.defaultCredentialTag === 'user') {
+          const oldUsernameNorm = normalizeUsername(cur.username);
+          const expectedDisplayName = `Operator ${entry.namaSekolah}`;
+          if (
+            oldUsernameNorm !== npsnUsername &&
+            !next.some(
+              (other, otherIdx) =>
+                otherIdx !== existingIdx &&
+                normalizeUsername(other.username) === npsnUsername
+            )
+          ) {
+            claimedUsernames.delete(oldUsernameNorm);
+            claimedUsernames.add(npsnUsername);
+            nextAcc.username = npsnUsername;
+            rowChanged = true;
+          }
+          if (!cur.displayName.trim() || cur.displayName.startsWith('Operator ')) {
+            if (cur.displayName !== expectedDisplayName) {
+              nextAcc.displayName = expectedDisplayName;
+              rowChanged = true;
+            }
+          }
+        }
+
+        if (rowChanged) {
+          nextAcc.updatedAt = now;
+          next[existingIdx] = nextAcc;
+          changed = true;
+          updated++;
+        }
+      } else if (!claimedUsernames.has(npsnUsername)) {
+        claimedUsernames.add(npsnUsername);
+        pendingCreations.push({
+          namaSekolah: entry.namaSekolah,
+          npsnUsername,
+        });
+      }
     }
 
-    writeStoredAccounts(next);
-    return next;
-  })();
+    if (pendingCreations.length > 0) {
+      const createdAccounts = await Promise.all(
+        pendingCreations.map(async ({ namaSekolah, npsnUsername }) => {
+          const salt = generateSaltHex();
+          const hash = await hashPasswordWithSalt(DEFAULT_USER_PASSWORD, salt);
+          const slug = normalizeSchoolKey(namaSekolah).replace(/[^a-z0-9]+/g, '-');
+          return {
+            id: `acc-school-${slug || npsnUsername}`,
+            username: npsnUsername,
+            displayName: `Operator ${namaSekolah}`,
+            role: 'operator' as const,
+            assignedSchool: namaSekolah,
+            passwordHash: hash,
+            passwordSalt: salt,
+            mustChangeDefaultCredentials: true,
+            defaultCredentialTag: 'user' as const,
+            createdAt: now,
+            updatedAt: now,
+          };
+        })
+      );
+      next.push(...createdAccounts);
+      changed = true;
+      added += createdAccounts.length;
+    }
+
+    if (changed) {
+      writeStoredAccounts(next);
+    }
+
+    return { accounts: next, added, updated };
+  };
+
+  const chained = syncQueue.then(run, run);
+  syncQueue = chained.catch(() => undefined);
+  return chained;
+}
+
+let initPromise: Promise<LocalAuthAccount[]> | null = null;
+
+export async function ensureDefaultAccountsInitialized(): Promise<LocalAuthAccount[]> {
+  if (initPromise) return initPromise;
+
+  initPromise = syncSchoolAccountsWithProfilSekolah().then((res) => res.accounts);
 
   try {
     return await initPromise;
@@ -390,9 +558,7 @@ export async function updateOwnCredentials(params: {
     const defaultUser =
       current.defaultCredentialTag === 'admin'
         ? DEFAULT_ADMIN_USERNAME
-        : current.defaultCredentialTag === 'user'
-          ? DEFAULT_USER_USERNAME
-          : normalizeUsername(current.username);
+        : normalizeUsername(current.username);
     const defaultPass =
       current.defaultCredentialTag === 'admin'
         ? DEFAULT_ADMIN_PASSWORD
@@ -463,7 +629,9 @@ export async function createManagedAccount(params: {
   const usernameErr = validateUsernameFormat(cleanedUsername);
   if (usernameErr) throw new Error(usernameErr);
 
-  const passwordErr = validatePasswordStrength(params.password);
+  const passwordErr = validatePasswordStrength(params.password, {
+    allowDefaultUserPassword: params.role === 'operator',
+  });
   if (passwordErr) throw new Error(passwordErr);
 
   if (accounts.some((a) => normalizeUsername(a.username) === cleanedUsername)) {
@@ -473,15 +641,23 @@ export async function createManagedAccount(params: {
   const salt = generateSaltHex();
   const hash = await hashPasswordWithSalt(params.password, salt);
   const now = new Date().toISOString();
+  const canonicalAssigned =
+    params.role === 'operator' && params.assignedSchool?.trim()
+      ? canonicalizeSchoolName(params.assignedSchool)
+      : '';
   const created: LocalAuthAccount = {
     id: `acc-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
     username: cleanedUsername,
     displayName: params.displayName.trim().slice(0, 120) || cleanedUsername,
     role: params.role,
-    assignedSchool: params.role === 'operator' ? (params.assignedSchool ?? '').trim() : '',
+    assignedSchool: canonicalAssigned,
     passwordSalt: salt,
     passwordHash: hash,
     mustChangeDefaultCredentials: Boolean(params.requireChangeOnFirstLogin),
+    defaultCredentialTag:
+      params.role === 'operator' && params.password === DEFAULT_USER_PASSWORD
+        ? 'user'
+        : undefined,
     createdAt: now,
     updatedAt: now,
   };
@@ -493,7 +669,8 @@ export async function createManagedAccount(params: {
 export function updateManagedAccountScope(
   accountId: string,
   role: AppUserRole,
-  assignedSchool: string
+  assignedSchool: string,
+  syncedNpsnUsername?: string
 ): LocalAuthAccount {
   const accounts = readStoredAccountsRaw();
   const idx = accounts.findIndex((a) => a.id === accountId);
@@ -507,10 +684,39 @@ export function updateManagedAccountScope(
     }
   }
 
+  const cleanSchool =
+    role === 'operator' && assignedSchool.trim()
+      ? canonicalizeSchoolName(assignedSchool)
+      : '';
+
+  let nextUsername = current.username;
+  let nextDisplayName = current.displayName;
+  if (
+    role === 'operator' &&
+    syncedNpsnUsername &&
+    (current.mustChangeDefaultCredentials || current.defaultCredentialTag === 'user')
+  ) {
+    const cleanNpsn = normalizeUsername(syncedNpsnUsername);
+    if (
+      cleanNpsn.length >= 3 &&
+      !accounts.some((a) => a.id !== current.id && normalizeUsername(a.username) === cleanNpsn)
+    ) {
+      nextUsername = cleanNpsn;
+    }
+    if (
+      cleanSchool &&
+      (!current.displayName.trim() || current.displayName.startsWith('Operator '))
+    ) {
+      nextDisplayName = `Operator ${cleanSchool}`;
+    }
+  }
+
   const updated: LocalAuthAccount = {
     ...current,
+    username: nextUsername,
+    displayName: nextDisplayName,
     role,
-    assignedSchool: role === 'operator' ? assignedSchool.trim() : '',
+    assignedSchool: cleanSchool,
     updatedAt: new Date().toISOString(),
   };
 
@@ -527,10 +733,12 @@ export async function adminResetAccountPassword(
   const idx = accounts.findIndex((a) => a.id === accountId);
   if (idx === -1) throw new Error('Akun pengguna tidak ditemukan.');
 
-  const passwordErr = validatePasswordStrength(newPassword);
+  const current = accounts[idx];
+  const passwordErr = validatePasswordStrength(newPassword, {
+    allowDefaultUserPassword: current.role === 'operator',
+  });
   if (passwordErr) throw new Error(passwordErr);
 
-  const current = accounts[idx];
   const salt = generateSaltHex();
   const hash = await hashPasswordWithSalt(newPassword, salt);
   const updated: LocalAuthAccount = {
@@ -538,6 +746,10 @@ export async function adminResetAccountPassword(
     passwordSalt: salt,
     passwordHash: hash,
     mustChangeDefaultCredentials: requireChangeOnNextLogin,
+    defaultCredentialTag:
+      current.role === 'operator' && newPassword === DEFAULT_USER_PASSWORD
+        ? 'user'
+        : current.defaultCredentialTag,
     updatedAt: new Date().toISOString(),
   };
 

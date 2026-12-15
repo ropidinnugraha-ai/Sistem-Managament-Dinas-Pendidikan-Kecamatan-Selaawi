@@ -7,7 +7,9 @@ import {
   KeyRound,
   Loader2,
   Lock,
+  RefreshCw,
   RotateCcw,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -18,15 +20,21 @@ import {
 import type { ProfilSekolahItem } from '../types/finance';
 import {
   adminResetAccountPassword,
+  buildSyncedSchoolDirectory,
   createManagedAccount,
+  DEFAULT_USER_PASSWORD,
   deleteManagedAccount,
   listAuthAccounts,
+  syncSchoolAccountsWithProfilSekolah,
   updateManagedAccountScope,
   updateOwnCredentials,
   type AppUserRole,
   type LocalAuthAccount,
 } from '../utils/authStorage';
-import { normalizeSchoolKey } from '../utils/schoolMasterSync';
+import {
+  getSchoolCanonicalRank,
+  normalizeSchoolKey,
+} from '../utils/schoolMasterSync';
 
 interface AccountCredentialsSectionProps {
   currentAccount: LocalAuthAccount;
@@ -66,11 +74,13 @@ export function AccountCredentialsSection({
   const [accounts, setAccounts] = useState<LocalAuthAccount[]>(() => listAuthAccounts());
   const [addDisplayName, setAddDisplayName] = useState('');
   const [addUsername, setAddUsername] = useState('');
-  const [addPassword, setAddPassword] = useState('');
+  const [addPassword, setAddPassword] = useState(DEFAULT_USER_PASSWORD);
   const [addRole, setAddRole] = useState<AppUserRole>('operator');
   const [addSchool, setAddSchool] = useState('');
   const [addRequireFirstChange, setAddRequireFirstChange] = useState(true);
   const [creatingAccount, setCreatingAccount] = useState(false);
+  const [syncingSchools, setSyncingSchools] = useState(false);
+  const [accountFilter, setAccountFilter] = useState('');
 
   const [resettingAccountId, setResettingAccountId] = useState<string | null>(null);
   const [resetPasswordValue, setResetPasswordValue] = useState('');
@@ -86,17 +96,38 @@ export function AccountCredentialsSection({
     return () => window.removeEventListener('auth-accounts-updated', refreshAccounts);
   }, [refreshAccounts]);
 
-  const schoolOptions = useMemo(() => {
+  const schoolOptions = useMemo(
+    () => buildSyncedSchoolDirectory(profilSekolahList),
+    [profilSekolahList]
+  );
+
+  const schoolNpsnByKey = useMemo(() => {
     const map = new Map<string, string>();
-    for (const item of profilSekolahList) {
-      const cleaned = item.namaSekolah.trim();
-      const key = normalizeSchoolKey(cleaned);
-      if (cleaned && key && !map.has(key)) {
-        map.set(key, cleaned);
-      }
+    for (const entry of schoolOptions) {
+      map.set(normalizeSchoolKey(entry.namaSekolah), entry.npsn);
     }
-    return Array.from(map.values()).sort((a, b) => a.localeCompare(b, 'id-ID'));
-  }, [profilSekolahList]);
+    return map;
+  }, [schoolOptions]);
+
+  const sortedFilteredAccounts = useMemo(() => {
+    const q = accountFilter.trim().toLowerCase();
+    const sorted = [...accounts].sort((a, b) => {
+      if (a.role !== b.role) return a.role === 'admin' ? -1 : 1;
+      if (a.role === 'operator') {
+        const ra = getSchoolCanonicalRank(a.assignedSchool);
+        const rb = getSchoolCanonicalRank(b.assignedSchool);
+        if (ra !== rb) return ra - rb;
+      }
+      return a.displayName.localeCompare(b.displayName, 'id-ID');
+    });
+    if (!q) return sorted;
+    return sorted.filter(
+      (acc) =>
+        acc.displayName.toLowerCase().includes(q) ||
+        acc.username.toLowerCase().includes(q) ||
+        acc.assignedSchool.toLowerCase().includes(q)
+    );
+  }, [accounts, accountFilter]);
 
   const handleSaveOwnCredentials = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -152,13 +183,56 @@ export function AccountCredentialsSection({
     }
   };
 
+  const handleSelectAddSchool = (nextSchool: string) => {
+    setAddSchool(nextSchool);
+    if (!nextSchool) {
+      if (addDisplayName.startsWith('Operator ')) {
+        setAddDisplayName('');
+      }
+      return;
+    }
+    const npsn = schoolNpsnByKey.get(normalizeSchoolKey(nextSchool)) ?? '';
+    if (npsn) {
+      setAddUsername(npsn);
+    }
+    if (!addDisplayName.trim() || addDisplayName.startsWith('Operator ')) {
+      setAddDisplayName(`Operator ${nextSchool}`);
+    }
+    if (!addPassword.trim()) {
+      setAddPassword(DEFAULT_USER_PASSWORD);
+    }
+  };
+
+  const handleSyncSchoolAccountsNow = async () => {
+    setSyncingSchools(true);
+    try {
+      const res = await syncSchoolAccountsWithProfilSekolah(profilSekolahList);
+      refreshAccounts();
+      onNotify(
+        res.added > 0 || res.updated > 0
+          ? `Akun sekolah tersinkron (${res.added} ditambahkan, ${res.updated} diperbarui) dengan Username NPSN & password default user.`
+          : 'Seluruh akun sekolah sudah tersinkron dengan NPSN di Profil Sekolah.',
+        'success'
+      );
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Gagal menyinkronkan akun sekolah.',
+        'error'
+      );
+    } finally {
+      setSyncingSchools(false);
+    }
+  };
+
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreatingAccount(true);
     try {
+      const passwordToUse =
+        addPassword || (addRole === 'operator' ? DEFAULT_USER_PASSWORD : '');
       const created = await createManagedAccount({
         username: addUsername,
-        password: addPassword,
+        password: passwordToUse,
         displayName: addDisplayName || addUsername,
         role: addRole,
         assignedSchool: addRole === 'operator' ? addSchool : '',
@@ -166,7 +240,7 @@ export function AccountCredentialsSection({
       });
       setAddDisplayName('');
       setAddUsername('');
-      setAddPassword('');
+      setAddPassword(addRole === 'operator' ? DEFAULT_USER_PASSWORD : '');
       setAddSchool('');
       refreshAccounts();
       onLogActivity?.(
@@ -186,15 +260,23 @@ export function AccountCredentialsSection({
 
   const handleChangeAccountSchool = (acc: LocalAuthAccount, nextSchool: string) => {
     try {
-      const updated = updateManagedAccountScope(acc.id, acc.role, nextSchool);
+      const matchedNpsn = nextSchool
+        ? schoolNpsnByKey.get(normalizeSchoolKey(nextSchool))
+        : undefined;
+      const updated = updateManagedAccountScope(
+        acc.id,
+        acc.role,
+        nextSchool,
+        matchedNpsn
+      );
       refreshAccounts();
       if (updated.id === currentAccount.id) {
         onAccountUpdated(updated);
       }
       onNotify(
         nextSchool
-          ? `Akses @${acc.username} dibatasi ke sekolah ${nextSchool}.`
-          : `Akses @${acc.username} diubah menjadi Semua Sekolah.`,
+          ? `Akses @${updated.username} disinkronkan ke ${nextSchool}${matchedNpsn ? ` (NPSN ${matchedNpsn})` : ''}.`
+          : `Akses @${updated.username} diubah menjadi Semua Sekolah.`,
         'success'
       );
     } catch (err) {
@@ -454,14 +536,31 @@ export function AccountCredentialsSection({
       {/* Kelola Daftar Akun Pengguna (Khusus Admin) */}
       {isAdmin && (
         <div className="px-6 py-5 space-y-4">
-          <div>
-            <h4 className="text-sm font-semibold text-black dark:text-white flex items-center gap-1.5">
-              <Users className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
-              <span>Kelola Akun Login Pengguna &amp; Sekolah</span>
-            </h4>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-              Buat akun username &amp; password untuk operator atau admin lain, atur pembatasan per sekolah dari Profil Sekolah, atau reset password akun pengguna.
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+            <div>
+              <h4 className="text-sm font-semibold text-black dark:text-white flex items-center gap-1.5">
+                <Users className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                <span>Kelola Akun Login Pengguna &amp; Sekolah</span>
+              </h4>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                Akun sekolah otomatis terdaftar dari Data Profil Sekolah menggunakan Username <strong>NPSN</strong> dan Password default <span className="font-mono font-semibold">user</span>. Saat memilih nama sekolah, kolom username otomatis terisi NPSN.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={syncingSchools}
+              onClick={() => {
+                void handleSyncSchoolAccountsNow();
+              }}
+              className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold glass-btn-secondary text-black dark:text-white inline-flex items-center gap-1.5 shrink-0 self-start disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C] ${syncingSchools ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>Sinkronkan NPSN Sekolah</span>
+            </button>
           </div>
 
           <form onSubmit={handleCreateAccount} className="space-y-2.5">
@@ -482,15 +581,15 @@ export function AccountCredentialsSection({
                 spellCheck={false}
                 value={addUsername}
                 onChange={(e) => setAddUsername(e.target.value)}
-                placeholder="Username"
-                className="md:col-span-2 min-h-[40px] px-3 py-2 text-xs glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none"
+                placeholder={addRole === 'operator' ? 'Username (NPSN otomatis)' : 'Username'}
+                className="md:col-span-2 min-h-[40px] px-3 py-2 text-xs font-mono glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none"
               />
               <input
                 type="password"
                 required
                 value={addPassword}
                 onChange={(e) => setAddPassword(e.target.value)}
-                placeholder="Password (min. 6)"
+                placeholder={addRole === 'operator' ? 'Password (default: user)' : 'Password (min. 6)'}
                 className="md:col-span-2 min-h-[40px] px-3 py-2 text-xs glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none"
               />
               <select
@@ -499,7 +598,12 @@ export function AccountCredentialsSection({
                 onChange={(e) => {
                   const next = e.target.value === 'admin' ? 'admin' : 'operator';
                   setAddRole(next);
-                  if (next === 'admin') setAddSchool('');
+                  if (next === 'admin') {
+                    setAddSchool('');
+                    if (addPassword === DEFAULT_USER_PASSWORD) setAddPassword('');
+                  } else if (!addPassword) {
+                    setAddPassword(DEFAULT_USER_PASSWORD);
+                  }
                 }}
                 className="md:col-span-2 min-h-[40px] px-2.5 py-2 text-xs font-semibold glass-input rounded-xl text-black dark:text-white focus:outline-none"
               >
@@ -510,13 +614,14 @@ export function AccountCredentialsSection({
                 aria-label="Batasan sekolah akun baru"
                 value={addRole === 'admin' ? '' : addSchool}
                 disabled={addRole === 'admin'}
-                onChange={(e) => setAddSchool(e.target.value)}
+                onChange={(e) => handleSelectAddSchool(e.target.value)}
                 className="md:col-span-3 min-h-[40px] px-2.5 py-2 text-xs font-semibold glass-input rounded-xl text-black dark:text-white focus:outline-none disabled:opacity-60"
               >
                 <option value="">Semua Sekolah (Akses Penuh)</option>
-                {schoolOptions.map((namaSekolah) => (
-                  <option key={namaSekolah} value={namaSekolah}>
-                    {namaSekolah}
+                {schoolOptions.map((item) => (
+                  <option key={item.namaSekolah} value={item.namaSekolah}>
+                    {item.namaSekolah}
+                    {item.npsn ? ` (${item.npsn})` : ''}
                   </option>
                 ))}
               </select>
@@ -544,14 +649,33 @@ export function AccountCredentialsSection({
             </div>
           </form>
 
-          <div className="glass-inset rounded-xl divide-y divide-slate-200 dark:divide-[#263042]">
-            {accounts.map((acc) => {
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+            <div className="relative flex-1 max-w-xs">
+              <Search
+                className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={accountFilter}
+                onChange={(e) => setAccountFilter(e.target.value)}
+                placeholder="Cari sekolah atau NPSN..."
+                className="w-full min-h-[34px] pl-8 pr-3 py-1 text-xs glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none"
+              />
+            </div>
+            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              {sortedFilteredAccounts.length} akun terdaftar
+            </span>
+          </div>
+
+          <div className="glass-inset rounded-xl divide-y divide-slate-200 dark:divide-[#263042] max-h-[380px] overflow-y-auto">
+            {sortedFilteredAccounts.map((acc) => {
               const isSelf = acc.id === currentAccount.id;
               const currentSchool = acc.assignedSchool ?? '';
               const hasCustomSchool =
                 Boolean(currentSchool) &&
                 !schoolOptions.some(
-                  (s) => normalizeSchoolKey(s) === normalizeSchoolKey(currentSchool)
+                  (s) => normalizeSchoolKey(s.namaSekolah) === normalizeSchoolKey(currentSchool)
                 );
 
               return (
@@ -580,7 +704,9 @@ export function AccountCredentialsSection({
                         <>
                           <span className="text-slate-400" aria-hidden="true">·</span>
                           <span className="text-amber-700 dark:text-amber-400 font-medium">
-                            Perlu ganti default
+                            {acc.role === 'admin'
+                              ? 'Password default'
+                              : 'Default (pw: user)'}
                           </span>
                         </>
                       )}
@@ -606,9 +732,10 @@ export function AccountCredentialsSection({
                           {hasCustomSchool && (
                             <option value={currentSchool}>{currentSchool}</option>
                           )}
-                          {schoolOptions.map((namaSekolah) => (
-                            <option key={namaSekolah} value={namaSekolah}>
-                              {namaSekolah}
+                          {schoolOptions.map((item) => (
+                            <option key={item.namaSekolah} value={item.namaSekolah}>
+                              {item.namaSekolah}
+                              {item.npsn ? ` (${item.npsn})` : ''}
                             </option>
                           ))}
                         </select>

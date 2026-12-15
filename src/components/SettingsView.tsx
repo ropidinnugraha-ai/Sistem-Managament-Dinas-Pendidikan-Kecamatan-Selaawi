@@ -169,6 +169,10 @@ export function SettingsView({
   onLogAccountActivity,
   onNotify,
 }: SettingsViewProps) {
+  const isAdmin = currentAccount
+    ? currentAccount.role === 'admin'
+    : workspaceRole === 'admin';
+
   const [internalTab, setInternalTab] = useState<SettingsTab>('pengaturan-umum');
   const currentTab = onTabChange ? activeTab : internalTab;
   const handleSelectTab = (tab: SettingsTab) => {
@@ -509,7 +513,7 @@ export function SettingsView({
             />
           )}
 
-          {onPushLocalToCloud && onPullCloudToLocal && (
+          {isAdmin && onPushLocalToCloud && onPullCloudToLocal && (
             <FirebaseCloudSection
               firebaseEmail={firebaseEmail}
               workspaceRole={cloudWorkspaceRole}
@@ -1242,14 +1246,16 @@ export function SettingsView({
         </section>
       </div>
 
-      {/* Impor Data Excel */}
-      <ExcelImportSection
-        assignedSchool={assignedSchool}
-        counts={excelCounts}
-        onImportComplete={onImportExcelComplete}
-        onNavigateToTarget={onNavigateAfterImport}
-        onNotify={onNotify}
-      />
+      {/* Impor Data Excel (Khusus Admin) */}
+      {isAdmin && (
+        <ExcelImportSection
+          assignedSchool={assignedSchool}
+          counts={excelCounts}
+          onImportComplete={onImportExcelComplete}
+          onNavigateToTarget={onNavigateAfterImport}
+          onNotify={onNotify}
+        />
+      )}
 
       {/* Penyimpanan & Cadangan */}
       <DatabaseStorageSection

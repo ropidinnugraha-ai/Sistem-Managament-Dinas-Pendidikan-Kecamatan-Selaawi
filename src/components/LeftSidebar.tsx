@@ -70,6 +70,10 @@ export function LeftSidebar({
   assignedSchool = null,
   cloudSyncStatus,
 }: LeftSidebarProps) {
+  const isAdmin = currentAccount
+    ? currentAccount.role === 'admin'
+    : workspaceRole === 'admin';
+
   const [adminExpanded, setAdminExpanded] = useState(true);
   const [kepegawaianExpanded, setKepegawaianExpanded] = useState(true);
   const [keuanganExpanded, setKeuanganExpanded] = useState(true);
@@ -228,7 +232,9 @@ export function LeftSidebar({
 
                   {item.id === 'administrasi' && isExpanded && (
                     <div className="ml-4 pl-3 border-l border-slate-200 dark:border-[#263042] space-y-1">
-                      {ADMINISTRASI_SUBMENUS.map((sub) => {
+                      {ADMINISTRASI_SUBMENUS.filter(
+                        (sub) => isAdmin || sub.id !== 'surat'
+                      ).map((sub) => {
                         const subActive =
                           activeView === 'administrasi' && administrasiTab === sub.id;
                         const SubIcon = sub.icon;

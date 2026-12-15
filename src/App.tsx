@@ -17,8 +17,10 @@ import { LoginScreen } from './components/LoginScreen';
 import { auth, testConnection } from './firebase';
 import {
   ensureDefaultAccountsInitialized,
+  getAccountById,
   getActiveSessionAccount,
   setActiveSessionAccount,
+  syncSchoolAccountsWithProfilSekolah,
   type LocalAuthAccount,
 } from './utils/authStorage';
 import {
@@ -367,6 +369,12 @@ export default function App() {
   }, [assignedSchool, keuanganTab]);
 
   useEffect(() => {
+    if (workspaceRole !== 'admin' && administrasiTab === 'surat') {
+      setAdministrasiTab('daftar-1');
+    }
+  }, [workspaceRole, administrasiTab]);
+
+  useEffect(() => {
     let active = true;
     hydrateDatabaseFromIndexedDB().then((hydrated) => {
       if (!active) return;
@@ -437,6 +445,21 @@ export default function App() {
   useEffect(() => {
     if (!dbHydrated) return;
     void persistProfilSekolahListToDB(profilSekolahList);
+  }, [dbHydrated, profilSekolahList]);
+
+  useEffect(() => {
+    if (!dbHydrated) return;
+    let active = true;
+    void syncSchoolAccountsWithProfilSekolah(profilSekolahList).then(() => {
+      if (!active) return;
+      setCurrentAccount((prev) => {
+        if (!prev) return prev;
+        return getAccountById(prev.id) ?? prev;
+      });
+    });
+    return () => {
+      active = false;
+    };
   }, [dbHydrated, profilSekolahList]);
 
   useEffect(() => {
@@ -4930,6 +4953,7 @@ export default function App() {
             <AdministrasiView
               activeTab={administrasiTab}
               onTabChange={setAdministrasiTab}
+              isAdmin={workspaceRole === 'admin'}
               assignedSchool={assignedSchool}
               schools={scopedSchools}
               profilSekolahList={scopedProfilSekolahList}
