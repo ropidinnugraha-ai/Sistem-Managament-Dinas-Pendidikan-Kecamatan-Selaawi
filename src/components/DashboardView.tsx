@@ -58,12 +58,17 @@ import { getCutiBersamaMap, getHolidayMap } from '../utils/nationalHolidays';
 import {
   computeRekapArrearsSummary,
   computeRekapKoranSummary,
+  findMatchingMediaForCategory,
+  findMatchingSdForText,
+  loadAllRekapKoranStates,
   loadRekapKoranState,
+  parseItemDateMeta,
   REKAP_KORAN_UPDATED_EVENT,
   type RekapKoranState,
 } from '../utils/rekapKoranStorage';
 
 interface DashboardViewProps {
+  assignedSchool?: string | null;
   transactions: Transaction[];
   schools: SchoolItem[];
   mediaList: MediaItem[];
@@ -116,6 +121,7 @@ const AGENDA_CATEGORIES: AgendaCategory[] = ['Administrasi', 'Keuangan', 'Rapat'
 type ActivityFilter =
   | 'semua'
   | 'keuangan'
+  | 'administrasi'
   | 'surat'
   | 'daftar-1'
   | 'kepegawaian'
@@ -124,6 +130,7 @@ type ActivityFilter =
 const ACTIVITY_FILTER_TABS: { id: ActivityFilter; label: string }[] = [
   { id: 'semua', label: 'Semua' },
   { id: 'keuangan', label: 'Keuangan' },
+  { id: 'administrasi', label: 'Administrasi' },
   { id: 'surat', label: 'Surat' },
   { id: 'daftar-1', label: 'Daftar 1' },
   { id: 'kepegawaian', label: 'Kepegawaian' },
@@ -145,6 +152,101 @@ function getModuleLabel(module: ActivityModule): string {
     case 'pengaturan':
       return 'Pengaturan';
   }
+}
+
+function resolveActivityDisplayMeta(log: ActivityLogItem): {
+  dataType: string;
+  inputDate: string;
+} {
+  const inputDate =
+    log.inputDate && /^\d{4}-\d{2}-\d{2}$/.test(log.inputDate)
+      ? log.inputDate
+      : log.timestamp.slice(0, 10);
+
+  if (log.dataType && log.dataType.trim()) {
+    return { dataType: log.dataType.trim(), inputDate };
+  }
+
+  const actionLower = log.action.toLowerCase();
+  const detailLower = log.detail.toLowerCase();
+
+  let dataType = getModuleLabel(log.module);
+  if (log.module === 'surat') {
+    if (actionLower.includes('masuk') || detailLower.includes('surat masuk')) {
+      dataType = 'Surat Masuk';
+    } else if (actionLower.includes('keluar') || detailLower.includes('surat keluar')) {
+      dataType = 'Surat Keluar';
+    } else {
+      dataType = 'Arsip Surat';
+    }
+  } else if (log.module === 'daftar-1') {
+    if (actionLower.includes('siswa') || detailLower.includes('siswa')) {
+      dataType = 'Daftar 1 Siswa';
+    } else if (actionLower.includes('guru') || detailLower.includes('guru')) {
+      dataType = 'Daftar 1 Guru';
+    } else if (actionLower.includes('tendik') || detailLower.includes('tendik')) {
+      dataType = 'Daftar 1 Tendik';
+    } else {
+      dataType = 'Daftar 1';
+    }
+  } else if (log.module === 'keuangan') {
+    if (actionLower.includes('penerimaan sd')) {
+      dataType = actionLower.includes('master') ? 'Master Penerimaan SD' : 'Penerimaan SD';
+    } else if (actionLower.includes('pembayaran koran')) {
+      dataType = actionLower.includes('master') ? 'Master Pembayaran Koran' : 'Pembayaran Koran';
+    } else if (actionLower.includes('kas') || detailLower.includes('kas')) {
+      dataType = actionLower.includes('pengeluaran') ? 'Transaksi Kas Keluar' : 'Transaksi Kas Masuk';
+    } else if (actionLower.includes('pemasukan')) {
+      dataType = 'Rincian Pemasukan';
+    } else if (actionLower.includes('pengeluaran')) {
+      dataType = 'Rincian Pengeluaran';
+    } else {
+      dataType = 'Data Keuangan';
+    }
+  } else if (log.module === 'kepegawaian') {
+    if (actionLower.includes('sekolah')) dataType = 'Profil Sekolah';
+    else if (actionLower.includes('guru')) dataType = 'Profil Guru';
+    else if (actionLower.includes('tendik')) dataType = 'Profil Tendik';
+    else dataType = 'Data Kepegawaian';
+  } else if (log.module === 'agenda') {
+    dataType = 'Agenda Kerja';
+  } else if (log.module === 'pengaturan') {
+    if (actionLower.includes('impor')) dataType = 'Impor Excel';
+    else if (actionLower.includes('cadangan') || actionLower.includes('pulihkan')) dataType = 'Cadangan JSON';
+    else if (actionLower.includes('database')) dataType = 'Database Lokal';
+    else dataType = 'Pengaturan Sistem';
+  }
+
+  return { dataType, inputDate };
+}
+
+function getDataTypeTextClass(module: ActivityModule): string {
+  switch (module) {
+    case 'keuangan':
+      return 'text-[#C2410C] dark:text-[#FB923C]';
+    case 'surat':
+      return 'text-amber-700 dark:text-[#FBBF24]';
+    case 'daftar-1':
+      return 'text-violet-700 dark:text-[#A78BFA]';
+    case 'kepegawaian':
+      return 'text-sky-700 dark:text-sky-400';
+    case 'agenda':
+      return 'text-emerald-700 dark:text-emerald-400';
+    default:
+      return 'text-slate-600 dark:text-slate-300';
+  }
+}
+
+interface CalendarAutoRecord {
+  id: string;
+  dateIso: string;
+  domain: 'keuangan' | 'administrasi';
+  dataType: string;
+  title: string;
+  subtext?: string;
+  badgeValue: string;
+  tone: 'emerald' | 'rose' | 'amber' | 'violet';
+  onNavigate: () => void;
 }
 
 function formatActivityTime(isoTimestamp: string): string {
@@ -218,6 +320,7 @@ function buildPieSlicePath(
 }
 
 export function DashboardView({
+  assignedSchool = null,
   transactions,
   schools,
   mediaList,
@@ -272,6 +375,9 @@ export function DashboardView({
 
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>('semua');
   const [rekapState, setRekapState] = useState<RekapKoranState>(() => loadRekapKoranState());
+  const [allRekapStates, setAllRekapStates] = useState<RekapKoranState[]>(() =>
+    loadAllRekapKoranStates()
+  );
   const [hoveredPieSlice, setHoveredPieSlice] = useState<'penerimaan' | 'pembayaran' | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<DashboardSectionKey, boolean>>(
     () => loadCollapsedSections()
@@ -306,7 +412,10 @@ export function DashboardView({
   };
 
   useEffect(() => {
-    const syncRekap = () => setRekapState(loadRekapKoranState());
+    const syncRekap = () => {
+      setRekapState(loadRekapKoranState());
+      setAllRekapStates(loadAllRekapKoranStates());
+    };
     syncRekap();
     window.addEventListener(REKAP_KORAN_UPDATED_EVENT, syncRekap);
     window.addEventListener('storage', syncRekap);
@@ -397,35 +506,45 @@ export function DashboardView({
 
   // --- Rekap Keuangan (Tersinkron dengan Submenu Rekap Keseluruhan) ---
   const keuanganRecap = useMemo(() => {
+    const isScoped = Boolean(assignedSchool);
     const summary = computeRekapKoranSummary(rekapState);
     const sdArrears = computeRekapArrearsSummary(rekapState.penerimaanSd, rekapState.tahun);
-    const koranArrears = computeRekapArrearsSummary(rekapState.pembayaranKoran, rekapState.tahun);
-    const totalVolume = summary.totalPenerimaanSd + summary.totalPembayaranKoran;
+    const koranArrears = isScoped
+      ? { arrearsRowCount: 0, totalTunggakan: 0 }
+      : computeRekapArrearsSummary(rekapState.pembayaranKoran, rekapState.tahun);
+    const effectivePembayaran = isScoped ? 0 : summary.totalPembayaranKoran;
+    const effectiveSelisihSdKoran = isScoped
+      ? summary.totalPenerimaanSd
+      : summary.selisihKeseluruhan;
+    const effectiveSaldoRincian = isScoped
+      ? summary.subtotalPemasukan
+      : summary.selisihRincian;
+    const totalVolume = summary.totalPenerimaanSd + effectivePembayaran;
     const penerimaanShare =
       totalVolume > 0 ? (summary.totalPenerimaanSd / totalVolume) * 100 : 0;
     const pembayaranShare =
-      totalVolume > 0 ? (summary.totalPembayaranKoran / totalVolume) * 100 : 0;
+      totalVolume > 0 ? (effectivePembayaran / totalVolume) * 100 : 0;
     const penerimaanAngle =
       totalVolume > 0 ? (summary.totalPenerimaanSd / totalVolume) * Math.PI * 2 : 0;
 
     return {
       tahun: rekapState.tahun,
       totalPenerimaan: summary.totalPenerimaanSd,
-      totalPembayaran: summary.totalPembayaranKoran,
-      selisihSdKoran: summary.selisihKeseluruhan,
-      saldoRincianHarian: summary.selisihRincian,
+      totalPembayaran: effectivePembayaran,
+      selisihSdKoran: effectiveSelisihSdKoran,
+      saldoRincianHarian: effectiveSaldoRincian,
       totalVolume,
       penerimaanShare,
       pembayaranShare,
       penerimaanAngle,
       sdCount: rekapState.penerimaanSd.length,
-      koranCount: rekapState.pembayaranKoran.length,
+      koranCount: isScoped ? 0 : rekapState.pembayaranKoran.length,
       sdArrearsCount: sdArrears.arrearsRowCount,
       sdArrearsTotal: sdArrears.totalTunggakan,
       koranArrearsCount: koranArrears.arrearsRowCount,
       koranArrearsTotal: koranArrears.totalTunggakan,
     };
-  }, [rekapState]);
+  }, [rekapState, assignedSchool]);
 
   // --- Kalender Matrix & Penanda Tanggal ---
   const holidayMap = useMemo(() => getHolidayMap(calendarMonth.year), [calendarMonth.year]);
@@ -445,6 +564,218 @@ export function DashboardView({
     };
   }, [selectedDate, calendarMonth.year, holidayMap, cutiBersamaMap]);
 
+  // --- Seluruh Catatan Keuangan & Administrasi Tersinkron per Tanggal Input ---
+  const allCalendarRecords = useMemo<CalendarAutoRecord[]>(() => {
+    const records: CalendarAutoRecord[] = [];
+    const seenIds = new Set<string>();
+    const coveredFingerprints = new Set<string>();
+
+    // 1. Rekap Pemasukan & Penerimaan SD (semua tahun buku)
+    for (const state of allRekapStates) {
+      for (const item of state.rincianPemasukan) {
+        if (seenIds.has(`in-${item.id}`)) continue;
+        seenIds.add(`in-${item.id}`);
+        const { iso } = parseItemDateMeta(item.tanggal);
+        if (!iso) continue;
+        const matchedSd = findMatchingSdForText(
+          item.category,
+          item.keterangan,
+          state.penerimaanSd
+        );
+        const dataType = matchedSd ? 'Penerimaan SD' : 'Rincian Pemasukan';
+        const matchKey = (matchedSd?.namaSekolah || item.category).trim().toLowerCase();
+        coveredFingerprints.add(`keuangan|${iso}|${matchKey}|${formatRupiah(item.pemasukan).toLowerCase()}`);
+        records.push({
+          id: `cal-in-${item.id}`,
+          dateIso: iso,
+          domain: 'keuangan',
+          dataType,
+          title: item.category,
+          subtext: item.keterangan || undefined,
+          badgeValue: `+${formatRupiah(item.pemasukan)}`,
+          tone: 'emerald',
+          onNavigate: () =>
+            onOpenKeuangan(matchedSd ? 'rekap-penerimaan-sd' : 'rekap-keseluruhan'),
+        });
+      }
+
+      // 2. Rekap Pengeluaran & Pembayaran Koran (semua tahun buku — khusus akses penuh dinas)
+      if (!assignedSchool) {
+        for (const item of state.rincianPengeluaran) {
+          if (seenIds.has(`out-${item.id}`)) continue;
+          seenIds.add(`out-${item.id}`);
+          const { iso } = parseItemDateMeta(item.tanggal);
+          if (!iso) continue;
+          const matchedMedia = findMatchingMediaForCategory(
+            item.category,
+            state.pembayaranKoran
+          );
+          const dataType = matchedMedia ? 'Pembayaran Koran' : 'Rincian Pengeluaran';
+          const matchKey = (matchedMedia?.namaMedia || item.category).trim().toLowerCase();
+          coveredFingerprints.add(`keuangan|${iso}|${matchKey}|${formatRupiah(item.pengeluaran).toLowerCase()}`);
+          records.push({
+            id: `cal-out-${item.id}`,
+            dateIso: iso,
+            domain: 'keuangan',
+            dataType,
+            title: item.category,
+            subtext: item.keterangan || undefined,
+            badgeValue: `−${formatRupiah(item.pengeluaran)}`,
+            tone: 'rose',
+            onNavigate: () =>
+              onOpenKeuangan(matchedMedia ? 'rekap-pembayaran-koran' : 'rekap-keseluruhan'),
+          });
+        }
+      }
+    }
+
+    // 3. Transaksi Kas Manual
+    for (const tx of transactions) {
+      if (assignedSchool && tx.jenis === 'keluar') continue;
+      if (!tx.tanggal || !/^\d{4}-\d{2}-\d{2}$/.test(tx.tanggal)) continue;
+      coveredFingerprints.add(`keuangan|${tx.tanggal}|${tx.keterangan.toLowerCase()}`);
+      records.push({
+        id: `cal-tx-${tx.id}`,
+        dateIso: tx.tanggal,
+        domain: 'keuangan',
+        dataType: tx.jenis === 'masuk' ? 'Transaksi Kas Masuk' : 'Transaksi Kas Keluar',
+        title: tx.keterangan,
+        badgeValue: `${tx.jenis === 'masuk' ? '+' : '−'}${formatRupiah(tx.nominal)}`,
+        tone: tx.jenis === 'masuk' ? 'emerald' : 'rose',
+        onNavigate: () => onOpenKeuangan('rekap-keseluruhan'),
+      });
+    }
+
+    // 4. Administrasi Surat (Masuk & Keluar)
+    for (const s of suratList) {
+      if (!s.tanggal || !/^\d{4}-\d{2}-\d{2}$/.test(s.tanggal)) continue;
+      coveredFingerprints.add(`surat|${s.tanggal}|${s.nomorSurat.toLowerCase()}`);
+      records.push({
+        id: `cal-surat-${s.id}`,
+        dateIso: s.tanggal,
+        domain: 'administrasi',
+        dataType: s.jenis === 'masuk' ? 'Surat Masuk' : 'Surat Keluar',
+        title: s.perihal,
+        subtext: s.tujuanPengirim || undefined,
+        badgeValue: s.nomorSurat,
+        tone: 'amber',
+        onNavigate: () => onOpenAdministrasi('surat'),
+      });
+    }
+
+    // 5. Administrasi Daftar 1 (Siswa, Guru, Tendik) sesuai tanggalInput
+    for (const row of daftar1SiswaList) {
+      if (!row.tanggalInput || !/^\d{4}-\d{2}-\d{2}$/.test(row.tanggalInput)) continue;
+      const sub = computeDaftar1SiswaSubtotals(row);
+      coveredFingerprints.add(`daftar-1|${row.tanggalInput}|${row.namaSekolah.toLowerCase()}`);
+      records.push({
+        id: `cal-d1s-${row.id}`,
+        dateIso: row.tanggalInput,
+        domain: 'administrasi',
+        dataType: 'Daftar 1 Siswa',
+        title: row.namaSekolah,
+        subtext: `${row.bulan} ${row.tahun}`,
+        badgeValue: `${sub.kelasTotal} siswa`,
+        tone: 'violet',
+        onNavigate: () => onOpenAdministrasi('daftar-1'),
+      });
+    }
+
+    for (const row of daftar1GuruList) {
+      if (!row.tanggalInput || !/^\d{4}-\d{2}-\d{2}$/.test(row.tanggalInput)) continue;
+      const sub = computeDaftar1GuruSubtotals(row);
+      coveredFingerprints.add(`daftar-1|${row.tanggalInput}|${row.namaSekolah.toLowerCase()}`);
+      records.push({
+        id: `cal-d1g-${row.id}`,
+        dateIso: row.tanggalInput,
+        domain: 'administrasi',
+        dataType: 'Daftar 1 Guru',
+        title: row.namaSekolah,
+        subtext: `${row.bulan} ${row.tahun}`,
+        badgeValue: `${sub.totalGuru} guru`,
+        tone: 'violet',
+        onNavigate: () => onOpenAdministrasi('daftar-1'),
+      });
+    }
+
+    for (const row of daftar1List) {
+      if (!row.tanggalInput || !/^\d{4}-\d{2}-\d{2}$/.test(row.tanggalInput)) continue;
+      const sub = computeDaftar1RowSubtotals(row);
+      coveredFingerprints.add(`daftar-1|${row.tanggalInput}|${row.namaSekolah.toLowerCase()}`);
+      records.push({
+        id: `cal-d1t-${row.id}`,
+        dateIso: row.tanggalInput,
+        domain: 'administrasi',
+        dataType: 'Daftar 1 Tendik',
+        title: row.namaSekolah,
+        subtext: `${row.bulan} ${row.tahun}`,
+        badgeValue: `${sub.totalTendik} tendik`,
+        tone: 'violet',
+        onNavigate: () => onOpenAdministrasi('daftar-1'),
+      });
+    }
+
+    // 6. Log aktivitas Keuangan/Administrasi tambahan (misal edit master, salin bulan, impor massal)
+    for (const log of activityLogs) {
+      if (log.module !== 'keuangan' && log.module !== 'surat' && log.module !== 'daftar-1') {
+        continue;
+      }
+      const { dataType, inputDate } = resolveActivityDisplayMeta(log);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(inputDate)) continue;
+      const detailLower = log.detail.toLowerCase();
+      let alreadyCovered = false;
+      for (const fp of coveredFingerprints) {
+        const [mod, dt, key, extra] = fp.split('|');
+        if (
+          mod === log.module &&
+          dt === inputDate &&
+          key &&
+          detailLower.includes(key) &&
+          (!extra || detailLower.includes(extra))
+        ) {
+          alreadyCovered = true;
+          break;
+        }
+      }
+      if (alreadyCovered) continue;
+
+      const isKeuangan = log.module === 'keuangan';
+      records.push({
+        id: `cal-log-${log.id}`,
+        dateIso: inputDate,
+        domain: isKeuangan ? 'keuangan' : 'administrasi',
+        dataType,
+        title: log.action,
+        subtext: log.detail,
+        badgeValue: dataType,
+        tone: isKeuangan ? 'emerald' : log.module === 'surat' ? 'amber' : 'violet',
+        onNavigate: () => {
+          if (log.module === 'surat') onOpenAdministrasi('surat');
+          else if (log.module === 'daftar-1') onOpenAdministrasi('daftar-1');
+          else if (dataType.toLowerCase().includes('penerimaan sd')) {
+            onOpenKeuangan('rekap-penerimaan-sd');
+          } else if (dataType.toLowerCase().includes('pembayaran koran')) {
+            onOpenKeuangan('rekap-pembayaran-koran');
+          } else {
+            onOpenKeuangan('rekap-keseluruhan');
+          }
+        },
+      });
+    }
+
+    return records;
+  }, [
+    allRekapStates,
+    transactions,
+    suratList,
+    daftar1SiswaList,
+    daftar1GuruList,
+    daftar1List,
+    activityLogs,
+    onOpenKeuangan,
+    onOpenAdministrasi,
+  ]);
+
   const dateMarkers = useMemo(() => {
     const agendaDates = new Set<string>();
     const openAgendaDates = new Set<string>();
@@ -454,11 +785,12 @@ export function DashboardView({
     }
 
     const recordDates = new Set<string>();
-    for (const s of suratList) recordDates.add(s.tanggal);
-    for (const tx of transactions) recordDates.add(tx.tanggal);
+    for (const rec of allCalendarRecords) {
+      recordDates.add(rec.dateIso);
+    }
 
     return { agendaDates, openAgendaDates, recordDates };
-  }, [agendaList, suratList, transactions]);
+  }, [agendaList, allCalendarRecords]);
 
   const calendarCells = useMemo(() => {
     const { year, month } = calendarMonth;
@@ -516,10 +848,8 @@ export function DashboardView({
   }, [agendaList, agendaScope, selectedDate]);
 
   const selectedDateRecords = useMemo(() => {
-    const suratOnDate = suratList.filter((s) => s.tanggal === selectedDate);
-    const txOnDate = transactions.filter((t) => t.tanggal === selectedDate);
-    return { suratOnDate, txOnDate };
-  }, [suratList, transactions, selectedDate]);
+    return allCalendarRecords.filter((rec) => rec.dateIso === selectedDate);
+  }, [allCalendarRecords, selectedDate]);
 
   const openAgendaCount = useMemo(
     () => agendaList.filter((item) => !item.selesai).length,
@@ -603,50 +933,238 @@ export function DashboardView({
     resetNoteForm();
   };
 
-  // --- Riwayat Aktivitas ---
+  // --- Riwayat Aktivitas (Seluruh catatan Keuangan & Administrasi per tipe data) ---
   const effectiveActivities = useMemo<ActivityLogItem[]>(() => {
-    if (activityLogs.length > 0) {
-      return activityLogs;
+    const logKeys = activityLogs.map((log) => {
+      const meta = resolveActivityDisplayMeta(log);
+      return {
+        module: log.module,
+        inputDate: meta.inputDate,
+        detailLower: log.detail.toLowerCase(),
+        actionLower: log.action.toLowerCase(),
+      };
+    });
+
+    const isAlreadyLogged = (
+      module: ActivityModule,
+      inputDate: string,
+      matchToken: string,
+      extraToken?: string
+    ): boolean => {
+      const token = matchToken.trim().toLowerCase();
+      const extra = extraToken?.trim().toLowerCase() ?? '';
+      if (!token) return false;
+      return logKeys.some(
+        (k) =>
+          k.module === module &&
+          k.inputDate === inputDate &&
+          (k.detailLower.includes(token) || k.actionLower.includes(token)) &&
+          (!extra || k.detailLower.includes(extra))
+      );
+    };
+
+    const merged: ActivityLogItem[] = activityLogs.map((log) => {
+      const meta = resolveActivityDisplayMeta(log);
+      return {
+        ...log,
+        dataType: meta.dataType,
+        inputDate: meta.inputDate,
+      };
+    });
+
+    const seenDerivedIds = new Set<string>();
+
+    // 1. Rekap Pemasukan & Penerimaan SD (semua tahun buku)
+    for (const state of allRekapStates) {
+      for (const item of state.rincianPemasukan) {
+        if (seenDerivedIds.has(`in-${item.id}`)) continue;
+        seenDerivedIds.add(`in-${item.id}`);
+        const { iso } = parseItemDateMeta(item.tanggal);
+        const inputDate = iso || todayIso;
+        const matchedSd = findMatchingSdForText(
+          item.category,
+          item.keterangan,
+          state.penerimaanSd
+        );
+        const nominalStr = formatRupiah(item.pemasukan);
+        if (
+          isAlreadyLogged(
+            'keuangan',
+            inputDate,
+            matchedSd?.namaSekolah || item.category,
+            nominalStr
+          )
+        ) {
+          continue;
+        }
+        const dataType = matchedSd ? 'Penerimaan SD' : 'Rincian Pemasukan';
+        merged.push({
+          id: `derived-in-${item.id}`,
+          timestamp: `${inputDate}T08:00:00.000Z`,
+          module: 'keuangan',
+          dataType,
+          inputDate,
+          action: matchedSd ? 'Catat Penerimaan SD' : 'Catat Rincian Pemasukan',
+          detail: `${item.category}${item.keterangan ? ` · ${item.keterangan}` : ''} · ${nominalStr}`,
+        });
+      }
+
+      // 2. Rekap Pengeluaran & Pembayaran Koran (semua tahun buku — khusus akses penuh dinas)
+      if (!assignedSchool) {
+        for (const item of state.rincianPengeluaran) {
+          if (seenDerivedIds.has(`out-${item.id}`)) continue;
+          seenDerivedIds.add(`out-${item.id}`);
+          const { iso } = parseItemDateMeta(item.tanggal);
+          const inputDate = iso || todayIso;
+          const matchedMedia = findMatchingMediaForCategory(
+            item.category,
+            state.pembayaranKoran
+          );
+          const nominalStr = formatRupiah(item.pengeluaran);
+          if (
+            isAlreadyLogged(
+              'keuangan',
+              inputDate,
+              matchedMedia?.namaMedia || item.category,
+              nominalStr
+            )
+          ) {
+            continue;
+          }
+          const dataType = matchedMedia ? 'Pembayaran Koran' : 'Rincian Pengeluaran';
+          merged.push({
+            id: `derived-out-${item.id}`,
+            timestamp: `${inputDate}T08:00:00.000Z`,
+            module: 'keuangan',
+            dataType,
+            inputDate,
+            action: matchedMedia ? 'Catat Pembayaran Koran' : 'Catat Rincian Pengeluaran',
+            detail: `${item.category}${item.keterangan ? ` · ${item.keterangan}` : ''} · ${nominalStr}`,
+          });
+        }
+      }
     }
-    const derived: ActivityLogItem[] = [];
-    for (const tx of transactions.slice(0, 8)) {
-      derived.push({
+
+    // 3. Transaksi Kas Manual
+    for (const tx of transactions) {
+      if (assignedSchool && tx.jenis === 'keluar') continue;
+      const inputDate = tx.tanggal || todayIso;
+      const nominalStr = formatRupiah(tx.nominal);
+      if (isAlreadyLogged('keuangan', inputDate, tx.keterangan, nominalStr)) continue;
+      merged.push({
         id: `derived-tx-${tx.id}`,
-        timestamp: `${tx.tanggal}T08:00:00.000Z`,
+        timestamp: `${inputDate}T08:00:00.000Z`,
         module: 'keuangan',
-        action: tx.jenis === 'masuk' ? 'Catat Pemasukan' : 'Catat Pengeluaran',
-        detail: `${tx.keterangan} · ${formatRupiah(tx.nominal)}`,
+        dataType: tx.jenis === 'masuk' ? 'Transaksi Kas Masuk' : 'Transaksi Kas Keluar',
+        inputDate,
+        action: tx.jenis === 'masuk' ? 'Catat Kas Masuk' : 'Catat Kas Keluar',
+        detail: `${tx.keterangan} · ${nominalStr}`,
       });
     }
-    for (const s of suratList.slice(0, 6)) {
-      derived.push({
+
+    // 4. Administrasi Surat
+    for (const s of suratList) {
+      const inputDate = s.tanggal || todayIso;
+      if (isAlreadyLogged('surat', inputDate, s.nomorSurat)) continue;
+      merged.push({
         id: `derived-surat-${s.id}`,
-        timestamp: `${s.tanggal}T08:00:00.000Z`,
+        timestamp: `${inputDate}T08:00:00.000Z`,
         module: 'surat',
+        dataType: s.jenis === 'masuk' ? 'Surat Masuk' : 'Surat Keluar',
+        inputDate,
         action: s.jenis === 'masuk' ? 'Arsip Surat Masuk' : 'Arsip Surat Keluar',
-        detail: `${s.nomorSurat} — ${s.perihal}`,
+        detail: `${s.nomorSurat} — ${s.perihal}${s.tujuanPengirim ? ` (${s.tujuanPengirim})` : ''}`,
       });
     }
-    for (const ag of agendaList.slice(0, 6)) {
-      derived.push({
+
+    // 5. Administrasi Daftar 1 (Siswa, Guru, Tendik)
+    for (const row of daftar1SiswaList) {
+      const inputDate = row.tanggalInput || todayIso;
+      if (isAlreadyLogged('daftar-1', inputDate, row.namaSekolah, 'siswa')) continue;
+      const sub = computeDaftar1SiswaSubtotals(row);
+      merged.push({
+        id: `derived-d1s-${row.id}`,
+        timestamp: `${inputDate}T08:00:00.000Z`,
+        module: 'daftar-1',
+        dataType: 'Daftar 1 Siswa',
+        inputDate,
+        action: 'Data Daftar 1 Siswa',
+        detail: `${row.namaSekolah} · ${row.bulan} ${row.tahun} · ${sub.kelasTotal} siswa (${sub.rombelJml} rombel)`,
+      });
+    }
+
+    for (const row of daftar1GuruList) {
+      const inputDate = row.tanggalInput || todayIso;
+      if (isAlreadyLogged('daftar-1', inputDate, row.namaSekolah, 'guru')) continue;
+      const sub = computeDaftar1GuruSubtotals(row);
+      merged.push({
+        id: `derived-d1g-${row.id}`,
+        timestamp: `${inputDate}T08:00:00.000Z`,
+        module: 'daftar-1',
+        dataType: 'Daftar 1 Guru',
+        inputDate,
+        action: 'Data Daftar 1 Guru',
+        detail: `${row.namaSekolah} · ${row.bulan} ${row.tahun} · ${sub.totalGuru} guru`,
+      });
+    }
+
+    for (const row of daftar1List) {
+      const inputDate = row.tanggalInput || todayIso;
+      if (isAlreadyLogged('daftar-1', inputDate, row.namaSekolah, 'tendik')) continue;
+      const sub = computeDaftar1RowSubtotals(row);
+      merged.push({
+        id: `derived-d1t-${row.id}`,
+        timestamp: `${inputDate}T08:00:00.000Z`,
+        module: 'daftar-1',
+        dataType: 'Daftar 1 Tendik',
+        inputDate,
+        action: 'Data Daftar 1 Tendik',
+        detail: `${row.namaSekolah} · ${row.bulan} ${row.tahun} · ${sub.totalTendik} tendik`,
+      });
+    }
+
+    // 6. Agenda Kerja
+    for (const ag of agendaList) {
+      const inputDate = ag.tanggal || todayIso;
+      if (isAlreadyLogged('agenda', inputDate, ag.judul)) continue;
+      merged.push({
         id: `derived-ag-${ag.id}`,
-        timestamp: ag.createdAt || `${ag.tanggal}T08:00:00.000Z`,
+        timestamp: ag.createdAt || `${inputDate}T08:00:00.000Z`,
         module: 'agenda',
+        dataType: `Agenda ${ag.kategori}`,
+        inputDate,
         action: ag.selesai ? 'Agenda Selesai' : 'Agenda Terjadwal',
         detail: ag.judul,
       });
     }
-    return derived
-      .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
-      .slice(0, 15);
-  }, [activityLogs, transactions, suratList, agendaList]);
+
+    return merged.sort((a, b) => {
+      const dateA = a.inputDate || a.timestamp.slice(0, 10);
+      const dateB = b.inputDate || b.timestamp.slice(0, 10);
+      return dateB.localeCompare(dateA) || b.timestamp.localeCompare(a.timestamp);
+    });
+  }, [
+    activityLogs,
+    allRekapStates,
+    transactions,
+    suratList,
+    daftar1SiswaList,
+    daftar1GuruList,
+    daftar1List,
+    agendaList,
+    todayIso,
+  ]);
 
   const filteredActivities = useMemo(() => {
-    const items =
-      activityFilter === 'semua'
-        ? effectiveActivities
-        : effectiveActivities.filter((item) => item.module === activityFilter);
-    return items.slice(0, 14);
+    if (activityFilter === 'semua') {
+      return effectiveActivities;
+    }
+    if (activityFilter === 'administrasi') {
+      return effectiveActivities.filter(
+        (item) => item.module === 'surat' || item.module === 'daftar-1'
+      );
+    }
+    return effectiveActivities.filter((item) => item.module === activityFilter);
   }, [effectiveActivities, activityFilter]);
 
   const renderActivityIcon = (module: ActivityModule) => {
@@ -834,13 +1352,15 @@ export function DashboardView({
           </div>
 
           <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex items-center justify-between">
-            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
-              {daftar1Recap.totalRombel} rombel · {schools.length} binaan
+            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums truncate">
+              {assignedSchool
+                ? `${daftar1Recap.totalRombel} rombel · ${assignedSchool}`
+                : `${daftar1Recap.totalRombel} rombel · ${schools.length} binaan`}
             </span>
             <button
               type="button"
               onClick={() => onOpenAdministrasi('daftar-1')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline shrink-0"
             >
               <span>Buka Daftar 1</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -856,8 +1376,10 @@ export function DashboardView({
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                   Keuangan · Rekap Keseluruhan
                 </p>
-                <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                  Tahun {keuanganRecap.tahun} · {keuanganRecap.sdCount} SD · {keuanganRecap.koranCount || mediaList.length} media
+                <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums truncate">
+                  {assignedSchool
+                    ? `Tahun ${keuanganRecap.tahun} · ${assignedSchool}`
+                    : `Tahun ${keuanganRecap.tahun} · ${keuanganRecap.sdCount} SD · ${keuanganRecap.koranCount || mediaList.length} media`}
                 </p>
               </div>
               <span className="w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0">
@@ -975,27 +1497,29 @@ export function DashboardView({
                   </span>
                 </div>
 
-                <div
-                  onMouseEnter={() => setHoveredPieSlice('pembayaran')}
-                  onMouseLeave={() => setHoveredPieSlice(null)}
-                  className={`flex items-center justify-between gap-2 px-2 py-1 rounded-lg transition-colors cursor-default ${
-                    hoveredPieSlice === 'pembayaran'
-                      ? 'bg-rose-500/15'
-                      : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200 truncate">
-                    <span className="w-2.5 h-2.5 rounded-full bg-rose-600 dark:bg-rose-500 shrink-0" />
-                    <span className="truncate">Pembayaran</span>
-                  </span>
-                  <span className="font-mono font-bold text-rose-700 dark:text-rose-300 tabular-nums shrink-0">
-                    {keuanganRecap.pembayaranShare.toFixed(1)}%
-                  </span>
-                </div>
+                {!assignedSchool && (
+                  <div
+                    onMouseEnter={() => setHoveredPieSlice('pembayaran')}
+                    onMouseLeave={() => setHoveredPieSlice(null)}
+                    className={`flex items-center justify-between gap-2 px-2 py-1 rounded-lg transition-colors cursor-default ${
+                      hoveredPieSlice === 'pembayaran'
+                        ? 'bg-rose-500/15'
+                        : 'hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200 truncate">
+                      <span className="w-2.5 h-2.5 rounded-full bg-rose-600 dark:bg-rose-500 shrink-0" />
+                      <span className="truncate">Pembayaran</span>
+                    </span>
+                    <span className="font-mono font-bold text-rose-700 dark:text-rose-300 tabular-nums shrink-0">
+                      {keuanganRecap.pembayaranShare.toFixed(1)}%
+                    </span>
+                  </div>
+                )}
 
                 {hoveredPieSlice && (
                   <p className="px-2 text-[11px] font-mono font-semibold text-black dark:text-white truncate tabular-nums">
-                    {hoveredPieSlice === 'penerimaan'
+                    {hoveredPieSlice === 'penerimaan' || assignedSchool
                       ? formatRupiah(keuanganRecap.totalPenerimaan)
                       : formatRupiah(keuanganRecap.totalPembayaran)}
                   </p>
@@ -1005,7 +1529,7 @@ export function DashboardView({
 
             {/* 4 Nilai Tersinkron dengan Rekap Keseluruhan */}
             <div className="pt-3 border-t border-slate-200 dark:border-[#263042] grid grid-cols-2 gap-2 text-xs">
-              <div className="glass-inset rounded-xl p-2.5 min-w-0">
+              <div className={`glass-inset rounded-xl p-2.5 min-w-0 ${assignedSchool ? 'col-span-2' : ''}`}>
                 <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate">
                   Total Penerimaan
                 </span>
@@ -1014,47 +1538,51 @@ export function DashboardView({
                 </p>
               </div>
 
-              <div className="glass-inset rounded-xl p-2.5 min-w-0">
-                <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate">
-                  Total Pembayaran
-                </span>
-                <p className="font-mono font-bold text-xs sm:text-[13px] text-rose-700 dark:text-rose-400 tabular-nums truncate mt-0.5">
-                  {formatRupiah(keuanganRecap.totalPembayaran)}
-                </p>
-              </div>
+              {!assignedSchool && (
+                <>
+                  <div className="glass-inset rounded-xl p-2.5 min-w-0">
+                    <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate">
+                      Total Pembayaran
+                    </span>
+                    <p className="font-mono font-bold text-xs sm:text-[13px] text-rose-700 dark:text-rose-400 tabular-nums truncate mt-0.5">
+                      {formatRupiah(keuanganRecap.totalPembayaran)}
+                    </p>
+                  </div>
 
-              <div className="glass-inset rounded-xl p-2.5 min-w-0">
-                <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate" title="Jumlah (Selisih SD - Koran)">
-                  Jumlah (Selisih SD - Koran)
-                </span>
-                <p
-                  className={`font-mono font-bold text-xs sm:text-[13px] tabular-nums truncate mt-0.5 ${
-                    keuanganRecap.selisihSdKoran >= 0
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-rose-700 dark:text-rose-400'
-                  }`}
-                >
-                  {formatSignedRupiah(keuanganRecap.selisihSdKoran)}
-                </p>
-              </div>
+                  <div className="glass-inset rounded-xl p-2.5 min-w-0">
+                    <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate" title="Jumlah (Selisih SD - Koran)">
+                      Jumlah (Selisih SD - Koran)
+                    </span>
+                    <p
+                      className={`font-mono font-bold text-xs sm:text-[13px] tabular-nums truncate mt-0.5 ${
+                        keuanganRecap.selisihSdKoran >= 0
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-rose-700 dark:text-rose-400'
+                      }`}
+                    >
+                      {formatSignedRupiah(keuanganRecap.selisihSdKoran)}
+                    </p>
+                  </div>
 
-              <div className="glass-inset rounded-xl p-2.5 min-w-0">
-                <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate" title="Jumlah (Saldo Rincian Harian)">
-                  Jumlah (Saldo Rincian Harian)
-                </span>
-                <p
-                  className={`font-mono font-bold text-xs sm:text-[13px] tabular-nums truncate mt-0.5 ${
-                    keuanganRecap.saldoRincianHarian >= 0
-                      ? 'text-[#C2410C] dark:text-[#FB923C]'
-                      : 'text-rose-700 dark:text-rose-400'
-                  }`}
-                >
-                  {formatSignedRupiah(keuanganRecap.saldoRincianHarian)}
-                </p>
-              </div>
+                  <div className="glass-inset rounded-xl p-2.5 min-w-0">
+                    <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate" title="Jumlah (Saldo Rincian Harian)">
+                      Jumlah (Saldo Rincian Harian)
+                    </span>
+                    <p
+                      className={`font-mono font-bold text-xs sm:text-[13px] tabular-nums truncate mt-0.5 ${
+                        keuanganRecap.saldoRincianHarian >= 0
+                          ? 'text-[#C2410C] dark:text-[#FB923C]'
+                          : 'text-rose-700 dark:text-rose-400'
+                      }`}
+                    >
+                      {formatSignedRupiah(keuanganRecap.saldoRincianHarian)}
+                    </p>
+                  </div>
+                </>
+              )}
             </div>
 
-            {(keuanganRecap.sdArrearsCount > 0 || keuanganRecap.koranArrearsCount > 0) && (
+            {(keuanganRecap.sdArrearsCount > 0 || (!assignedSchool && keuanganRecap.koranArrearsCount > 0)) && (
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
                 {keuanganRecap.sdArrearsCount > 0 && (
                   <button
@@ -1071,7 +1599,7 @@ export function DashboardView({
                     </span>
                   </button>
                 )}
-                {keuanganRecap.koranArrearsCount > 0 && (
+                {!assignedSchool && keuanganRecap.koranArrearsCount > 0 && (
                   <button
                     type="button"
                     onClick={() => onOpenKeuangan('rekap-pembayaran-koran')}
@@ -1673,53 +2201,63 @@ export function DashboardView({
                   )}
                 </div>
 
-                {/* 3. Catatan Keuangan & Surat */}
+                {/* 3. Catatan Keuangan & Administrasi */}
                 <div className="p-3.5 rounded-xl glass-inset space-y-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#C2410C] dark:text-[#FB923C]">
-                    3. Catatan Keuangan & Surat ({selectedDateRecords.suratOnDate.length + selectedDateRecords.txOnDate.length})
-                  </p>
-                  {(selectedDateRecords.suratOnDate.length > 0 ||
-                    selectedDateRecords.txOnDate.length > 0) ? (
-                    <div className="space-y-1.5 text-xs">
-                      {selectedDateRecords.suratOnDate.map((s) => (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => onOpenAdministrasi('surat')}
-                          className="w-full text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-[#FB923C]"
-                        >
-                          <span className="truncate">
-                            Surat {s.jenis === 'masuk' ? 'Masuk' : 'Keluar'}: {s.perihal}
-                          </span>
-                          <span className="text-[11px] font-mono shrink-0 text-slate-500 dark:text-slate-400">
-                            {s.nomorSurat}
-                          </span>
-                        </button>
-                      ))}
-                      {selectedDateRecords.txOnDate.map((tx) => (
-                        <button
-                          key={tx.id}
-                          type="button"
-                          onClick={() => onOpenKeuangan('rekap-keseluruhan')}
-                          className="w-full text-left flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-[#FB923C]"
-                        >
-                          <span className="truncate">{tx.keterangan}</span>
-                          <span
-                            className={`text-[11px] font-mono font-semibold tabular-nums shrink-0 ${
-                              tx.jenis === 'masuk'
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-rose-700 dark:text-rose-400'
-                            }`}
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#C2410C] dark:text-[#FB923C]">
+                      3. Catatan Keuangan & Administrasi ({selectedDateRecords.length})
+                    </p>
+                  </div>
+                  {selectedDateRecords.length > 0 ? (
+                    <div className="divide-y divide-slate-200 dark:divide-[#263042] max-h-[220px] overflow-y-auto pr-1 text-xs">
+                      {selectedDateRecords.map((rec) => {
+                        const toneTextClass =
+                          rec.tone === 'emerald'
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : rec.tone === 'rose'
+                              ? 'text-rose-700 dark:text-rose-400'
+                              : rec.tone === 'amber'
+                                ? 'text-amber-700 dark:text-amber-300'
+                                : 'text-violet-700 dark:text-violet-300';
+                        return (
+                          <button
+                            key={rec.id}
+                            type="button"
+                            onClick={rec.onNavigate}
+                            className="w-full py-2 first:pt-0 last:pb-0 text-left flex items-start justify-between gap-2.5 text-slate-700 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-[#FB923C] transition-colors"
                           >
-                            {tx.jenis === 'masuk' ? '+' : '−'}
-                            {formatRupiah(tx.nominal)}
-                          </span>
-                        </button>
-                      ))}
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate font-medium">
+                                <span className={`font-semibold ${toneTextClass}`}>
+                                  {rec.dataType}
+                                </span>
+                                <span className="mx-1.5 text-slate-400">·</span>
+                                <span className="text-slate-900 dark:text-slate-100">
+                                  {rec.title}
+                                </span>
+                              </p>
+                              {rec.subtext && rec.subtext !== rec.title && (
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                  {rec.subtext}
+                                </p>
+                              )}
+                            </div>
+                            <span
+                              className={`text-[11px] font-mono font-semibold tabular-nums shrink-0 ${
+                                rec.tone === 'emerald' || rec.tone === 'rose'
+                                  ? toneTextClass
+                                  : 'text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              {rec.badgeValue}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   ) : (
                     <p className="text-xs text-slate-500 dark:text-slate-400 py-1">
-                      Belum ada catatan keuangan atau surat pada tanggal ini.
+                      Belum ada catatan keuangan atau administrasi pada tanggal ini.
                     </p>
                   )}
                 </div>
@@ -2002,10 +2540,16 @@ export function DashboardView({
                 <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 truncate">
                   {collapsedSections.aktivitas ? (
                     <span className="font-mono tabular-nums">
-                      {effectiveActivities.length} aktivitas terakhir
+                      {effectiveActivities.length} catatan aktivitas tersimpan
                     </span>
                   ) : (
-                    'Jejak pembaruan data Surat, Daftar 1, Keuangan, dan Agenda'
+                    <span>
+                      Seluruh pencatatan Keuangan & Administrasi sesuai tipe data yang diinput (
+                      <span className="font-mono tabular-nums font-semibold">
+                        {filteredActivities.length}
+                      </span>{' '}
+                      tampil)
+                    </span>
                   )}
                 </p>
               </div>
@@ -2016,7 +2560,7 @@ export function DashboardView({
                     onClick={onClearActivityLogs}
                     className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 whitespace-nowrap"
                   >
-                    Bersihkan
+                    Bersihkan Log Manual
                   </button>
                 )}
                 <button
@@ -2061,31 +2605,39 @@ export function DashboardView({
 
           {!collapsedSections.aktivitas && (
             filteredActivities.length > 0 ? (
-              <div className="divide-y divide-slate-200 dark:divide-[#263042] max-h-[410px] overflow-y-auto">
-                {filteredActivities.map((log) => (
-                  <div
-                    key={log.id}
-                    className="px-5 py-3 flex items-start gap-3 hover:bg-slate-50 dark:hover:bg-[#171D29] transition-colors"
-                  >
-                    <span className="mt-0.5 w-7 h-7 rounded-lg glass-inset flex items-center justify-center shrink-0">
-                      {renderActivityIcon(log.module)}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs sm:text-sm font-medium text-black dark:text-white truncate">
-                        {log.action}
-                      </p>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 truncate mt-0.5">
-                        {log.detail}
-                      </p>
-                      <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1.5 tabular-nums">
-                        <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span>
-                          {getModuleLabel(log.module)} · {formatActivityTime(log.timestamp)}
-                        </span>
-                      </p>
+              <div className="divide-y divide-slate-200 dark:divide-[#263042] max-h-[540px] overflow-y-auto">
+                {filteredActivities.map((log) => {
+                  const { dataType, inputDate } = resolveActivityDisplayMeta(log);
+                  return (
+                    <div
+                      key={log.id}
+                      className="px-5 py-3 flex items-start gap-3 hover:bg-slate-50 dark:hover:bg-[#171D29] transition-colors"
+                    >
+                      <span className="mt-0.5 w-7 h-7 rounded-lg glass-inset flex items-center justify-center shrink-0">
+                        {renderActivityIcon(log.module)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs sm:text-sm font-medium text-black dark:text-white break-words">
+                          <span className={`font-semibold ${getDataTypeTextClass(log.module)}`}>
+                            {dataType}
+                          </span>
+                          <span className="mx-1.5 text-slate-400">·</span>
+                          <span>{log.action}</span>
+                        </p>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 break-words mt-0.5">
+                          {log.detail}
+                        </p>
+                        <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums">
+                          <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>
+                            {getModuleLabel(log.module)} · Tanggal Input{' '}
+                            {formatTanggalIndo(inputDate)} · {formatActivityTime(log.timestamp)}
+                          </span>
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className="py-12 px-5 text-center text-xs text-slate-600 dark:text-slate-400">

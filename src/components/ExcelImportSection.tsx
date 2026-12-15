@@ -1,10 +1,15 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Building2,
   CheckCircle2,
+  ClipboardList,
   Download,
   FileSpreadsheet,
+  IdCard,
+  LayoutDashboard,
   Upload,
+  Wallet,
 } from 'lucide-react';
 import {
   downloadExcelTemplateForTarget,
@@ -14,15 +19,24 @@ import {
   type ExcelImportTarget,
 } from '../utils/excelImport';
 
+interface ExcelCountsSummary {
+  dashboardAgenda: number;
+  administrasiSurat: number;
+  daftar1Siswa: number;
+  daftar1Guru: number;
+  daftar1Tendik: number;
+  profilSekolah: number;
+  profilGuru: number;
+  profilTendik: number;
+  masaPensiun: number;
+  keuanganRincian: number;
+  keuanganPenerimaanSd: number;
+  keuanganPembayaranKoran: number;
+}
+
 interface ExcelImportSectionProps {
-  counts: {
-    daftar1Siswa: number;
-    daftar1Guru: number;
-    daftar1Tendik: number;
-    profilSekolah: number;
-    profilGuru: number;
-    profilTendik: number;
-  };
+  assignedSchool?: string | null;
+  counts: ExcelCountsSummary;
   onImportComplete: (
     result: ExcelImportResult,
     mode: ExcelImportMode
@@ -31,25 +45,89 @@ interface ExcelImportSectionProps {
   onNotify: (message: string, variant?: 'success' | 'error') => void;
 }
 
-type MainTargetGroup = 'daftar1' | 'profil-sekolah' | 'profil-guru' | 'profil-tendik';
+type MainMenuGroup = 'dashboard' | 'administrasi' | 'kepegawaian' | 'keuangan';
 
 const TARGET_LABELS: Record<ExcelImportTarget, string> = {
-  'daftar1-siswa': 'Daftar 1 — Siswa',
-  'daftar1-guru': 'Daftar 1 — Guru',
-  'daftar1-tendik': 'Daftar 1 — Tendik',
-  'profil-sekolah': 'Profil Sekolah',
-  'profil-guru': 'Profil Guru',
-  'profil-tendik': 'Profil Tendik',
+  'dashboard-agenda': 'Dashboard — Agenda Kerja',
+  'administrasi-surat': 'Administrasi — Arsip Surat',
+  'daftar1-siswa': 'Administrasi — Daftar 1 Siswa',
+  'daftar1-guru': 'Administrasi — Daftar 1 Guru',
+  'daftar1-tendik': 'Administrasi — Daftar 1 Tendik',
+  'profil-sekolah': 'Kepegawaian — Profil Sekolah',
+  'profil-guru': 'Kepegawaian — Profil Guru',
+  'profil-tendik': 'Kepegawaian — Profil Tendik',
+  'masa-pensiun': 'Kepegawaian — Masa Kerja & Pensiun',
+  'keuangan-rincian': 'Keuangan — Rekap Keseluruhan',
+  'keuangan-penerimaan-sd': 'Keuangan — Rekap Penerimaan SD',
+  'keuangan-pembayaran-koran': 'Keuangan — Rekap Pembayaran Koran',
 };
 
+const TARGET_MENU_DESCRIPTIONS: Record<ExcelImportTarget, string> = {
+  'dashboard-agenda': 'Terhubung langsung ke Kalender & Daftar Agenda Kerja di Dashboard.',
+  'administrasi-surat': 'Terhubung langsung ke menu Administrasi → Surat Masuk & Keluar serta Kalender.',
+  'daftar1-siswa': 'Terhubung langsung ke menu Administrasi → Daftar 1 (Siswa) & Dashboard.',
+  'daftar1-guru': 'Terhubung langsung ke menu Administrasi → Daftar 1 (Guru) & Dashboard.',
+  'daftar1-tendik': 'Terhubung langsung ke menu Administrasi → Daftar 1 (Tendik) & Dashboard.',
+  'profil-sekolah': 'Terhubung langsung ke menu Kepegawaian → Profil Sekolah & master data sekolah.',
+  'profil-guru': 'Terhubung langsung ke menu Kepegawaian → Profil Guru & Masa Pensiun.',
+  'profil-tendik': 'Terhubung langsung ke menu Kepegawaian → Profil Tendik & Masa Pensiun.',
+  'masa-pensiun':
+    'Menyinkronkan TMT CPNS, PNS, Golongan, MKG & BUP ke menu Kepegawaian → Masa Kerja & Pensiun.',
+  'keuangan-rincian':
+    'Terhubung langsung ke menu Keuangan → Rekap Keseluruhan (mendukung format template & file ekspor Rekap Keseluruhan).',
+  'keuangan-penerimaan-sd':
+    'Terhubung langsung ke menu Keuangan → Rekap Penerimaan SD (otomatis mendeteksi sheet Rekap Penerimaan SD).',
+  'keuangan-pembayaran-koran':
+    'Terhubung langsung ke menu Keuangan → Rekap Pembayaran Koran (otomatis mendeteksi sheet Rekap Pembayaran Koran).',
+};
+
+function getParsedRowCount(parsed: ExcelImportResult): number {
+  if (parsed.target === 'keuangan-rincian') {
+    return parsed.payload.pemasukan.length + parsed.payload.pengeluaran.length;
+  }
+  return parsed.rows.length;
+}
+
+function getPreviewNames(parsed: ExcelImportResult): string[] {
+  switch (parsed.target) {
+    case 'dashboard-agenda':
+      return parsed.rows.slice(0, 5).map((r) => r.judul);
+    case 'administrasi-surat':
+      return parsed.rows.slice(0, 5).map((r) => `${r.nomorSurat} (${r.perihal})`);
+    case 'daftar1-siswa':
+    case 'daftar1-guru':
+    case 'daftar1-tendik':
+    case 'profil-sekolah':
+    case 'keuangan-penerimaan-sd':
+      return parsed.rows.slice(0, 5).map((r) => r.namaSekolah);
+    case 'profil-guru':
+    case 'profil-tendik':
+    case 'masa-pensiun':
+      return parsed.rows.slice(0, 5).map((r) => r.nama);
+    case 'keuangan-pembayaran-koran':
+      return parsed.rows.slice(0, 5).map((r) => r.namaMedia);
+    case 'keuangan-rincian':
+      return [
+        ...parsed.payload.pemasukan.slice(0, 3).map((i) => i.category),
+        ...parsed.payload.pengeluaran.slice(0, 2).map((o) => o.category),
+      ];
+  }
+}
+
 export function ExcelImportSection({
+  assignedSchool = null,
   counts,
   onImportComplete,
   onNavigateToTarget,
   onNotify,
 }: ExcelImportSectionProps) {
-  const [group, setGroup] = useState<MainTargetGroup>('daftar1');
-  const [daftar1Sub, setDaftar1Sub] = useState<'siswa' | 'guru' | 'tendik'>('siswa');
+  const [menuGroup, setMenuGroup] = useState<MainMenuGroup>('administrasi');
+  const [selectedTargets, setSelectedTargets] = useState<Record<MainMenuGroup, ExcelImportTarget>>({
+    dashboard: 'dashboard-agenda',
+    administrasi: 'daftar1-siswa',
+    kepegawaian: 'profil-sekolah',
+    keuangan: 'keuangan-rincian',
+  });
   const [mode, setMode] = useState<ExcelImportMode>('merge');
   const [busy, setBusy] = useState(false);
   const [dragActive, setDragActive] = useState(false);
@@ -66,25 +144,65 @@ export function ExcelImportSection({
 
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  const submenuOptionsByGroup = useMemo(() => {
+    const keuanganItems: { id: ExcelImportTarget; label: string; count: number }[] = [
+      { id: 'keuangan-rincian', label: 'Rekap Keseluruhan', count: counts.keuanganRincian },
+      {
+        id: 'keuangan-penerimaan-sd',
+        label: 'Rekap Penerimaan SD',
+        count: counts.keuanganPenerimaanSd,
+      },
+    ];
+    if (!assignedSchool) {
+      keuanganItems.push({
+        id: 'keuangan-pembayaran-koran',
+        label: 'Rekap Pembayaran Koran',
+        count: counts.keuanganPembayaranKoran,
+      });
+    }
+
+    return {
+      dashboard: [
+        { id: 'dashboard-agenda' as const, label: 'Agenda Kerja', count: counts.dashboardAgenda },
+      ],
+      administrasi: [
+        { id: 'administrasi-surat' as const, label: 'Surat Masuk/Keluar', count: counts.administrasiSurat },
+        { id: 'daftar1-siswa' as const, label: 'Daftar 1 — Siswa', count: counts.daftar1Siswa },
+        { id: 'daftar1-guru' as const, label: 'Daftar 1 — Guru', count: counts.daftar1Guru },
+        { id: 'daftar1-tendik' as const, label: 'Daftar 1 — Tendik', count: counts.daftar1Tendik },
+      ],
+      kepegawaian: [
+        { id: 'profil-sekolah' as const, label: 'Profil Sekolah', count: counts.profilSekolah },
+        { id: 'profil-guru' as const, label: 'Profil Guru', count: counts.profilGuru },
+        { id: 'profil-tendik' as const, label: 'Profil Tendik', count: counts.profilTendik },
+        { id: 'masa-pensiun' as const, label: 'Masa Kerja & Pensiun', count: counts.masaPensiun },
+      ],
+      keuangan: keuanganItems,
+    };
+  }, [assignedSchool, counts]);
+
+  const rawTarget = selectedTargets[menuGroup];
   const activeTarget: ExcelImportTarget =
-    group === 'daftar1' ? `daftar1-${daftar1Sub}` : group;
+    assignedSchool && rawTarget === 'keuangan-pembayaran-koran'
+      ? 'keuangan-rincian'
+      : rawTarget;
+
+  const isReplaceAllowed = !assignedSchool && activeTarget !== 'masa-pensiun';
+  const effectiveMode: ExcelImportMode = isReplaceAllowed ? mode : 'merge';
 
   const processExcelFile = async (file: File) => {
     setBusy(true);
     try {
       const parsed = await parseExcelFileForTarget(file, activeTarget);
-      const stats = onImportComplete(parsed, mode);
-
-      const previewNames = parsed.rows.slice(0, 5).map((r) => {
-        if ('namaSekolah' in r) return r.namaSekolah;
-        return r.nama;
-      });
+      const stats = onImportComplete(parsed, effectiveMode);
+      const parsedCount = getParsedRowCount(parsed);
+      const previewNames = getPreviewNames(parsed);
 
       setLastSummary({
         target: activeTarget,
         fileName: file.name,
         sheetName: parsed.sheetName,
-        parsedCount: parsed.rows.length,
+        parsedCount,
         added: stats.added,
         updated: stats.updated,
         total: stats.total,
@@ -92,7 +210,7 @@ export function ExcelImportSection({
       });
 
       onNotify(
-        `${parsed.rows.length} data ${TARGET_LABELS[activeTarget]} berhasil digenerate dari file Excel.`
+        `${parsedCount} data ${TARGET_LABELS[activeTarget]} berhasil diimpor & disinkronkan ke menu tujuan.`
       );
     } catch (err) {
       const message =
@@ -120,14 +238,46 @@ export function ExcelImportSection({
     await processExcelFile(file);
   };
 
-  const totalDaftar1 = counts.daftar1Siswa + counts.daftar1Guru + counts.daftar1Tendik;
-
-  const targetTabs: { id: MainTargetGroup; label: string; count: number }[] = [
-    { id: 'daftar1', label: 'Daftar 1', count: totalDaftar1 },
-    { id: 'profil-sekolah', label: 'Profil Sekolah', count: counts.profilSekolah },
-    { id: 'profil-guru', label: 'Profil Guru', count: counts.profilGuru },
-    { id: 'profil-tendik', label: 'Profil Tendik', count: counts.profilTendik },
+  const menuTabs: {
+    id: MainMenuGroup;
+    label: string;
+    count: number;
+    icon: typeof LayoutDashboard;
+  }[] = [
+    {
+      id: 'dashboard',
+      label: 'Dashboard',
+      count: counts.dashboardAgenda,
+      icon: LayoutDashboard,
+    },
+    {
+      id: 'administrasi',
+      label: 'Administrasi',
+      count:
+        counts.administrasiSurat +
+        counts.daftar1Siswa +
+        counts.daftar1Guru +
+        counts.daftar1Tendik,
+      icon: ClipboardList,
+    },
+    {
+      id: 'kepegawaian',
+      label: 'Kepegawaian',
+      count: counts.profilSekolah + counts.profilGuru + counts.profilTendik,
+      icon: IdCard,
+    },
+    {
+      id: 'keuangan',
+      label: 'Keuangan',
+      count:
+        counts.keuanganRincian +
+        counts.keuanganPenerimaanSd +
+        counts.keuanganPembayaranKoran,
+      icon: Wallet,
+    },
   ];
+
+  const activeSubmenus = submenuOptionsByGroup[menuGroup];
 
   return (
     <section
@@ -137,11 +287,12 @@ export function ExcelImportSection({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-[#263042]">
         <div>
-          <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white">
-            Impor Data Excel
+          <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
+            <FileSpreadsheet className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+            <span>Impor Data Format Excel Terpadu</span>
           </h3>
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-            Unggah file .xlsx, .xls, atau .csv untuk mengisi data secara otomatis
+            Unggah file .xlsx, .xls, atau .csv untuk mengisi data dan menyinkronkannya langsung ke setiap menu
           </p>
         </div>
 
@@ -155,90 +306,117 @@ export function ExcelImportSection({
         </button>
       </div>
 
-      {/* Pilihan Tujuan & Mode dalam satu baris rapi */}
+      {/* Pilihan Menu Utama & Submenu Terhubung */}
       <div className="space-y-3">
         <div
           role="tablist"
-          aria-label="Pilih tujuan impor Excel"
+          aria-label="Pilih menu tujuan impor Excel"
           className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 glass-inset rounded-xl"
         >
-          {targetTabs.map((item) => {
-            const active = group === item.id;
+          {menuTabs.map((item) => {
+            const active = menuGroup === item.id;
+            const MenuIcon = item.icon;
             return (
               <button
                 key={item.id}
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setGroup(item.id)}
+                onClick={() => setMenuGroup(item.id)}
                 className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
                   active
                     ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C] font-semibold'
                     : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
+                <MenuIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{item.label}</span>
-                <span className="text-[11px] opacity-65 tabular-nums">({item.count})</span>
+                <span className="font-mono text-[11px] opacity-65 tabular-nums">({item.count})</span>
               </button>
             );
           })}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {group === 'daftar1' ? (
-            <div className="inline-flex items-center p-1 glass-inset rounded-xl">
-              {(
-                [
-                  { id: 'siswa', label: `Siswa (${counts.daftar1Siswa})` },
-                  { id: 'guru', label: `Guru (${counts.daftar1Guru})` },
-                  { id: 'tendik', label: `Tendik (${counts.daftar1Tendik})` },
-                ] as const
-              ).map((tab) => (
+          <div
+            role="tablist"
+            aria-label="Pilih submenu tujuan impor Excel"
+            className="flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
+          >
+            {activeSubmenus.map((sub) => {
+              const selected = activeTarget === sub.id;
+              return (
                 <button
-                  key={tab.id}
+                  key={sub.id}
                   type="button"
-                  onClick={() => setDaftar1Sub(tab.id)}
-                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-all ${
-                    daftar1Sub === tab.id
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() =>
+                    setSelectedTargets((prev) => ({ ...prev, [menuGroup]: sub.id }))
+                  }
+                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-all inline-flex items-center gap-1.5 ${
+                    selected
                       ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C] font-semibold'
                       : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                   }`}
                 >
-                  {tab.label}
+                  <span>{sub.label}</span>
+                  <span className="font-mono text-[11px] opacity-65 tabular-nums">
+                    ({sub.count})
+                  </span>
                 </button>
-              ))}
-            </div>
-          ) : (
-            <span className="text-xs text-slate-600 dark:text-slate-400">
-              Target aktif: <strong className="text-black dark:text-white">{TARGET_LABELS[activeTarget]}</strong>
-            </span>
-          )}
+              );
+            })}
+          </div>
 
-          <div className="inline-flex items-center p-1 glass-inset rounded-xl">
+          <div className="inline-flex items-center p-1 glass-inset rounded-xl shrink-0">
             <button
               type="button"
               onClick={() => setMode('merge')}
               className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-all ${
-                mode === 'merge'
+                effectiveMode === 'merge'
                   ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C] font-semibold'
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
               Gabungkan
             </button>
-            <button
-              type="button"
-              onClick={() => setMode('replace')}
-              className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-all ${
-                mode === 'replace'
-                  ? 'glass-tab-active text-rose-700 dark:text-rose-400 font-semibold'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
-              }`}
-            >
-              Ganti Data Lama
-            </button>
+            {isReplaceAllowed && (
+              <button
+                type="button"
+                onClick={() => setMode('replace')}
+                className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+                  effectiveMode === 'replace'
+                    ? 'glass-tab-active text-rose-700 dark:text-rose-400 font-semibold'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
+                }`}
+              >
+                Ganti Data Lama
+              </button>
+            )}
           </div>
         </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+          <span>{TARGET_MENU_DESCRIPTIONS[activeTarget]}</span>
+          <button
+            type="button"
+            onClick={() => onNavigateToTarget(activeTarget)}
+            className="inline-flex items-center gap-1 font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline shrink-0"
+          >
+            <span>Buka Menu Terhubung</span>
+            <ArrowRight className="w-3 h-3" aria-hidden="true" />
+          </button>
+        </div>
+
+        {assignedSchool && (
+          <p className="text-[11px] text-amber-700 dark:text-amber-300 inline-flex items-center gap-1.5">
+            <Building2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              Akun operator sekolah aktif ({assignedSchool}): hanya baris data milik {assignedSchool} yang akan diimpor ke sistem.
+            </span>
+          </p>
+        )}
       </div>
 
       {/* Area Unggah Minimalis */}
@@ -280,7 +458,7 @@ export function ExcelImportSection({
                 : `Seret file Excel ke sini untuk ${TARGET_LABELS[activeTarget]}`}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              Format .xlsx, .xls, atau .csv — data langsung tergenerate saat file dipilih
+              Format .xlsx, .xls, atau .csv — data langsung terisi dan tersinkron ke menu terkait
             </p>
           </div>
         </div>
@@ -323,7 +501,7 @@ export function ExcelImportSection({
             onClick={() => onNavigateToTarget(lastSummary.target)}
             className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C] hover:underline shrink-0 self-start sm:self-center"
           >
-            <span>Lihat Data</span>
+            <span>Lihat Data di Menu</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>

@@ -16,11 +16,13 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import type { ActivityModule } from '../types/finance';
 import { formatRibuan, formatRupiah } from '../utils/formatters';
 import {
   applyMediaPaymentTransaction,
   AVAILABLE_REKAP_YEARS,
   buildMediaMonthlyTransactionIndex,
+  canonicalizeMediaName,
   computeMonthlyColumnTotals,
   computeRekapArrearsSummary,
   createEmptyMonthlyAmounts,
@@ -28,6 +30,7 @@ import {
   MONTH_FULL_LABELS,
   MONTH_KEYS,
   MONTH_LABELS,
+  sortPembayaranKoranRows,
   sumMonthlyAmounts,
   type MediaMonthTransactionDetail,
   type MonthlyAmounts,
@@ -43,6 +46,12 @@ interface RekapPembayaranKoranPanelProps {
   onChangeYear: (year: number) => void;
   onBackToRekap: () => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
+  onLogActivity?: (
+    module: ActivityModule,
+    action: string,
+    detail: string,
+    meta?: { dataType?: string; inputDate?: string }
+  ) => void;
 }
 
 function getTodayIsoDate(): string {
@@ -72,6 +81,7 @@ export function RekapPembayaranKoranPanel({
   onChangeYear,
   onBackToRekap,
   onNotify,
+  onLogActivity,
 }: RekapPembayaranKoranPanelProps) {
   const [search, setSearch] = useState('');
   const [filterBulan, setFilterBulan] = useState<'semua' | MonthKey>('semua');
@@ -187,14 +197,22 @@ export function RekapPembayaranKoranPanel({
 
   const handleAddRow = (e: FormEvent) => {
     e.preventDefault();
-    if (!newNamaMedia.trim()) {
+    const cleanedName = canonicalizeMediaName(newNamaMedia);
+    if (!cleanedName) {
       onNotify('Nama media/koran tidak boleh kosong.', 'error');
+      return;
+    }
+    const duplicate = state.pembayaranKoran.some(
+      (r) => canonicalizeMediaName(r.namaMedia).toLowerCase() === cleanedName.toLowerCase()
+    );
+    if (duplicate) {
+      onNotify(`Media "${cleanedName}" sudah ada di daftar.`, 'error');
       return;
     }
     const tarif = Number(newTarif.replace(/[^\d]/g, '')) || 0;
     const row: RekapPembayaranKoranRow = {
       id: `koran-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-      namaMedia: newNamaMedia.trim(),
+      namaMedia: cleanedName,
       namaPetugas: newNamaPetugas.trim(),
       tarifBulanan: tarif,
       bulan: createEmptyMonthlyAmounts(),
@@ -202,8 +220,14 @@ export function RekapPembayaranKoranPanel({
     };
     onChangeState({
       ...state,
-      pembayaranKoran: [...state.pembayaranKoran, row],
+      pembayaranKoran: sortPembayaranKoranRows([...state.pembayaranKoran, row]),
     });
+    onLogActivity?.(
+      'keuangan',
+      'Tambah Media Pembayaran Koran',
+      `${row.namaMedia} · Tarif ${formatRupiah(tarif)}/bln`,
+      { dataType: 'Master Pembayaran Koran', inputDate: getTodayIsoDate() }
+    );
     setNewNamaMedia('');
     setNewNamaPetugas('');
     setNewTarif('400.000');
@@ -224,27 +248,62 @@ export function RekapPembayaranKoranPanel({
   const handleSaveEditModal = (e: FormEvent) => {
     e.preventDefault();
     if (!editingRowId) return;
-    if (!editNamaMedia.trim()) {
+    const cleanedName = canonicalizeMediaName(editNamaMedia);
+    if (!cleanedName) {
       onNotify('Nama media/koran tidak boleh kosong.', 'error');
       return;
     }
+    const duplicate = state.pembayaranKoran.some(
+      (r) =>
+        r.id !== editingRowId &&
+        canonicalizeMediaName(r.namaMedia).toLowerCase() === cleanedName.toLowerCase()
+    );
+    if (duplicate) {
+      onNotify(`Media "${cleanedName}" sudah ada di daftar.`, 'error');
+      return;
+    }
+    const prevRow = state.pembayaranKoran.find((r) => r.id === editingRowId);
     const tarif = Number(editTarif.replace(/[^\d]/g, '')) || 0;
-    onChangeState({
-      ...state,
-      pembayaranKoran: state.pembayaranKoran.map((row) =>
+    const nextKoran = sortPembayaranKoranRows(
+      state.pembayaranKoran.map((row) =>
         row.id === editingRowId
           ? {
               ...row,
-              namaMedia: editNamaMedia.trim(),
+              namaMedia: cleanedName,
               namaPetugas: editNamaPetugas.trim(),
               tarifBulanan: tarif,
               bulan: { ...editBulan },
               keterangan: editKeterangan.trim(),
             }
           : row
-      ),
+      )
+    );
+    const prevName = prevRow?.namaMedia.trim() ?? '';
+    const nextRincianPengeluaran =
+      prevName && prevName !== cleanedName
+        ? state.rincianPengeluaran.map((item) => {
+            const prefix = `Pembayaran ${prevName}`;
+            if (item.category.toLowerCase().startsWith(prefix.toLowerCase())) {
+              return {
+                ...item,
+                category: `Pembayaran ${cleanedName}${item.category.slice(prefix.length)}`,
+              };
+            }
+            return item;
+          })
+        : state.rincianPengeluaran;
+    onChangeState({
+      ...state,
+      rincianPengeluaran: nextRincianPengeluaran,
+      pembayaranKoran: nextKoran,
     });
-    onNotify(`Data "${editNamaMedia.trim()}" diperbarui.`);
+    onLogActivity?.(
+      'keuangan',
+      'Perbarui Rekap Pembayaran Koran',
+      `${cleanedName} · Tarif ${formatRupiah(tarif)}/bln`,
+      { dataType: 'Rekap Pembayaran Koran', inputDate: getTodayIsoDate() }
+    );
+    onNotify(`Data "${cleanedName}" diperbarui.`);
     setEditingRowId(null);
   };
 
@@ -253,6 +312,12 @@ export function RekapPembayaranKoranPanel({
       ...state,
       pembayaranKoran: state.pembayaranKoran.filter((r) => r.id !== row.id),
     });
+    onLogActivity?.(
+      'keuangan',
+      'Hapus Media Pembayaran Koran',
+      row.namaMedia,
+      { dataType: 'Master Pembayaran Koran', inputDate: getTodayIsoDate() }
+    );
     if (editingRowId === row.id) setEditingRowId(null);
     if (detailModal?.rowId === row.id) setDetailModal(null);
     onNotify(`Baris "${row.namaMedia}" dihapus.`);
@@ -328,6 +393,12 @@ export function RekapPembayaranKoranPanel({
     });
     onChangeState(nextState);
     const monthNames = paySelectedMonths.map((k) => MONTH_LABELS[k]).join(', ');
+    onLogActivity?.(
+      'keuangan',
+      'Catat Pembayaran Koran',
+      `${selectedPayMedia.namaMedia} (${monthNames}) · ${formatRupiah(val)}${payKeterangan.trim() ? ` · ${payKeterangan.trim()}` : ''}`,
+      { dataType: 'Pembayaran Koran', inputDate: payTanggal.trim() }
+    );
     onNotify(
       `Pembayaran ${formatRupiah(val)} dicatat ke riwayat tanggal & diakumulasikan ke ${selectedPayMedia.namaMedia} (${monthNames}).`
     );
@@ -569,7 +640,7 @@ export function RekapPembayaranKoranPanel({
                 required
                 value={newNamaMedia}
                 onChange={(e) => setNewNamaMedia(e.target.value)}
-                placeholder="Contoh: Radar Garut"
+                placeholder="Contoh: Jurnal Media"
                 className="w-full min-h-[34px] px-2.5 py-1 text-xs glass-input rounded-lg text-black dark:text-white"
               />
             </div>

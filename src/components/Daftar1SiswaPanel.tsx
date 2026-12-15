@@ -32,9 +32,13 @@ import {
   getDefaultBulanTahun,
   getPreviousBulanTahun,
   matchesDaftar1Period,
+  sortDaftar1ItemsBySchool,
 } from '../utils/daftar1Template';
 import { getTodayIso } from '../utils/formatters';
-import { buildUnifiedSchoolOptions } from '../utils/schoolMasterSync';
+import {
+  buildUnifiedSchoolOptions,
+  normalizeSchoolKey,
+} from '../utils/schoolMasterSync';
 import { TopScrollArea } from './TopScrollArea';
 
 export const SISWA_BULAN_OPTIONS = [
@@ -708,6 +712,7 @@ function GenderInputCard({ label, value, onChange }: GenderInputCardProps) {
 }
 
 interface Daftar1SiswaFormProps {
+  assignedSchool?: string | null;
   schools: SchoolItem[];
   profilSekolahList?: ProfilSekolahItem[];
   editingId: string | null;
@@ -720,6 +725,7 @@ interface Daftar1SiswaFormProps {
 }
 
 export function Daftar1SiswaForm({
+  assignedSchool = null,
   schools,
   profilSekolahList = [],
   editingId,
@@ -732,25 +738,38 @@ export function Daftar1SiswaForm({
 }: Daftar1SiswaFormProps) {
   const [formTab, setFormTab] = useState<SiswaFormTab>('kelas');
 
-  const schoolOptions = useMemo(
-    () =>
-      buildUnifiedSchoolOptions(profilSekolahList, schools, [
-        {
-          namaSekolah: formData.namaSekolah,
-          statusSekolah: formData.statusSekolah,
-          npsn: formData.npsn,
-          thPendirian: formData.thPendirian,
-        },
-      ]),
-    [
-      profilSekolahList,
-      schools,
-      formData.namaSekolah,
-      formData.statusSekolah,
-      formData.npsn,
-      formData.thPendirian,
-    ]
-  );
+  const schoolOptions = useMemo(() => {
+    const all = buildUnifiedSchoolOptions(profilSekolahList, schools, [
+      {
+        namaSekolah: formData.namaSekolah,
+        statusSekolah: formData.statusSekolah,
+        npsn: formData.npsn,
+        thPendirian: formData.thPendirian,
+      },
+    ]);
+    if (!assignedSchool) return all;
+    const normAssigned = assignedSchool.trim().toLowerCase().replace(/\s+/g, ' ');
+    const filtered = all.filter(
+      (opt) => opt.namaSekolah.trim().toLowerCase().replace(/\s+/g, ' ') === normAssigned
+    );
+    if (filtered.length > 0) return filtered;
+    return [
+      {
+        namaSekolah: assignedSchool.trim(),
+        statusSekolah: formData.statusSekolah ?? 'N',
+        npsn: formData.npsn ?? '',
+        thPendirian: formData.thPendirian ?? '',
+      },
+    ];
+  }, [
+    assignedSchool,
+    profilSekolahList,
+    schools,
+    formData.namaSekolah,
+    formData.statusSekolah,
+    formData.npsn,
+    formData.thPendirian,
+  ]);
 
   const currentSubtotals = useMemo(
     () => computeDaftar1SiswaSubtotals(formData),
@@ -758,6 +777,7 @@ export function Daftar1SiswaForm({
   );
 
   const handleSelectSchoolPreset = (selectedName: string) => {
+    if (assignedSchool) return;
     if (!selectedName) {
       onChangeFormData((prev) => ({
         ...prev,
@@ -767,8 +787,9 @@ export function Daftar1SiswaForm({
       }));
       return;
     }
+    const targetKey = normalizeSchoolKey(selectedName);
     const found = schoolOptions.find(
-      (opt) => opt.namaSekolah.toLowerCase() === selectedName.toLowerCase()
+      (opt) => normalizeSchoolKey(opt.namaSekolah) === targetKey
     );
     if (found) {
       onChangeFormData((prev) => ({
@@ -785,7 +806,7 @@ export function Daftar1SiswaForm({
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const cleanedName = formData.namaSekolah.trim();
+    const cleanedName = (assignedSchool ?? formData.namaSekolah).trim();
     if (!cleanedName) {
       onNotify('Nama sekolah pada Format Daftar 1 Siswa wajib diisi.', 'error');
       return;
@@ -800,6 +821,7 @@ export function Daftar1SiswaForm({
         thPendirian: formData.thPendirian.trim(),
         bulan: formData.bulan?.trim() || defaultPeriode.bulan,
         tahun: formData.tahun?.trim() || defaultPeriode.tahun,
+        tanggalInput: formData.tanggalInput?.trim() || getTodayIso(),
       },
       editingId ?? undefined
     );
@@ -820,20 +842,20 @@ export function Daftar1SiswaForm({
           <select
             id={`${idPrefix}-preset-select`}
             required
+            disabled={Boolean(assignedSchool)}
             value={
-              schoolOptions.some(
-                (opt) => opt.namaSekolah.toLowerCase() === formData.namaSekolah.toLowerCase()
-              )
-                ? schoolOptions.find(
+              assignedSchool
+                ? schoolOptions[0]?.namaSekolah ?? assignedSchool
+                : schoolOptions.find(
                     (opt) =>
-                      opt.namaSekolah.toLowerCase() === formData.namaSekolah.toLowerCase()
+                      normalizeSchoolKey(opt.namaSekolah) ===
+                      normalizeSchoolKey(formData.namaSekolah)
                   )?.namaSekolah ?? ''
-                : ''
             }
             onChange={(e) => handleSelectSchoolPreset(e.target.value)}
-            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
+            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 disabled:opacity-80"
           >
-            <option value="">-- Pilih Sekolah --</option>
+            {!assignedSchool && <option value="">-- Pilih Sekolah --</option>}
             {schoolOptions.map((opt) => (
               <option key={opt.namaSekolah} value={opt.namaSekolah}>
                 {opt.namaSekolah} ({opt.statusSekolah})
@@ -912,7 +934,7 @@ export function Daftar1SiswaForm({
           />
         </div>
 
-        <div className="sm:col-span-2 lg:col-span-6">
+        <div className="sm:col-span-2 lg:col-span-5">
           <label
             htmlFor={`${idPrefix}-izin`}
             className="block text-xs font-semibold text-black dark:text-white mb-1"
@@ -935,7 +957,7 @@ export function Daftar1SiswaForm({
           />
         </div>
 
-        <div className="lg:col-span-3">
+        <div className="lg:col-span-2">
           <label
             htmlFor={`${idPrefix}-bulan`}
             className="block text-xs font-semibold text-black dark:text-white mb-1"
@@ -958,7 +980,7 @@ export function Daftar1SiswaForm({
           </select>
         </div>
 
-        <div className="lg:col-span-3">
+        <div className="lg:col-span-2">
           <label
             htmlFor={`${idPrefix}-tahun`}
             className="block text-xs font-semibold text-black dark:text-white mb-1"
@@ -973,6 +995,24 @@ export function Daftar1SiswaForm({
             value={formData.tahun || getDefaultBulanTahun().tahun}
             onChange={(e) =>
               onChangeFormData((prev) => ({ ...prev, tahun: e.target.value }))
+            }
+            className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
+          />
+        </div>
+
+        <div className="lg:col-span-3">
+          <label
+            htmlFor={`${idPrefix}-tanggal-input`}
+            className="block text-xs font-semibold text-black dark:text-white mb-1"
+          >
+            TANGGAL INPUT
+          </label>
+          <input
+            id={`${idPrefix}-tanggal-input`}
+            type="date"
+            value={formData.tanggalInput || getTodayIso()}
+            onChange={(e) =>
+              onChangeFormData((prev) => ({ ...prev, tanggalInput: e.target.value }))
             }
             className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
           />
@@ -1338,15 +1378,17 @@ export function Daftar1SiswaTable({
 
   const filteredRows = useMemo(() => {
     const q = tableSearch.toLowerCase().trim();
-    return items.filter((item) => {
-      if (!matchesDaftar1Period(item.bulan, item.tahun, bulanLabel, tahunLabel)) {
-        return false;
-      }
-      if (!q) return true;
-      return `${item.namaSekolah} ${item.npsn} ${item.noIzinOperasional} ${item.thPendirian} ${item.bulan ?? ''} ${item.tahun ?? ''} ${item.statusSekolah === 'N' ? 'negeri n' : 'swasta s'}`
-        .toLowerCase()
-        .includes(q);
-    });
+    return sortDaftar1ItemsBySchool(
+      items.filter((item) => {
+        if (!matchesDaftar1Period(item.bulan, item.tahun, bulanLabel, tahunLabel)) {
+          return false;
+        }
+        if (!q) return true;
+        return `${item.namaSekolah} ${item.npsn} ${item.noIzinOperasional} ${item.thPendirian} ${item.bulan ?? ''} ${item.tahun ?? ''} ${item.statusSekolah === 'N' ? 'negeri n' : 'swasta s'}`
+          .toLowerCase()
+          .includes(q);
+      })
+    );
   }, [items, bulanLabel, tahunLabel, tableSearch]);
 
   const grandMetrics = useMemo(

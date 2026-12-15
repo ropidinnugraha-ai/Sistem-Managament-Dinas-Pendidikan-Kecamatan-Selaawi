@@ -1,0 +1,636 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email is string &&
+        request.auth.token.email.size() <= 200;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email.lower() == 'ropidinnugraha@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isVerifiedUser() &&
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRequiredString(data, key, minLen, maxLen) {
+      return key in data &&
+        data[key] is string &&
+        data[key].size() >= minLen &&
+        data[key].size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) ||
+        (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidIsoDate(val) {
+      return val is string &&
+        val.size() == 10 &&
+        val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function memberDocIdFromAuth() {
+      return request.auth.token.email.lower().replace('[^a-z0-9]', '_');
+    }
+
+    function isWorkspaceMember(workspaceId) {
+      return isAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(memberDocIdFromAuth()))
+      );
+    }
+
+    function hasWorkspaceGate(workspaceId) {
+      return isValidId(workspaceId) &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+        isWorkspaceMember(workspaceId);
+    }
+
+    function isSchoolScopedMember(workspaceId) {
+      return !isAdmin() &&
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(memberDocIdFromAuth())) &&
+        ('assignedSchool' in get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(memberDocIdFromAuth())).data) &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(memberDocIdFromAuth())).data.assignedSchool is string &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(memberDocIdFromAuth())).data.assignedSchool.size() > 0;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && data.uid.size() <= 128 &&
+        isValidRequiredString(data, 'displayName', 1, 160) &&
+        data.role in ['admin', 'member'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'nama', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'nama', 'email', 'nip', 'hp', 'alamat', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && data.uid.size() <= 128 &&
+        isValidRequiredString(data, 'nama', 1, 160) &&
+        isValidRequiredString(data, 'email', 3, 200) &&
+        isValidOptionalString(data, 'nip', 64) &&
+        isValidOptionalString(data, 'hp', 40) &&
+        isValidOptionalString(data, 'alamat', 500) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        data.uid is string && data.uid == userId && data.uid.size() <= 128 &&
+        isValidRequiredString(data, 'email', 3, 200) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidWorkspaceMeta(data) {
+      return data.keys().hasAll(['name', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidRequiredString(data, 'name', 1, 200) &&
+        isValidRequiredString(data, 'ownerId', 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceMember(data, memberId) {
+      return data.keys().hasAll(['email', 'role', 'addedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'role', 'assignedSchool', 'addedBy', 'createdAt', 'updatedAt']) &&
+        isValidRequiredString(data, 'email', 5, 200) &&
+        data.email == data.email.lower() &&
+        data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        data.email.replace('[^a-z0-9]', '_') == memberId &&
+        data.role in ['admin', 'operator'] &&
+        isValidOptionalString(data, 'assignedSchool', 200) &&
+        isValidRequiredString(data, 'addedBy', 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, itemId) {
+      return data.keys().hasAll(['id', 'tanggal', 'jenis', 'kategori', 'keterangan', 'nominal', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'tanggal', 'jenis', 'kategori', 'sekolah', 'media', 'keterangan', 'nominal', 'selectedMonthKeys', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == itemId && data.id.size() <= 128 &&
+        isValidIsoDate(data.tanggal) &&
+        data.jenis in ['masuk', 'keluar'] &&
+        isValidRequiredString(data, 'kategori', 1, 200) &&
+        isValidOptionalString(data, 'sekolah', 200) &&
+        isValidOptionalString(data, 'media', 200) &&
+        isValidOptionalString(data, 'keterangan', 500) &&
+        (data.nominal is int || data.nominal is float) &&
+        data.nominal >= 0 && data.nominal <= 100000000000 &&
+        (!('selectedMonthKeys' in data) || (
+          data.selectedMonthKeys is list &&
+          data.selectedMonthKeys.size() <= 24 &&
+          (data.selectedMonthKeys.size() == 0 || (data.selectedMonthKeys[0] is string && data.selectedMonthKeys[0].size() <= 16))
+        )) &&
+        isValidRequiredString(data, 'ownerId', 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSurat(data, itemId) {
+      return data.keys().hasAll(['id', 'nomorSurat', 'tanggal', 'jenis', 'tujuanPengirim', 'perihal', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'nomorSurat', 'tanggal', 'jenis', 'tujuanPengirim', 'perihal', 'lampiran', 'isiRingkas', 'schoolName', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == itemId && data.id.size() <= 128 &&
+        isValidRequiredString(data, 'nomorSurat', 1, 160) &&
+        isValidIsoDate(data.tanggal) &&
+        data.jenis in ['masuk', 'keluar'] &&
+        isValidOptionalString(data, 'tujuanPengirim', 240) &&
+        isValidRequiredString(data, 'perihal', 1, 400) &&
+        isValidOptionalString(data, 'lampiran', 240) &&
+        isValidOptionalString(data, 'isiRingkas', 2000) &&
+        isValidOptionalString(data, 'schoolName', 200) &&
+        isValidRequiredString(data, 'ownerId', 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDaftar1Record(data, itemId) {
+      return data.keys().hasAll(['id', 'category', 'namaSekolah', 'bulan', 'tahun', 'payload', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'category', 'namaSekolah', 'bulan', 'tahun', 'tanggalInput', 'payload', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == itemId && data.id.size() <= 128 &&
+        data.category in ['siswa', 'guru', 'tendik'] &&
+        isValidRequiredString(data, 'namaSekolah', 1, 200) &&
+        isValidRequiredString(data, 'bulan', 1, 32) &&
+        isValidRequiredString(data, 'tahun', 1, 8) &&
+        (!('tanggalInput' in data) || isValidIsoDate(data.tanggalInput)) &&
+        data.payload is map && data.payload.size() >= 1 && data.payload.size() <= 60 &&
+        isValidRequiredString(data, 'ownerId', 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidKepegawaianRecord(data, itemId) {
+      return data.keys().hasAll(['id', 'recordKind', 'title', 'payload', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'recordKind', 'title', 'payload', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == itemId && data.id.size() <= 128 &&
+        data.recordKind in ['sekolah', 'guru', 'tendik'] &&
+        isValidRequiredString(data, 'title', 1, 200) &&
+        data.payload is map && data.payload.size() >= 1 && data.payload.size() <= 40 &&
+        isValidRequiredString(data, 'ownerId', 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAgenda(data, itemId) {
+      return data.keys().hasAll(['id', 'tanggal', 'judul', 'kategori', 'selesai', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'tanggal', 'waktu', 'judul', 'kategori', 'catatan', 'selesai', 'clientCreatedAt', 'schoolName', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == itemId && data.id.size() <= 128 &&
+        isValidIsoDate(data.tanggal) &&
+        isValidOptionalString(data, 'waktu', 20) &&
+        isValidRequiredString(data, 'judul', 1, 300) &&
+        data.kategori in ['Administrasi', 'Keuangan', 'Rapat', 'Lainnya'] &&
+        isValidOptionalString(data, 'catatan', 1000) &&
+        data.selesai is bool &&
+        isValidOptionalString(data, 'clientCreatedAt', 64) &&
+        isValidOptionalString(data, 'schoolName', 200) &&
+        isValidRequiredString(data, 'ownerId', 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDashboardNote(data, itemId) {
+      return data.keys().hasAll(['id', 'judul', 'isi', 'pinned', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'judul', 'isi', 'pinned', 'clientCreatedAt', 'clientUpdatedAt', 'schoolName', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == itemId && data.id.size() <= 128 &&
+        isValidOptionalString(data, 'judul', 200) &&
+        isValidRequiredString(data, 'isi', 1, 4000) &&
+        data.pinned is bool &&
+        isValidOptionalString(data, 'clientCreatedAt', 64) &&
+        isValidOptionalString(data, 'clientUpdatedAt', 64) &&
+        isValidOptionalString(data, 'schoolName', 200) &&
+        isValidRequiredString(data, 'ownerId', 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data, itemId) {
+      return data.keys().hasAll(['id', 'timestamp', 'module', 'action', 'detail', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'timestamp', 'module', 'dataType', 'inputDate', 'action', 'detail', 'schoolName', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == itemId && data.id.size() <= 128 &&
+        isValidRequiredString(data, 'timestamp', 4, 64) &&
+        data.module in ['keuangan', 'surat', 'daftar-1', 'kepegawaian', 'agenda', 'pengaturan'] &&
+        isValidOptionalString(data, 'dataType', 120) &&
+        (!('inputDate' in data) || isValidIsoDate(data.inputDate)) &&
+        isValidRequiredString(data, 'action', 1, 200) &&
+        isValidOptionalString(data, 'detail', 600) &&
+        isValidOptionalString(data, 'schoolName', 200) &&
+        isValidRequiredString(data, 'ownerId', 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRekapKoranEntry(data, itemId) {
+      return data.keys().hasAll(['id', 'tahun', 'entryKind', 'payload', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'tahun', 'entryKind', 'payload', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == itemId && data.id.size() <= 128 &&
+        data.tahun is int && data.tahun >= 2020 && data.tahun <= 2100 &&
+        data.entryKind in ['in', 'out', 'sd', 'koran'] &&
+        data.payload is map && data.payload.size() >= 1 && data.payload.size() <= 25 &&
+        isValidRequiredString(data, 'ownerId', 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMasterSchoolOrMedia(data, itemId) {
+      return data.keys().hasAll(['id', 'nama', 'nominal', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'nama', 'nominal', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == itemId && data.id.size() <= 128 &&
+        isValidRequiredString(data, 'nama', 1, 200) &&
+        (data.nominal is int || data.nominal is float) &&
+        data.nominal >= 0 && data.nominal <= 100000000000 &&
+        isValidRequiredString(data, 'ownerId', 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceConfig(data, settingId) {
+      return data.keys().hasAll(['configType', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['configType', 'masuk', 'keluar', 'customTitle', 'clockFormat', 'theme', 'activeRekapYear', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.configType in ['categories', 'branding', 'rekap_meta'] &&
+        data.configType == settingId &&
+        (!('masuk' in data) || (data.masuk is list && data.masuk.size() <= 50 && (data.masuk.size() == 0 || (data.masuk[0] is string && data.masuk[0].size() <= 120)))) &&
+        (!('keluar' in data) || (data.keluar is list && data.keluar.size() <= 50 && (data.keluar.size() == 0 || (data.keluar[0] is string && data.keluar[0].size() <= 120)))) &&
+        isValidOptionalString(data, 'customTitle', 200) &&
+        (!('clockFormat' in data) || data.clockFormat in ['24h', '12h']) &&
+        (!('theme' in data) || data.theme in ['dark', 'light']) &&
+        (!('activeRekapYear' in data) || (data.activeRekapYear is int && data.activeRekapYear >= 2020 && data.activeRekapYear <= 2100)) &&
+        isValidRequiredString(data, 'ownerId', 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Connection Check Document ---
+    match /test/{docId} {
+      allow get: if isSignedIn() && docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // --- User Accounts & Isolated PII ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().role == 'member' || isAdmin());
+      allow update: if isValidId(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']) &&
+            incoming().role == existing().role) ||
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'profile' && (isOwner(userId) || isAdmin());
+        allow list: if isAdmin();
+        allow create: if isValidId(userId) &&
+          docId == 'profile' &&
+          (isOwner(userId) || isAdmin()) &&
+          isValidUserPrivateProfile(incoming(), userId) &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          docId == 'profile' &&
+          (isOwner(userId) || isAdmin()) &&
+          isValidUserPrivateProfile(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'email', 'nip', 'hp', 'alamat', 'updatedAt']);
+        allow delete: if isValidId(userId) && docId == 'profile' && isAdmin();
+      }
+    }
+
+    // --- Explicit Admin Registry (Only Admins can manage) ---
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isAdmin() &&
+        isValidAdminMarker(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // --- Shared Institutional Workspaces ---
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && isWorkspaceMember(workspaceId);
+      allow list: if isAdmin();
+      allow create: if isValidId(workspaceId) &&
+        isAdmin() &&
+        isValidWorkspaceMeta(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(workspaceId) &&
+        isAdmin() &&
+        isValidWorkspaceMeta(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']);
+      allow delete: if false;
+
+      match /members/{memberId} {
+        allow get: if isValidId(workspaceId) && isValidId(memberId) && (
+          isAdmin() || (isVerifiedUser() && memberId == memberDocIdFromAuth())
+        );
+        allow list: if isValidId(workspaceId) && isAdmin();
+        allow create: if isValidId(workspaceId) &&
+          isValidId(memberId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isAdmin() &&
+          isValidWorkspaceMember(incoming(), memberId) &&
+          incoming().addedBy == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId) &&
+          isValidId(memberId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isAdmin() &&
+          isValidWorkspaceMember(incoming(), memberId) &&
+          incoming().email == existing().email &&
+          incoming().addedBy == existing().addedBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'assignedSchool', 'updatedAt']);
+        allow delete: if isValidId(workspaceId) &&
+          isValidId(memberId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isAdmin();
+      }
+
+      match /transactions/{itemId} {
+        allow get: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+        allow list: if hasWorkspaceGate(workspaceId);
+        allow create: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidTransaction(incoming(), itemId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidTransaction(incoming(), itemId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['tanggal', 'jenis', 'kategori', 'sekolah', 'media', 'keterangan', 'nominal', 'selectedMonthKeys', 'updatedAt']);
+        allow delete: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+      }
+
+      match /surat/{itemId} {
+        allow get: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+        allow list: if hasWorkspaceGate(workspaceId);
+        allow create: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidSurat(incoming(), itemId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidSurat(incoming(), itemId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['nomorSurat', 'tanggal', 'jenis', 'tujuanPengirim', 'perihal', 'lampiran', 'isiRingkas', 'schoolName', 'updatedAt']);
+        allow delete: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+      }
+
+      match /daftar1Records/{itemId} {
+        allow get: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+        allow list: if hasWorkspaceGate(workspaceId);
+        allow create: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidDaftar1Record(incoming(), itemId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidDaftar1Record(incoming(), itemId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['category', 'namaSekolah', 'bulan', 'tahun', 'tanggalInput', 'payload', 'updatedAt']);
+        allow delete: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+      }
+
+      match /kepegawaian/{itemId} {
+        allow get: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+        allow list: if hasWorkspaceGate(workspaceId);
+        allow create: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidKepegawaianRecord(incoming(), itemId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidKepegawaianRecord(incoming(), itemId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['recordKind', 'title', 'payload', 'updatedAt']);
+        allow delete: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+      }
+
+      match /agenda/{itemId} {
+        allow get: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+        allow list: if hasWorkspaceGate(workspaceId);
+        allow create: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidAgenda(incoming(), itemId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidAgenda(incoming(), itemId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['tanggal', 'waktu', 'judul', 'kategori', 'catatan', 'selesai', 'clientCreatedAt', 'schoolName', 'updatedAt']);
+        allow delete: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+      }
+
+      match /notes/{itemId} {
+        allow get: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+        allow list: if hasWorkspaceGate(workspaceId);
+        allow create: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidDashboardNote(incoming(), itemId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidDashboardNote(incoming(), itemId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['judul', 'isi', 'pinned', 'clientCreatedAt', 'clientUpdatedAt', 'schoolName', 'updatedAt']);
+        allow delete: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+      }
+
+      match /activityLogs/{itemId} {
+        allow get: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+        allow list: if hasWorkspaceGate(workspaceId);
+        allow create: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidActivityLog(incoming(), itemId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidActivityLog(incoming(), itemId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['timestamp', 'module', 'dataType', 'inputDate', 'action', 'detail', 'schoolName', 'updatedAt']);
+        allow delete: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+      }
+
+      match /rekapKoranEntries/{itemId} {
+        allow get: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+        allow list: if hasWorkspaceGate(workspaceId);
+        allow create: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidRekapKoranEntry(incoming(), itemId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidRekapKoranEntry(incoming(), itemId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['tahun', 'entryKind', 'payload', 'updatedAt']);
+        allow delete: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+      }
+
+      match /schools/{itemId} {
+        allow get: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+        allow list: if hasWorkspaceGate(workspaceId);
+        allow create: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidMasterSchoolOrMedia(incoming(), itemId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isValidMasterSchoolOrMedia(incoming(), itemId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'nominal', 'updatedAt']);
+        allow delete: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+      }
+
+      match /media/{itemId} {
+        allow get: if isValidId(itemId) && hasWorkspaceGate(workspaceId);
+        allow list: if hasWorkspaceGate(workspaceId);
+        allow create: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          !isSchoolScopedMember(workspaceId) &&
+          isValidMasterSchoolOrMedia(incoming(), itemId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(itemId) &&
+          hasWorkspaceGate(workspaceId) &&
+          !isSchoolScopedMember(workspaceId) &&
+          isValidMasterSchoolOrMedia(incoming(), itemId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'nominal', 'updatedAt']);
+        allow delete: if isValidId(itemId) && hasWorkspaceGate(workspaceId) && !isSchoolScopedMember(workspaceId);
+      }
+
+      match /settings/{settingId} {
+        allow get: if isValidId(settingId) && hasWorkspaceGate(workspaceId);
+        allow list: if hasWorkspaceGate(workspaceId);
+        allow create: if isValidId(settingId) &&
+          hasWorkspaceGate(workspaceId) &&
+          !isSchoolScopedMember(workspaceId) &&
+          isValidWorkspaceConfig(incoming(), settingId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(settingId) &&
+          hasWorkspaceGate(workspaceId) &&
+          !isSchoolScopedMember(workspaceId) &&
+          isValidWorkspaceConfig(incoming(), settingId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['configType', 'masuk', 'keluar', 'customTitle', 'clockFormat', 'theme', 'activeRekapYear', 'updatedAt']);
+        allow delete: if isValidId(settingId) && isAdmin() && hasWorkspaceGate(workspaceId);
+      }
+    }
+  }
+}

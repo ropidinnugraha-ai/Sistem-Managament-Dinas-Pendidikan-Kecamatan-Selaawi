@@ -6,6 +6,11 @@ import type {
   Daftar1SiswaItem,
   GenderCount,
 } from '../types/finance';
+import {
+  canonicalizeSchoolName,
+  normalizeSchoolKey,
+  sortByCanonicalSchool,
+} from './masterKoranSekolah';
 
 export interface Daftar1SchoolPreset {
   namaSekolah: string;
@@ -15,36 +20,42 @@ export interface Daftar1SchoolPreset {
 }
 
 export const DAFTAR1_SCHOOL_PRESETS: Daftar1SchoolPreset[] = [
-  { namaSekolah: 'SDN 1 SELAAWI', statusSekolah: 'N', npsn: '20226702', thPendirian: '1927' },
-  { namaSekolah: 'SDN 2 SELAAWI', statusSekolah: 'N', npsn: '20226703', thPendirian: '1981' },
-  { namaSekolah: 'SDN 3 SELAAWI', statusSekolah: 'N', npsn: '20226705', thPendirian: '1975' },
-  { namaSekolah: 'SDN 1 CIRAPUHAN', statusSekolah: 'N', npsn: '20225943', thPendirian: '1956' },
-  { namaSekolah: 'SDN 2 CIRAPUHAN', statusSekolah: 'N', npsn: '20225944', thPendirian: '1961' },
-  { namaSekolah: 'SDN 3 CIRAPUHAN', statusSekolah: 'N', npsn: '20225945', thPendirian: '1975' },
-  { namaSekolah: 'SDN 4 CIRAPUHAN', statusSekolah: 'N', npsn: '20225946', thPendirian: '1976/1977' },
-  { namaSekolah: 'SDN 5 CIRAPUHAN', statusSekolah: 'N', npsn: '20225947', thPendirian: '1981' },
-  { namaSekolah: 'SDN 6 CIRAPUHAN', statusSekolah: 'N', npsn: '20225948', thPendirian: '1983' },
-  { namaSekolah: 'SDN 1 SAMIDA', statusSekolah: 'N', npsn: '20226675', thPendirian: '1966' },
-  { namaSekolah: 'SDN 2 SAMIDA', statusSekolah: 'N', npsn: '20226676', thPendirian: '1949' },
-  { namaSekolah: 'SDN 3 SAMIDA', statusSekolah: 'N', npsn: '20226677', thPendirian: '1980' },
-  { namaSekolah: 'SDN 1 PUTRAJAWA', statusSekolah: 'N', npsn: '20226623', thPendirian: '1918' },
-  { namaSekolah: 'SDN 2 PUTRAJAWA', statusSekolah: 'N', npsn: '20226624', thPendirian: '1976' },
-  { namaSekolah: 'SDN 3 PUTRAJAWA', statusSekolah: 'N', npsn: '20226625', thPendirian: '1975' },
-  { namaSekolah: 'SDN 4 PUTRAJAWA', statusSekolah: 'N', npsn: '20226626', thPendirian: '1975' },
-  { namaSekolah: 'SDN 1 CIGAWIR', statusSekolah: 'N', npsn: '20225798', thPendirian: '1953' },
-  { namaSekolah: 'SDN 2 CIGAWIR', statusSekolah: 'N', npsn: '20225799', thPendirian: '1967/1975' },
-  { namaSekolah: 'SDN 3 CIGAWIR', statusSekolah: 'N', npsn: '20225800', thPendirian: '1983' },
-  { namaSekolah: 'SDN 1 MEKARSARI', statusSekolah: 'N', npsn: '20226393', thPendirian: '1953' },
-  { namaSekolah: 'SDN 2 MEKARSARI', statusSekolah: 'N', npsn: '20226402', thPendirian: '1977' },
-  { namaSekolah: 'SDN 3 MEKARSARI', statusSekolah: 'N', npsn: '20226406', thPendirian: '1967' },
-  { namaSekolah: 'SDN 4 MEKARSARI', statusSekolah: 'N', npsn: '20226412', thPendirian: '1983' },
-  { namaSekolah: 'SDN 1 PELITAASIH', statusSekolah: 'N', npsn: '20226611', thPendirian: '1963' },
-  { namaSekolah: 'SDN 2 PELITAASIH', statusSekolah: 'N', npsn: '20226612', thPendirian: '1977' },
-  { namaSekolah: 'SDN 3 PELITAASIH', statusSekolah: 'N', npsn: '20226613', thPendirian: '1868' },
-  { namaSekolah: 'SDN 4 PELITAASIH', statusSekolah: 'N', npsn: '20226614', thPendirian: '1968' },
-  { namaSekolah: 'SD LINZANI', statusSekolah: 'S', npsn: '20270427', thPendirian: '2009' },
-  { namaSekolah: 'SD AISYIYAH SELAAWI', statusSekolah: 'S', npsn: '20276004', thPendirian: '' },
+  { namaSekolah: 'SDN 1 Selaawi', statusSekolah: 'N', npsn: '20226702', thPendirian: '1927' },
+  { namaSekolah: 'SDN 2 Selaawi', statusSekolah: 'N', npsn: '20226703', thPendirian: '1981' },
+  { namaSekolah: 'SDN 3 Selaawi', statusSekolah: 'N', npsn: '20226705', thPendirian: '1975' },
+  { namaSekolah: 'SDN 1 Cirapuhan', statusSekolah: 'N', npsn: '20225943', thPendirian: '1956' },
+  { namaSekolah: 'SDN 2 Cirapuhan', statusSekolah: 'N', npsn: '20225944', thPendirian: '1961' },
+  { namaSekolah: 'SDN 3 Cirapuhan', statusSekolah: 'N', npsn: '20225945', thPendirian: '1975' },
+  { namaSekolah: 'SDN 4 Cirapuhan', statusSekolah: 'N', npsn: '20225946', thPendirian: '1976/1977' },
+  { namaSekolah: 'SDN 5 Cirapuhan', statusSekolah: 'N', npsn: '20225947', thPendirian: '1981' },
+  { namaSekolah: 'SDN 6 Cirapuhan', statusSekolah: 'N', npsn: '20225948', thPendirian: '1983' },
+  { namaSekolah: 'SDN 1 Samida', statusSekolah: 'N', npsn: '20226675', thPendirian: '1966' },
+  { namaSekolah: 'SDN 2 Samida', statusSekolah: 'N', npsn: '20226676', thPendirian: '1949' },
+  { namaSekolah: 'SDN 3 Samida', statusSekolah: 'N', npsn: '20226677', thPendirian: '1980' },
+  { namaSekolah: 'SDN 1 Putrajawa', statusSekolah: 'N', npsn: '20226623', thPendirian: '1918' },
+  { namaSekolah: 'SDN 2 Putrajawa', statusSekolah: 'N', npsn: '20226624', thPendirian: '1976' },
+  { namaSekolah: 'SDN 3 Putrajawa', statusSekolah: 'N', npsn: '20226625', thPendirian: '1975' },
+  { namaSekolah: 'SDN 4 Putrajawa', statusSekolah: 'N', npsn: '20226626', thPendirian: '1975' },
+  { namaSekolah: 'SDN 1 Cigawir', statusSekolah: 'N', npsn: '20225798', thPendirian: '1953' },
+  { namaSekolah: 'SDN 2 Cigawir', statusSekolah: 'N', npsn: '20225799', thPendirian: '1967/1975' },
+  { namaSekolah: 'SDN 3 Cigawir', statusSekolah: 'N', npsn: '20225800', thPendirian: '1983' },
+  { namaSekolah: 'SDN 1 Mekarsari', statusSekolah: 'N', npsn: '20226393', thPendirian: '1953' },
+  { namaSekolah: 'SDN 2 Mekarsari', statusSekolah: 'N', npsn: '20226402', thPendirian: '1977' },
+  { namaSekolah: 'SDN 3 Mekarsari', statusSekolah: 'N', npsn: '20226406', thPendirian: '1967' },
+  { namaSekolah: 'SDN 4 Mekarsari', statusSekolah: 'N', npsn: '20226412', thPendirian: '1983' },
+  { namaSekolah: 'SDN 1 Pelitaasih', statusSekolah: 'N', npsn: '20226611', thPendirian: '1963' },
+  { namaSekolah: 'SDN 2 Pelitaasih', statusSekolah: 'N', npsn: '20226612', thPendirian: '1977' },
+  { namaSekolah: 'SDN 3 Pelitaasih', statusSekolah: 'N', npsn: '20226613', thPendirian: '1868' },
+  { namaSekolah: 'SDN 4 Pelitaasih', statusSekolah: 'N', npsn: '20226614', thPendirian: '1968' },
+  { namaSekolah: 'SD Linzani Selaawi', statusSekolah: 'S', npsn: '20270427', thPendirian: '2009' },
+  { namaSekolah: 'SD Aisyiyah Selaawi', statusSekolah: 'S', npsn: '20276004', thPendirian: '' },
 ];
+
+export function sortDaftar1ItemsBySchool<T extends { namaSekolah: string }>(
+  items: T[]
+): T[] {
+  return sortByCanonicalSchool(items, (item) => item.namaSekolah);
+}
 
 export const emptyGenderCount = (): GenderCount => ({ l: 0, p: 0 });
 
@@ -349,11 +360,12 @@ export function normalizeDaftar1Item(raw: unknown): Daftar1Item | null {
     return null;
   }
 
-  const cleanedName = obj.namaSekolah.trim();
+  const cleanedName = canonicalizeSchoolName(obj.namaSekolah);
   if (!cleanedName) return null;
 
+  const targetKey = normalizeSchoolKey(cleanedName);
   const preset = DAFTAR1_SCHOOL_PRESETS.find(
-    (p) => p.namaSekolah.toLowerCase() === cleanedName.toLowerCase()
+    (p) => normalizeSchoolKey(p.namaSekolah) === targetKey
   );
 
   const statusSekolah: Daftar1SchoolStatus =
@@ -370,6 +382,10 @@ export function normalizeDaftar1Item(raw: unknown): Daftar1Item | null {
 
   const bulan = typeof obj.bulan === 'string' && obj.bulan.trim() ? obj.bulan.trim() : undefined;
   const tahun = typeof obj.tahun === 'string' && obj.tahun.trim() ? obj.tahun.trim() : undefined;
+  const tanggalInput =
+    typeof obj.tanggalInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.tanggalInput.trim())
+      ? obj.tanggalInput.trim()
+      : undefined;
 
   const base = createEmptyDaftar1Payload(cleanedName, statusSekolah, npsn, bulan, tahun);
   const rawAsn = (obj.statusAsn && typeof obj.statusAsn === 'object' ? obj.statusAsn : {}) as Record<string, unknown>;
@@ -383,6 +399,7 @@ export function normalizeDaftar1Item(raw: unknown): Daftar1Item | null {
     ...base,
     bulan,
     tahun,
+    tanggalInput,
     statusAsn: {
       paruhWaktu: normalizeGenderCount(rawAsn.paruhWaktu),
       gol1: normalizeGenderCount(rawAsn.gol1),
@@ -430,11 +447,12 @@ export function normalizeDaftar1SiswaItem(raw: unknown): Daftar1SiswaItem | null
     return null;
   }
 
-  const cleanedName = obj.namaSekolah.trim();
+  const cleanedName = canonicalizeSchoolName(obj.namaSekolah);
   if (!cleanedName) return null;
 
+  const targetKey = normalizeSchoolKey(cleanedName);
   const preset = DAFTAR1_SCHOOL_PRESETS.find(
-    (p) => p.namaSekolah.toLowerCase() === cleanedName.toLowerCase()
+    (p) => normalizeSchoolKey(p.namaSekolah) === targetKey
   );
 
   const statusSekolah: Daftar1SchoolStatus =
@@ -459,6 +477,10 @@ export function normalizeDaftar1SiswaItem(raw: unknown): Daftar1SiswaItem | null
 
   const bulan = typeof obj.bulan === 'string' && obj.bulan.trim() ? obj.bulan.trim() : undefined;
   const tahun = typeof obj.tahun === 'string' && obj.tahun.trim() ? obj.tahun.trim() : undefined;
+  const tanggalInput =
+    typeof obj.tanggalInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.tanggalInput.trim())
+      ? obj.tanggalInput.trim()
+      : undefined;
 
   const rawKelas = (obj.kelasJenisKelamin && typeof obj.kelasJenisKelamin === 'object' ? obj.kelasJenisKelamin : {}) as Record<string, unknown>;
   const rawUsia = (obj.usia && typeof obj.usia === 'object' ? obj.usia : {}) as Record<string, unknown>;
@@ -476,6 +498,7 @@ export function normalizeDaftar1SiswaItem(raw: unknown): Daftar1SiswaItem | null
     thPendirian,
     bulan,
     tahun,
+    tanggalInput,
     kelasJenisKelamin: {
       k1: normalizeGenderCount(rawKelas.k1),
       k2: normalizeGenderCount(rawKelas.k2),
@@ -789,11 +812,12 @@ export function normalizeDaftar1GuruItem(raw: unknown): Daftar1GuruItem | null {
     return null;
   }
 
-  const cleanedName = obj.namaSekolah.trim();
+  const cleanedName = canonicalizeSchoolName(obj.namaSekolah);
   if (!cleanedName) return null;
 
+  const targetKey = normalizeSchoolKey(cleanedName);
   const preset = DAFTAR1_SCHOOL_PRESETS.find(
-    (p) => p.namaSekolah.toLowerCase() === cleanedName.toLowerCase()
+    (p) => normalizeSchoolKey(p.namaSekolah) === targetKey
   );
 
   const statusSekolah: Daftar1SchoolStatus =
@@ -810,6 +834,10 @@ export function normalizeDaftar1GuruItem(raw: unknown): Daftar1GuruItem | null {
 
   const bulan = typeof obj.bulan === 'string' && obj.bulan.trim() ? obj.bulan.trim() : undefined;
   const tahun = typeof obj.tahun === 'string' && obj.tahun.trim() ? obj.tahun.trim() : undefined;
+  const tanggalInput =
+    typeof obj.tanggalInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.tanggalInput.trim())
+      ? obj.tanggalInput.trim()
+      : undefined;
 
   const rawAsn = (obj.statusAsn && typeof obj.statusAsn === 'object' ? obj.statusAsn : {}) as Record<string, unknown>;
   const rawNonAsn = (obj.statusNonAsn && typeof obj.statusNonAsn === 'object' ? obj.statusNonAsn : {}) as Record<string, unknown>;
@@ -825,6 +853,7 @@ export function normalizeDaftar1GuruItem(raw: unknown): Daftar1GuruItem | null {
     npsn,
     bulan,
     tahun,
+    tanggalInput,
     statusAsn: {
       paruhWaktu: normalizeGenderCount(rawAsn.paruhWaktu),
       ix: normalizeGenderCount(rawAsn.ix),

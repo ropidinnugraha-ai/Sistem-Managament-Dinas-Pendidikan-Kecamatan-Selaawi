@@ -9,14 +9,11 @@ import {
   Eye,
   GraduationCap,
   Image,
-  KeyRound,
   Landmark,
-  Mail,
   Maximize2,
   Minimize2,
   Moon,
   Move,
-  Phone,
   RotateCcw,
   Settings,
   Shield,
@@ -24,20 +21,20 @@ import {
   Sun,
   Trash2,
   Upload,
-  User,
   Wallpaper,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import type { SettingsTab, ThemeMode } from '../types/finance';
+import type { ProfilSekolahItem, SettingsTab, ThemeMode } from '../types/finance';
+import type { WorkspaceAccessRole } from '../services/firestoreSync';
 import type {
   ExcelImportMode,
   ExcelImportResult,
   ExcelImportTarget,
 } from '../utils/excelImport';
-import { loadAuthConfig, processImageFile, saveAuthConfig } from '../utils/authStorage';
+import { processImageFile } from '../utils/authStorage';
 import {
   createDefaultLayerConfig,
   loadBackgroundSettings,
@@ -61,8 +58,11 @@ import type {
   LocalStorageUsageStats,
 } from '../utils/backupReminder';
 import type { GuideTargetRoute } from '../utils/userGuideRegistry';
+import type { LocalAuthAccount } from '../utils/authStorage';
+import { AccountCredentialsSection } from './AccountCredentialsSection';
 import { DatabaseStorageSection } from './DatabaseStorageSection';
 import { ExcelImportSection } from './ExcelImportSection';
+import { FirebaseCloudSection } from './FirebaseCloudSection';
 import { SETTINGS_SUBMENUS } from './navItems';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SettingsGuidePanel } from './SettingsGuidePanel';
@@ -85,12 +85,18 @@ interface SettingsViewProps {
   onExportBackup: () => void;
   onRestoreBackup: (file: File) => Promise<void>;
   excelCounts: {
+    dashboardAgenda: number;
+    administrasiSurat: number;
     daftar1Siswa: number;
     daftar1Guru: number;
     daftar1Tendik: number;
     profilSekolah: number;
     profilGuru: number;
     profilTendik: number;
+    masaPensiun: number;
+    keuanganRincian: number;
+    keuanganPenerimaanSd: number;
+    keuanganPembayaranKoran: number;
   };
   onImportExcelComplete: (
     result: ExcelImportResult,
@@ -100,6 +106,19 @@ interface SettingsViewProps {
   activeTab?: SettingsTab;
   onTabChange?: (tab: SettingsTab) => void;
   onNavigateGuideRoute?: (route: GuideTargetRoute) => void;
+  firebaseEmail?: string | null;
+  workspaceRole?: WorkspaceAccessRole;
+  cloudWorkspaceRole?: WorkspaceAccessRole;
+  assignedSchool?: string | null;
+  profilSekolahList?: ProfilSekolahItem[];
+  cloudSyncStatus?: 'synced' | 'syncing' | 'error' | 'offline';
+  lastCloudSyncAt?: string | null;
+  localRecordCount?: number;
+  onPushLocalToCloud?: () => Promise<void>;
+  onPullCloudToLocal?: () => Promise<void>;
+  currentAccount?: LocalAuthAccount | null;
+  onAccountUpdated?: (updated: LocalAuthAccount) => void;
+  onLogAccountActivity?: (action: string, detail: string) => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
 }
 
@@ -135,6 +154,19 @@ export function SettingsView({
   activeTab = 'pengaturan-umum',
   onTabChange,
   onNavigateGuideRoute,
+  firebaseEmail = null,
+  workspaceRole = 'operator',
+  cloudWorkspaceRole = 'unauthorized',
+  assignedSchool = null,
+  profilSekolahList = [],
+  cloudSyncStatus = 'synced',
+  lastCloudSyncAt = null,
+  localRecordCount = 0,
+  onPushLocalToCloud,
+  onPullCloudToLocal,
+  currentAccount = null,
+  onAccountUpdated,
+  onLogAccountActivity,
   onNotify,
 }: SettingsViewProps) {
   const [internalTab, setInternalTab] = useState<SettingsTab>('pengaturan-umum');
@@ -157,14 +189,6 @@ export function SettingsView({
   const [clockFormat, setClockFormat] = useState<'24h' | '12h'>(() => loadClockFormat());
   const [selectedIcon, setSelectedIcon] = useState(() => loadCustomIcon());
   const iconFileInputRef = useRef<HTMLInputElement | null>(null);
-
-  // --- Auth & Credentials Settings State ---
-  const [authConfig, setAuthConfig] = useState(() => loadAuthConfig());
-  const [newUsername, setNewUsername] = useState(authConfig.username);
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [hpInput, setHpInput] = useState(authConfig.hp);
-  const [emailInput, setEmailInput] = useState(authConfig.email);
 
   // --- Background Halaman & Layar Login State ---
   const [bgSettings, setBgSettings] = useState<AppBackgroundSettings>(() =>
@@ -241,36 +265,6 @@ export function SettingsView({
     } finally {
       if (e.target) e.target.value = '';
     }
-  };
-
-  const handleUpdateAccount = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newUsername.trim()) {
-      onNotify('Username tidak boleh kosong.', 'error');
-      return;
-    }
-
-    let updatedPass = authConfig.passwordHash;
-    if (newPassword.trim()) {
-      if (currentPassword !== authConfig.passwordHash) {
-        onNotify('Password saat ini salah. Masukkan password yang benar untuk mengubah password.', 'error');
-        return;
-      }
-      updatedPass = newPassword.trim();
-    }
-
-    const updated = {
-      ...authConfig,
-      username: newUsername.trim(),
-      passwordHash: updatedPass,
-      hp: hpInput.trim(),
-      email: emailInput.trim(),
-    };
-    saveAuthConfig(updated);
-    setAuthConfig(updated);
-    setCurrentPassword('');
-    setNewPassword('');
-    onNotify('Informasi akun (username, password, nomor HP & email) berhasil diperbarui!', 'success');
   };
 
   // --- Background Handlers ---
@@ -505,105 +499,33 @@ export function SettingsView({
         />
       ) : (
         <>
+          {currentAccount && onAccountUpdated && (
+            <AccountCredentialsSection
+              currentAccount={currentAccount}
+              profilSekolahList={profilSekolahList}
+              onAccountUpdated={onAccountUpdated}
+              onLogActivity={onLogAccountActivity}
+              onNotify={onNotify}
+            />
+          )}
+
+          {onPushLocalToCloud && onPullCloudToLocal && (
+            <FirebaseCloudSection
+              firebaseEmail={firebaseEmail}
+              workspaceRole={cloudWorkspaceRole}
+              assignedSchool={assignedSchool}
+              profilSekolahList={profilSekolahList}
+              cloudSyncStatus={cloudSyncStatus}
+              lastCloudSyncAt={lastCloudSyncAt}
+              localRecordCount={localRecordCount}
+              onPushLocalToCloud={onPushLocalToCloud}
+              onPullCloudToLocal={onPullCloudToLocal}
+              onNotify={onNotify}
+            />
+          )}
+
           {/* Panel Preferensi Kustomisasi */}
           <div className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#263042] transition-colors">
-        {/* Akun Login (Username, Password, HP, Email) */}
-        <section aria-label="Pengaturan Akun & Login" className="px-6 py-5 space-y-4">
-          <div>
-            <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
-              <span>Akun Login &amp; Keamanan</span>
-            </h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-              Kelola username, password, serta nomor HP dan email untuk pemulihan akun
-            </p>
-          </div>
-
-          <form onSubmit={handleUpdateAccount} className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-            <div>
-              <label className="block text-xs font-semibold text-black dark:text-white mb-1.5">
-                Username Login
-              </label>
-              <div className="relative">
-                <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  required
-                  value={newUsername}
-                  onChange={(e) => setNewUsername(e.target.value)}
-                  className="w-full min-h-[40px] pl-10 pr-3 py-2 text-xs sm:text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-black dark:text-white mb-1.5">
-                Nomor HP (untuk Reset Password)
-              </label>
-              <div className="relative">
-                <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={hpInput}
-                  onChange={(e) => setHpInput(e.target.value)}
-                  placeholder="Contoh: 081234567890"
-                  className="w-full min-h-[40px] pl-10 pr-3 py-2 text-xs sm:text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-black dark:text-white mb-1.5">
-                Email (untuk Reset Password)
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="email"
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  placeholder="admin@selaawi.go.id"
-                  className="w-full min-h-[40px] pl-10 pr-3 py-2 text-xs sm:text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-black dark:text-white mb-1.5">
-                Password Saat Ini (Diperlukan jika ubah password)
-              </label>
-              <input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Kosongkan jika tidak mengubah password"
-                className="w-full min-h-[40px] px-3.5 py-2 text-xs sm:text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-black dark:text-white mb-1.5">
-                Password Baru
-              </label>
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Kosongkan jika tetap menggunakan password lama"
-                className="w-full min-h-[40px] px-3.5 py-2 text-xs sm:text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none"
-              />
-            </div>
-
-            <div className="md:col-span-2 flex justify-end pt-3">
-              <button
-                type="submit"
-                className="min-h-[40px] px-5 py-2 glass-btn-primary text-white rounded-xl text-xs sm:text-sm font-semibold shadow-sm"
-              >
-                Simpan Perubahan Akun
-              </button>
-            </div>
-          </form>
-        </section>
 
         {/* Rubah Nama di Headbar & Login */}
         <section aria-label="Ubah Nama Aplikasi" className="px-6 py-5 space-y-4">
@@ -1322,6 +1244,7 @@ export function SettingsView({
 
       {/* Impor Data Excel */}
       <ExcelImportSection
+        assignedSchool={assignedSchool}
         counts={excelCounts}
         onImportComplete={onImportExcelComplete}
         onNavigateToTarget={onNavigateAfterImport}

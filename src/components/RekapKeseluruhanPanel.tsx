@@ -12,6 +12,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import type { ActivityModule } from '../types/finance';
 import { formatRupiah } from '../utils/formatters';
 import {
   applyMediaPaymentTransaction,
@@ -21,6 +22,7 @@ import {
   deletePemasukanTransaction,
   deletePengeluaranTransaction,
   exportRekapKoranWorkbook,
+  findMatchingMediaForCategory,
   findMatchingSdForText,
   formatTanggalHariIndo,
   MONTH_FULL_LABELS,
@@ -34,13 +36,21 @@ import {
   type RekapPemasukanItem,
   type RekapPengeluaranItem,
 } from '../utils/rekapKoranStorage';
+import { normalizeSchoolKey } from '../utils/schoolMasterSync';
 import { TopScrollArea } from './TopScrollArea';
 
 interface RekapKeseluruhanPanelProps {
   state: RekapKoranState;
+  assignedSchool?: string | null;
   onChangeState: (next: RekapKoranState) => void;
   onOpenSheet: (tab: 'rekap-penerimaan-sd' | 'rekap-pembayaran-koran') => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
+  onLogActivity?: (
+    module: ActivityModule,
+    action: string,
+    detail: string,
+    meta?: { dataType?: string; inputDate?: string }
+  ) => void;
 }
 
 function getTodayIsoDate(): string {
@@ -94,10 +104,13 @@ function formatSignedRupiah(value: number): string {
 
 export function RekapKeseluruhanPanel({
   state,
+  assignedSchool = null,
   onChangeState,
   onOpenSheet,
   onNotify,
+  onLogActivity,
 }: RekapKeseluruhanPanelProps) {
+  const isScoped = Boolean(assignedSchool);
   const topSectionRef = useRef<HTMLElement | null>(null);
   const [searchIn, setSearchIn] = useState('');
   const [filterInTahun, setFilterInTahun] = useState<'semua' | number>('semua');
@@ -127,6 +140,16 @@ export function RekapKeseluruhanPanel({
   const [outKeterangan, setOutKeterangan] = useState('');
 
   const summary = useMemo(() => computeRekapKoranSummary(state), [state]);
+
+  const scopedSdRow = useMemo(() => {
+    if (!assignedSchool) return null;
+    const key = normalizeSchoolKey(assignedSchool);
+    return (
+      state.penerimaanSd.find((s) => normalizeSchoolKey(s.namaSekolah) === key) ??
+      state.penerimaanSd[0] ??
+      null
+    );
+  }, [assignedSchool, state.penerimaanSd]);
 
   const selectedInSchool = useMemo(
     () => state.penerimaanSd.find((s) => s.id === inSchoolId) ?? null,
@@ -220,6 +243,9 @@ export function RekapKeseluruhanPanel({
     resetOutForm();
     resetInForm();
     setInTanggal(getTodayIsoDate());
+    if (isScoped && scopedSdRow) {
+      setInSchoolId(scopedSdRow.id);
+    }
     setAddingIn(true);
   };
 
@@ -317,6 +343,12 @@ export function RekapKeseluruhanPanel({
       });
 
       onChangeState(nextState);
+      onLogActivity?.(
+        'keuangan',
+        editingInId ? 'Perbarui Penerimaan SD' : 'Catat Penerimaan SD',
+        `${selectedInSchool.namaSekolah} (${monthNames}) · ${formatRupiah(val)}${inKeterangan.trim() ? ` · ${inKeterangan.trim()}` : ''}`,
+        { dataType: 'Penerimaan SD', inputDate: inTanggal.trim() }
+      );
       onNotify(
         `${editingInId ? 'Pemasukan diperbarui' : 'Pemasukan ditambahkan'} & diakumulasikan ke ${selectedInSchool.namaSekolah} (${monthNames}).`
       );
@@ -339,6 +371,12 @@ export function RekapKeseluruhanPanel({
       keterangan: inKeterangan,
     });
     onChangeState(nextState);
+    onLogActivity?.(
+      'keuangan',
+      editingInId ? 'Perbarui Rincian Pemasukan' : 'Catat Rincian Pemasukan',
+      `${inManualCategory.trim()} · ${formatRupiah(val)}${inKeterangan.trim() ? ` · ${inKeterangan.trim()}` : ''}`,
+      { dataType: 'Rincian Pemasukan', inputDate: inTanggal.trim() }
+    );
     onNotify(editingInId ? 'Rincian pemasukan diperbarui.' : 'Rincian pemasukan ditambahkan.');
     resetInForm();
   };
@@ -372,7 +410,20 @@ export function RekapKeseluruhanPanel({
   };
 
   const handleDeleteIn = (id: string) => {
+    const target = state.rincianPemasukan.find((i) => i.id === id);
+    const matchedSd = target
+      ? findMatchingSdForText(target.category, target.keterangan, state.penerimaanSd)
+      : null;
     onChangeState(deletePemasukanTransaction(state, id));
+    onLogActivity?.(
+      'keuangan',
+      'Hapus Rincian Pemasukan',
+      target ? `${target.category} · ${formatRupiah(target.pemasukan)}` : id,
+      {
+        dataType: matchedSd ? 'Penerimaan SD' : 'Rincian Pemasukan',
+        inputDate: target ? parseItemDateMeta(target.tanggal).iso || undefined : undefined,
+      }
+    );
     if (editingInId === id) resetInForm();
     onNotify('Baris rincian pemasukan dihapus.');
   };
@@ -412,6 +463,12 @@ export function RekapKeseluruhanPanel({
       });
 
       onChangeState(nextState);
+      onLogActivity?.(
+        'keuangan',
+        editingOutId ? 'Perbarui Pembayaran Koran' : 'Catat Pembayaran Koran',
+        `${selectedOutMedia.namaMedia} (${monthNames}) · ${formatRupiah(val)}${outKeterangan.trim() ? ` · ${outKeterangan.trim()}` : ''}`,
+        { dataType: 'Pembayaran Koran', inputDate: outTanggal.trim() }
+      );
       onNotify(
         `${editingOutId ? 'Pengeluaran diperbarui' : 'Pengeluaran ditambahkan'} & diakumulasikan ke ${selectedOutMedia.namaMedia} (${monthNames}).`
       );
@@ -434,6 +491,12 @@ export function RekapKeseluruhanPanel({
       keterangan: outKeterangan,
     });
     onChangeState(nextState);
+    onLogActivity?.(
+      'keuangan',
+      editingOutId ? 'Perbarui Rincian Pengeluaran' : 'Catat Rincian Pengeluaran',
+      `${outManualCategory.trim()} · ${formatRupiah(val)}${outKeterangan.trim() ? ` · ${outKeterangan.trim()}` : ''}`,
+      { dataType: 'Rincian Pengeluaran', inputDate: outTanggal.trim() }
+    );
     onNotify(
       editingOutId
         ? 'Rincian pengeluaran diperbarui.'
@@ -446,22 +509,20 @@ export function RekapKeseluruhanPanel({
     resetInForm();
     setAddingOut(true);
     setEditingOutId(item.id);
-    setOutTanggal(parseIndoTanggalToIso(item.tanggal) || getTodayIsoDate());
+    const meta = parseItemDateMeta(item.tanggal);
+    setOutTanggal(meta.iso || getTodayIsoDate());
 
-    const catLower = item.category.toLowerCase();
-    const isAdminFee = /\badm(?:in)?\s*tf\b/i.test(catLower);
-    const matchedMedia = isAdminFee
-      ? undefined
-      : [...state.pembayaranKoran]
-          .sort((a, b) => b.namaMedia.trim().length - a.namaMedia.trim().length)
-          .find((m) => {
-            const mLower = m.namaMedia.trim().toLowerCase();
-            return mLower.length > 0 && catLower.includes(mLower);
-          });
+    const matchedMedia = findMatchingMediaForCategory(item.category, state.pembayaranKoran);
 
     if (matchedMedia) {
       setOutMediaId(matchedMedia.id);
-      const parsedMonths = parseMonthKeysFromText(item.category);
+      let parsedMonths = parseMonthKeysFromText(item.category);
+      if (parsedMonths.length === 0) {
+        parsedMonths = parseMonthKeysFromText(item.keterangan);
+      }
+      if (parsedMonths.length === 0 && meta.monthKey) {
+        parsedMonths = [meta.monthKey];
+      }
       setOutSelectedMonths(parsedMonths);
       setOutManualCategory('');
     } else {
@@ -476,7 +537,20 @@ export function RekapKeseluruhanPanel({
   };
 
   const handleDeleteOut = (id: string) => {
+    const target = state.rincianPengeluaran.find((i) => i.id === id);
+    const matchedMedia = target
+      ? findMatchingMediaForCategory(target.category, state.pembayaranKoran)
+      : null;
     onChangeState(deletePengeluaranTransaction(state, id));
+    onLogActivity?.(
+      'keuangan',
+      'Hapus Rincian Pengeluaran',
+      target ? `${target.category} · ${formatRupiah(target.pengeluaran)}` : id,
+      {
+        dataType: matchedMedia ? 'Pembayaran Koran' : 'Rincian Pengeluaran',
+        inputDate: target ? parseItemDateMeta(target.tanggal).iso || undefined : undefined,
+      }
+    );
     if (editingOutId === id) resetOutForm();
     onNotify('Baris rincian pengeluaran dihapus & rekap media disesuaikan.');
   };
@@ -502,7 +576,9 @@ export function RekapKeseluruhanPanel({
               </span>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-              Terhubung otomatis dengan sheet Rekap Penerimaan SD &amp; Rekap Pembayaran Koran beserta rincian pemasukan dan pengeluaran harian.
+              {assignedSchool
+                ? `Terhubung otomatis dengan sheet Rekap Penerimaan SD & rincian pemasukan khusus ${assignedSchool}.`
+                : 'Terhubung otomatis dengan sheet Rekap Penerimaan SD & Rekap Pembayaran Koran beserta rincian pemasukan dan pengeluaran harian.'}
             </p>
           </div>
 
@@ -515,14 +591,16 @@ export function RekapKeseluruhanPanel({
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Tambah Pemasukan</span>
             </button>
-            <button
-              type="button"
-              onClick={handleOpenAddOut}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
-            >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Tambah Pengeluaran</span>
-            </button>
+            {!isScoped && (
+              <button
+                type="button"
+                onClick={handleOpenAddOut}
+                className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Tambah Pengeluaran</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleExportWorkbook}
@@ -595,7 +673,9 @@ export function RekapKeseluruhanPanel({
                       {sd.namaSekolah} — Tarif {formatRupiah(sd.tarifBulanan)}/bln
                     </option>
                   ))}
-                  <option value="__manual__">Lainnya (Kategori Manual)</option>
+                  {!isScoped && (
+                    <option value="__manual__">Lainnya (Kategori Manual)</option>
+                  )}
                 </select>
               </div>
             </div>
@@ -768,7 +848,7 @@ export function RekapKeseluruhanPanel({
           </form>
         )}
 
-        {addingOut && (
+        {!isScoped && addingOut && (
           <form
             onSubmit={handleSubmitOut}
             className="glass-inset rounded-xl p-4 space-y-3.5 border border-rose-500/20"
@@ -1003,7 +1083,11 @@ export function RekapKeseluruhanPanel({
         )}
 
         {/* Blok Ringkasan Atas Persis Format Sheet REKAPAN KESELURUHAN */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <div
+          className={`grid grid-cols-1 ${
+            isScoped ? 'sm:grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-4'
+          } gap-3.5`}
+        >
           <div className="glass-inset rounded-xl p-4 flex flex-col justify-between gap-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -1026,68 +1110,84 @@ export function RekapKeseluruhanPanel({
             </p>
           </div>
 
-          <div className="glass-inset rounded-xl p-4 flex flex-col justify-between gap-2">
-            <div className="flex items-center justify-between gap-2">
+          {isScoped ? (
+            <div className="glass-inset rounded-xl p-4 flex flex-col justify-between gap-2">
               <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Total Pembayaran
+                Subtotal Pemasukan Tercatat ({assignedSchool})
               </span>
-              <button
-                type="button"
-                onClick={() => onOpenSheet('rekap-pembayaran-koran')}
-                className="text-[11px] font-semibold text-[#EA580C] dark:text-[#FB923C] hover:underline inline-flex items-center gap-1"
-              >
-                <span>Buka Sheet Koran</span>
-                <ArrowRight className="w-3 h-3" aria-hidden="true" />
-              </button>
+              <p className="font-mono font-bold text-lg sm:text-xl tabular-nums text-[#EA580C] dark:text-[#FB923C]">
+                {formatRupiah(summary.subtotalPemasukan)}
+              </p>
+              <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                fx = SUM(Rincian Pemasukan Sekolah)
+              </p>
             </div>
-            <p className="font-mono font-bold text-lg sm:text-xl tabular-nums text-rose-700 dark:text-rose-300">
-              {formatRupiah(summary.totalPembayaranKoran)}
-            </p>
-            <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
-              fx = &apos;Rekap Pembayaran Koran&apos;!Total
-            </p>
-          </div>
+          ) : (
+            <>
+              <div className="glass-inset rounded-xl p-4 flex flex-col justify-between gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Total Pembayaran
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onOpenSheet('rekap-pembayaran-koran')}
+                    className="text-[11px] font-semibold text-[#EA580C] dark:text-[#FB923C] hover:underline inline-flex items-center gap-1"
+                  >
+                    <span>Buka Sheet Koran</span>
+                    <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                </div>
+                <p className="font-mono font-bold text-lg sm:text-xl tabular-nums text-rose-700 dark:text-rose-300">
+                  {formatRupiah(summary.totalPembayaranKoran)}
+                </p>
+                <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                  fx = &apos;Rekap Pembayaran Koran&apos;!Total
+                </p>
+              </div>
 
-          <div className="glass-inset rounded-xl p-4 flex flex-col justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-              JUMLAH (Selisih SD - Koran)
-            </span>
-            <p
-              className={`font-mono font-bold text-lg sm:text-xl tabular-nums ${
-                summary.selisihKeseluruhan >= 0
-                  ? 'text-emerald-700 dark:text-emerald-300'
-                  : 'text-rose-700 dark:text-rose-300'
-              }`}
-            >
-              {formatSignedRupiah(summary.selisihKeseluruhan)}
-            </p>
-            <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
-              fx = Total Penerimaan - Total Pembayaran
-            </p>
-          </div>
+              <div className="glass-inset rounded-xl p-4 flex flex-col justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  JUMLAH (Selisih SD - Koran)
+                </span>
+                <p
+                  className={`font-mono font-bold text-lg sm:text-xl tabular-nums ${
+                    summary.selisihKeseluruhan >= 0
+                      ? 'text-emerald-700 dark:text-emerald-300'
+                      : 'text-rose-700 dark:text-rose-300'
+                  }`}
+                >
+                  {formatSignedRupiah(summary.selisihKeseluruhan)}
+                </p>
+                <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                  fx = Total Penerimaan - Total Pembayaran
+                </p>
+              </div>
 
-          <div className="glass-inset rounded-xl p-4 flex flex-col justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-              JUMLAH (Saldo Rincian Harian)
-            </span>
-            <p
-              className={`font-mono font-bold text-lg sm:text-xl tabular-nums ${
-                summary.selisihRincian >= 0
-                  ? 'text-[#EA580C] dark:text-[#FB923C]'
-                  : 'text-rose-700 dark:text-rose-300'
-              }`}
-            >
-              {formatSignedRupiah(summary.selisihRincian)}
-            </p>
-            <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
-              fx = Subtotal Pemasukan - Subtotal Pengeluaran
-            </p>
-          </div>
+              <div className="glass-inset rounded-xl p-4 flex flex-col justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  JUMLAH (Saldo Rincian Harian)
+                </span>
+                <p
+                  className={`font-mono font-bold text-lg sm:text-xl tabular-nums ${
+                    summary.selisihRincian >= 0
+                      ? 'text-[#EA580C] dark:text-[#FB923C]'
+                      : 'text-rose-700 dark:text-rose-300'
+                  }`}
+                >
+                  {formatSignedRupiah(summary.selisihRincian)}
+                </p>
+                <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                  fx = Subtotal Pemasukan - Subtotal Pengeluaran
+                </p>
+              </div>
+            </>
+          )}
         </div>
       </section>
 
       {/* Side-by-Side Grid Layout: RINCIAN PEMASUKAN (Kiri) & RINCIAN PENGELUARAN (Kanan) */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
+      <div className={`grid grid-cols-1 ${isScoped ? '' : 'xl:grid-cols-2'} gap-5 items-start`}>
         {/* TOP FULL-WIDTH TABLE: RINCIAN PEMASUKAN */}
         <section className="glass-panel rounded-2xl overflow-hidden w-full">
           <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
@@ -1253,6 +1353,7 @@ export function RekapKeseluruhanPanel({
         </section>
 
         {/* BOTTOM FULL-WIDTH TABLE: RINCIAN PENGELUARAN */}
+        {!isScoped && (
         <section className="glass-panel rounded-2xl overflow-hidden w-full">
           <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1415,6 +1516,7 @@ export function RekapKeseluruhanPanel({
             </table>
           </TopScrollArea>
         </section>
+        )}
       </div>
     </div>
   );

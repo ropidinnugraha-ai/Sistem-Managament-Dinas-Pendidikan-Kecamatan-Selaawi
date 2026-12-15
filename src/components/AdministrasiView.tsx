@@ -30,6 +30,7 @@ import { ADMINISTRASI_SUBMENUS } from './navItems';
 interface AdministrasiViewProps {
   activeTab: AdministrasiTab;
   onTabChange?: (tab: AdministrasiTab) => void;
+  assignedSchool?: string | null;
   schools: SchoolItem[];
   profilSekolahList?: ProfilSekolahItem[];
   mediaList: MediaItem[];
@@ -179,6 +180,7 @@ function downloadSuratAgendaExcel(items: SuratItem[]): void {
 export function AdministrasiView({
   activeTab,
   onTabChange,
+  assignedSchool = null,
   schools,
   profilSekolahList = [],
   mediaList: _mediaList,
@@ -243,6 +245,7 @@ export function AdministrasiView({
         perihal: suratPerihal.trim(),
         lampiran: suratLampiran.trim(),
         isiRingkas: suratIsi.trim(),
+        schoolName: assignedSchool || undefined,
       },
       editingSuratId ?? undefined
     );
@@ -691,6 +694,7 @@ export function AdministrasiView({
       {/* === SUBMENU 2: DAFTAR 1 === */}
       {activeTab === 'daftar-1' && (
         <Daftar1Section
+          assignedSchool={assignedSchool}
           schools={schools}
           profilSekolahList={profilSekolahList}
           daftar1List={daftar1List}

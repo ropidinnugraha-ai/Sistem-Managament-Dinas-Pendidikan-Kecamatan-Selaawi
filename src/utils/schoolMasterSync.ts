@@ -4,7 +4,22 @@ import type {
   SchoolItem,
 } from '../types/finance';
 import { DAFTAR1_SCHOOL_PRESETS } from './daftar1Template';
-import { findMasterKoranNominal } from './masterKoranSekolah';
+import {
+  canonicalizeSchoolName,
+  findMasterKoranNominal,
+  getSchoolCanonicalRank,
+  normalizeSchoolKey,
+  sortByCanonicalSchool,
+  sortSchoolItems,
+} from './masterKoranSekolah';
+
+export {
+  canonicalizeSchoolName,
+  getSchoolCanonicalRank,
+  normalizeSchoolKey,
+  sortByCanonicalSchool,
+  sortSchoolItems,
+};
 
 export interface UnifiedSchoolOption {
   namaSekolah: string;
@@ -16,10 +31,6 @@ export interface UnifiedSchoolOption {
   gugus: string;
   alamat: string;
   source: 'profil' | 'keuangan' | 'preset';
-}
-
-export function normalizeSchoolKey(name: string): string {
-  return name.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
 export function toDaftar1Status(status: 'Negeri' | 'Swasta' | Daftar1SchoolStatus): Daftar1SchoolStatus {
@@ -49,7 +60,7 @@ export function buildUnifiedSchoolOptions(
     schools.map((s) => [normalizeSchoolKey(s.nama), s])
   );
 
-  // 1. Seed dari Preset Format Daftar 1 (29 sekolah kecamatan)
+  // 1. Seed dari Preset Format Daftar 1 (29 sekolah kecamatan dalam urutan kanonik)
   for (const p of DAFTAR1_SCHOOL_PRESETS) {
     const key = normalizeSchoolKey(p.namaSekolah);
     const financeSchool = schoolByKey.get(key);
@@ -69,7 +80,7 @@ export function buildUnifiedSchoolOptions(
 
   // 2. Gabungkan / prioritaskan data master Keuangan (nominal & sekolah tambahan)
   for (const s of schools) {
-    const cleaned = s.nama.trim();
+    const cleaned = canonicalizeSchoolName(s.nama);
     if (!cleaned) continue;
     const key = normalizeSchoolKey(cleaned);
     const existing = map.get(key);
@@ -98,7 +109,7 @@ export function buildUnifiedSchoolOptions(
 
   // 3. Prioritaskan Profil Sekolah (data induk Kepegawaian: NPSN, Status N/S, Kepsek, Gugus, Alamat)
   for (const p of profilSekolahList) {
-    const cleaned = p.namaSekolah.trim();
+    const cleaned = canonicalizeSchoolName(p.namaSekolah);
     if (!cleaned) continue;
     const key = normalizeSchoolKey(cleaned);
     const existing = map.get(key);
@@ -119,7 +130,7 @@ export function buildUnifiedSchoolOptions(
 
   // 4. Pastikan record kustom yang sedang diedit/dipakai tetap tampil
   for (const extra of extraRecords) {
-    const cleaned = extra.namaSekolah.trim();
+    const cleaned = canonicalizeSchoolName(extra.namaSekolah);
     if (!cleaned) continue;
     const key = normalizeSchoolKey(cleaned);
     if (!map.has(key)) {
@@ -137,5 +148,5 @@ export function buildUnifiedSchoolOptions(
     }
   }
 
-  return Array.from(map.values());
+  return sortByCanonicalSchool(Array.from(map.values()), (opt) => opt.namaSekolah);
 }

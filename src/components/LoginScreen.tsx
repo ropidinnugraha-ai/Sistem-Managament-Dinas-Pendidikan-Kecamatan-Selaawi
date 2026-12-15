@@ -1,55 +1,87 @@
-import { useState } from 'react';
-import { Lock, Phone, ShieldCheck, User } from 'lucide-react';
-import { loadAuthConfig, saveAuthConfig, setUserLoggedIn } from '../utils/authStorage';
+import { useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  Award,
+  BookOpen,
+  Building2,
+  Eye,
+  EyeOff,
+  GraduationCap,
+  KeyRound,
+  Landmark,
+  Loader2,
+  Lock,
+  LogIn,
+  Shield,
+  User,
+} from 'lucide-react';
+import {
+  authenticateWithCredentials,
+  hasPendingDefaultCredentials,
+  type LocalAuthAccount,
+} from '../utils/authStorage';
 import { loadCustomIcon, loadCustomTitle } from '../utils/storage';
-import { Building2, GraduationCap, Award, BookOpen, Landmark, Shield } from 'lucide-react';
 import { BambooBackdrop } from './BambooBackdrop';
 
 interface LoginScreenProps {
-  onLoginSuccess: () => void;
+  authLoading?: boolean;
+  onLoginSuccess: (account: LocalAuthAccount) => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
 }
 
-export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
-  const auth = loadAuthConfig();
+export function LoginScreen({
+  authLoading = false,
+  onLoginSuccess,
+  onNotify,
+}: LoginScreenProps) {
   const customTitle = loadCustomTitle();
   const customIcon = loadCustomIcon();
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [showForgotModal, setShowForgotModal] = useState(false);
-  const [forgotInput, setForgotInput] = useState('');
-  const [generatedResetPass, setGeneratedResetPass] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [defaultHints, setDefaultHints] = useState(() => hasPendingDefaultCredentials());
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (username.trim() === auth.username && password === auth.passwordHash) {
-      setUserLoggedIn(true);
-      onNotify('Login berhasil. Selamat datang!', 'success');
-      onLoginSuccess();
-    } else {
-      onNotify('Username atau password salah (default: admin / admin).', 'error');
-    }
-  };
+  useEffect(() => {
+    setDefaultHints(hasPendingDefaultCredentials());
+    const syncHints = () => setDefaultHints(hasPendingDefaultCredentials());
+    window.addEventListener('auth-accounts-updated', syncHints);
+    return () => window.removeEventListener('auth-accounts-updated', syncHints);
+  }, [authLoading]);
 
-  const handleGenerateReset = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const query = forgotInput.trim().toLowerCase();
-    if (!query) {
-      onNotify('Masukkan nomor HP atau email yang terdaftar.', 'error');
+    setAuthError(null);
+
+    const cleanedUser = username.trim();
+    if (!cleanedUser || !password) {
+      const msg = 'Masukkan username dan password Anda.';
+      setAuthError(msg);
       return;
     }
-    if (query === auth.hp.toLowerCase() || query === auth.email.toLowerCase()) {
-      const newPass = `slw@${Math.floor(1000 + Math.random() * 9000)}`;
-      setGeneratedResetPass(newPass);
-      // Automatically update password
-      saveAuthConfig({
-        ...auth,
-        passwordHash: newPass,
-      });
-      onNotify('Password baru berhasil digenerate!', 'success');
-    } else {
-      onNotify('Nomor HP atau Email tidak ditemukan di sistem.', 'error');
+
+    setSubmitting(true);
+    try {
+      const account = await authenticateWithCredentials(cleanedUser, password);
+      if (!account) {
+        const msg = 'Username atau password tidak sesuai. Silakan periksa kembali.';
+        setAuthError(msg);
+        onNotify(msg, 'error');
+        return;
+      }
+
+      onLoginSuccess(account);
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Gagal memverifikasi login. Silakan coba lagi.';
+      setAuthError(msg);
+      onNotify(msg, 'error');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -80,15 +112,17 @@ export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
     }
   };
 
+  const showDefaultHintBox =
+    defaultHints.adminDefaultActive || defaultHints.userDefaultActive;
+
   return (
     <div className="min-h-screen w-full flex flex-col items-center justify-between p-4 sm:p-6 relative overflow-hidden">
       <BambooBackdrop forceDark target="login" />
 
-      {/* Spacer for vertical balance */}
       <div className="w-full h-1 shrink-0 pointer-events-none" aria-hidden="true" />
 
       <div className="w-full max-w-md my-auto relative z-10 rounded-2xl p-6 sm:p-8 shadow-2xl border border-[#263042] bg-[#121721]/95 backdrop-blur-md">
-        <div className="text-center mb-7">
+        <div className="text-center mb-6">
           <div className="w-14 h-14 rounded-2xl bg-[#EA580C] border border-[#FB923C]/30 shadow-md flex items-center justify-center mx-auto mb-4 overflow-hidden">
             {renderAppIcon()}
           </div>
@@ -99,140 +133,157 @@ export function LoginScreen({ onLoginSuccess, onNotify }: LoginScreenProps) {
             {customTitle}
           </h1>
           <p className="text-xs text-slate-400 mt-1.5">
-            Masuk untuk mengelola surat, kepegawaian, dan keuangan.
+            Masuk menggunakan username dan password untuk mengelola administrasi, kepegawaian, dan keuangan.
           </p>
         </div>
 
-        <form onSubmit={handleLoginSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1.5">
-              Username
-            </label>
-            <div className="relative">
-              <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                required
-                autoFocus
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="Masukkan username (default: admin)"
-                className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm font-mono rounded-xl bg-[#0D1118] border border-[#2A3447] text-[#F1F5F9] placeholder:font-sans placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316]"
-              />
-            </div>
+        {authLoading ? (
+          <div className="py-6 flex flex-col items-center justify-center gap-3 text-center">
+            <Loader2 className="w-7 h-7 text-[#FB923C] animate-spin" aria-hidden="true" />
+            <p className="text-xs sm:text-sm font-medium text-slate-200">
+              Menyiapkan sistem autentikasi...
+            </p>
           </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-200 mb-1.5">
-              Password
-            </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Masukkan password (default: admin)"
-                className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-sm font-mono rounded-xl bg-[#0D1118] border border-[#2A3447] text-[#F1F5F9] placeholder:font-sans placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316]"
-              />
-            </div>
-            <div className="flex justify-end mt-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setGeneratedResetPass(null);
-                  setForgotInput('');
-                  setShowForgotModal(true);
-                }}
-                className="text-xs font-medium text-[#FB923C] hover:text-[#FDBA74] hover:underline"
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            {authError && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/35 text-xs text-rose-200 flex items-start gap-2.5"
               >
-                Lupa Password?
-              </button>
-            </div>
-          </div>
+                <AlertCircle
+                  className="w-4 h-4 text-rose-400 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <span className="leading-relaxed">{authError}</span>
+              </div>
+            )}
 
-          <button
-            type="submit"
-            className="w-full min-h-[44px] px-4 py-3 glass-btn-primary text-white rounded-xl text-sm font-semibold shadow-sm flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <ShieldCheck className="w-4 h-4" />
-            <span>Masuk Sistem</span>
-          </button>
-        </form>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="login-username"
+                className="block text-xs font-semibold text-slate-200"
+              >
+                Username
+              </label>
+              <div className="relative">
+                <User
+                  className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  id="login-username"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoFocus
+                  required
+                  value={username}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    if (authError) setAuthError(null);
+                  }}
+                  placeholder="Masukkan username"
+                  className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-semibold text-slate-200"
+              >
+                Password
+              </label>
+              <div className="relative">
+                <Lock
+                  className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (authError) setAuthError(null);
+                  }}
+                  placeholder="Masukkan password"
+                  className="w-full min-h-[44px] pl-10 pr-11 py-2.5 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                  className="w-10 h-10 absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-lg text-slate-400 hover:text-white transition-colors"
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="w-4 h-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full min-h-[46px] px-4 py-3 glass-btn-primary text-white rounded-xl text-sm font-semibold shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65"
+            >
+              {submitting ? (
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <LogIn className="w-4 h-4" aria-hidden="true" />
+              )}
+              <span>{submitting ? 'Memverifikasi...' : 'Masuk ke Sistem'}</span>
+            </button>
+
+            {showDefaultHintBox && (
+              <div className="pt-3 border-t border-[#263042] flex items-start gap-2.5 text-[11px] text-slate-400 leading-relaxed">
+                <KeyRound
+                  className="w-4 h-4 text-[#FB923C] shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <div className="space-y-1">
+                  <p className="text-slate-300 font-medium">
+                    Kredensial login awal (wajib diganti saat login pertama):
+                  </p>
+                  <p className="font-mono text-[11px] text-slate-400">
+                    {defaultHints.adminDefaultActive && (
+                      <span>
+                        Admin: <span className="text-white">admin</span> /{' '}
+                        <span className="text-white">admin</span>
+                      </span>
+                    )}
+                    {defaultHints.adminDefaultActive &&
+                      defaultHints.userDefaultActive && (
+                        <span className="mx-1.5 text-slate-600">·</span>
+                      )}
+                    {defaultHints.userDefaultActive && (
+                      <span>
+                        Pengguna: <span className="text-white">user</span> /{' '}
+                        <span className="text-white">user</span>
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </div>
+            )}
+          </form>
+        )}
       </div>
 
-      {/* Footer Copyright */}
       <footer className="relative z-10 pt-3 pb-1 text-center">
         <p className="text-xs text-slate-500">
           © 2026 Anamsel Creative Studio. All rights reserved.
         </p>
       </footer>
-
-      {showForgotModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowForgotModal(false);
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#07090D]/85 backdrop-blur-md p-4 overflow-y-auto"
-        >
-          <div className="w-full max-w-md rounded-2xl p-6 bg-[#121721] border border-[#263042] shadow-2xl">
-            <h3 className="font-display font-bold text-base text-white mb-1">
-              Reset Password
-            </h3>
-            <p className="text-xs text-slate-400 mb-4 leading-relaxed">
-              Masukkan Nomor HP atau Email terdaftar untuk menghasilkan password baru secara otomatis.
-            </p>
-
-            <form onSubmit={handleGenerateReset} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-200 mb-1.5">
-                  Nomor HP atau Email
-                </label>
-                <div className="relative">
-                  <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    required
-                    value={forgotInput}
-                    onChange={(e) => setForgotInput(e.target.value)}
-                    placeholder="081234... atau email@domain.com"
-                    className="w-full min-h-[40px] pl-10 pr-3 py-2 text-sm glass-input rounded-xl text-white placeholder:text-slate-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {generatedResetPass && (
-                <div className="p-3.5 rounded-xl bg-[#1A1310] border border-[#EA580C]/45 text-[#FED7AA] text-xs space-y-1">
-                  <p className="font-semibold text-[#FB923C]">Password Baru Berhasil Dibuat:</p>
-                  <p className="font-mono font-bold text-sm text-white select-all">{generatedResetPass}</p>
-                  <p className="text-[11px] text-slate-300">Gunakan password di atas untuk masuk ke sistem.</p>
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#263042]">
-                <button
-                  type="button"
-                  onClick={() => setShowForgotModal(false)}
-                  className="px-4 py-2 glass-btn-secondary rounded-xl text-xs font-medium text-white cursor-pointer"
-                >
-                  Tutup
-                </button>
-                {!generatedResetPass && (
-                  <button
-                    type="submit"
-                    className="px-4 py-2 glass-btn-primary text-white rounded-xl text-xs font-semibold cursor-pointer"
-                  >
-                    Buat Password Baru
-                  </button>
-                )}
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

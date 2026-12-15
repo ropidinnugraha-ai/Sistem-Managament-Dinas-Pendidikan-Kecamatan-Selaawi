@@ -7,6 +7,7 @@ import type {
   KeuanganTab,
   SettingsTab,
 } from '../types/finance';
+import type { LocalAuthAccount } from '../utils/authStorage';
 import {
   ADMINISTRASI_SUBMENUS,
   KEPEGAWAIAN_SUBMENUS,
@@ -30,7 +31,15 @@ interface LeftSidebarProps {
   onSelectKeuanganTab: (tab: KeuanganTab) => void;
   onSelectSettingsTab?: (tab: SettingsTab) => void;
   onLogout?: () => void;
+  onOpenAccountSettings?: () => void;
   onNotify?: (message: string, variant?: 'success' | 'error') => void;
+  currentAccount?: LocalAuthAccount | null;
+  firebaseEmail?: string | null;
+  firebaseDisplayName?: string | null;
+  firebasePhotoUrl?: string | null;
+  workspaceRole?: 'admin' | 'operator' | 'unauthorized';
+  assignedSchool?: string | null;
+  cloudSyncStatus?: 'synced' | 'syncing' | 'error' | 'offline';
 }
 
 /**
@@ -51,7 +60,15 @@ export function LeftSidebar({
   onSelectKeuanganTab,
   onSelectSettingsTab,
   onLogout,
+  onOpenAccountSettings,
   onNotify,
+  currentAccount = null,
+  firebaseEmail,
+  firebaseDisplayName,
+  firebasePhotoUrl,
+  workspaceRole,
+  assignedSchool = null,
+  cloudSyncStatus,
 }: LeftSidebarProps) {
   const [adminExpanded, setAdminExpanded] = useState(true);
   const [kepegawaianExpanded, setKepegawaianExpanded] = useState(true);
@@ -267,7 +284,9 @@ export function LeftSidebar({
 
                   {item.id === 'keuangan' && isExpanded && (
                     <div className="ml-4 pl-3 border-l border-slate-200 dark:border-[#263042] space-y-1">
-                      {KEUANGAN_SUBMENUS.map((sub) => {
+                      {KEUANGAN_SUBMENUS.filter(
+                        (sub) => !assignedSchool || sub.id !== 'rekap-pembayaran-koran'
+                      ).map((sub) => {
                         const subActive =
                           activeView === 'keuangan' && keuanganTab === sub.id;
                         const SubIcon = sub.icon;
@@ -334,7 +353,21 @@ export function LeftSidebar({
           <p className="px-2 pb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
             Profil Pengguna
           </p>
-          <UserProfileControl onLogout={onLogout} onNotify={onNotify} />
+          <UserProfileControl
+            currentAccount={currentAccount}
+            firebaseEmail={firebaseEmail}
+            firebaseDisplayName={firebaseDisplayName}
+            firebasePhotoUrl={firebasePhotoUrl}
+            workspaceRole={workspaceRole}
+            assignedSchool={assignedSchool}
+            cloudSyncStatus={cloudSyncStatus}
+            onOpenAccountSettings={() => {
+              onOpenAccountSettings?.();
+              onCloseMobile();
+            }}
+            onLogout={onLogout}
+            onNotify={onNotify}
+          />
         </div>
       </aside>
     </div>

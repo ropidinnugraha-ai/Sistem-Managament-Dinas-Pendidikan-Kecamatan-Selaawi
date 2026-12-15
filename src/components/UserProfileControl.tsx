@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Camera,
+  KeyRound,
   LogOut,
   Mail,
   MapPin,
@@ -11,21 +12,39 @@ import {
   X,
 } from 'lucide-react';
 import {
+  DEFAULT_PROFILE_PHOTO_URL,
   loadUserProfile,
   processImageFile,
   saveUserProfile,
+  type LocalAuthAccount,
   type UserProfile,
 } from '../utils/authStorage';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface UserProfileControlProps {
   compact?: boolean;
+  currentAccount?: LocalAuthAccount | null;
+  firebaseEmail?: string | null;
+  firebaseDisplayName?: string | null;
+  firebasePhotoUrl?: string | null;
+  workspaceRole?: 'admin' | 'operator' | 'unauthorized';
+  assignedSchool?: string | null;
+  cloudSyncStatus?: 'synced' | 'syncing' | 'error' | 'offline';
+  onOpenAccountSettings?: () => void;
   onLogout?: () => void;
   onNotify?: (message: string, variant?: 'success' | 'error') => void;
 }
 
 export function UserProfileControl({
   compact = false,
+  currentAccount = null,
+  firebaseEmail,
+  firebaseDisplayName,
+  firebasePhotoUrl,
+  workspaceRole,
+  assignedSchool = null,
+  cloudSyncStatus,
+  onOpenAccountSettings,
   onLogout,
   onNotify,
 }: UserProfileControlProps) {
@@ -51,6 +70,12 @@ export function UserProfileControl({
     };
   }, []);
 
+  const activeProfilePhoto =
+    userProfile.foto ||
+    (currentAccount ? DEFAULT_PROFILE_PHOTO_URL : firebasePhotoUrl || '');
+  const isDefaultLogoPhoto = activeProfilePhoto === DEFAULT_PROFILE_PHOTO_URL;
+  const isEditDefaultLogoPhoto = editFoto === DEFAULT_PROFILE_PHOTO_URL;
+
   const handleOpenProfileModal = () => {
     const latest = loadUserProfile();
     setEditNama(latest.nama);
@@ -58,7 +83,9 @@ export function UserProfileControl({
     setEditHp(latest.hp);
     setEditEmail(latest.email);
     setEditAlamat(latest.alamat);
-    setEditFoto(latest.foto);
+    setEditFoto(
+      latest.foto || (currentAccount ? DEFAULT_PROFILE_PHOTO_URL : firebasePhotoUrl || '')
+    );
     setShowProfileModal(true);
   };
 
@@ -113,25 +140,69 @@ export function UserProfileControl({
           className="flex items-center gap-2 min-w-0 text-left group cursor-pointer focus-visible:outline-none rounded-lg px-1 py-0.5"
           title="Buka & Edit Profil Pengguna"
         >
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg overflow-hidden bg-[#EA580C] flex items-center justify-center text-white shrink-0 border border-[#C2410C]/40">
-            {userProfile.foto ? (
+          <div
+            className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg overflow-hidden flex items-center justify-center shrink-0 border ${
+              isDefaultLogoPhoto
+                ? 'bg-white border-slate-200 dark:border-slate-600'
+                : 'bg-[#EA580C] text-white border-[#C2410C]/40'
+            }`}
+          >
+            {activeProfilePhoto ? (
               <img
-                src={userProfile.foto}
-                alt={userProfile.nama}
-                className="w-full h-full object-cover"
+                src={activeProfilePhoto}
+                alt={currentAccount?.displayName || firebaseDisplayName || userProfile.nama}
+                className={`w-full h-full ${
+                  isDefaultLogoPhoto ? 'object-contain p-0.5' : 'object-cover'
+                }`}
               />
             ) : (
               <User className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             )}
           </div>
-          <div className={`min-w-0 ${compact ? 'hidden sm:block max-w-[140px]' : 'flex-1'}`}>
+          <div className={`min-w-0 ${compact ? 'hidden sm:block max-w-[190px]' : 'flex-1'}`}>
             <span className="block text-xs font-semibold text-slate-900 dark:text-[#F1F5F9] truncate group-hover:text-[#EA580C] dark:group-hover:text-[#FB923C] transition-colors leading-tight">
-              {userProfile.nama}
+              {currentAccount?.displayName || firebaseDisplayName || userProfile.nama}
             </span>
             <span className="block font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 leading-tight tabular-nums">
-              {userProfile.nip ? `NIP. ${userProfile.nip}` : 'Administrator'}
+              {currentAccount
+                ? `${
+                    currentAccount.role === 'admin'
+                      ? 'Admin'
+                      : assignedSchool
+                        ? `Operator · ${assignedSchool}`
+                        : 'Operator'
+                  } · @${currentAccount.username}`
+                : firebaseEmail
+                  ? `${
+                      workspaceRole === 'admin'
+                        ? 'Admin'
+                        : assignedSchool
+                          ? `Operator · ${assignedSchool}`
+                          : 'Operator'
+                    } · ${firebaseEmail}`
+                  : userProfile.nip
+                    ? `NIP. ${userProfile.nip}`
+                    : 'Administrator'}
             </span>
           </div>
+          {cloudSyncStatus && firebaseEmail && (
+            <span
+              className={`hidden md:inline-block w-2 h-2 rounded-full shrink-0 ${
+                cloudSyncStatus === 'synced'
+                  ? 'bg-emerald-500'
+                  : cloudSyncStatus === 'syncing'
+                    ? 'bg-amber-400 animate-pulse'
+                    : 'bg-rose-500'
+              }`}
+              title={
+                cloudSyncStatus === 'synced'
+                  ? 'Tersinkron ke Firebase'
+                  : cloudSyncStatus === 'syncing'
+                    ? 'Menyinkronkan ke Firebase...'
+                    : 'Sinkronisasi offline / tertunda'
+              }
+            />
+          )}
         </button>
 
         <button
@@ -187,12 +258,20 @@ export function UserProfileControl({
                   className="hidden"
                 />
                 <div className="relative group">
-                  <div className="w-20 h-20 rounded-2xl overflow-hidden glass-inset bg-[#EA580C] shadow-sm border border-slate-200 dark:border-[#263042] flex items-center justify-center text-white">
+                  <div
+                    className={`w-20 h-20 rounded-2xl overflow-hidden shadow-sm border border-slate-200 dark:border-[#263042] flex items-center justify-center ${
+                      isEditDefaultLogoPhoto
+                        ? 'bg-white'
+                        : 'glass-inset bg-[#EA580C] text-white'
+                    }`}
+                  >
                     {editFoto ? (
                       <img
                         src={editFoto}
                         alt="Foto Profil"
-                        className="w-full h-full object-cover"
+                        className={`w-full h-full ${
+                          isEditDefaultLogoPhoto ? 'object-contain p-1' : 'object-cover'
+                        }`}
                       />
                     ) : (
                       <User className="w-8 h-8 text-white/90" />
@@ -218,14 +297,14 @@ export function UserProfileControl({
                     <Upload className="w-3 h-3" />
                     <span>Pilih Foto (JPG, JPEG, PNG)</span>
                   </button>
-                  {editFoto && (
+                  {editFoto && editFoto !== DEFAULT_PROFILE_PHOTO_URL && (
                     <button
                       type="button"
-                      onClick={() => setEditFoto('')}
+                      onClick={() => setEditFoto(DEFAULT_PROFILE_PHOTO_URL)}
                       className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-500/10 dark:text-rose-400"
-                      title="Hapus foto profil"
+                      title="Kembalikan ke foto profil bawaan"
                     >
-                      Hapus
+                      Reset Default
                     </button>
                   )}
                 </div>
@@ -312,15 +391,31 @@ export function UserProfileControl({
                   </div>
                 </div>
 
-                <div className="pt-3.5 border-t border-slate-200 dark:border-[#263042] flex items-center justify-between gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setShowLogoutConfirm(true)}
-                    className="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-500/10 dark:text-rose-400 border border-rose-500/20 inline-flex items-center gap-1.5 transition-colors"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>Logout</span>
-                  </button>
+                <div className="pt-3.5 border-t border-slate-200 dark:border-[#263042] flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowLogoutConfirm(true)}
+                      className="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-500/10 dark:text-rose-400 border border-rose-500/20 inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Logout</span>
+                    </button>
+
+                    {onOpenAccountSettings && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowProfileModal(false);
+                          onOpenAccountSettings();
+                        }}
+                        className="px-3 py-2 rounded-xl text-xs font-semibold glass-btn-secondary text-black dark:text-white inline-flex items-center gap-1.5"
+                      >
+                        <KeyRound className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" />
+                        <span>Ubah Username/Password</span>
+                      </button>
+                    )}
+                  </div>
 
                   <div className="flex items-center gap-2">
                     <button
@@ -348,7 +443,7 @@ export function UserProfileControl({
         <ConfirmDialog
           open={showLogoutConfirm}
           title="Konfirmasi Logout"
-          message="Apakah Anda yakin ingin keluar dari sistem? Anda harus memasukkan username dan password atau sidik jari untuk login kembali."
+          message={`Apakah Anda yakin ingin keluar dari sesi aplikasi${currentAccount ? ` (@${currentAccount.username})` : ''}? Data tetap tersimpan aman di perangkat${firebaseEmail ? ' dan tersinkron ke Cloud Firebase' : ''}.`}
           confirmLabel="Ya, Logout"
           onConfirm={() => {
             setShowLogoutConfirm(false);

@@ -40,7 +40,12 @@ import { DAFTAR1_SCHOOL_PRESETS } from '../utils/daftar1Template';
 import { downloadExcelTemplateForTarget } from '../utils/excelImport';
 import { formatRibuan, getTodayIso } from '../utils/formatters';
 import { findMasterKoranNominal } from '../utils/masterKoranSekolah';
-import { normalizeSchoolKey } from '../utils/schoolMasterSync';
+import {
+  canonicalizeSchoolName,
+  getSchoolCanonicalRank,
+  normalizeSchoolKey,
+  sortByCanonicalSchool,
+} from '../utils/schoolMasterSync';
 import {
   KepegawaianDetailModal,
   type KepegawaianDetailTarget,
@@ -52,6 +57,7 @@ import { TopScrollArea } from './TopScrollArea';
 interface KepegawaianViewProps {
   activeTab: KepegawaianTab;
   onTabChange?: (tab: KepegawaianTab) => void;
+  assignedSchool?: string | null;
   schools: SchoolItem[];
   profilSekolahList: ProfilSekolahItem[];
   profilGuruList: ProfilGuruItem[];
@@ -528,6 +534,7 @@ function AsnSkFormSection({
 export function KepegawaianView({
   activeTab,
   onTabChange,
+  assignedSchool = null,
   schools,
   profilSekolahList,
   profilGuruList,
@@ -636,9 +643,12 @@ export function KepegawaianView({
   const [tdPendidikanFilter, setTdPendidikanFilter] = useState<string>('semua');
 
   const schoolSuggestions = useMemo(() => {
+    if (assignedSchool?.trim()) {
+      return [canonicalizeSchoolName(assignedSchool)];
+    }
     const byKey = new Map<string, string>();
     const register = (raw: string) => {
-      const cleaned = raw.trim();
+      const cleaned = canonicalizeSchoolName(raw);
       if (!cleaned) return;
       const key = normalizeSchoolKey(cleaned);
       if (!byKey.has(key)) byKey.set(key, cleaned);
@@ -646,15 +656,26 @@ export function KepegawaianView({
     for (const preset of DAFTAR1_SCHOOL_PRESETS) register(preset.namaSekolah);
     for (const ps of profilSekolahList) register(ps.namaSekolah);
     for (const s of schools) register(s.nama);
-    return Array.from(byKey.values());
-  }, [schools, profilSekolahList]);
+    return sortByCanonicalSchool(Array.from(byKey.values()), (nama) => nama);
+  }, [assignedSchool, schools, profilSekolahList]);
 
   // --- Sekolah Handlers ---
   const resetSekolahForm = () => {
     setEditingSekolahId(null);
-    setSkNama('');
-    setSkNpsn('');
-    setSkStatus('Negeri');
+    const scopedName = assignedSchool?.trim() || '';
+    const norm = normalizeSchoolKey(scopedName);
+    const preset = scopedName
+      ? DAFTAR1_SCHOOL_PRESETS.find((p) => normalizeSchoolKey(p.namaSekolah) === norm)
+      : undefined;
+    const matchedSchool = scopedName
+      ? schools.find((s) => normalizeSchoolKey(s.nama) === norm)
+      : undefined;
+    const suggestedNominal =
+      matchedSchool?.nominal ?? (scopedName ? findMasterKoranNominal(scopedName) : undefined);
+
+    setSkNama(scopedName);
+    setSkNpsn(preset?.npsn ?? '');
+    setSkStatus(preset?.statusSekolah === 'S' ? 'Swasta' : 'Negeri');
     setSkKepsek('');
     setSkNipKepsek('');
     setSkStatusKepsek(STATUS_KEPALA_SEKOLAH_OPTIONS[0]);
@@ -663,7 +684,9 @@ export function KepegawaianView({
     setSkNamaPengawas('');
     setSkNipPengawas('');
     setSkAlamat('');
-    setSkNominalKoran('');
+    setSkNominalKoran(
+      suggestedNominal && suggestedNominal > 0 ? formatRibuan(suggestedNominal) : ''
+    );
     setSkKepsekTglLahir('');
     setSkKepsekBup(60);
     setSkKepsekTmtCpns('');
@@ -713,14 +736,15 @@ export function KepegawaianView({
 
   const handleSekolahSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (!skNama.trim()) {
+    const namaSekolahFinal = canonicalizeSchoolName(assignedSchool ?? skNama);
+    if (!namaSekolahFinal) {
       onNotify('Nama sekolah tidak boleh kosong.', 'error');
       return;
     }
     const parsedNominal = Number(skNominalKoran.replace(/[^\d]/g, '')) || 0;
     onSaveProfilSekolah(
       {
-        namaSekolah: skNama.trim(),
+        namaSekolah: namaSekolahFinal,
         npsn: skNpsn.trim(),
         status: skStatus,
         namaKepalaSekolah: skKepsek.trim(),
@@ -749,7 +773,7 @@ export function KepegawaianView({
 
   const handleEditSekolah = (item: ProfilSekolahItem) => {
     setEditingSekolahId(item.id);
-    setSkNama(item.namaSekolah);
+    setSkNama(assignedSchool ?? item.namaSekolah);
     setSkNpsn(item.npsn);
     setSkStatus(item.status);
     setSkKepsek(item.namaKepalaSekolah);
@@ -825,20 +849,23 @@ export function KepegawaianView({
 
   const filteredSekolah = useMemo(() => {
     const q = skSearch.trim().toLowerCase();
-    return profilSekolahList.filter((item) => {
-      if (skStatusFilter !== 'semua' && item.status !== skStatusFilter) return false;
-      if (skGolonganFilter !== 'semua' && item.golonganJabatan.trim() !== skGolonganFilter) {
-        return false;
-      }
-      if (skGugusFilter !== 'semua' && item.gugus.trim() !== skGugusFilter) return false;
-      if (skPengawasFilter !== 'semua' && item.namaPengawas.trim() !== skPengawasFilter) {
-        return false;
-      }
-      if (!q) return true;
-      return `${item.namaSekolah} ${item.npsn} ${item.status} ${item.namaKepalaSekolah} ${item.nipKepalaSekolah} ${item.statusKepalaSekolah ?? ''} ${item.golonganJabatan} ${item.gugus} ${item.namaPengawas} ${item.nipPengawas} ${item.alamat}`
-        .toLowerCase()
-        .includes(q);
-    });
+    return sortByCanonicalSchool(
+      profilSekolahList.filter((item) => {
+        if (skStatusFilter !== 'semua' && item.status !== skStatusFilter) return false;
+        if (skGolonganFilter !== 'semua' && item.golonganJabatan.trim() !== skGolonganFilter) {
+          return false;
+        }
+        if (skGugusFilter !== 'semua' && item.gugus.trim() !== skGugusFilter) return false;
+        if (skPengawasFilter !== 'semua' && item.namaPengawas.trim() !== skPengawasFilter) {
+          return false;
+        }
+        if (!q) return true;
+        return `${item.namaSekolah} ${item.npsn} ${item.status} ${item.namaKepalaSekolah} ${item.nipKepalaSekolah} ${item.statusKepalaSekolah ?? ''} ${item.golonganJabatan} ${item.gugus} ${item.namaPengawas} ${item.nipPengawas} ${item.alamat}`
+          .toLowerCase()
+          .includes(q);
+      }),
+      (item) => item.namaSekolah
+    );
   }, [
     profilSekolahList,
     skSearch,
@@ -853,7 +880,7 @@ export function KepegawaianView({
     setEditingGuruId(null);
     setGrNama('');
     setGrNip('');
-    setGrAsalSekolah('');
+    setGrAsalSekolah(assignedSchool ?? '');
     setGrTtl('');
     setGrStatus('ASN');
     setGrAgama('Islam');
@@ -892,7 +919,7 @@ export function KepegawaianView({
       {
         nama: grNama.trim(),
         nip: grNip.trim(),
-        asalSekolah: grAsalSekolah.trim() || undefined,
+        asalSekolah: canonicalizeSchoolName(assignedSchool ?? grAsalSekolah) || undefined,
         tempatTanggalLahir: grTtl.trim(),
         status: grStatus,
         agama: grAgama,
@@ -919,7 +946,7 @@ export function KepegawaianView({
     setEditingGuruId(item.id);
     setGrNama(item.nama);
     setGrNip(item.nip);
-    setGrAsalSekolah(item.asalSekolah ?? '');
+    setGrAsalSekolah(assignedSchool ?? item.asalSekolah ?? '');
     setGrTtl(item.tempatTanggalLahir);
     setGrStatus(item.status);
     setGrAgama(item.agama);
@@ -948,11 +975,19 @@ export function KepegawaianView({
   }, [profilGuruList]);
 
   const availableGuruSekolah = useMemo(() => {
-    const vals = new Set<string>();
+    const byKey = new Map<string, string>();
     for (const g of profilGuruList) {
-      if (g.asalSekolah?.trim()) vals.add(g.asalSekolah.trim());
+      const cleaned = canonicalizeSchoolName(g.asalSekolah ?? '');
+      if (cleaned) {
+        const key = normalizeSchoolKey(cleaned);
+        if (!byKey.has(key)) byKey.set(key, cleaned);
+      }
     }
-    return Array.from(vals).sort((a, b) => a.localeCompare(b));
+    return Array.from(byKey.values()).sort((a, b) => {
+      const ra = getSchoolCanonicalRank(a);
+      const rb = getSchoolCanonicalRank(b);
+      return ra !== rb ? ra - rb : a.localeCompare(b);
+    });
   }, [profilGuruList]);
 
   const availableGuruAgama = useMemo(() => {
@@ -1051,7 +1086,7 @@ export function KepegawaianView({
     setEditingTendikId(null);
     setTdNama('');
     setTdNip('');
-    setTdAsalSekolah('');
+    setTdAsalSekolah(assignedSchool ?? '');
     setTdTtl('');
     setTdStatus('Non ASN');
     setTdAgama('Islam');
@@ -1089,7 +1124,7 @@ export function KepegawaianView({
       {
         nama: tdNama.trim(),
         nip: tdNip.trim(),
-        asalSekolah: tdAsalSekolah.trim() || undefined,
+        asalSekolah: canonicalizeSchoolName(assignedSchool ?? tdAsalSekolah) || undefined,
         tempatTanggalLahir: tdTtl.trim(),
         status: tdStatus,
         agama: tdAgama,
@@ -1115,7 +1150,7 @@ export function KepegawaianView({
     setEditingTendikId(item.id);
     setTdNama(item.nama);
     setTdNip(item.nip);
-    setTdAsalSekolah(item.asalSekolah ?? '');
+    setTdAsalSekolah(assignedSchool ?? item.asalSekolah ?? '');
     setTdTtl(item.tempatTanggalLahir);
     setTdStatus(item.status);
     setTdAgama(item.agama);
@@ -1147,11 +1182,19 @@ export function KepegawaianView({
   }, [sekolahModalOpen, guruModalOpen, tendikModalOpen]);
 
   const availableTendikSekolah = useMemo(() => {
-    const vals = new Set<string>();
+    const byKey = new Map<string, string>();
     for (const t of profilTendikList) {
-      if (t.asalSekolah?.trim()) vals.add(t.asalSekolah.trim());
+      const cleaned = canonicalizeSchoolName(t.asalSekolah ?? '');
+      if (cleaned) {
+        const key = normalizeSchoolKey(cleaned);
+        if (!byKey.has(key)) byKey.set(key, cleaned);
+      }
     }
-    return Array.from(vals).sort((a, b) => a.localeCompare(b));
+    return Array.from(byKey.values()).sort((a, b) => {
+      const ra = getSchoolCanonicalRank(a);
+      const rb = getSchoolCanonicalRank(b);
+      return ra !== rb ? ra - rb : a.localeCompare(b);
+    });
   }, [profilTendikList]);
 
   const availableTendikAgama = useMemo(() => {
@@ -1269,14 +1312,16 @@ export function KepegawaianView({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2.5 no-print">
             <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={openAddSekolahModal}
-                className="min-h-[40px] px-4 py-2 glass-btn-primary text-white rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-sm"
-              >
-                <Plus className="w-4 h-4" aria-hidden="true" />
-                <span>Tambah Profil Sekolah</span>
-              </button>
+              {(!assignedSchool || profilSekolahList.length === 0) && (
+                <button
+                  type="button"
+                  onClick={openAddSekolahModal}
+                  className="min-h-[40px] px-4 py-2 glass-btn-primary text-white rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-sm"
+                >
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  <span>Tambah Profil Sekolah</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -2393,13 +2438,18 @@ export function KepegawaianView({
                   <input
                     id="sk-nama"
                     type="text"
-                    list="kepegawaian-school-presets"
+                    list={assignedSchool ? undefined : 'kepegawaian-school-presets'}
                     required
-                    autoFocus
-                    value={skNama}
-                    onChange={(e) => handleSekolahNameChange(e.target.value)}
-                    placeholder="Contoh: SDN 1 SELAAWI"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
+                    readOnly={Boolean(assignedSchool)}
+                    autoFocus={!assignedSchool}
+                    value={assignedSchool ?? skNama}
+                    onChange={(e) => {
+                      if (!assignedSchool) handleSekolahNameChange(e.target.value);
+                    }}
+                    placeholder="Contoh: SDN 1 Selaawi"
+                    className={`w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 ${
+                      assignedSchool ? 'opacity-80 cursor-not-allowed' : ''
+                    }`}
                   />
                   <datalist id="kepegawaian-school-presets">
                     {schoolSuggestions.map((nama) => (
@@ -2768,11 +2818,16 @@ export function KepegawaianView({
                   <input
                     id="gr-asal-sekolah"
                     type="text"
-                    list="kepegawaian-school-presets"
-                    value={grAsalSekolah}
-                    onChange={(e) => setGrAsalSekolah(e.target.value)}
+                    list={assignedSchool ? undefined : 'kepegawaian-school-presets'}
+                    readOnly={Boolean(assignedSchool)}
+                    value={assignedSchool ?? grAsalSekolah}
+                    onChange={(e) => {
+                      if (!assignedSchool) setGrAsalSekolah(e.target.value);
+                    }}
                     placeholder="Pilih / ketik nama sekolah"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
+                    className={`w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 ${
+                      assignedSchool ? 'opacity-80 cursor-not-allowed' : ''
+                    }`}
                   />
                 </div>
 
@@ -3036,11 +3091,16 @@ export function KepegawaianView({
                   <input
                     id="td-asal-sekolah"
                     type="text"
-                    list="kepegawaian-school-presets"
-                    value={tdAsalSekolah}
-                    onChange={(e) => setTdAsalSekolah(e.target.value)}
+                    list={assignedSchool ? undefined : 'kepegawaian-school-presets'}
+                    readOnly={Boolean(assignedSchool)}
+                    value={assignedSchool ?? tdAsalSekolah}
+                    onChange={(e) => {
+                      if (!assignedSchool) setTdAsalSekolah(e.target.value);
+                    }}
                     placeholder="Pilih / ketik nama sekolah"
-                    className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
+                    className={`w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 ${
+                      assignedSchool ? 'opacity-80 cursor-not-allowed' : ''
+                    }`}
                   />
                 </div>
 

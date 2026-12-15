@@ -20,8 +20,14 @@ import {
   normalizeDaftar1GuruItem,
   normalizeDaftar1Item,
   normalizeDaftar1SiswaItem,
+  sortDaftar1ItemsBySchool,
 } from './daftar1Template';
-import { cloneMasterKoranSekolah } from './masterKoranSekolah';
+import {
+  canonicalizeSchoolName,
+  cloneMasterKoranSekolah,
+  sortByCanonicalSchool,
+  sortSchoolItems,
+} from './masterKoranSekolah';
 import {
   loadActivityLogs,
   loadAgendaList,
@@ -321,7 +327,12 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       readMetaValue<boolean>(db, 'obsidianEmberDefaultV1'),
     ]);
 
-    let safeSchools = schools;
+    let safeSchools = sortSchoolItems(
+      schools.map((item) => ({
+        nama: canonicalizeSchoolName(item.nama),
+        nominal: item.nominal,
+      }))
+    );
     if (!masterKoranSeeded) {
       if (safeSchools.length === 0) {
         safeSchools = cloneMasterKoranSekolah();
@@ -351,24 +362,33 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
         }))
       : loadSuratList();
     const safeDaftar1List: Daftar1Item[] = Array.isArray(daftar1Meta)
-      ? daftar1Meta
-          .map((item) => normalizeDaftar1Item(item))
-          .filter((item): item is Daftar1Item => item !== null)
+      ? sortDaftar1ItemsBySchool(
+          daftar1Meta
+            .map((item) => normalizeDaftar1Item(item))
+            .filter((item): item is Daftar1Item => item !== null)
+        )
       : loadDaftar1List();
     const safeDaftar1SiswaList: Daftar1SiswaItem[] = Array.isArray(daftar1SiswaMeta)
-      ? daftar1SiswaMeta
-          .map((item) => normalizeDaftar1SiswaItem(item))
-          .filter((item): item is Daftar1SiswaItem => item !== null)
+      ? sortDaftar1ItemsBySchool(
+          daftar1SiswaMeta
+            .map((item) => normalizeDaftar1SiswaItem(item))
+            .filter((item): item is Daftar1SiswaItem => item !== null)
+        )
       : loadDaftar1SiswaList();
     const safeDaftar1GuruList: Daftar1GuruItem[] = Array.isArray(daftar1GuruMeta)
-      ? daftar1GuruMeta
-          .map((item) => normalizeDaftar1GuruItem(item))
-          .filter((item): item is Daftar1GuruItem => item !== null)
+      ? sortDaftar1ItemsBySchool(
+          daftar1GuruMeta
+            .map((item) => normalizeDaftar1GuruItem(item))
+            .filter((item): item is Daftar1GuruItem => item !== null)
+        )
       : loadDaftar1GuruList();
     const safeProfilSekolahList: ProfilSekolahItem[] = Array.isArray(profilSekolahMeta)
-      ? profilSekolahMeta
-          .map((item) => normalizeProfilSekolahItem(item))
-          .filter((item): item is ProfilSekolahItem => item !== null)
+      ? sortByCanonicalSchool(
+          profilSekolahMeta
+            .map((item) => normalizeProfilSekolahItem(item))
+            .filter((item): item is ProfilSekolahItem => item !== null),
+          (item) => item.namaSekolah
+        )
       : loadProfilSekolahList();
     const safeProfilGuruList: ProfilGuruItem[] = Array.isArray(profilGuruMeta)
       ? profilGuruMeta
@@ -821,7 +841,7 @@ export function parseAndValidateDatabaseSnapshot(
       kategori: candidate.kategori as string,
       sekolah:
         typeof candidate.sekolah === 'string' && candidate.sekolah.trim().length > 0
-          ? candidate.sekolah.trim()
+          ? canonicalizeSchoolName(candidate.sekolah)
           : undefined,
       media:
         typeof candidate.media === 'string' && candidate.media.trim().length > 0
@@ -850,23 +870,25 @@ export function parseAndValidateDatabaseSnapshot(
   };
 
   const schools: SchoolItem[] = Array.isArray(obj.schools)
-    ? obj.schools
-        .filter(
-          (item): item is Record<string, unknown> =>
-            Boolean(item && typeof item === 'object')
-        )
-        .filter(
-          (item) =>
-            typeof item.nama === 'string' &&
-            item.nama.trim().length > 0 &&
-            typeof item.nominal === 'number' &&
-            Number.isFinite(item.nominal) &&
-            item.nominal >= 0
-        )
-        .map((item) => ({
-          nama: (item.nama as string).trim(),
-          nominal: item.nominal as number,
-        }))
+    ? sortSchoolItems(
+        obj.schools
+          .filter(
+            (item): item is Record<string, unknown> =>
+              Boolean(item && typeof item === 'object')
+          )
+          .filter(
+            (item) =>
+              typeof item.nama === 'string' &&
+              item.nama.trim().length > 0 &&
+              typeof item.nominal === 'number' &&
+              Number.isFinite(item.nominal) &&
+              item.nominal >= 0
+          )
+          .map((item) => ({
+            nama: canonicalizeSchoolName(item.nama as string),
+            nominal: item.nominal as number,
+          }))
+      )
     : [];
 
   const mediaList: MediaItem[] = Array.isArray(obj.mediaList)
@@ -917,27 +939,36 @@ export function parseAndValidateDatabaseSnapshot(
     : [];
 
   const daftar1List: Daftar1Item[] = Array.isArray(obj.daftar1List)
-    ? obj.daftar1List
-        .map((item) => normalizeDaftar1Item(item))
-        .filter((item): item is Daftar1Item => item !== null)
+    ? sortDaftar1ItemsBySchool(
+        obj.daftar1List
+          .map((item) => normalizeDaftar1Item(item))
+          .filter((item): item is Daftar1Item => item !== null)
+      )
     : [];
 
   const daftar1SiswaList: Daftar1SiswaItem[] = Array.isArray(obj.daftar1SiswaList)
-    ? obj.daftar1SiswaList
-        .map((item) => normalizeDaftar1SiswaItem(item))
-        .filter((item): item is Daftar1SiswaItem => item !== null)
+    ? sortDaftar1ItemsBySchool(
+        obj.daftar1SiswaList
+          .map((item) => normalizeDaftar1SiswaItem(item))
+          .filter((item): item is Daftar1SiswaItem => item !== null)
+      )
     : [];
 
   const daftar1GuruList: Daftar1GuruItem[] = Array.isArray(obj.daftar1GuruList)
-    ? obj.daftar1GuruList
-        .map((item) => normalizeDaftar1GuruItem(item))
-        .filter((item): item is Daftar1GuruItem => item !== null)
+    ? sortDaftar1ItemsBySchool(
+        obj.daftar1GuruList
+          .map((item) => normalizeDaftar1GuruItem(item))
+          .filter((item): item is Daftar1GuruItem => item !== null)
+      )
     : [];
 
   const profilSekolahList: ProfilSekolahItem[] = Array.isArray(obj.profilSekolahList)
-    ? obj.profilSekolahList
-        .map((item) => normalizeProfilSekolahItem(item))
-        .filter((item): item is ProfilSekolahItem => item !== null)
+    ? sortByCanonicalSchool(
+        obj.profilSekolahList
+          .map((item) => normalizeProfilSekolahItem(item))
+          .filter((item): item is ProfilSekolahItem => item !== null),
+        (item) => item.namaSekolah
+      )
     : [];
 
   const profilGuruList: ProfilGuruItem[] = Array.isArray(obj.profilGuruList)

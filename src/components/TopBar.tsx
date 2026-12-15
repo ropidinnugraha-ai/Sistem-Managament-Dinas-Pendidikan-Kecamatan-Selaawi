@@ -19,6 +19,7 @@ import type {
   SettingsTab,
   ThemeMode,
 } from '../types/finance';
+import type { LocalAuthAccount } from '../utils/authStorage';
 import { loadClockFormat, loadCustomIcon, loadCustomTitle } from '../utils/storage';
 import {
   ADMINISTRASI_SUBMENUS,
@@ -45,7 +46,15 @@ interface TopBarProps {
   onOpenMobileMenu: () => void;
   onToggleTheme: () => void;
   onLogout?: () => void;
+  onOpenAccountSettings?: () => void;
   onNotify?: (message: string, variant?: 'success' | 'error') => void;
+  currentAccount?: LocalAuthAccount | null;
+  firebaseEmail?: string | null;
+  firebaseDisplayName?: string | null;
+  firebasePhotoUrl?: string | null;
+  workspaceRole?: 'admin' | 'operator' | 'unauthorized';
+  assignedSchool?: string | null;
+  cloudSyncStatus?: 'synced' | 'syncing' | 'error' | 'offline';
 }
 
 function formatRealtimeDayAndTime(date: Date, format: '24h' | '12h'): string {
@@ -87,7 +96,15 @@ export function TopBar({
   onOpenMobileMenu,
   onToggleTheme,
   onLogout,
+  onOpenAccountSettings,
   onNotify,
+  currentAccount = null,
+  firebaseEmail,
+  firebaseDisplayName,
+  firebasePhotoUrl,
+  workspaceRole,
+  assignedSchool = null,
+  cloudSyncStatus,
 }: TopBarProps) {
   const [now, setNow] = useState<Date>(() => new Date());
   const [customTitle, setCustomTitle] = useState(() => loadCustomTitle());
@@ -226,7 +243,19 @@ export function TopBar({
             )}
           </button>
 
-          <UserProfileControl compact onLogout={onLogout} onNotify={onNotify} />
+          <UserProfileControl
+            compact
+            currentAccount={currentAccount}
+            firebaseEmail={firebaseEmail}
+            firebaseDisplayName={firebaseDisplayName}
+            firebasePhotoUrl={firebasePhotoUrl}
+            workspaceRole={workspaceRole}
+            assignedSchool={assignedSchool}
+            cloudSyncStatus={cloudSyncStatus}
+            onOpenAccountSettings={onOpenAccountSettings}
+            onLogout={onLogout}
+            onNotify={onNotify}
+          />
         </div>
       </div>
 
@@ -359,7 +388,9 @@ export function TopBar({
                           })}
 
                         {item.id === 'keuangan' &&
-                          KEUANGAN_SUBMENUS.map((sub) => {
+                          KEUANGAN_SUBMENUS.filter(
+                            (sub) => !assignedSchool || sub.id !== 'rekap-pembayaran-koran'
+                          ).map((sub) => {
                             const SubIcon = sub.icon;
                             const subActive =
                               activeView === 'keuangan' && keuanganTab === sub.id;

@@ -18,8 +18,11 @@ import type {
 } from '../types/finance';
 import { formatRupiah } from '../utils/formatters';
 import {
+  canonicalizeSchoolName,
   findMasterKoranNominal,
   MASTER_KORAN_SEKOLAH,
+  normalizeSchoolKey,
+  sortByCanonicalSchool,
 } from '../utils/masterKoranSekolah';
 
 interface KategoriTransaksiPanelProps {
@@ -124,18 +127,18 @@ export function KategoriTransaksiPanel({
   const availableSchoolOptions = useMemo(() => {
     const seen = new Map<string, string>();
     for (const refSchool of MASTER_KORAN_SEKOLAH) {
-      const cleaned = refSchool.nama.trim();
+      const cleaned = canonicalizeSchoolName(refSchool.nama);
       if (!cleaned) continue;
-      const key = cleaned.toLowerCase();
+      const key = normalizeSchoolKey(cleaned);
       if (!seen.has(key)) seen.set(key, cleaned);
     }
     for (const d1Name of daftar1SchoolNames) {
-      const cleaned = d1Name.trim();
+      const cleaned = canonicalizeSchoolName(d1Name);
       if (!cleaned) continue;
-      const key = cleaned.toLowerCase();
+      const key = normalizeSchoolKey(cleaned);
       if (!seen.has(key)) seen.set(key, cleaned);
     }
-    return Array.from(seen.values());
+    return sortByCanonicalSchool(Array.from(seen.values()), (name) => name);
   }, [daftar1SchoolNames]);
 
   const totalSchoolNominal = useMemo(

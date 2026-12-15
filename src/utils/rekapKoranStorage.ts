@@ -1,7 +1,11 @@
 import * as XLSX from 'xlsx';
 import type { MediaItem, SchoolItem, Transaction } from '../types/finance';
-import { MASTER_KORAN_SEKOLAH } from './masterKoranSekolah';
-import { normalizeSchoolKey } from './schoolMasterSync';
+import {
+  canonicalizeSchoolName,
+  getSchoolCanonicalRank,
+  MASTER_KORAN_SEKOLAH,
+  normalizeSchoolKey,
+} from './masterKoranSekolah';
 
 export const REKAP_KORAN_STORAGE_KEY = 'catatan_keuangan_rekap_koran_v1';
 export const REKAP_KORAN_YEAR_MAP_KEY = 'catatan_keuangan_rekap_koran_by_year_v1';
@@ -378,7 +382,7 @@ const SEED_RINCIAN_PEMASUKAN: Array<[string, string, number, string]> = [
 const SEED_RINCIAN_PENGELUARAN: Array<[string, string, number, string]> = [
   ['Selasa, 18 Agustus 2026', 'Pembayaran Galura', 100000, '2 Bulan'],
   ['Rabu, 19 Agustus 2026', 'Silaturahmi', 100000, 'Ajo dan Undang'],
-  ['Rabu, 19 Agustus 2026', 'Pembayaran Medikom', 60000, '2 Bulan'],
+  ['Rabu, 19 Agustus 2026', 'Pembayaran Medicom', 60000, '2 Bulan'],
   ['Rabu, 19 Agustus 2026', 'Pembayaran Suara Pendidikan', 60000, '2 Bulan'],
   ['Kamis, 20 Agustus 2026', 'Pembayaran Bhineka Karya', 600000, '3 Bulan'],
   ['Kamis, 20 Agustus 2026', 'Silaturahmi', 100000, ''],
@@ -389,8 +393,8 @@ const SEED_RINCIAN_PENGELUARAN: Array<[string, string, number, string]> = [
   ['Jumat, 21 Agustus 2026', 'Pembayaran Locus', 250000, '1 Bulan'],
   ['Jumat, 21 Agustus 2026', 'Admin TF Locus', 25000, ''],
   ['Senin, 24 Agustus 2026', 'Pembayaran Radar Garut', 1030000, '2 Bulan'],
-  ['Senin, 24 Agustus 2026', 'Pembayaran Garut POS', 800000, '2 Bulan'],
-  ['Senin, 24 Agustus 2026', 'Admin TF Garut POS', 10000, ''],
+  ['Senin, 24 Agustus 2026', 'Pembayaran Garut Pos', 800000, '2 Bulan'],
+  ['Senin, 24 Agustus 2026', 'Admin TF Garut Pos', 10000, ''],
   ['Rabu, 26 Agustus 2026', 'Pembayaran Mangle', 1200000, '2 Bulan'],
   ['Kamis, 27 Agustus 2026', 'Silaturahmi', 100000, ''],
   ['Selasa, 1 September 2026', 'Pembayaran Garut Express', 476000, '1 Bulan'],
@@ -404,10 +408,10 @@ const SEED_RINCIAN_PENGELUARAN: Array<[string, string, number, string]> = [
   ['Selasa, 8 September 2026', 'Pembayaran Teropong', 400000, '1 Bulan'],
   ['Selasa, 8 September 2026', 'Adm Transfer', 10000, ''],
   ['Selasa, 8 September 2026', 'Pembayaran Radar Garut', 515000, '1 Bulan'],
-  ['Selasa, 8 September 2026', 'Pembayaran Garut POS', 400000, '1 Bulan'],
+  ['Selasa, 8 September 2026', 'Pembayaran Garut Pos', 400000, '1 Bulan'],
   ['Rabu, 9 September 2026', 'Pembayaran Mangle', 600000, '1 Bulan'],
   ['Rabu, 9 September 2026', 'Adm Transfer', 7000, ''],
-  ['Kamis, 10 September 2026', 'Pembayaran Medikom', 30000, '1 Bulan'],
+  ['Kamis, 10 September 2026', 'Pembayaran Medicom', 30000, '1 Bulan'],
   ['Kamis, 10 September 2026', 'Pembayaran Suara Pendidikan', 30000, '1 Bulan'],
   ['Senin, 14 September 2026', 'Pembayaran Galura', 50000, '1 Bulan'],
   ['Jumat, 9 Oktober 2026', 'Silaturahmi', 100000, ''],
@@ -415,15 +419,15 @@ const SEED_RINCIAN_PENGELUARAN: Array<[string, string, number, string]> = [
   ['Senin, 12 Oktober 2026', 'Pembayaran Radar Garut', 515000, '1 Bulan'],
   ['Senin, 12 Oktober 2026', 'Pembayaran Galura', 50000, '1 Bulan'],
   ['Senin, 12 Oktober 2026', 'Silaturahmi', 100000, 'Ajo dan Undang'],
-  ['Senin, 12 Oktober 2026', 'Pembayaran Garut POS', 400000, '1 Bulan'],
+  ['Senin, 12 Oktober 2026', 'Pembayaran Garut Pos', 400000, '1 Bulan'],
   ['Senin, 12 Oktober 2026', 'Adm TF', 10000, ''],
   ['Senin, 12 Oktober 2026', 'Pembayaran Mangle', 600000, '1 Bulan'],
   ['Senin, 12 Oktober 2026', 'Pembayaran Kandaga', 714000, '1 Bulan'],
   ['Senin, 12 Oktober 2026', 'Pembayaran Garut Express', 476000, '1 Bulan'],
   ['Selasa, 13 Oktober 2026', 'Pembayaran Locus', 250000, '1 Bulan'],
   ['Senin, 19 Oktober 2026', 'Pembayaran Suara Pendidikan', 30000, '1 Bulan'],
-  ['Selasa, 20 Oktober 2026', 'Pembayaran Medikom', 30000, '1 Bulan'],
-  ['Kamis, 5 November 2026', 'Pembayaran Medikom', 30000, '1 Bulan (November)'],
+  ['Selasa, 20 Oktober 2026', 'Pembayaran Medicom', 30000, '1 Bulan'],
+  ['Kamis, 5 November 2026', 'Pembayaran Medicom', 30000, '1 Bulan (November)'],
   ['Senin, 9 November 2026', 'Pembayaran Locus', 250000, '1 Bulan (November)'],
   ['Selasa, 10 November 2026', 'Adm TF', 10000, ''],
   ['Selasa, 10 November 2026', 'Pembayaran Kandaga', 714000, '1 Bulan (November)'],
@@ -438,6 +442,182 @@ const SEED_RINCIAN_PENGELUARAN: Array<[string, string, number, string]> = [
   ['Kamis, 12 November 2026', 'Adm TF', 10000, ''],
 ];
 
+export const CANONICAL_MEDIA_ORDER = [
+  'Jurnal Media',
+  'Radar Garut',
+  'Garut Pos',
+  'Garut Express',
+  'Kandaga',
+  'Mangle',
+  'Bhineka Karya',
+  'Teropong',
+  'Locus',
+  'Suara Pendidikan',
+  'Medicom',
+  'Galura',
+  'Silaturahmi',
+  'Adm Transfer',
+] as const;
+
+const CANONICAL_MEDIA_RANK = new Map<string, number>(
+  CANONICAL_MEDIA_ORDER.map((name, idx) => [name.toLowerCase(), idx])
+);
+
+const MEDIA_ALIAS_MAP: Record<string, string> = {
+  'jurnal media': 'Jurnal Media',
+  'radar garut': 'Radar Garut',
+  'garut pos': 'Garut Pos',
+  'garut express': 'Garut Express',
+  kandaga: 'Kandaga',
+  mangle: 'Mangle',
+  'bhineka karya': 'Bhineka Karya',
+  'bhinneka karya': 'Bhineka Karya',
+  teropong: 'Teropong',
+  locus: 'Locus',
+  'suara pendidikan': 'Suara Pendidikan',
+  medicom: 'Medicom',
+  medikom: 'Medicom',
+  galura: 'Galura',
+  silaturahmi: 'Silaturahmi',
+  silaturahami: 'Silaturahmi',
+  'silaturahmi & koordinasi media': 'Silaturahmi',
+  'silaturahmi dan koordinasi media': 'Silaturahmi',
+  'silaturahmi koordinasi media': 'Silaturahmi',
+  'adm transfer': 'Adm Transfer',
+  'admin transfer': 'Adm Transfer',
+  'adm tf': 'Adm Transfer',
+  'admin tf': 'Adm Transfer',
+  'biaya admin transfer & operasional lainnya': 'Adm Transfer',
+  'biaya admin transfer dan operasional lainnya': 'Adm Transfer',
+  'biaya admin transfer': 'Adm Transfer',
+};
+
+export function canonicalizeMediaName(rawName: string): string {
+  const cleaned = rawName.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+  return MEDIA_ALIAS_MAP[cleaned.toLowerCase()] ?? cleaned;
+}
+
+export function getMediaCanonicalRank(name: string): number {
+  const canonical = canonicalizeMediaName(name).toLowerCase();
+  const rank = CANONICAL_MEDIA_RANK.get(canonical);
+  return rank !== undefined ? rank : Number.MAX_SAFE_INTEGER;
+}
+
+export function sortPembayaranKoranRows(
+  rows: RekapPembayaranKoranRow[]
+): RekapPembayaranKoranRow[] {
+  const deduped: RekapPembayaranKoranRow[] = [];
+  const indexByKey = new Map<string, number>();
+
+  for (const row of rows) {
+    const canonicalName = canonicalizeMediaName(row.namaMedia);
+    const normalizedRow: RekapPembayaranKoranRow = {
+      ...row,
+      namaMedia: canonicalName,
+      bulan: normalizeMonthly(row.bulan),
+    };
+    const key = canonicalName.toLowerCase();
+    if (!key) {
+      deduped.push(normalizedRow);
+      continue;
+    }
+    const existingIdx = indexByKey.get(key);
+    if (existingIdx !== undefined) {
+      const existing = deduped[existingIdx];
+      const mergedBulan = createEmptyMonthlyAmounts();
+      for (const mKey of MONTH_KEYS) {
+        mergedBulan[mKey] = (existing.bulan[mKey] || 0) + (normalizedRow.bulan[mKey] || 0);
+      }
+      deduped[existingIdx] = {
+        ...existing,
+        namaPetugas: existing.namaPetugas?.trim() || normalizedRow.namaPetugas?.trim() || '',
+        tarifBulanan:
+          existing.tarifBulanan > 0 ? existing.tarifBulanan : normalizedRow.tarifBulanan,
+        bulan: mergedBulan,
+        keterangan: existing.keterangan?.trim() || normalizedRow.keterangan?.trim() || '',
+      };
+    } else {
+      indexByKey.set(key, deduped.length);
+      deduped.push(normalizedRow);
+    }
+  }
+
+  return deduped
+    .map((row, idx) => ({ row, idx, rank: getMediaCanonicalRank(row.namaMedia) }))
+    .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.idx - b.idx))
+    .map((entry) => entry.row);
+}
+
+export function sortMediaItems(items: MediaItem[]): MediaItem[] {
+  const deduped: MediaItem[] = [];
+  const indexByKey = new Map<string, number>();
+
+  for (const item of items) {
+    const canonicalName = canonicalizeMediaName(item.nama);
+    if (!canonicalName) continue;
+    const key = canonicalName.toLowerCase();
+    const existingIdx = indexByKey.get(key);
+    if (existingIdx !== undefined) {
+      if (item.nominal > 0) {
+        deduped[existingIdx] = { nama: canonicalName, nominal: item.nominal };
+      }
+    } else {
+      indexByKey.set(key, deduped.length);
+      deduped.push({ nama: canonicalName, nominal: item.nominal });
+    }
+  }
+
+  return deduped
+    .map((item, idx) => ({ item, idx, rank: getMediaCanonicalRank(item.nama) }))
+    .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.idx - b.idx))
+    .map((entry) => entry.item);
+}
+
+export function sortPenerimaanSdRows(
+  rows: RekapPenerimaanSdRow[]
+): RekapPenerimaanSdRow[] {
+  const deduped: RekapPenerimaanSdRow[] = [];
+  const indexByKey = new Map<string, number>();
+
+  for (const row of rows) {
+    const canonicalName = canonicalizeSchoolName(row.namaSekolah);
+    const normalizedRow: RekapPenerimaanSdRow = {
+      ...row,
+      namaSekolah: canonicalName,
+      bulan: normalizeMonthly(row.bulan),
+    };
+    const key = normalizeSchoolKey(canonicalName);
+    if (!key) {
+      deduped.push(normalizedRow);
+      continue;
+    }
+    const existingIdx = indexByKey.get(key);
+    if (existingIdx !== undefined) {
+      const existing = deduped[existingIdx];
+      const mergedBulan = createEmptyMonthlyAmounts();
+      for (const mKey of MONTH_KEYS) {
+        mergedBulan[mKey] = (existing.bulan[mKey] || 0) + (normalizedRow.bulan[mKey] || 0);
+      }
+      deduped[existingIdx] = {
+        ...existing,
+        tarifBulanan:
+          existing.tarifBulanan > 0 ? existing.tarifBulanan : normalizedRow.tarifBulanan,
+        bulan: mergedBulan,
+        keterangan: existing.keterangan?.trim() || normalizedRow.keterangan?.trim() || '',
+      };
+    } else {
+      indexByKey.set(key, deduped.length);
+      deduped.push(normalizedRow);
+    }
+  }
+
+  return deduped
+    .map((row, idx) => ({ row, idx, rank: getSchoolCanonicalRank(row.namaSekolah) }))
+    .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.idx - b.idx))
+    .map((entry) => entry.row);
+}
+
 // Media/Koran referensi dengan total keseluruhan tepat Rp64.680.000
 const SEED_MEDIA_KORAN: Array<{
   namaMedia: string;
@@ -446,27 +626,26 @@ const SEED_MEDIA_KORAN: Array<{
   extraDes?: number;
   keterangan: string;
 }> = [
-  { namaMedia: 'Kandaga', tarifBulanan: 714000, monthsActive: 12, keterangan: 'Koran Daerah' },
-  { namaMedia: 'Mangle', tarifBulanan: 600000, monthsActive: 12, keterangan: 'Majalah Sunda' },
   { namaMedia: 'Jurnal Media', tarifBulanan: 540000, monthsActive: 12, keterangan: 'Media Cetak' },
   { namaMedia: 'Radar Garut', tarifBulanan: 515000, monthsActive: 12, keterangan: 'Koran Harian' },
+  { namaMedia: 'Garut Pos', tarifBulanan: 400000, monthsActive: 12, keterangan: 'Media Daerah' },
   { namaMedia: 'Garut Express', tarifBulanan: 476000, monthsActive: 12, keterangan: 'Media Lokal' },
-  { namaMedia: 'Teropong', tarifBulanan: 400000, monthsActive: 12, keterangan: 'Media Berita' },
-  { namaMedia: 'Garut POS', tarifBulanan: 400000, monthsActive: 12, keterangan: 'Media Daerah' },
-  { namaMedia: 'Locus', tarifBulanan: 250000, monthsActive: 12, keterangan: 'Tabloid Pendidikan' },
+  { namaMedia: 'Kandaga', tarifBulanan: 714000, monthsActive: 12, keterangan: 'Koran Daerah' },
+  { namaMedia: 'Mangle', tarifBulanan: 600000, monthsActive: 12, keterangan: 'Majalah Sunda' },
   { namaMedia: 'Bhineka Karya', tarifBulanan: 200000, monthsActive: 12, keterangan: 'Paket Triwulan' },
-  { namaMedia: 'Galura', tarifBulanan: 50000, monthsActive: 12, keterangan: 'Koran Mingguan' },
-  { namaMedia: 'Medikom', tarifBulanan: 30000, monthsActive: 12, keterangan: 'Media Pendidikan' },
+  { namaMedia: 'Teropong', tarifBulanan: 400000, monthsActive: 12, keterangan: 'Media Berita' },
+  { namaMedia: 'Locus', tarifBulanan: 250000, monthsActive: 12, keterangan: 'Tabloid Pendidikan' },
   { namaMedia: 'Suara Pendidikan', tarifBulanan: 30000, monthsActive: 12, keterangan: 'Media Pendidikan' },
-  // 12 media × 12 bulan = Rp50.460.000; selisih ke Rp64.680.000 = Rp14.220.000
+  { namaMedia: 'Medicom', tarifBulanan: 30000, monthsActive: 12, keterangan: 'Media Pendidikan' },
+  { namaMedia: 'Galura', tarifBulanan: 50000, monthsActive: 12, keterangan: 'Koran Mingguan' },
   {
-    namaMedia: 'Silaturahmi & Koordinasi Media',
+    namaMedia: 'Silaturahmi',
     tarifBulanan: 1000000,
     monthsActive: 12,
     keterangan: 'Operasional koordinasi media & Ajo/Undang',
   },
   {
-    namaMedia: 'Biaya Admin Transfer & Operasional Lainnya',
+    namaMedia: 'Adm Transfer',
     tarifBulanan: 185000,
     monthsActive: 12,
     keterangan: 'Admin bank & kekurangan periode sebelumnya',
@@ -488,13 +667,17 @@ export function createSeedRekapKoranState(): RekapKoranState {
   let idx185 = 0;
   let idx160 = 0;
   const penerimaanSd: RekapPenerimaanSdRow[] = MASTER_KORAN_SEKOLAH.map((school, idx) => {
-    let activeMonths = 11;
-    if (school.nominal === 185000) {
-      activeMonths = idx185 < 2 ? 12 : 11;
-      idx185++;
-    } else {
-      activeMonths = idx160 < 3 ? 7 : 6;
-      idx160++;
+    const isSwasta =
+      school.nama === 'SD Linzani Selaawi' || school.nama === 'SD Aisyiyah Selaawi';
+    let activeMonths = 0;
+    if (!isSwasta) {
+      if (school.nominal === 185000) {
+        activeMonths = idx185 < 2 ? 12 : 11;
+        idx185++;
+      } else {
+        activeMonths = idx160 < 3 ? 7 : 6;
+        idx160++;
+      }
     }
     return {
       id: `sd-seed-${idx + 1}`,
@@ -502,7 +685,7 @@ export function createSeedRekapKoranState(): RekapKoranState {
       tarifBulanan: school.nominal,
       bulan: fillMonths(school.nominal, activeMonths),
       keterangan:
-        school.nama === 'SDN 3 PELITAASIH'
+        school.nama === 'SDN 3 Pelitaasih'
           ? 'Tarif Rp160.000/bln'
           : `Tarif Rp${school.nominal.toLocaleString('id-ID')}/bln`,
     };
@@ -598,7 +781,7 @@ function normalizeRekapKoranState(
       ? seed.rincianPengeluaran
       : [];
 
-  const penerimaanSd: RekapPenerimaanSdRow[] = Array.isArray(parsed.penerimaanSd)
+  const rawPenerimaanSd: RekapPenerimaanSdRow[] = Array.isArray(parsed.penerimaanSd)
     ? parsed.penerimaanSd
         .filter((i): i is RekapPenerimaanSdRow => Boolean(i && typeof i === 'object'))
         .map((i, idx) => ({
@@ -612,7 +795,9 @@ function normalizeRekapKoranState(
         }))
     : seed.penerimaanSd.map((r) => ({ ...r, bulan: createEmptyMonthlyAmounts() }));
 
-  const pembayaranKoran: RekapPembayaranKoranRow[] = Array.isArray(parsed.pembayaranKoran)
+  const penerimaanSd = sortPenerimaanSdRows(rawPenerimaanSd);
+
+  const rawPembayaranKoran: RekapPembayaranKoranRow[] = Array.isArray(parsed.pembayaranKoran)
     ? parsed.pembayaranKoran
         .filter((i): i is RekapPembayaranKoranRow => Boolean(i && typeof i === 'object'))
         .map((i, idx) => ({
@@ -626,6 +811,8 @@ function normalizeRekapKoranState(
           keterangan: typeof i.keterangan === 'string' ? i.keterangan : '',
         }))
     : seed.pembayaranKoran.map((r) => ({ ...r, bulan: createEmptyMonthlyAmounts() }));
+
+  const pembayaranKoran = sortPembayaranKoranRows(rawPembayaranKoran);
 
   return {
     tahun,
@@ -690,9 +877,17 @@ export function loadRekapKoranState(): RekapKoranState {
   }
 }
 
+export function loadAllRekapKoranStates(): RekapKoranState[] {
+  const active = loadRekapKoranState();
+  const map = loadYearMap();
+  map[String(active.tahun)] = active;
+  return Object.values(map).sort((a, b) => b.tahun - a.tahun);
+}
+
 export function loadRekapKoranStateForYear(
   year: number,
-  template?: RekapKoranState
+  template?: RekapKoranState,
+  isScoped: boolean = false
 ): RekapKoranState {
   const active = loadRekapKoranState();
   const map = loadYearMap();
@@ -705,7 +900,7 @@ export function loadRekapKoranStateForYear(
   }
 
   let fresh: RekapKoranState;
-  if (year === 2026) {
+  if (year === 2026 && !isScoped) {
     fresh = createSeedRekapKoranState();
   } else {
     const base = template ?? active;
@@ -713,21 +908,27 @@ export function loadRekapKoranStateForYear(
       tahun: year,
       rincianPemasukan: [],
       rincianPengeluaran: [],
-      penerimaanSd: base.penerimaanSd.map((row, idx) => ({
-        id: `sd-${year}-${idx + 1}`,
-        namaSekolah: row.namaSekolah,
-        tarifBulanan: row.tarifBulanan,
-        bulan: createEmptyMonthlyAmounts(),
-        keterangan: row.keterangan,
-      })),
-      pembayaranKoran: base.pembayaranKoran.map((row, idx) => ({
-        id: `koran-${year}-${idx + 1}`,
-        namaMedia: row.namaMedia,
-        namaPetugas: row.namaPetugas ?? '',
-        tarifBulanan: row.tarifBulanan,
-        bulan: createEmptyMonthlyAmounts(),
-        keterangan: row.keterangan,
-      })),
+      penerimaanSd: sortPenerimaanSdRows(
+        base.penerimaanSd.map((row, idx) => ({
+          id: `sd-${year}-${idx + 1}`,
+          namaSekolah: row.namaSekolah,
+          tarifBulanan: row.tarifBulanan,
+          bulan: createEmptyMonthlyAmounts(),
+          keterangan: row.keterangan,
+        }))
+      ),
+      pembayaranKoran: isScoped
+        ? []
+        : sortPembayaranKoranRows(
+            base.pembayaranKoran.map((row, idx) => ({
+              id: `koran-${year}-${idx + 1}`,
+              namaMedia: row.namaMedia,
+              namaPetugas: row.namaPetugas ?? '',
+              tarifBulanan: row.tarifBulanan,
+              bulan: createEmptyMonthlyAmounts(),
+              keterangan: row.keterangan,
+            }))
+          ),
     };
   }
 
@@ -737,12 +938,73 @@ export function loadRekapKoranStateForYear(
 
 export function saveRekapKoranState(state: RekapKoranState): void {
   try {
-    localStorage.setItem(REKAP_KORAN_STORAGE_KEY, JSON.stringify(state));
+    const orderedState: RekapKoranState = {
+      ...state,
+      penerimaanSd: sortPenerimaanSdRows(state.penerimaanSd),
+      pembayaranKoran: sortPembayaranKoranRows(state.pembayaranKoran),
+    };
+    localStorage.setItem(REKAP_KORAN_STORAGE_KEY, JSON.stringify(orderedState));
     const map = loadYearMap();
-    map[String(state.tahun)] = state;
+    map[String(orderedState.tahun)] = orderedState;
     saveYearMap(map);
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event(REKAP_KORAN_UPDATED_EVENT));
+      window.dispatchEvent(
+        new CustomEvent(REKAP_KORAN_UPDATED_EVENT, { detail: { source: 'local' } })
+      );
+    }
+  } catch {
+    // Ignore quota error
+  }
+}
+
+export function applyCloudRekapKoranStates(
+  states: RekapKoranState[],
+  preferredActiveYear?: number,
+  options?: { replaceEmpty?: boolean }
+): void {
+  try {
+    if (states.length === 0) {
+      if (options?.replaceEmpty) {
+        saveYearMap({});
+        const emptyState: RekapKoranState = {
+          tahun: preferredActiveYear ?? 2026,
+          rincianPemasukan: [],
+          rincianPengeluaran: [],
+          penerimaanSd: [],
+          pembayaranKoran: [],
+        };
+        localStorage.setItem(REKAP_KORAN_STORAGE_KEY, JSON.stringify(emptyState));
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent(REKAP_KORAN_UPDATED_EVENT, { detail: { source: 'cloud' } })
+          );
+        }
+      }
+      return;
+    }
+    const map: Record<string, RekapKoranState> = {};
+    for (const st of states) {
+      map[String(st.tahun)] = normalizeRekapKoranState(st, st.tahun);
+    }
+    saveYearMap(map);
+
+    const currentActive = loadRekapKoranState();
+    const targetYear =
+      preferredActiveYear && map[String(preferredActiveYear)]
+        ? preferredActiveYear
+        : map[String(currentActive.tahun)]
+          ? currentActive.tahun
+          : states[0].tahun;
+
+    const nextActive = map[String(targetYear)] ?? states[0];
+    if (nextActive) {
+      localStorage.setItem(REKAP_KORAN_STORAGE_KEY, JSON.stringify(nextActive));
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent(REKAP_KORAN_UPDATED_EVENT, { detail: { source: 'cloud' } })
+      );
     }
   } catch {
     // Ignore quota error
@@ -755,7 +1017,7 @@ export function syncSchoolInRekapKoranStorage(
   nominal?: number,
   upsertIfMissing: boolean = false
 ): void {
-  const cleanedNew = newName.trim();
+  const cleanedNew = canonicalizeSchoolName(newName);
   const newKey = normalizeSchoolKey(cleanedNew);
   const oldKey = normalizeSchoolKey(oldName || cleanedNew);
   if (!newKey) return;
@@ -802,7 +1064,7 @@ export function syncSchoolInRekapKoranStorage(
     }
 
     return {
-      next: changed ? { ...state, penerimaanSd: nextSd } : state,
+      next: changed ? { ...state, penerimaanSd: sortPenerimaanSdRows(nextSd) } : state,
       changed,
     };
   };
@@ -835,7 +1097,9 @@ export function syncSchoolInRekapKoranStorage(
     }
 
     if (anyChanged && typeof window !== 'undefined') {
-      window.dispatchEvent(new Event(REKAP_KORAN_UPDATED_EVENT));
+      window.dispatchEvent(
+        new CustomEvent(REKAP_KORAN_UPDATED_EVENT, { detail: { source: 'local' } })
+      );
     }
   } catch {
     // Ignore storage quota errors
@@ -943,19 +1207,52 @@ export function splitAmountAcrossMonths(
   return result;
 }
 
-function findMatchingMediaForCategory(
+export function findMatchingMediaForCategory(
   category: string,
   pembayaranKoran: RekapPembayaranKoranRow[]
 ): RekapPembayaranKoranRow | null {
-  const catLower = category.toLowerCase();
-  if (!catLower || /\badm(?:in)?\s*tf\b/i.test(catLower)) return null;
+  const catLower = category.replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!catLower) return null;
+
+  // Prioritaskan kecocokan untuk Adm Transfer / Admin TF agar "Admin TF Teropong" dll.
+  // masuk ke baris Adm Transfer dan tidak salah menempel ke media lain.
+  if (
+    /\badm(?:in)?\s*(?:tf|transfer)\b/i.test(catLower) ||
+    catLower.includes('biaya admin transfer')
+  ) {
+    return (
+      pembayaranKoran.find(
+        (m) => canonicalizeMediaName(m.namaMedia).toLowerCase() === 'adm transfer'
+      ) ?? null
+    );
+  }
+
+  // Tangani variasi ejaan lama seperti "Medikom" -> "Medicom" dan "Silaturahami" -> "Silaturahmi"
+  if (/\bsilaturah?mi\b/i.test(catLower)) {
+    const silaturahmiRow = pembayaranKoran.find(
+      (m) => canonicalizeMediaName(m.namaMedia).toLowerCase() === 'silaturahmi'
+    );
+    if (silaturahmiRow) return silaturahmiRow;
+  }
+
+  if (/\bmedik?com\b|\bmedikom\b/i.test(catLower)) {
+    const medicomRow = pembayaranKoran.find(
+      (m) => canonicalizeMediaName(m.namaMedia).toLowerCase() === 'medicom'
+    );
+    if (medicomRow) return medicomRow;
+  }
+
   const sortedCandidates = [...pembayaranKoran].sort(
     (a, b) => b.namaMedia.trim().length - a.namaMedia.trim().length
   );
   return (
     sortedCandidates.find((m) => {
       const mLower = m.namaMedia.trim().toLowerCase();
-      return mLower.length > 0 && catLower.includes(mLower);
+      const canonicalLower = canonicalizeMediaName(m.namaMedia).toLowerCase();
+      return (
+        (mLower.length > 0 && catLower.includes(mLower)) ||
+        (canonicalLower.length > 0 && catLower.includes(canonicalLower))
+      );
     }) ?? null
   );
 }
@@ -1168,6 +1465,26 @@ function textMatchesSchool(haystackLower: string, schoolLower: string): boolean 
   return haystackLower.includes(schoolLower);
 }
 
+export function doesTextMatchSchoolName(
+  category: string,
+  keterangan: string,
+  schoolName: string
+): boolean {
+  const canonical = canonicalizeSchoolName(schoolName);
+  const targetLower = canonical.toLowerCase();
+  if (!targetLower) return false;
+  const catLower = category.replace(/\s+/g, ' ').trim().toLowerCase();
+  const ketLower = keterangan.replace(/\s+/g, ' ').trim().toLowerCase();
+  const boundaryRe = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(targetLower)}(?:$|[^a-z0-9])`);
+  if (boundaryRe.test(catLower) || boundaryRe.test(ketLower)) return true;
+  const rawLower = schoolName.replace(/\s+/g, ' ').trim().toLowerCase();
+  if (rawLower && rawLower !== targetLower) {
+    const rawRe = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(rawLower)}(?:$|[^a-z0-9])`);
+    if (rawRe.test(catLower) || rawRe.test(ketLower)) return true;
+  }
+  return false;
+}
+
 export function findMatchingSdForText(
   category: string,
   keterangan: string,
@@ -1181,15 +1498,30 @@ export function findMatchingSdForText(
     (a, b) => b.namaSekolah.trim().length - a.namaSekolah.trim().length
   );
 
-  return (
+  const exactMatch =
     sortedCandidates.find((sd) => {
       const sdLower = sd.namaSekolah.trim().toLowerCase();
       return (
         sdLower.length > 0 &&
         (textMatchesSchool(catLower, sdLower) || textMatchesSchool(ketLower, sdLower))
       );
-    }) ?? null
-  );
+    }) ?? null;
+  if (exactMatch) return exactMatch;
+
+  if (/\bsd\s+linzani\b/i.test(catLower) || /\bsd\s+linzani\b/i.test(ketLower)) {
+    const linzani = sortedCandidates.find(
+      (sd) => normalizeSchoolKey(sd.namaSekolah) === 'sd linzani selaawi'
+    );
+    if (linzani) return linzani;
+  }
+  if (/\bsd\s+aisyiyah\b/i.test(catLower) || /\bsd\s+aisyiyah\b/i.test(ketLower)) {
+    const aisyiyah = sortedCandidates.find(
+      (sd) => normalizeSchoolKey(sd.namaSekolah) === 'sd aisyiyah selaawi'
+    );
+    if (aisyiyah) return aisyiyah;
+  }
+
+  return null;
 }
 
 function extractSdMonthKeys(
@@ -1410,13 +1742,13 @@ export function syncBukuKasToRekapState(
 
   // Pastikan semua sekolah & media terdaftar ada barisnya
   for (const s of schools) {
-    const exists = nextSd.some(
-      (r) => r.namaSekolah.trim().toLowerCase() === s.nama.trim().toLowerCase()
-    );
-    if (!exists) {
+    const canonicalName = canonicalizeSchoolName(s.nama);
+    const schoolKey = normalizeSchoolKey(canonicalName);
+    const exists = nextSd.some((r) => normalizeSchoolKey(r.namaSekolah) === schoolKey);
+    if (!exists && canonicalName) {
       nextSd.push({
         id: `sd-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-        namaSekolah: s.nama,
+        namaSekolah: canonicalName,
         tarifBulanan: s.nominal,
         bulan: createEmptyMonthlyAmounts(),
         keterangan: `Tarif Rp${s.nominal.toLocaleString('id-ID')}/bln`,
@@ -1424,13 +1756,15 @@ export function syncBukuKasToRekapState(
     }
   }
   for (const m of mediaList) {
+    const canonicalName = canonicalizeMediaName(m.nama);
     const exists = nextKoran.some(
-      (r) => r.namaMedia.trim().toLowerCase() === m.nama.trim().toLowerCase()
+      (r) =>
+        canonicalizeMediaName(r.namaMedia).toLowerCase() === canonicalName.toLowerCase()
     );
     if (!exists) {
       nextKoran.push({
         id: `koran-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-        namaMedia: m.nama,
+        namaMedia: canonicalName,
         namaPetugas: '',
         tarifBulanan: m.nominal,
         bulan: createEmptyMonthlyAmounts(),
@@ -1450,9 +1784,8 @@ export function syncBukuKasToRekapState(
       row.bulan = createEmptyMonthlyAmounts();
     }
     for (const tx of txMasukSekolah) {
-      const target = nextSd.find(
-        (r) => r.namaSekolah.trim().toLowerCase() === (tx.sekolah ?? '').trim().toLowerCase()
-      );
+      const txSchoolKey = normalizeSchoolKey(tx.sekolah ?? '');
+      const target = nextSd.find((r) => normalizeSchoolKey(r.namaSekolah) === txSchoolKey);
       if (!target) continue;
       const monthKeys =
         tx.selectedMonthKeys && tx.selectedMonthKeys.length > 0
@@ -1475,8 +1808,9 @@ export function syncBukuKasToRekapState(
       row.bulan = createEmptyMonthlyAmounts();
     }
     for (const tx of txKeluarMedia) {
+      const txMediaKey = canonicalizeMediaName(tx.media ?? '').toLowerCase();
       const target = nextKoran.find(
-        (r) => r.namaMedia.trim().toLowerCase() === (tx.media ?? '').trim().toLowerCase()
+        (r) => canonicalizeMediaName(r.namaMedia).toLowerCase() === txMediaKey
       );
       if (!target) continue;
       const monthKeys =
@@ -1544,8 +1878,8 @@ export function syncBukuKasToRekapState(
       ...current,
       rincianPemasukan: nextIn,
       rincianPengeluaran: nextOut,
-      penerimaanSd: nextSd,
-      pembayaranKoran: nextKoran,
+      penerimaanSd: sortPenerimaanSdRows(nextSd),
+      pembayaranKoran: sortPembayaranKoranRows(nextKoran),
     },
     syncedCount,
   };

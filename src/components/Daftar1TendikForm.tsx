@@ -11,7 +11,8 @@ import {
   computeDaftar1RowSubtotals,
   getDefaultBulanTahun,
 } from '../utils/daftar1Template';
-import { buildUnifiedSchoolOptions } from '../utils/schoolMasterSync';
+import { getTodayIso } from '../utils/formatters';
+import { buildUnifiedSchoolOptions, normalizeSchoolKey } from '../utils/schoolMasterSync';
 import { SISWA_BULAN_OPTIONS } from './Daftar1SiswaPanel';
 
 type FormSectionTab = 'status' | 'agama' | 'jenis-ptk' | 'pendidikan';
@@ -213,6 +214,7 @@ function AsnNonAsnInputRow({ label, value, onChange }: AsnNonAsnInputRowProps) {
 }
 
 interface Daftar1TendikFormProps {
+  assignedSchool?: string | null;
   schools: SchoolItem[];
   profilSekolahList?: ProfilSekolahItem[];
   editingId: string | null;
@@ -225,6 +227,7 @@ interface Daftar1TendikFormProps {
 }
 
 export function Daftar1TendikForm({
+  assignedSchool = null,
   schools,
   profilSekolahList = [],
   editingId,
@@ -237,27 +240,46 @@ export function Daftar1TendikForm({
 }: Daftar1TendikFormProps) {
   const [formTab, setFormTab] = useState<FormSectionTab>('status');
 
-  const schoolOptions = useMemo(
-    () =>
-      buildUnifiedSchoolOptions(profilSekolahList, schools, [
-        {
-          namaSekolah: formData.namaSekolah,
-          statusSekolah: formData.statusSekolah,
-          npsn: formData.npsn,
-        },
-      ]),
-    [profilSekolahList, schools, formData.namaSekolah, formData.statusSekolah, formData.npsn]
-  );
+  const schoolOptions = useMemo(() => {
+    const all = buildUnifiedSchoolOptions(profilSekolahList, schools, [
+      {
+        namaSekolah: formData.namaSekolah,
+        statusSekolah: formData.statusSekolah,
+        npsn: formData.npsn,
+      },
+    ]);
+    if (!assignedSchool) return all;
+    const key = normalizeSchoolKey(assignedSchool);
+    const filtered = all.filter((opt) => normalizeSchoolKey(opt.namaSekolah) === key);
+    if (filtered.length > 0) return filtered;
+    return [
+      {
+        namaSekolah: assignedSchool.trim(),
+        statusSekolah: formData.statusSekolah ?? 'N',
+        npsn: formData.npsn ?? '',
+        thPendirian: '',
+      },
+    ];
+  }, [
+    assignedSchool,
+    profilSekolahList,
+    schools,
+    formData.namaSekolah,
+    formData.statusSekolah,
+    formData.npsn,
+  ]);
 
   const currentSubtotals = useMemo(() => computeDaftar1RowSubtotals(formData), [formData]);
 
   const handleSelectSchoolPreset = (selectedName: string) => {
+    if (assignedSchool) return;
     if (!selectedName) {
       onChangeFormData((prev) => ({ ...prev, namaSekolah: '', npsn: '' }));
       return;
     }
+    const targetKey = normalizeSchoolKey(selectedName);
     const found = schoolOptions.find(
-      (opt) => opt.namaSekolah.toLowerCase() === selectedName.toLowerCase()
+      (opt) => normalizeSchoolKey(opt.namaSekolah) === targetKey
     );
     if (found) {
       onChangeFormData((prev) => ({
@@ -273,7 +295,7 @@ export function Daftar1TendikForm({
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const cleanedName = formData.namaSekolah.trim();
+    const cleanedName = (assignedSchool ?? formData.namaSekolah).trim();
     if (!cleanedName) {
       onNotify('Nama sekolah pada Format Daftar 1 wajib diisi.', 'error');
       return;
@@ -286,6 +308,7 @@ export function Daftar1TendikForm({
         npsn: formData.npsn.trim(),
         bulan: formData.bulan?.trim() || defaultPeriode.bulan,
         tahun: formData.tahun?.trim() || defaultPeriode.tahun,
+        tanggalInput: formData.tanggalInput?.trim() || getTodayIso(),
       },
       editingId ?? undefined
     );
@@ -296,7 +319,7 @@ export function Daftar1TendikForm({
     <form onSubmit={handleSubmit} className="space-y-5">
       {/* Baris Identitas Sekolah */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-        <div className="lg:col-span-3">
+        <div className="lg:col-span-4">
           <label
             htmlFor={`${idPrefix}-preset-select`}
             className="block text-xs font-semibold text-black dark:text-white mb-1"
@@ -305,20 +328,20 @@ export function Daftar1TendikForm({
           </label>
           <select
             id={`${idPrefix}-preset-select`}
+            disabled={Boolean(assignedSchool)}
             value={
-              schoolOptions.some(
-                (opt) => opt.namaSekolah.toLowerCase() === formData.namaSekolah.toLowerCase()
-              )
-                ? schoolOptions.find(
+              assignedSchool
+                ? schoolOptions[0]?.namaSekolah ?? assignedSchool
+                : schoolOptions.find(
                     (opt) =>
-                      opt.namaSekolah.toLowerCase() === formData.namaSekolah.toLowerCase()
+                      normalizeSchoolKey(opt.namaSekolah) ===
+                      normalizeSchoolKey(formData.namaSekolah)
                   )?.namaSekolah ?? ''
-                : ''
             }
             onChange={(e) => handleSelectSchoolPreset(e.target.value)}
-            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
+            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 disabled:opacity-80"
           >
-            <option value="">-- Pilih dari 29 Sekolah --</option>
+            {!assignedSchool && <option value="">-- Pilih dari 29 Sekolah --</option>}
             {schoolOptions.map((opt) => (
               <option key={opt.namaSekolah} value={opt.namaSekolah}>
                 {opt.namaSekolah} ({opt.statusSekolah})
@@ -327,7 +350,7 @@ export function Daftar1TendikForm({
           </select>
         </div>
 
-        <div className="lg:col-span-3">
+        <div className="lg:col-span-4">
           <label
             htmlFor={`${idPrefix}-sekolah`}
             className="block text-xs font-semibold text-black dark:text-white mb-1"
@@ -338,13 +361,15 @@ export function Daftar1TendikForm({
             id={`${idPrefix}-sekolah`}
             type="text"
             required
+            readOnly={Boolean(assignedSchool)}
             maxLength={100}
-            placeholder="Contoh: SDN 1 SELAAWI"
-            value={formData.namaSekolah}
-            onChange={(e) =>
-              onChangeFormData((prev) => ({ ...prev, namaSekolah: e.target.value }))
-            }
-            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
+            placeholder="Contoh: SDN 1 Selaawi"
+            value={assignedSchool ?? formData.namaSekolah}
+            onChange={(e) => {
+              if (assignedSchool) return;
+              onChangeFormData((prev) => ({ ...prev, namaSekolah: e.target.value }));
+            }}
+            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 read-only:opacity-80"
           />
         </div>
 
@@ -398,7 +423,7 @@ export function Daftar1TendikForm({
           />
         </div>
 
-        <div className="lg:col-span-1">
+        <div className="lg:col-span-4">
           <label
             htmlFor={`${idPrefix}-bulan`}
             className="block text-xs font-semibold text-black dark:text-white mb-1"
@@ -411,7 +436,7 @@ export function Daftar1TendikForm({
             onChange={(e) =>
               onChangeFormData((prev) => ({ ...prev, bulan: e.target.value }))
             }
-            className="w-full min-h-[40px] px-2 py-2 text-xs glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
+            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
           >
             {SISWA_BULAN_OPTIONS.map((b) => (
               <option key={b} value={b}>
@@ -421,7 +446,7 @@ export function Daftar1TendikForm({
           </select>
         </div>
 
-        <div className="lg:col-span-1">
+        <div className="lg:col-span-4">
           <label
             htmlFor={`${idPrefix}-tahun`}
             className="block text-xs font-semibold text-black dark:text-white mb-1"
@@ -437,7 +462,25 @@ export function Daftar1TendikForm({
             onChange={(e) =>
               onChangeFormData((prev) => ({ ...prev, tahun: e.target.value }))
             }
-            className="w-full min-h-[40px] px-2 py-2 text-xs font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
+            className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
+          />
+        </div>
+
+        <div className="lg:col-span-4">
+          <label
+            htmlFor={`${idPrefix}-tanggal-input`}
+            className="block text-xs font-semibold text-black dark:text-white mb-1"
+          >
+            TANGGAL INPUT
+          </label>
+          <input
+            id={`${idPrefix}-tanggal-input`}
+            type="date"
+            value={formData.tanggalInput || getTodayIso()}
+            onChange={(e) =>
+              onChangeFormData((prev) => ({ ...prev, tanggalInput: e.target.value }))
+            }
+            className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
           />
         </div>
       </div>

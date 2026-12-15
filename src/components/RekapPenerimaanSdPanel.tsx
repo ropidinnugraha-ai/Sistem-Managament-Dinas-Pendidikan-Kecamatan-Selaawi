@@ -16,6 +16,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import type { ActivityModule } from '../types/finance';
 import { formatRibuan, formatRupiah } from '../utils/formatters';
 import {
   applySdPaymentTransaction,
@@ -28,6 +29,7 @@ import {
   MONTH_FULL_LABELS,
   MONTH_KEYS,
   MONTH_LABELS,
+  sortPenerimaanSdRows,
   sumMonthlyAmounts,
   type MonthlyAmounts,
   type MonthKey,
@@ -35,11 +37,16 @@ import {
   type RekapPenerimaanSdRow,
   type SdMonthTransactionDetail,
 } from '../utils/rekapKoranStorage';
-import { normalizeSchoolKey, type UnifiedSchoolOption } from '../utils/schoolMasterSync';
+import {
+  canonicalizeSchoolName,
+  normalizeSchoolKey,
+  type UnifiedSchoolOption,
+} from '../utils/schoolMasterSync';
 import { TopScrollArea } from './TopScrollArea';
 
 interface RekapPenerimaanSdPanelProps {
   state: RekapKoranState;
+  assignedSchool?: string | null;
   unifiedSchools?: UnifiedSchoolOption[];
   onChangeState: (next: RekapKoranState) => void;
   onChangeYear: (year: number) => void;
@@ -50,6 +57,12 @@ interface RekapPenerimaanSdPanelProps {
   }) => void;
   onBackToRekap: () => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
+  onLogActivity?: (
+    module: ActivityModule,
+    action: string,
+    detail: string,
+    meta?: { dataType?: string; inputDate?: string }
+  ) => void;
 }
 
 function getTodayIsoDate(): string {
@@ -75,19 +88,21 @@ function openDatePicker(input: HTMLInputElement) {
 
 export function RekapPenerimaanSdPanel({
   state,
+  assignedSchool = null,
   unifiedSchools = [],
   onChangeState,
   onChangeYear,
   onSyncSchoolMaster,
   onBackToRekap,
   onNotify,
+  onLogActivity,
 }: RekapPenerimaanSdPanelProps) {
   const [search, setSearch] = useState('');
   const [filterBulan, setFilterBulan] = useState<'semua' | MonthKey>('semua');
   const [paymentFilter, setPaymentFilter] = useState<'semua' | 'tunggakan' | 'lunas'>('semua');
   const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
   const [addingRow, setAddingRow] = useState(false);
-  const [newNamaSekolah, setNewNamaSekolah] = useState('');
+  const [newNamaSekolah, setNewNamaSekolah] = useState(() => assignedSchool ?? '');
   const [newTarif, setNewTarif] = useState('185.000');
   const [newKeterangan, setNewKeterangan] = useState('');
 
@@ -205,7 +220,7 @@ export function RekapPenerimaanSdPanel({
 
   const handleAddRow = (e: FormEvent) => {
     e.preventDefault();
-    const cleanedName = newNamaSekolah.trim();
+    const cleanedName = canonicalizeSchoolName(assignedSchool ?? newNamaSekolah);
     if (!cleanedName) {
       onNotify('Nama sekolah tidak boleh kosong.', 'error');
       return;
@@ -220,13 +235,19 @@ export function RekapPenerimaanSdPanel({
     };
     onChangeState({
       ...state,
-      penerimaanSd: [...state.penerimaanSd, row],
+      penerimaanSd: sortPenerimaanSdRows([...state.penerimaanSd, row]),
     });
     onSyncSchoolMaster?.({
       namaSekolah: cleanedName,
       tarifBulanan: tarif,
     });
-    setNewNamaSekolah('');
+    onLogActivity?.(
+      'keuangan',
+      'Tambah Sekolah Penerimaan SD',
+      `${row.namaSekolah} · Tarif ${formatRupiah(tarif)}/bln`,
+      { dataType: 'Master Penerimaan SD', inputDate: getTodayIsoDate() }
+    );
+    setNewNamaSekolah(assignedSchool ?? '');
     setNewTarif('185.000');
     setNewKeterangan('');
     setAddingRow(false);
@@ -236,7 +257,7 @@ export function RekapPenerimaanSdPanel({
   const handleOpenEditModal = (row: RekapPenerimaanSdRow) => {
     setEditingRowId(row.id);
     setEditingOldName(row.namaSekolah);
-    setEditNamaSekolah(row.namaSekolah);
+    setEditNamaSekolah(assignedSchool ?? row.namaSekolah);
     setEditTarif(row.tarifBulanan > 0 ? formatRibuan(row.tarifBulanan) : '');
     setEditKeterangan(row.keterangan);
     setEditBulan({ ...row.bulan });
@@ -245,7 +266,7 @@ export function RekapPenerimaanSdPanel({
   const handleSaveEditModal = (e: FormEvent) => {
     e.preventDefault();
     if (!editingRowId) return;
-    const cleanedName = editNamaSekolah.trim();
+    const cleanedName = canonicalizeSchoolName(assignedSchool ?? editNamaSekolah);
     if (!cleanedName) {
       onNotify('Nama sekolah tidak boleh kosong.', 'error');
       return;
@@ -253,16 +274,18 @@ export function RekapPenerimaanSdPanel({
     const tarif = Number(editTarif.replace(/[^\d]/g, '')) || 0;
     onChangeState({
       ...state,
-      penerimaanSd: state.penerimaanSd.map((row) =>
-        row.id === editingRowId
-          ? {
-              ...row,
-              namaSekolah: cleanedName,
-              tarifBulanan: tarif,
-              bulan: { ...editBulan },
-              keterangan: editKeterangan.trim(),
-            }
-          : row
+      penerimaanSd: sortPenerimaanSdRows(
+        state.penerimaanSd.map((row) =>
+          row.id === editingRowId
+            ? {
+                ...row,
+                namaSekolah: cleanedName,
+                tarifBulanan: tarif,
+                bulan: { ...editBulan },
+                keterangan: editKeterangan.trim(),
+              }
+            : row
+        )
       ),
     });
     onSyncSchoolMaster?.({
@@ -270,6 +293,12 @@ export function RekapPenerimaanSdPanel({
       namaSekolah: cleanedName,
       tarifBulanan: tarif,
     });
+    onLogActivity?.(
+      'keuangan',
+      'Perbarui Rekap Penerimaan SD',
+      `${cleanedName} · Tarif ${formatRupiah(tarif)}/bln`,
+      { dataType: 'Rekap Penerimaan SD', inputDate: getTodayIsoDate() }
+    );
     onNotify(`Data "${cleanedName}" diperbarui.`);
     setEditingRowId(null);
   };
@@ -279,6 +308,12 @@ export function RekapPenerimaanSdPanel({
       ...state,
       penerimaanSd: state.penerimaanSd.filter((r) => r.id !== row.id),
     });
+    onLogActivity?.(
+      'keuangan',
+      'Hapus Sekolah Penerimaan SD',
+      row.namaSekolah,
+      { dataType: 'Master Penerimaan SD', inputDate: getTodayIsoDate() }
+    );
     if (editingRowId === row.id) setEditingRowId(null);
     if (detailModal?.rowId === row.id) setDetailModal(null);
     onNotify(`Baris "${row.namaSekolah}" dihapus.`);
@@ -354,6 +389,12 @@ export function RekapPenerimaanSdPanel({
     });
     onChangeState(nextState);
     const monthNames = paySelectedMonths.map((k) => MONTH_LABELS[k]).join(', ');
+    onLogActivity?.(
+      'keuangan',
+      'Catat Penerimaan SD',
+      `${selectedPaySchool.namaSekolah} (${monthNames}) · ${formatRupiah(val)}${payKeterangan.trim() ? ` · ${payKeterangan.trim()}` : ''}`,
+      { dataType: 'Penerimaan SD', inputDate: payTanggal.trim() }
+    );
     onNotify(
       `Penerimaan ${selectedPaySchool.namaSekolah} (${monthNames}) Rp${formatRibuan(val)} dicatat & diakumulasikan.`
     );
@@ -460,14 +501,19 @@ export function RekapPenerimaanSdPanel({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => setAddingRow((v) => !v)}
-              className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
-              <span>Tambah Sekolah</span>
-            </button>
+            {(!assignedSchool || state.penerimaanSd.length === 0) && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (assignedSchool) setNewNamaSekolah(assignedSchool);
+                  setAddingRow((v) => !v);
+                }}
+                className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                <span>Tambah Sekolah</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleOpenPayModal()}
@@ -602,10 +648,11 @@ export function RekapPenerimaanSdPanel({
                 type="text"
                 list="sd-master-school-options"
                 required
-                value={newNamaSekolah}
+                readOnly={Boolean(assignedSchool)}
+                value={assignedSchool ?? newNamaSekolah}
                 onChange={(e) => handleNewSchoolNameChange(e.target.value)}
                 placeholder="Pilih atau ketik nama sekolah..."
-                className="w-full min-h-[34px] px-2.5 py-1 text-xs glass-input rounded-lg text-black dark:text-white"
+                className="w-full min-h-[34px] px-2.5 py-1 text-xs glass-input rounded-lg text-black dark:text-white read-only:opacity-80"
               />
             </div>
             <div className="sm:col-span-3">
@@ -948,9 +995,10 @@ export function RekapPenerimaanSdPanel({
                       type="text"
                       list="sd-master-school-options"
                       required
-                      value={editNamaSekolah}
+                      readOnly={Boolean(assignedSchool)}
+                      value={assignedSchool ?? editNamaSekolah}
                       onChange={(e) => setEditNamaSekolah(e.target.value)}
-                      className="w-full min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white"
+                      className="w-full min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white read-only:opacity-80"
                     />
                   </div>
                   <div>
@@ -1127,9 +1175,10 @@ export function RekapPenerimaanSdPanel({
                     <select
                       id="pay-sd-school"
                       required
+                      disabled={Boolean(assignedSchool) && state.penerimaanSd.length <= 1}
                       value={paySchoolId}
                       onChange={(e) => handleSelectPaySchool(e.target.value)}
-                      className="w-full min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white bg-white/80 dark:bg-slate-900/90"
+                      className="w-full min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white bg-white/80 dark:bg-slate-900/90 disabled:opacity-80 disabled:cursor-not-allowed"
                     >
                       <option value="">-- Pilih Nama Sekolah --</option>
                       {state.penerimaanSd.map((s) => (

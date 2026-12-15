@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
+  ActivityModule,
   CategoryConfig,
   KeuanganTab,
   MediaItem,
@@ -24,6 +25,7 @@ import { RekapPenerimaanSdPanel } from './RekapPenerimaanSdPanel';
 interface KeuanganViewProps {
   activeTab: KeuanganTab;
   onTabChange?: (tab: KeuanganTab) => void;
+  assignedSchool?: string | null;
   transactions: Transaction[];
   filteredTransactions: Transaction[];
   categories: CategoryConfig;
@@ -69,18 +71,37 @@ interface KeuanganViewProps {
   onAddMedia: (nama: string, nominal: number) => boolean;
   onUpdateMedia: (oldName: string, newName: string, newNominal: number) => boolean;
   onDeleteMedia: (nama: string) => void;
+  onLogActivity?: (
+    module: ActivityModule,
+    action: string,
+    detail: string,
+    meta?: { dataType?: string; inputDate?: string }
+  ) => void;
 }
 
 export function KeuanganView({
   activeTab,
   onTabChange,
+  assignedSchool = null,
   schools,
   profilSekolahList = [],
   onValidationError,
   onNotify,
   onSyncSchoolMaster,
+  onLogActivity,
 }: KeuanganViewProps) {
   const [rekapState, setRekapState] = useState<RekapKoranState>(() => loadRekapKoranState());
+  const isScoped = Boolean(assignedSchool);
+  const effectiveTab: KeuanganTab =
+    isScoped && activeTab === 'rekap-pembayaran-koran'
+      ? 'rekap-keseluruhan'
+      : activeTab;
+
+  useEffect(() => {
+    if (isScoped && activeTab === 'rekap-pembayaran-koran') {
+      onTabChange?.('rekap-keseluruhan');
+    }
+  }, [isScoped, activeTab, onTabChange]);
 
   useEffect(() => {
     const syncExternal = () => setRekapState(loadRekapKoranState());
@@ -112,13 +133,24 @@ export function KeuanganView({
   const handleChangeRekapYear = useCallback(
     (year: number) => {
       if (year === rekapState.tahun) return;
-      const next = loadRekapKoranStateForYear(year, rekapState);
+      const next = loadRekapKoranStateForYear(year, rekapState, isScoped);
       setRekapState(next);
       saveRekapKoranState(next);
       notify(`Menampilkan data rekap tahun ${year}.`);
     },
-    [rekapState, notify]
+    [rekapState, notify, isScoped]
   );
+
+  const tabOptions = isScoped
+    ? ([
+        { id: 'rekap-keseluruhan', label: 'Rekap Keseluruhan' },
+        { id: 'rekap-penerimaan-sd', label: 'Rekap Penerimaan SD' },
+      ] as const)
+    : ([
+        { id: 'rekap-keseluruhan', label: 'Rekap Keseluruhan' },
+        { id: 'rekap-penerimaan-sd', label: 'Rekap Penerimaan SD' },
+        { id: 'rekap-pembayaran-koran', label: 'Rekap Pembayaran Koran' },
+      ] as const);
 
   return (
     <div className="space-y-6">
@@ -129,25 +161,21 @@ export function KeuanganView({
             Pengelolaan Keuangan
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-            Rekap keseluruhan, rekap penerimaan SD, dan rekap pembayaran koran yang saling terhubung
+            {assignedSchool
+              ? `Rekap penerimaan dan rincian pemasukan khusus ${assignedSchool}`
+              : 'Rekap keseluruhan, rekap penerimaan SD, dan rekap pembayaran koran yang saling terhubung'}
           </p>
         </div>
 
         {onTabChange && (
           <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl">
-            {(
-              [
-                { id: 'rekap-keseluruhan', label: 'Rekap Keseluruhan' },
-                { id: 'rekap-penerimaan-sd', label: 'Rekap Penerimaan SD' },
-                { id: 'rekap-pembayaran-koran', label: 'Rekap Pembayaran Koran' },
-              ] as const
-            ).map((item) => (
+            {tabOptions.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onTabChange(item.id)}
                 className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors ${
-                  activeTab === item.id
+                  effectiveTab === item.id
                     ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
@@ -159,34 +187,39 @@ export function KeuanganView({
         )}
       </div>
 
-      {activeTab === 'rekap-keseluruhan' && (
+      {effectiveTab === 'rekap-keseluruhan' && (
         <RekapKeseluruhanPanel
           state={rekapState}
+          assignedSchool={assignedSchool}
           onChangeState={handleRekapStateChange}
           onOpenSheet={(tab) => onTabChange?.(tab)}
           onNotify={notify}
+          onLogActivity={onLogActivity}
         />
       )}
 
-      {activeTab === 'rekap-penerimaan-sd' && (
+      {effectiveTab === 'rekap-penerimaan-sd' && (
         <RekapPenerimaanSdPanel
           state={rekapState}
+          assignedSchool={assignedSchool}
           unifiedSchools={unifiedSchools}
           onChangeState={handleRekapStateChange}
           onChangeYear={handleChangeRekapYear}
           onSyncSchoolMaster={onSyncSchoolMaster}
           onBackToRekap={() => onTabChange?.('rekap-keseluruhan')}
           onNotify={notify}
+          onLogActivity={onLogActivity}
         />
       )}
 
-      {activeTab === 'rekap-pembayaran-koran' && (
+      {!isScoped && effectiveTab === 'rekap-pembayaran-koran' && (
         <RekapPembayaranKoranPanel
           state={rekapState}
           onChangeState={handleRekapStateChange}
           onChangeYear={handleChangeRekapYear}
           onBackToRekap={() => onTabChange?.('rekap-keseluruhan')}
           onNotify={notify}
+          onLogActivity={onLogActivity}
         />
       )}
     </div>

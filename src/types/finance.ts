@@ -35,6 +35,7 @@ export interface SuratItem {
   perihal: string;
   lampiran: string;
   isiRingkas: string;
+  schoolName?: string;
 }
 
 export type Daftar1SchoolStatus = 'N' | 'S';
@@ -65,6 +66,7 @@ export interface Daftar1SiswaItem {
   thPendirian: string;
   bulan?: string;
   tahun?: string;
+  tanggalInput?: string;
   kelasJenisKelamin: {
     k1: GenderCount;
     k2: GenderCount;
@@ -120,6 +122,7 @@ export interface Daftar1GuruItem {
   npsn: string;
   bulan?: string;
   tahun?: string;
+  tanggalInput?: string;
   statusAsn: {
     paruhWaktu: GenderCount;
     ix: GenderCount;
@@ -173,6 +176,7 @@ export interface Daftar1Item {
   npsn: string;
   bulan?: string;
   tahun?: string;
+  tanggalInput?: string;
   statusAsn: {
     paruhWaktu: GenderCount;
     gol1: GenderCount;
@@ -266,6 +270,7 @@ export interface AgendaItem {
   catatan: string;
   selesai: boolean;
   createdAt: string;
+  schoolName?: string;
 }
 
 export type ActivityModule =
@@ -280,8 +285,11 @@ export interface ActivityLogItem {
   id: string;
   timestamp: string; // ISO string
   module: ActivityModule;
+  dataType?: string;
+  inputDate?: string; // YYYY-MM-DD
   action: string;
   detail: string;
+  schoolName?: string;
 }
 
 export interface DashboardNoteItem {
@@ -291,6 +299,7 @@ export interface DashboardNoteItem {
   pinned: boolean;
   createdAt: string;
   updatedAt: string;
+  schoolName?: string;
 }
 
 export type KepegawaianStatus = 'ASN' | 'Non ASN';

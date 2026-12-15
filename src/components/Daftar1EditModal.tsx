@@ -20,6 +20,7 @@ import { Daftar1TendikForm } from './Daftar1TendikForm';
 
 interface Daftar1EditModalProps {
   target: Daftar1DetailTarget | null;
+  assignedSchool?: string | null;
   schools: SchoolItem[];
   profilSekolahList?: ProfilSekolahItem[];
   onClose: () => void;
@@ -31,6 +32,7 @@ interface Daftar1EditModalProps {
 
 export function Daftar1EditModal({
   target,
+  assignedSchool = null,
   schools,
   profilSekolahList = [],
   onClose,
@@ -130,6 +132,7 @@ export function Daftar1EditModal({
         <div className="p-5 sm:p-6 overflow-y-auto">
           {target.type === 'siswa' && (
             <Daftar1SiswaForm
+              assignedSchool={assignedSchool}
               schools={schools}
               profilSekolahList={profilSekolahList}
               editingId={target.item.id}
@@ -146,6 +149,7 @@ export function Daftar1EditModal({
           )}
           {target.type === 'guru' && (
             <Daftar1GuruForm
+              assignedSchool={assignedSchool}
               schools={schools}
               profilSekolahList={profilSekolahList}
               editingId={target.item.id}
@@ -162,6 +166,7 @@ export function Daftar1EditModal({
           )}
           {target.type === 'tendik' && (
             <Daftar1TendikForm
+              assignedSchool={assignedSchool}
               schools={schools}
               profilSekolahList={profilSekolahList}
               editingId={target.item.id}

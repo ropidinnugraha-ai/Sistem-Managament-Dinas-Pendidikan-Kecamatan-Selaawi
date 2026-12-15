@@ -24,8 +24,15 @@ import {
   normalizeDaftar1GuruItem,
   normalizeDaftar1Item,
   normalizeDaftar1SiswaItem,
+  sortDaftar1ItemsBySchool,
 } from './daftar1Template';
-import { cloneMasterKoranSekolah } from './masterKoranSekolah';
+import {
+  canonicalizeSchoolName,
+  cloneMasterKoranSekolah,
+  sortByCanonicalSchool,
+  sortSchoolItems,
+} from './masterKoranSekolah';
+import { sortMediaItems } from './rekapKoranStorage';
 
 export const STORAGE_KEY = 'catatan_keuangan_v2';
 export const THEME_STORAGE_KEY = 'catatan_keuangan_theme_v2';
@@ -44,6 +51,9 @@ export function loadCustomTitle(): string {
 export function saveCustomTitle(title: string): void {
   try {
     localStorage.setItem(CUSTOM_TITLE_STORAGE_KEY, title.trim());
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('app-branding-updated'));
+    }
   } catch {}
 }
 
@@ -59,6 +69,9 @@ export function loadClockFormat(): '24h' | '12h' {
 export function saveClockFormat(format: '24h' | '12h'): void {
   try {
     localStorage.setItem(CLOCK_FORMAT_STORAGE_KEY, format);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('app-branding-updated'));
+    }
   } catch {}
 }
 
@@ -136,7 +149,7 @@ export function loadTransactions(): Transaction[] {
           kategori: candidate.kategori as string,
           sekolah:
             typeof candidate.sekolah === 'string' && candidate.sekolah.trim().length > 0
-              ? candidate.sekolah.trim()
+              ? canonicalizeSchoolName(candidate.sekolah)
               : undefined,
           media:
             rawMedia && rawMedia.trim().length > 0 ? rawMedia.trim() : undefined,
@@ -264,7 +277,7 @@ export function loadSchools(): SchoolItem[] {
       localStorage.setItem(MASTER_KORAN_SEEDED_KEY, '1');
       return seeded;
     }
-    return result;
+    return sortSchoolItems(result);
   } catch {
     return [];
   }
@@ -272,7 +285,7 @@ export function loadSchools(): SchoolItem[] {
 
 export function saveSchools(schools: SchoolItem[]): void {
   try {
-    localStorage.setItem(SCHOOLS_STORAGE_KEY, JSON.stringify(schools));
+    localStorage.setItem(SCHOOLS_STORAGE_KEY, JSON.stringify(sortSchoolItems(schools)));
   } catch {
     // Ignore storage quota errors cleanly
   }
@@ -286,20 +299,22 @@ export function loadMedia(): MediaItem[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
-      .filter(
-        (item) =>
-          typeof item.nama === 'string' &&
-          item.nama.trim().length > 0 &&
-          typeof item.nominal === 'number' &&
-          Number.isFinite(item.nominal) &&
-          item.nominal > 0
-      )
-      .map((item) => ({
-        nama: (item.nama as string).trim(),
-        nominal: item.nominal as number,
-      }));
+    return sortMediaItems(
+      parsed
+        .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+        .filter(
+          (item) =>
+            typeof item.nama === 'string' &&
+            item.nama.trim().length > 0 &&
+            typeof item.nominal === 'number' &&
+            Number.isFinite(item.nominal) &&
+            item.nominal > 0
+        )
+        .map((item) => ({
+          nama: (item.nama as string).trim(),
+          nominal: item.nominal as number,
+        }))
+    );
   } catch {
     return [];
   }
@@ -307,7 +322,7 @@ export function loadMedia(): MediaItem[] {
 
 export function saveMedia(items: MediaItem[]): void {
   try {
-    localStorage.setItem(MEDIA_STORAGE_KEY, JSON.stringify(items));
+    localStorage.setItem(MEDIA_STORAGE_KEY, JSON.stringify(sortMediaItems(items)));
   } catch {
     // Ignore storage quota errors cleanly
   }
@@ -339,6 +354,9 @@ export function loadSuratList(): SuratItem[] {
         perihal: item.perihal as string,
         lampiran: typeof item.lampiran === 'string' ? item.lampiran : '',
         isiRingkas: typeof item.isiRingkas === 'string' ? item.isiRingkas : '',
+        ...(typeof item.schoolName === 'string' && item.schoolName.trim()
+          ? { schoolName: item.schoolName.trim() }
+          : {}),
       }));
   } catch {
     return [];
@@ -359,9 +377,11 @@ export function loadDaftar1List(): Daftar1Item[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .map((item) => normalizeDaftar1Item(item))
-      .filter((item): item is Daftar1Item => item !== null);
+    return sortDaftar1ItemsBySchool(
+      parsed
+        .map((item) => normalizeDaftar1Item(item))
+        .filter((item): item is Daftar1Item => item !== null)
+    );
   } catch {
     return [];
   }
@@ -369,7 +389,10 @@ export function loadDaftar1List(): Daftar1Item[] {
 
 export function saveDaftar1List(items: Daftar1Item[]): void {
   try {
-    localStorage.setItem(DAFTAR1_STORAGE_KEY, JSON.stringify(items));
+    localStorage.setItem(
+      DAFTAR1_STORAGE_KEY,
+      JSON.stringify(sortDaftar1ItemsBySchool(items))
+    );
   } catch {
     // Ignore storage quota errors cleanly
   }
@@ -381,9 +404,11 @@ export function loadDaftar1SiswaList(): Daftar1SiswaItem[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .map((item) => normalizeDaftar1SiswaItem(item))
-      .filter((item): item is Daftar1SiswaItem => item !== null);
+    return sortDaftar1ItemsBySchool(
+      parsed
+        .map((item) => normalizeDaftar1SiswaItem(item))
+        .filter((item): item is Daftar1SiswaItem => item !== null)
+    );
   } catch {
     return [];
   }
@@ -391,7 +416,10 @@ export function loadDaftar1SiswaList(): Daftar1SiswaItem[] {
 
 export function saveDaftar1SiswaList(items: Daftar1SiswaItem[]): void {
   try {
-    localStorage.setItem(DAFTAR1_SISWA_STORAGE_KEY, JSON.stringify(items));
+    localStorage.setItem(
+      DAFTAR1_SISWA_STORAGE_KEY,
+      JSON.stringify(sortDaftar1ItemsBySchool(items))
+    );
   } catch {
     // Ignore storage quota errors cleanly
   }
@@ -403,9 +431,11 @@ export function loadDaftar1GuruList(): Daftar1GuruItem[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .map((item) => normalizeDaftar1GuruItem(item))
-      .filter((item): item is Daftar1GuruItem => item !== null);
+    return sortDaftar1ItemsBySchool(
+      parsed
+        .map((item) => normalizeDaftar1GuruItem(item))
+        .filter((item): item is Daftar1GuruItem => item !== null)
+    );
   } catch {
     return [];
   }
@@ -413,7 +443,10 @@ export function loadDaftar1GuruList(): Daftar1GuruItem[] {
 
 export function saveDaftar1GuruList(items: Daftar1GuruItem[]): void {
   try {
-    localStorage.setItem(DAFTAR1_GURU_STORAGE_KEY, JSON.stringify(items));
+    localStorage.setItem(
+      DAFTAR1_GURU_STORAGE_KEY,
+      JSON.stringify(sortDaftar1ItemsBySchool(items))
+    );
   } catch {
     // Ignore storage quota errors cleanly
   }
@@ -450,6 +483,9 @@ export function normalizeAgendaItem(raw: unknown): AgendaItem | null {
     kategori,
     catatan: typeof obj.catatan === 'string' ? obj.catatan.trim() : '',
     selesai: Boolean(obj.selesai),
+    ...(typeof obj.schoolName === 'string' && obj.schoolName.trim()
+      ? { schoolName: obj.schoolName.trim() }
+      : {}),
     createdAt:
       typeof obj.createdAt === 'string' && obj.createdAt
         ? obj.createdAt
@@ -503,12 +539,25 @@ export function normalizeActivityLogItem(raw: unknown): ActivityLogItem | null {
     VALID_ACTIVITY_MODULES.has(obj.module as ActivityModule)
       ? (obj.module as ActivityModule)
       : 'keuangan';
+  const dataType =
+    typeof obj.dataType === 'string' && obj.dataType.trim().length > 0
+      ? obj.dataType.trim()
+      : undefined;
+  const inputDate =
+    typeof obj.inputDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.inputDate.trim())
+      ? obj.inputDate.trim()
+      : undefined;
   return {
     id: obj.id,
     timestamp: obj.timestamp,
     module,
+    dataType,
+    inputDate,
     action: obj.action.trim(),
     detail: typeof obj.detail === 'string' ? obj.detail.trim() : '',
+    ...(typeof obj.schoolName === 'string' && obj.schoolName.trim()
+      ? { schoolName: obj.schoolName.trim() }
+      : {}),
   };
 }
 
@@ -552,6 +601,9 @@ export function normalizeDashboardNoteItem(raw: unknown): DashboardNoteItem | nu
     judul: typeof obj.judul === 'string' ? obj.judul.trim() : '',
     isi,
     pinned: Boolean(obj.pinned),
+    ...(typeof obj.schoolName === 'string' && obj.schoolName.trim()
+      ? { schoolName: obj.schoolName.trim() }
+      : {}),
     createdAt,
     updatedAt,
   };
@@ -613,7 +665,7 @@ export function normalizeProfilSekolahItem(raw: unknown): ProfilSekolahItem | nu
     rawStatus === 'swasta' || rawStatus === 's' ? 'Swasta' : 'Negeri';
   return {
     id: obj.id,
-    namaSekolah: obj.namaSekolah.trim(),
+    namaSekolah: canonicalizeSchoolName(obj.namaSekolah),
     npsn: typeof obj.npsn === 'string' ? obj.npsn.trim() : '',
     status,
     namaKepalaSekolah:
@@ -650,9 +702,12 @@ export function loadProfilSekolahList(): ProfilSekolahItem[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .map((item) => normalizeProfilSekolahItem(item))
-      .filter((item): item is ProfilSekolahItem => item !== null);
+    return sortByCanonicalSchool(
+      parsed
+        .map((item) => normalizeProfilSekolahItem(item))
+        .filter((item): item is ProfilSekolahItem => item !== null),
+      (item) => item.namaSekolah
+    );
   } catch {
     return [];
   }
@@ -660,7 +715,10 @@ export function loadProfilSekolahList(): ProfilSekolahItem[] {
 
 export function saveProfilSekolahList(items: ProfilSekolahItem[]): void {
   try {
-    localStorage.setItem(PROFIL_SEKOLAH_STORAGE_KEY, JSON.stringify(items));
+    localStorage.setItem(
+      PROFIL_SEKOLAH_STORAGE_KEY,
+      JSON.stringify(sortByCanonicalSchool(items, (item) => item.namaSekolah))
+    );
   } catch {
     // Ignore storage quota errors cleanly
   }
@@ -689,7 +747,7 @@ export function normalizeProfilGuruItem(raw: unknown): ProfilGuruItem | null {
     nip: typeof obj.nip === 'string' ? obj.nip.trim() : '',
     asalSekolah:
       typeof obj.asalSekolah === 'string' && obj.asalSekolah.trim()
-        ? obj.asalSekolah.trim()
+        ? canonicalizeSchoolName(obj.asalSekolah)
         : undefined,
     tempatTanggalLahir:
       typeof obj.tempatTanggalLahir === 'string' ? obj.tempatTanggalLahir.trim() : '',
@@ -756,7 +814,7 @@ export function normalizeProfilTendikItem(raw: unknown): ProfilTendikItem | null
     nip: typeof obj.nip === 'string' ? obj.nip.trim() : '',
     asalSekolah:
       typeof obj.asalSekolah === 'string' && obj.asalSekolah.trim()
-        ? obj.asalSekolah.trim()
+        ? canonicalizeSchoolName(obj.asalSekolah)
         : undefined,
     tempatTanggalLahir:
       typeof obj.tempatTanggalLahir === 'string' ? obj.tempatTanggalLahir.trim() : '',

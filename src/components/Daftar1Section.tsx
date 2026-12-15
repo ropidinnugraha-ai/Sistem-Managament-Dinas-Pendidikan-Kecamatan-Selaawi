@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   Copy,
   Eye,
@@ -39,6 +39,7 @@ import {
   getDefaultBulanTahun,
   getPreviousBulanTahun,
   matchesDaftar1Period,
+  sortDaftar1ItemsBySchool,
 } from '../utils/daftar1Template';
 import { getTodayIso } from '../utils/formatters';
 import { Daftar1DetailModal, type Daftar1DetailTarget } from './Daftar1DetailModal';
@@ -57,9 +58,11 @@ import {
   STATUS_ASN_ROWS,
   STATUS_NON_ASN_ROWS,
 } from './Daftar1TendikForm';
+import { normalizeSchoolKey, toDaftar1Status } from '../utils/schoolMasterSync';
 import { TopScrollArea } from './TopScrollArea';
 
 interface Daftar1SectionProps {
+  assignedSchool?: string | null;
   schools: SchoolItem[];
   profilSekolahList?: ProfilSekolahItem[];
   daftar1List: Daftar1Item[];
@@ -604,6 +607,7 @@ function downloadDaftar1OfficialPdf(
 }
 
 export function Daftar1Section({
+  assignedSchool = null,
   schools,
   profilSekolahList = [],
   daftar1List,
@@ -702,31 +706,117 @@ export function Daftar1Section({
     }
   };
 
+  const scopedSchoolMeta = useMemo(() => {
+    if (!assignedSchool) return null;
+    const key = normalizeSchoolKey(assignedSchool);
+    const profil = profilSekolahList.find(
+      (p) => normalizeSchoolKey(p.namaSekolah) === key
+    );
+    const preset = DAFTAR1_SCHOOL_PRESETS.find(
+      (p) => normalizeSchoolKey(p.namaSekolah) === key
+    );
+    return {
+      namaSekolah: assignedSchool.trim(),
+      statusSekolah: (profil
+        ? toDaftar1Status(profil.status)
+        : (preset?.statusSekolah ?? 'N')) as Daftar1SchoolStatus,
+      npsn: profil?.npsn.trim() || preset?.npsn || '',
+      thPendirian: preset?.thPendirian ?? '',
+    };
+  }, [assignedSchool, profilSekolahList]);
+
+  useEffect(() => {
+    if (!scopedSchoolMeta) return;
+    setSiswaFormData((prev) => ({
+      ...prev,
+      namaSekolah: scopedSchoolMeta.namaSekolah,
+      statusSekolah: scopedSchoolMeta.statusSekolah,
+      npsn: prev.npsn || scopedSchoolMeta.npsn,
+      thPendirian: prev.thPendirian || scopedSchoolMeta.thPendirian,
+    }));
+    setGuruFormData((prev) => ({
+      ...prev,
+      namaSekolah: scopedSchoolMeta.namaSekolah,
+      statusSekolah: scopedSchoolMeta.statusSekolah,
+      npsn: prev.npsn || scopedSchoolMeta.npsn,
+    }));
+    setFormData((prev) => ({
+      ...prev,
+      namaSekolah: scopedSchoolMeta.namaSekolah,
+      statusSekolah: scopedSchoolMeta.statusSekolah,
+      npsn: prev.npsn || scopedSchoolMeta.npsn,
+    }));
+  }, [scopedSchoolMeta]);
+
   const resetForm = () => {
-    setFormData(createEmptyDaftar1Payload('', 'N', '', activeTargetBulan, activeTargetTahun));
+    setFormData(
+      createEmptyDaftar1Payload(
+        scopedSchoolMeta?.namaSekolah ?? '',
+        scopedSchoolMeta?.statusSekolah ?? 'N',
+        scopedSchoolMeta?.npsn ?? '',
+        activeTargetBulan,
+        activeTargetTahun
+      )
+    );
   };
 
   const resetSiswaForm = () => {
     setSiswaFormData(
-      createEmptyDaftar1SiswaPayload('', 'N', '', '', '', activeTargetBulan, activeTargetTahun)
+      createEmptyDaftar1SiswaPayload(
+        scopedSchoolMeta?.namaSekolah ?? '',
+        scopedSchoolMeta?.statusSekolah ?? 'N',
+        scopedSchoolMeta?.npsn ?? '',
+        '',
+        scopedSchoolMeta?.thPendirian ?? '',
+        activeTargetBulan,
+        activeTargetTahun
+      )
     );
   };
 
   const resetGuruForm = () => {
     setGuruFormData(
-      createEmptyDaftar1GuruPayload('', 'N', '', activeTargetBulan, activeTargetTahun)
+      createEmptyDaftar1GuruPayload(
+        scopedSchoolMeta?.namaSekolah ?? '',
+        scopedSchoolMeta?.statusSekolah ?? 'N',
+        scopedSchoolMeta?.npsn ?? '',
+        activeTargetBulan,
+        activeTargetTahun
+      )
     );
   };
 
   const handleCategorySwitch = (nextCategory: Daftar1Category) => {
     setInternalCategory(nextCategory);
     onCategoryChange?.(nextCategory);
-    setFormData(createEmptyDaftar1Payload('', 'N', '', activeTargetBulan, activeTargetTahun));
+    setFormData(
+      createEmptyDaftar1Payload(
+        scopedSchoolMeta?.namaSekolah ?? '',
+        scopedSchoolMeta?.statusSekolah ?? 'N',
+        scopedSchoolMeta?.npsn ?? '',
+        activeTargetBulan,
+        activeTargetTahun
+      )
+    );
     setSiswaFormData(
-      createEmptyDaftar1SiswaPayload('', 'N', '', '', '', activeTargetBulan, activeTargetTahun)
+      createEmptyDaftar1SiswaPayload(
+        scopedSchoolMeta?.namaSekolah ?? '',
+        scopedSchoolMeta?.statusSekolah ?? 'N',
+        scopedSchoolMeta?.npsn ?? '',
+        '',
+        scopedSchoolMeta?.thPendirian ?? '',
+        activeTargetBulan,
+        activeTargetTahun
+      )
     );
     setGuruFormData(
-      createEmptyDaftar1GuruPayload('', 'N', '', activeTargetBulan, activeTargetTahun)
+      createEmptyDaftar1GuruPayload(
+        scopedSchoolMeta?.namaSekolah ?? '',
+        scopedSchoolMeta?.statusSekolah ?? 'N',
+        scopedSchoolMeta?.npsn ?? '',
+        activeTargetBulan,
+        activeTargetTahun
+      )
     );
     setTableSearch('');
   };
@@ -744,15 +834,17 @@ export function Daftar1Section({
 
   const filteredRows = useMemo(() => {
     const q = tableSearch.toLowerCase().trim();
-    return daftar1List.filter((item) => {
-      if (!matchesDaftar1Period(item.bulan, item.tahun, bulanLabel, tahunLabel)) {
-        return false;
-      }
-      if (!q) return true;
-      return `${item.namaSekolah} ${item.npsn} ${item.bulan ?? ''} ${item.tahun ?? ''} ${item.statusSekolah === 'N' ? 'negeri n' : 'swasta s'}`
-        .toLowerCase()
-        .includes(q);
-    });
+    return sortDaftar1ItemsBySchool(
+      daftar1List.filter((item) => {
+        if (!matchesDaftar1Period(item.bulan, item.tahun, bulanLabel, tahunLabel)) {
+          return false;
+        }
+        if (!q) return true;
+        return `${item.namaSekolah} ${item.npsn} ${item.bulan ?? ''} ${item.tahun ?? ''} ${item.statusSekolah === 'N' ? 'negeri n' : 'swasta s'}`
+          .toLowerCase()
+          .includes(q);
+      })
+    );
   }, [daftar1List, bulanLabel, tahunLabel, tableSearch]);
 
   const grandMetrics = useMemo(
@@ -898,6 +990,7 @@ export function Daftar1Section({
 
         {category === 'siswa' ? (
           <Daftar1SiswaForm
+            assignedSchool={assignedSchool}
             schools={schools}
             profilSekolahList={profilSekolahList}
             editingId={null}
@@ -909,6 +1002,7 @@ export function Daftar1Section({
           />
         ) : category === 'guru' ? (
           <Daftar1GuruForm
+            assignedSchool={assignedSchool}
             schools={schools}
             profilSekolahList={profilSekolahList}
             editingId={null}
@@ -920,6 +1014,7 @@ export function Daftar1Section({
           />
         ) : (
           <Daftar1TendikForm
+            assignedSchool={assignedSchool}
             schools={schools}
             profilSekolahList={profilSekolahList}
             editingId={null}
@@ -1848,6 +1943,7 @@ export function Daftar1Section({
 
       <Daftar1EditModal
         target={editTarget}
+        assignedSchool={assignedSchool}
         schools={schools}
         profilSekolahList={profilSekolahList}
         onClose={() => setEditTarget(null)}
