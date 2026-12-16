@@ -11,6 +11,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
   type Unsubscribe,
   writeBatch,
 } from 'firebase/firestore';
@@ -22,24 +23,25 @@ import {
   db,
   handleFirestoreError,
 } from '../firebase';
-import type {
-  ActivityLogItem,
-  ActivityModule,
-  AgendaCategory,
-  AgendaItem,
-  CategoryConfig,
-  Daftar1GuruItem,
-  Daftar1Item,
-  Daftar1SiswaItem,
-  DashboardNoteItem,
-  MediaItem,
-  ProfilGuruItem,
-  ProfilSekolahItem,
-  ProfilTendikItem,
-  SchoolItem,
-  SuratItem,
-  ThemeMode,
-  Transaction,
+import {
+  DEFAULT_CATEGORIES,
+  type ActivityLogItem,
+  type ActivityModule,
+  type AgendaCategory,
+  type AgendaItem,
+  type CategoryConfig,
+  type Daftar1GuruItem,
+  type Daftar1Item,
+  type Daftar1SiswaItem,
+  type DashboardNoteItem,
+  type MediaItem,
+  type ProfilGuruItem,
+  type ProfilSekolahItem,
+  type ProfilTendikItem,
+  type SchoolItem,
+  type SuratItem,
+  type ThemeMode,
+  type Transaction,
 } from '../types/finance';
 import {
   createEmptyMonthlyAmounts,
@@ -284,7 +286,12 @@ export async function bootstrapUserAndWorkspace(
       });
     }
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
+    const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+    if (msg.includes('quota') || msg.includes('exceeded') || msg.includes('resource-exhausted') || msg.includes('resource_exhausted')) {
+      console.warn('Firestore quota exceeded on user doc write, continuing offline/local.');
+    } else {
+      handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
+    }
   }
 
   try {
@@ -299,7 +306,12 @@ export async function bootstrapUserAndWorkspace(
       });
     }
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, `users/${uid}/private/profile`);
+    const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+    if (msg.includes('quota') || msg.includes('exceeded') || msg.includes('resource-exhausted') || msg.includes('resource_exhausted')) {
+      console.warn('Firestore quota exceeded on private profile write, continuing offline/local.');
+    } else {
+      handleFirestoreError(err, OperationType.WRITE, `users/${uid}/private/profile`);
+    }
   }
 
   // 3. Ensure /admins/{uid} marker for bootstrapped admin
@@ -1801,4 +1813,617 @@ export function subscribeWorkspaceSnapshots(
   return () => {
     for (const u of unsubs) u();
   };
+}
+
+// --- Point-in-Time Firebase Cloud Backup Snapshots (Admin Only) ---
+
+export type FirebaseBackupType = 'manual' | 'auto';
+
+export interface FirebaseBackupSummary {
+  transactions: number;
+  surat: number;
+  daftar1: number;
+  kepegawaian: number;
+  agenda: number;
+  notes: number;
+  schools: number;
+  media: number;
+  rekapYears: number;
+}
+
+export interface FirebaseBackupRecord {
+  id: string;
+  label: string;
+  backupType: FirebaseBackupType;
+  sourceHost: string;
+  createdByEmail: string;
+  totalRecords: number;
+  chunkCount: number;
+  byteSize: number;
+  summary: FirebaseBackupSummary;
+  createdAtIso: string;
+}
+
+type BackupSectionKey =
+  | 'transactions'
+  | 'suratList'
+  | 'daftar1List'
+  | 'daftar1SiswaList'
+  | 'daftar1GuruList'
+  | 'profilSekolahList'
+  | 'profilGuruList'
+  | 'profilTendikList'
+  | 'agendaList'
+  | 'dashboardNotes'
+  | 'activityLogs'
+  | 'schools'
+  | 'mediaList'
+  | 'rekapState'
+  | 'settings';
+
+interface PreparedBackupChunk {
+  sectionKey: BackupSectionKey;
+  payload: Record<string, unknown>;
+  itemCount: number;
+}
+
+const BACKUP_CHUNK_ITEM_LIMIT = 60;
+const MAX_AUTO_CLOUD_BACKUPS = 10;
+
+function extractTimestampIso(val: unknown): string {
+  if (val && typeof val === 'object' && 'toDate' in val) {
+    try {
+      const d = (val as { toDate: () => Date }).toDate();
+      if (d instanceof Date && !Number.isNaN(d.getTime())) {
+        return d.toISOString();
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+  if (typeof val === 'string' && val.trim()) {
+    const parsed = new Date(val);
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  }
+  return new Date().toISOString();
+}
+
+function parseBackupSummary(raw: unknown): FirebaseBackupSummary {
+  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const num = (k: string) => {
+    const n = Number(obj[k]);
+    return Number.isFinite(n) && n >= 0 ? Math.round(n) : 0;
+  };
+  return {
+    transactions: num('transactions'),
+    surat: num('surat'),
+    daftar1: num('daftar1'),
+    kepegawaian: num('kepegawaian'),
+    agenda: num('agenda'),
+    notes: num('notes'),
+    schools: num('schools'),
+    media: num('media'),
+    rekapYears: num('rekapYears'),
+  };
+}
+
+function buildBackupChunksFromBundle(bundle: LocalSyncBundle): PreparedBackupChunk[] {
+  const chunks: PreparedBackupChunk[] = [];
+
+  const pushArrayChunks = (sectionKey: BackupSectionKey, list: unknown[]) => {
+    for (let i = 0; i < list.length; i += BACKUP_CHUNK_ITEM_LIMIT) {
+      const slice = stripUndefinedDeep(list.slice(i, i + BACKUP_CHUNK_ITEM_LIMIT));
+      chunks.push({
+        sectionKey,
+        payload: { items: slice },
+        itemCount: slice.length,
+      });
+    }
+  };
+
+  pushArrayChunks('transactions', bundle.transactions);
+  pushArrayChunks('suratList', bundle.suratList);
+  pushArrayChunks('daftar1List', bundle.daftar1List);
+  pushArrayChunks('daftar1SiswaList', bundle.daftar1SiswaList);
+  pushArrayChunks('daftar1GuruList', bundle.daftar1GuruList);
+  pushArrayChunks('profilSekolahList', bundle.profilSekolahList);
+  pushArrayChunks('profilGuruList', bundle.profilGuruList);
+  pushArrayChunks('profilTendikList', bundle.profilTendikList);
+  pushArrayChunks('agendaList', bundle.agendaList);
+  pushArrayChunks('dashboardNotes', bundle.dashboardNotes);
+  pushArrayChunks('activityLogs', bundle.activityLogs);
+  pushArrayChunks('schools', bundle.schools);
+  pushArrayChunks('mediaList', bundle.mediaList);
+
+  for (const st of bundle.rekapStates) {
+    const tahun = Math.round(st.tahun);
+    const totalRekapItems =
+      st.rincianPemasukan.length +
+      st.rincianPengeluaran.length +
+      st.penerimaanSd.length +
+      st.pembayaranKoran.length;
+
+    if (totalRekapItems <= BACKUP_CHUNK_ITEM_LIMIT) {
+      chunks.push({
+        sectionKey: 'rekapState',
+        payload: stripUndefinedDeep({
+          tahun,
+          rincianPemasukan: st.rincianPemasukan,
+          rincianPengeluaran: st.rincianPengeluaran,
+          penerimaanSd: st.penerimaanSd,
+          pembayaranKoran: st.pembayaranKoran,
+        }),
+        itemCount: totalRekapItems,
+      });
+    } else {
+      const subFields: Array<{
+        key: 'rincianPemasukan' | 'rincianPengeluaran' | 'penerimaanSd' | 'pembayaranKoran';
+        rows: unknown[];
+      }> = [
+        { key: 'rincianPemasukan', rows: st.rincianPemasukan },
+        { key: 'rincianPengeluaran', rows: st.rincianPengeluaran },
+        { key: 'penerimaanSd', rows: st.penerimaanSd },
+        { key: 'pembayaranKoran', rows: st.pembayaranKoran },
+      ];
+      let pushedYearChunk = false;
+      for (const sf of subFields) {
+        for (let i = 0; i < sf.rows.length; i += BACKUP_CHUNK_ITEM_LIMIT) {
+          const slice = stripUndefinedDeep(sf.rows.slice(i, i + BACKUP_CHUNK_ITEM_LIMIT));
+          chunks.push({
+            sectionKey: 'rekapState',
+            payload: {
+              tahun,
+              subField: sf.key,
+              items: slice,
+            },
+            itemCount: slice.length,
+          });
+          pushedYearChunk = true;
+        }
+      }
+      if (!pushedYearChunk) {
+        chunks.push({
+          sectionKey: 'rekapState',
+          payload: {
+            tahun,
+            rincianPemasukan: [],
+            rincianPengeluaran: [],
+            penerimaanSd: [],
+            pembayaranKoran: [],
+          },
+          itemCount: 0,
+        });
+      }
+    }
+  }
+
+  chunks.push({
+    sectionKey: 'settings',
+    payload: stripUndefinedDeep({
+      categories: bundle.categories,
+      customTitle: clampStr(bundle.customTitle, 200),
+      clockFormat: bundle.clockFormat === '12h' ? '12h' : '24h',
+      theme: bundle.theme === 'light' ? 'light' : 'dark',
+      activeRekapYear: Math.round(bundle.activeRekapYear || new Date().getFullYear()),
+    }),
+    itemCount: 1,
+  });
+
+  return chunks;
+}
+
+export async function listFirebaseBackups(): Promise<FirebaseBackupRecord[]> {
+  const path = `workspaces/${WORKSPACE_ID}/backups`;
+  try {
+    const snap = await getDocs(query(workspaceSubcollection('backups'), limit(25)));
+    return snap.docs
+      .map((d) => {
+        const data = d.data() as Record<string, unknown>;
+        return {
+          id: typeof data.id === 'string' ? data.id : d.id,
+          label: typeof data.label === 'string' ? data.label : 'Backup WebApp',
+          backupType: (data.backupType === 'auto' ? 'auto' : 'manual') as FirebaseBackupType,
+          sourceHost: typeof data.sourceHost === 'string' ? data.sourceHost : 'webapp',
+          createdByEmail: typeof data.createdByEmail === 'string' ? data.createdByEmail : '',
+          totalRecords: Math.max(0, Math.round(Number(data.totalRecords) || 0)),
+          chunkCount: Math.max(1, Math.round(Number(data.chunkCount) || 1)),
+          byteSize: Math.max(0, Math.round(Number(data.byteSize) || 0)),
+          summary: parseBackupSummary(data.summary),
+          createdAtIso: extractTimestampIso(data.createdAt),
+        };
+      })
+      .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function deleteFirebaseBackup(backupId: string): Promise<void> {
+  const safeId = toFirestoreId(backupId, 'bkp');
+  const manifestPath = `workspaces/${WORKSPACE_ID}/backups/${safeId}`;
+  try {
+    const chunksCol = collection(db, 'workspaces', WORKSPACE_ID, 'backups', safeId, 'chunks');
+    const chunksSnap = await getDocs(query(chunksCol, limit(500)));
+
+    let batch = writeBatch(db);
+    let ops = 0;
+    for (const chunkDoc of chunksSnap.docs) {
+      batch.delete(chunkDoc.ref);
+      ops++;
+      if (ops >= 400) {
+        await batch.commit();
+        batch = writeBatch(db);
+        ops = 0;
+      }
+    }
+    batch.delete(workspaceSubdoc('backups', safeId));
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, manifestPath);
+  }
+}
+
+export async function createFirebaseBackupSnapshot(
+  bundle: LocalSyncBundle,
+  options: {
+    label?: string;
+    backupType?: FirebaseBackupType;
+    sourceHost?: string;
+  } = {}
+): Promise<FirebaseBackupRecord> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Pengguna belum terhubung ke Google Cloud.');
+
+  const backupType: FirebaseBackupType = options.backupType === 'auto' ? 'auto' : 'manual';
+  const now = new Date();
+  const timestampTag = now.toISOString().replace(/[-:TZ.]/g, '').slice(0, 14);
+  const backupId = toFirestoreId(
+    `bkp_${backupType}_${timestampTag}_${Math.random().toString(36).slice(2, 6)}`,
+    'bkp'
+  );
+  const defaultLabel =
+    backupType === 'auto'
+      ? `Auto-Backup Harian (${now.toLocaleDateString('id-ID', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        })})`
+      : `Backup Manual (${now.toLocaleString('id-ID', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })})`;
+
+  const label = clampRequiredStr(options.label ?? defaultLabel, 200, 'Backup WebApp');
+  const sourceHost = clampRequiredStr(
+    options.sourceHost ||
+      (typeof window !== 'undefined' && window.location?.hostname
+        ? window.location.hostname
+        : 'webapp'),
+    200,
+    'webapp'
+  );
+  const createdByEmail = clampRequiredStr(
+    auth.currentUser?.email ?? BOOTSTRAPPED_ADMIN_EMAIL,
+    200,
+    BOOTSTRAPPED_ADMIN_EMAIL
+  );
+
+  const chunks = buildBackupChunksFromBundle(bundle);
+  if (chunks.length > 500) {
+    throw new Error('Ukuran data melebihi kapasitas maksimal 500 chunk per backup.');
+  }
+
+  const summary: FirebaseBackupSummary = {
+    transactions: bundle.transactions.length,
+    surat: bundle.suratList.length,
+    daftar1:
+      bundle.daftar1List.length + bundle.daftar1SiswaList.length + bundle.daftar1GuruList.length,
+    kepegawaian:
+      bundle.profilSekolahList.length +
+      bundle.profilGuruList.length +
+      bundle.profilTendikList.length,
+    agenda: bundle.agendaList.length,
+    notes: bundle.dashboardNotes.length,
+    schools: bundle.schools.length,
+    media: bundle.mediaList.length,
+    rekapYears: bundle.rekapStates.length,
+  };
+
+  const totalRecords =
+    summary.transactions +
+    summary.surat +
+    summary.daftar1 +
+    summary.kepegawaian +
+    summary.agenda +
+    summary.notes +
+    summary.schools +
+    summary.media +
+    bundle.activityLogs.length +
+    bundle.rekapStates.reduce(
+      (acc, st) =>
+        acc +
+        st.rincianPemasukan.length +
+        st.rincianPengeluaran.length +
+        st.penerimaanSd.length +
+        st.pembayaranKoran.length,
+      0
+    );
+
+  let byteSize = 0;
+  try {
+    const serialized = JSON.stringify(bundle);
+    byteSize =
+      typeof TextEncoder !== 'undefined'
+        ? new TextEncoder().encode(serialized).length
+        : serialized.length;
+  } catch {
+    byteSize = 0;
+  }
+  byteSize = Math.max(0, Math.min(100000000, Math.round(byteSize)));
+
+  const manifestPath = `workspaces/${WORKSPACE_ID}/backups/${backupId}`;
+  try {
+    const manifestRef = workspaceSubdoc('backups', backupId);
+    let batch = writeBatch(db);
+    let ops = 0;
+
+    batch.set(manifestRef, {
+      id: backupId,
+      label,
+      backupType,
+      sourceHost,
+      createdByEmail,
+      totalRecords: Math.max(0, Math.min(10000000, Math.round(totalRecords))),
+      chunkCount: chunks.length,
+      byteSize,
+      summary,
+      ownerId: uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    ops++;
+
+    for (let i = 0; i < chunks.length; i++) {
+      const ch = chunks[i];
+      const chunkId = `chunk_${String(i).padStart(3, '0')}`;
+      const chunkRef = doc(db, 'workspaces', WORKSPACE_ID, 'backups', backupId, 'chunks', chunkId);
+      batch.set(chunkRef, {
+        backupId,
+        chunkIndex: i,
+        sectionKey: ch.sectionKey,
+        payload: ch.payload,
+        itemCount: Math.max(0, Math.min(500, Math.round(ch.itemCount))),
+        ownerId: uid,
+        createdAt: serverTimestamp(),
+      });
+      ops++;
+
+      if (ops >= 100 && i < chunks.length - 1) {
+        await batch.commit();
+        batch = writeBatch(db);
+        ops = 0;
+      }
+    }
+
+    if (ops > 0) {
+      await batch.commit();
+    }
+
+    if (backupType === 'auto') {
+      try {
+        const existingBackups = await listFirebaseBackups();
+        const autoBackups = existingBackups.filter((b) => b.backupType === 'auto');
+        if (autoBackups.length > MAX_AUTO_CLOUD_BACKUPS) {
+          const toDelete = autoBackups.slice(MAX_AUTO_CLOUD_BACKUPS);
+          for (const old of toDelete) {
+            await deleteFirebaseBackup(old.id);
+          }
+        }
+      } catch {
+        // Non-critical cleanup failure
+      }
+    }
+
+    return {
+      id: backupId,
+      label,
+      backupType,
+      sourceHost,
+      createdByEmail,
+      totalRecords,
+      chunkCount: chunks.length,
+      byteSize,
+      summary,
+      createdAtIso: now.toISOString(),
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, manifestPath);
+  }
+}
+
+export async function loadFirebaseBackupBundle(backupId: string): Promise<{
+  manifest: FirebaseBackupRecord;
+  bundle: LocalSyncBundle;
+}> {
+  const safeId = toFirestoreId(backupId, 'bkp');
+  const manifestPath = `workspaces/${WORKSPACE_ID}/backups/${safeId}`;
+  try {
+    const manifestSnap = await getDoc(workspaceSubdoc('backups', safeId));
+    if (!manifestSnap.exists()) {
+      throw new Error('Snapshot backup tidak ditemukan di Cloud Firebase.');
+    }
+    const mData = manifestSnap.data() as Record<string, unknown>;
+    const manifest: FirebaseBackupRecord = {
+      id: typeof mData.id === 'string' ? mData.id : manifestSnap.id,
+      label: typeof mData.label === 'string' ? mData.label : 'Backup WebApp',
+      backupType: mData.backupType === 'auto' ? 'auto' : 'manual',
+      sourceHost: typeof mData.sourceHost === 'string' ? mData.sourceHost : 'webapp',
+      createdByEmail: typeof mData.createdByEmail === 'string' ? mData.createdByEmail : '',
+      totalRecords: Math.max(0, Math.round(Number(mData.totalRecords) || 0)),
+      chunkCount: Math.max(1, Math.round(Number(mData.chunkCount) || 1)),
+      byteSize: Math.max(0, Math.round(Number(mData.byteSize) || 0)),
+      summary: parseBackupSummary(mData.summary),
+      createdAtIso: extractTimestampIso(mData.createdAt),
+    };
+
+    const chunksCol = collection(db, 'workspaces', WORKSPACE_ID, 'backups', safeId, 'chunks');
+    const chunksSnap = await getDocs(query(chunksCol, limit(500)));
+    const sortedChunks = chunksSnap.docs
+      .map((d) => d.data() as Record<string, unknown>)
+      .sort((a, b) => (Number(a.chunkIndex) || 0) - (Number(b.chunkIndex) || 0));
+
+    const bundle: LocalSyncBundle = {
+      transactions: [],
+      suratList: [],
+      daftar1List: [],
+      daftar1SiswaList: [],
+      daftar1GuruList: [],
+      profilSekolahList: [],
+      profilGuruList: [],
+      profilTendikList: [],
+      agendaList: [],
+      dashboardNotes: [],
+      activityLogs: [],
+      schools: [],
+      mediaList: [],
+      rekapStates: [],
+      categories: {
+        masuk: [...DEFAULT_CATEGORIES.masuk],
+        keluar: [...DEFAULT_CATEGORIES.keluar],
+      },
+      customTitle: 'Sistem Management Dinas Pendidikan Kecamatan Selaawi',
+      clockFormat: '24h',
+      theme: 'dark',
+      activeRekapYear: new Date().getFullYear(),
+    };
+
+    const rekapByYear = new Map<number, RekapKoranState>();
+    const ensureRekapYear = (tahun: number): RekapKoranState => {
+      let existing = rekapByYear.get(tahun);
+      if (!existing) {
+        existing = {
+          tahun,
+          rincianPemasukan: [],
+          rincianPengeluaran: [],
+          penerimaanSd: [],
+          pembayaranKoran: [],
+        };
+        rekapByYear.set(tahun, existing);
+      }
+      return existing;
+    };
+
+    for (const chunk of sortedChunks) {
+      const sectionKey = String(chunk.sectionKey ?? '') as BackupSectionKey;
+      const payload =
+        chunk.payload && typeof chunk.payload === 'object'
+          ? (chunk.payload as Record<string, unknown>)
+          : {};
+      const items = Array.isArray(payload.items) ? payload.items : [];
+
+      switch (sectionKey) {
+        case 'transactions':
+          bundle.transactions.push(...(items as Transaction[]));
+          break;
+        case 'suratList':
+          bundle.suratList.push(...(items as SuratItem[]));
+          break;
+        case 'daftar1List':
+          bundle.daftar1List.push(...(items as Daftar1Item[]));
+          break;
+        case 'daftar1SiswaList':
+          bundle.daftar1SiswaList.push(...(items as Daftar1SiswaItem[]));
+          break;
+        case 'daftar1GuruList':
+          bundle.daftar1GuruList.push(...(items as Daftar1GuruItem[]));
+          break;
+        case 'profilSekolahList':
+          bundle.profilSekolahList.push(...(items as ProfilSekolahItem[]));
+          break;
+        case 'profilGuruList':
+          bundle.profilGuruList.push(...(items as ProfilGuruItem[]));
+          break;
+        case 'profilTendikList':
+          bundle.profilTendikList.push(...(items as ProfilTendikItem[]));
+          break;
+        case 'agendaList':
+          bundle.agendaList.push(...(items as AgendaItem[]));
+          break;
+        case 'dashboardNotes':
+          bundle.dashboardNotes.push(...(items as DashboardNoteItem[]));
+          break;
+        case 'activityLogs':
+          bundle.activityLogs.push(...(items as ActivityLogItem[]));
+          break;
+        case 'schools':
+          bundle.schools.push(...(items as SchoolItem[]));
+          break;
+        case 'mediaList':
+          bundle.mediaList.push(...(items as MediaItem[]));
+          break;
+        case 'rekapState': {
+          const tahun = Math.round(Number(payload.tahun) || new Date().getFullYear());
+          const st = ensureRekapYear(tahun);
+          const subField = typeof payload.subField === 'string' ? payload.subField : '';
+          if (subField === 'rincianPemasukan') {
+            st.rincianPemasukan.push(...(items as RekapPemasukanItem[]));
+          } else if (subField === 'rincianPengeluaran') {
+            st.rincianPengeluaran.push(...(items as RekapPengeluaranItem[]));
+          } else if (subField === 'penerimaanSd') {
+            st.penerimaanSd.push(...(items as RekapPenerimaanSdRow[]));
+          } else if (subField === 'pembayaranKoran') {
+            st.pembayaranKoran.push(...(items as RekapPembayaranKoranRow[]));
+          } else {
+            if (Array.isArray(payload.rincianPemasukan)) {
+              st.rincianPemasukan.push(...(payload.rincianPemasukan as RekapPemasukanItem[]));
+            }
+            if (Array.isArray(payload.rincianPengeluaran)) {
+              st.rincianPengeluaran.push(...(payload.rincianPengeluaran as RekapPengeluaranItem[]));
+            }
+            if (Array.isArray(payload.penerimaanSd)) {
+              st.penerimaanSd.push(...(payload.penerimaanSd as RekapPenerimaanSdRow[]));
+            }
+            if (Array.isArray(payload.pembayaranKoran)) {
+              st.pembayaranKoran.push(...(payload.pembayaranKoran as RekapPembayaranKoranRow[]));
+            }
+          }
+          break;
+        }
+        case 'settings': {
+          const rawCat = payload.categories as Partial<CategoryConfig> | undefined;
+          if (rawCat && typeof rawCat === 'object') {
+            bundle.categories = {
+              masuk:
+                Array.isArray(rawCat.masuk) && rawCat.masuk.length > 0
+                  ? rawCat.masuk.filter((v): v is string => typeof v === 'string')
+                  : [...DEFAULT_CATEGORIES.masuk],
+              keluar:
+                Array.isArray(rawCat.keluar) && rawCat.keluar.length > 0
+                  ? rawCat.keluar.filter((v): v is string => typeof v === 'string')
+                  : [...DEFAULT_CATEGORIES.keluar],
+            };
+          }
+          if (typeof payload.customTitle === 'string' && payload.customTitle.trim()) {
+            bundle.customTitle = payload.customTitle.trim();
+          }
+          bundle.clockFormat = payload.clockFormat === '12h' ? '12h' : '24h';
+          bundle.theme = payload.theme === 'light' ? 'light' : 'dark';
+          const yr = Number(payload.activeRekapYear);
+          if (Number.isFinite(yr) && yr >= 2020 && yr <= 2100) {
+            bundle.activeRekapYear = Math.round(yr);
+          }
+          break;
+        }
+      }
+    }
+
+    bundle.rekapStates = Array.from(rekapByYear.values()).sort((a, b) => b.tahun - a.tahun);
+
+    return { manifest, bundle };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, manifestPath);
+  }
 }

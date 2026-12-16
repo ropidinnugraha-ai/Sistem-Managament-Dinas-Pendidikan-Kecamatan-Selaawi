@@ -4,6 +4,8 @@ import {
   BookOpen,
   Building2,
   ChevronDown,
+  Cloud,
+  CloudOff,
   GraduationCap,
   Landmark,
   Menu,
@@ -47,12 +49,14 @@ interface TopBarProps {
   onToggleTheme: () => void;
   onLogout?: () => void;
   onOpenAccountSettings?: () => void;
+  onOpenCloudSync?: () => void;
   onNotify?: (message: string, variant?: 'success' | 'error') => void;
   currentAccount?: LocalAuthAccount | null;
   firebaseEmail?: string | null;
   firebaseDisplayName?: string | null;
   firebasePhotoUrl?: string | null;
   workspaceRole?: 'admin' | 'operator' | 'unauthorized';
+  cloudWorkspaceRole?: 'admin' | 'operator' | 'unauthorized';
   assignedSchool?: string | null;
   cloudSyncStatus?: 'synced' | 'syncing' | 'error' | 'offline';
 }
@@ -97,18 +101,21 @@ export function TopBar({
   onToggleTheme,
   onLogout,
   onOpenAccountSettings,
+  onOpenCloudSync,
   onNotify,
   currentAccount = null,
   firebaseEmail,
   firebaseDisplayName,
   firebasePhotoUrl,
   workspaceRole,
+  cloudWorkspaceRole = 'unauthorized',
   assignedSchool = null,
   cloudSyncStatus,
 }: TopBarProps) {
   const isAdmin = currentAccount
     ? currentAccount.role === 'admin'
     : workspaceRole === 'admin';
+  const isCloudLinked = Boolean(firebaseEmail) && cloudWorkspaceRole !== 'unauthorized';
 
   const [now, setNow] = useState<Date>(() => new Date());
   const [customTitle, setCustomTitle] = useState(() => loadCustomTitle());
@@ -234,6 +241,41 @@ export function TopBar({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {!isAdmin && onOpenCloudSync && (
+            <button
+              type="button"
+              onClick={onOpenCloudSync}
+              title={
+                isCloudLinked
+                  ? 'Sinkronisasi langsung ke akun Admin aktif'
+                  : 'Hubungkan akun sekolah agar data langsung masuk ke akun Admin'
+              }
+              className={`h-9 px-2.5 sm:px-3 inline-flex items-center gap-1.5 rounded-xl text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] ${
+                isCloudLinked
+                  ? 'glass-btn-secondary text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                  : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-500/40'
+              }`}
+            >
+              {isCloudLinked ? (
+                <Cloud
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    cloudSyncStatus === 'syncing' ? 'animate-pulse text-amber-500' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              ) : (
+                <CloudOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              )}
+              <span className="hidden md:inline whitespace-nowrap">
+                {isCloudLinked
+                  ? cloudSyncStatus === 'syncing'
+                    ? 'Mengirim ke Admin...'
+                    : 'Terkoneksi Admin'
+                  : 'Sambungkan Admin'}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onToggleTheme}

@@ -301,6 +301,35 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidBackupManifest(data, backupId) {
+      return data.keys().hasAll(['id', 'label', 'backupType', 'sourceHost', 'createdByEmail', 'totalRecords', 'chunkCount', 'byteSize', 'summary', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'label', 'backupType', 'sourceHost', 'createdByEmail', 'totalRecords', 'chunkCount', 'byteSize', 'summary', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == backupId && data.id.size() <= 128 &&
+        isValidRequiredString(data, 'label', 1, 200) &&
+        data.backupType in ['manual', 'auto'] &&
+        isValidRequiredString(data, 'sourceHost', 1, 200) &&
+        isValidRequiredString(data, 'createdByEmail', 3, 200) &&
+        data.totalRecords is int && data.totalRecords >= 0 && data.totalRecords <= 10000000 &&
+        data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 500 &&
+        data.byteSize is int && data.byteSize >= 0 && data.byteSize <= 100000000 &&
+        data.summary is map && data.summary.size() >= 1 && data.summary.size() <= 20 &&
+        isValidRequiredString(data, 'ownerId', 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBackupChunk(data, backupId) {
+      return data.keys().hasAll(['backupId', 'chunkIndex', 'sectionKey', 'payload', 'itemCount', 'ownerId', 'createdAt']) &&
+        data.keys().hasOnly(['backupId', 'chunkIndex', 'sectionKey', 'payload', 'itemCount', 'ownerId', 'createdAt']) &&
+        data.backupId is string && data.backupId == backupId && data.backupId.size() <= 128 &&
+        data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 500 &&
+        data.sectionKey in ['transactions', 'suratList', 'daftar1List', 'daftar1SiswaList', 'daftar1GuruList', 'profilSekolahList', 'profilGuruList', 'profilTendikList', 'agendaList', 'dashboardNotes', 'activityLogs', 'schools', 'mediaList', 'rekapState', 'settings'] &&
+        data.payload is map && data.payload.size() >= 1 && data.payload.size() <= 20 &&
+        data.itemCount is int && data.itemCount >= 0 && data.itemCount <= 500 &&
+        isValidRequiredString(data, 'ownerId', 1, 128) &&
+        data.createdAt is timestamp;
+    }
+
     // --- Connection Check Document ---
     match /test/{docId} {
       allow get: if isSignedIn() && docId == 'connection';
@@ -630,6 +659,36 @@ service cloud.firestore {
           incoming().updatedAt == request.time &&
           incoming().diff(existing()).affectedKeys().hasOnly(['configType', 'masuk', 'keluar', 'customTitle', 'clockFormat', 'theme', 'activeRekapYear', 'updatedAt']);
         allow delete: if isValidId(settingId) && isAdmin() && hasWorkspaceGate(workspaceId);
+      }
+
+      match /backups/{backupId} {
+        allow get: if isValidId(backupId) && hasWorkspaceGate(workspaceId) && isAdmin();
+        allow list: if hasWorkspaceGate(workspaceId) && isAdmin();
+        allow create: if isValidId(backupId) &&
+          isValidBackupManifest(incoming(), backupId) &&
+          hasWorkspaceGate(workspaceId) &&
+          isAdmin() &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(backupId) && hasWorkspaceGate(workspaceId) && isAdmin();
+
+        match /chunks/{chunkId} {
+          allow get: if isValidId(backupId) && isValidId(chunkId) && hasWorkspaceGate(workspaceId) && isAdmin();
+          allow list: if isValidId(backupId) && hasWorkspaceGate(workspaceId) && isAdmin();
+          allow create: if isValidId(backupId) &&
+            isValidId(chunkId) &&
+            isValidBackupChunk(incoming(), backupId) &&
+            hasWorkspaceGate(workspaceId) &&
+            isAdmin() &&
+            incoming().ownerId == request.auth.uid &&
+            incoming().createdAt == request.time &&
+            (exists(/databases/$(database)/documents/workspaces/$(workspaceId)/backups/$(backupId)) ||
+              existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/backups/$(backupId)));
+          allow update: if false;
+          allow delete: if isValidId(backupId) && isValidId(chunkId) && hasWorkspaceGate(workspaceId) && isAdmin();
+        }
       }
     }
   }

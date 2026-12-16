@@ -255,6 +255,60 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["configType", "ownerId", "createdAt", "updatedAt"]
+    },
+    "BackupManifest": {
+      "title": "BackupManifest",
+      "description": "Metadata snapshot backup lengkap WebApp di Cloud Firestore.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "label": { "type": "string", "maxLength": 200 },
+        "backupType": { "type": "string", "enum": ["manual", "auto"] },
+        "sourceHost": { "type": "string", "maxLength": 200 },
+        "createdByEmail": { "type": "string", "maxLength": 200 },
+        "totalRecords": { "type": "number" },
+        "chunkCount": { "type": "number" },
+        "byteSize": { "type": "number" },
+        "summary": { "type": "object" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "label", "backupType", "sourceHost", "createdByEmail", "totalRecords", "chunkCount", "byteSize", "summary", "ownerId", "createdAt", "updatedAt"]
+    },
+    "BackupChunk": {
+      "title": "BackupChunk",
+      "description": "Potongan data native Map/List milik satu snapshot backup WebApp agar aman di bawah batas 1 MB dokumen Firestore.",
+      "type": "object",
+      "properties": {
+        "backupId": { "type": "string", "maxLength": 128 },
+        "chunkIndex": { "type": "number" },
+        "sectionKey": {
+          "type": "string",
+          "enum": [
+            "transactions",
+            "suratList",
+            "daftar1List",
+            "daftar1SiswaList",
+            "daftar1GuruList",
+            "profilSekolahList",
+            "profilGuruList",
+            "profilTendikList",
+            "agendaList",
+            "dashboardNotes",
+            "activityLogs",
+            "schools",
+            "mediaList",
+            "rekapState",
+            "settings"
+          ]
+        },
+        "payload": { "type": "object" },
+        "itemCount": { "type": "number" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["backupId", "chunkIndex", "sectionKey", "payload", "itemCount", "ownerId", "createdAt"]
     }
   },
   "firestore": {
@@ -321,6 +375,14 @@
     "/workspaces/{workspaceId}/settings/{settingId}": {
       "schema": { "$ref": "#/entities/WorkspaceConfigRecord" },
       "description": "Konfigurasi kategori, tahun aktif, dan preferensi ruang kerja."
+    },
+    "/workspaces/{workspaceId}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/BackupManifest" },
+      "description": "Daftar snapshot backup berkala dan manual milik WebApp (khusus Admin)."
+    },
+    "/workspaces/{workspaceId}/backups/{backupId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/BackupChunk" },
+      "description": "Potongan terstruktur isi snapshot backup WebApp (khusus Admin)."
     }
   }
 }

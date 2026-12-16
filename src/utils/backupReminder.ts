@@ -130,13 +130,53 @@ export function getLocalStorageUsageStats(): LocalStorageUsageStats {
   };
 }
 
+export const CLOUD_BACKUP_PREFS_KEY = 'catatan_keuangan_cloud_backup_prefs_v1';
+
+export interface CloudBackupPrefs {
+  autoBackupEnabled: boolean;
+  lastCloudBackupAt: string | null;
+}
+
+const DEFAULT_CLOUD_BACKUP_PREFS: CloudBackupPrefs = {
+  autoBackupEnabled: true,
+  lastCloudBackupAt: null,
+};
+
+export function loadCloudBackupPrefs(): CloudBackupPrefs {
+  try {
+    const raw = localStorage.getItem(CLOUD_BACKUP_PREFS_KEY);
+    if (!raw) return { ...DEFAULT_CLOUD_BACKUP_PREFS };
+    const parsed = JSON.parse(raw) as Partial<CloudBackupPrefs> | null;
+    if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_CLOUD_BACKUP_PREFS };
+    return {
+      autoBackupEnabled: parsed.autoBackupEnabled !== false,
+      lastCloudBackupAt:
+        typeof parsed.lastCloudBackupAt === 'string' && parsed.lastCloudBackupAt
+          ? parsed.lastCloudBackupAt
+          : null,
+    };
+  } catch {
+    return { ...DEFAULT_CLOUD_BACKUP_PREFS };
+  }
+}
+
+export function saveCloudBackupPrefs(prefs: CloudBackupPrefs): CloudBackupPrefs {
+  try {
+    localStorage.setItem(CLOUD_BACKUP_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota issues
+  }
+  return prefs;
+}
+
 export function evaluateBackupReminder(
   meta: BackupReminderMeta,
   lastFileSyncAt: string | null,
-  totalRecordsCount: number
+  totalRecordsCount: number,
+  lastCloudBackupAt: string | null = null
 ): BackupReminderEvaluation {
   const storage = getLocalStorageUsageStats();
-  const candidates = [meta.lastManualBackupAt, lastFileSyncAt]
+  const candidates = [meta.lastManualBackupAt, lastFileSyncAt, lastCloudBackupAt]
     .filter((v): v is string => Boolean(v))
     .map((v) => new Date(v).getTime())
     .filter((t) => Number.isFinite(t));

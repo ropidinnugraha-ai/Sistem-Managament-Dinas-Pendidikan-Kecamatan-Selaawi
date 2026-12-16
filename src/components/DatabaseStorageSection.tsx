@@ -25,6 +25,9 @@ interface DatabaseStorageSectionProps {
   backupReminderInterval?: BackupReminderIntervalDays;
   onChangeBackupReminderInterval?: (days: BackupReminderIntervalDays) => void;
   storageUsage?: LocalStorageUsageStats;
+  isAdmin?: boolean;
+  cloudConnected?: boolean;
+  lastCloudBackupAt?: string | null;
   onBindLocalFile: () => Promise<void>;
   onSyncNow: () => Promise<void>;
   onUnbindLocalFile: () => Promise<void>;
@@ -42,6 +45,9 @@ export function DatabaseStorageSection({
   backupReminderInterval = 7,
   onChangeBackupReminderInterval,
   storageUsage,
+  isAdmin = false,
+  cloudConnected = false,
+  lastCloudBackupAt = null,
   onBindLocalFile,
   onSyncNow,
   onUnbindLocalFile,
@@ -112,6 +118,16 @@ export function DatabaseStorageSection({
           {mediaCount} media
           <span className="mx-1.5" aria-hidden="true">·</span>
           <span className="text-emerald-700 dark:text-emerald-400 font-medium">Offline aktif</span>
+          {isAdmin && cloudConnected && (
+            <>
+              <span className="mx-1.5" aria-hidden="true">·</span>
+              <span className="text-sky-700 dark:text-sky-400 font-medium">
+                {lastCloudBackupAt
+                  ? `Backup Firebase: ${new Date(lastCloudBackupAt).toLocaleDateString('id-ID')}`
+                  : 'Backup Firebase siap'}
+              </span>
+            </>
+          )}
         </p>
       </div>
 

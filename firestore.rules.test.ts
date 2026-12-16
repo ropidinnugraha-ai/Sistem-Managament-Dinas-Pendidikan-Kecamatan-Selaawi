@@ -94,4 +94,23 @@ export const DIRTY_DOZEN_CASES: SecurityTestCase[] = [
     expectedOutcome: 'PERMISSION_DENIED',
     targetPath: 'users',
   },
+  {
+    id: 'DD-13',
+    description: 'Non-admin operator attempting to read or list workspace backups',
+    expectedOutcome: 'PERMISSION_DENIED',
+    targetPath: 'workspaces/selaawi_main/backups',
+  },
+  {
+    id: 'DD-14',
+    description: 'Orphaned backup chunk write without existing parent backup manifest',
+    expectedOutcome: 'PERMISSION_DENIED',
+    targetPath: 'workspaces/selaawi_main/backups/missing_bkp/chunks/chunk_000',
+    payload: {
+      backupId: 'missing_bkp',
+      chunkIndex: 0,
+      sectionKey: 'transactions',
+      payload: { items: [] },
+      itemCount: 0,
+    },
+  },
 ];

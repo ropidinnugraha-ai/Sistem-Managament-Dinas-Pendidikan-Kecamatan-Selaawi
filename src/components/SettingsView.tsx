@@ -28,7 +28,10 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import type { ProfilSekolahItem, SettingsTab, ThemeMode } from '../types/finance';
-import type { WorkspaceAccessRole } from '../services/firestoreSync';
+import type {
+  FirebaseBackupRecord,
+  WorkspaceAccessRole,
+} from '../services/firestoreSync';
 import type {
   ExcelImportMode,
   ExcelImportResult,
@@ -114,6 +117,17 @@ interface SettingsViewProps {
   cloudSyncStatus?: 'synced' | 'syncing' | 'error' | 'offline';
   lastCloudSyncAt?: string | null;
   localRecordCount?: number;
+
+  cloudBackups?: FirebaseBackupRecord[];
+  loadingCloudBackups?: boolean;
+  lastCloudBackupAt?: string | null;
+  autoCloudBackupEnabled?: boolean;
+  onToggleAutoCloudBackup?: (enabled: boolean) => void;
+  onCreateCloudBackup?: (label?: string) => Promise<void>;
+  onRestoreCloudBackup?: (backupId: string) => Promise<void>;
+  onDownloadCloudBackup?: (backupId: string) => Promise<void>;
+  onDeleteCloudBackup?: (backupId: string) => Promise<void>;
+  onRefreshCloudBackups?: () => Promise<void>;
   onPushLocalToCloud?: () => Promise<void>;
   onPullCloudToLocal?: () => Promise<void>;
   currentAccount?: LocalAuthAccount | null;
@@ -162,6 +176,17 @@ export function SettingsView({
   cloudSyncStatus = 'synced',
   lastCloudSyncAt = null,
   localRecordCount = 0,
+
+  cloudBackups = [],
+  loadingCloudBackups = false,
+  lastCloudBackupAt = null,
+  autoCloudBackupEnabled = true,
+  onToggleAutoCloudBackup,
+  onCreateCloudBackup,
+  onRestoreCloudBackup,
+  onDownloadCloudBackup,
+  onDeleteCloudBackup,
+  onRefreshCloudBackups,
   onPushLocalToCloud,
   onPullCloudToLocal,
   currentAccount = null,
@@ -513,8 +538,9 @@ export function SettingsView({
             />
           )}
 
-          {isAdmin && onPushLocalToCloud && onPullCloudToLocal && (
+          {onPushLocalToCloud && onPullCloudToLocal && (
             <FirebaseCloudSection
+              isAppAdmin={isAdmin}
               firebaseEmail={firebaseEmail}
               workspaceRole={cloudWorkspaceRole}
               assignedSchool={assignedSchool}
@@ -522,6 +548,16 @@ export function SettingsView({
               cloudSyncStatus={cloudSyncStatus}
               lastCloudSyncAt={lastCloudSyncAt}
               localRecordCount={localRecordCount}
+              cloudBackups={isAdmin ? cloudBackups : []}
+              loadingCloudBackups={isAdmin ? loadingCloudBackups : false}
+              lastCloudBackupAt={isAdmin ? lastCloudBackupAt : null}
+              autoCloudBackupEnabled={isAdmin ? autoCloudBackupEnabled : false}
+              onToggleAutoCloudBackup={isAdmin ? onToggleAutoCloudBackup : undefined}
+              onCreateCloudBackup={isAdmin ? onCreateCloudBackup : undefined}
+              onRestoreCloudBackup={isAdmin ? onRestoreCloudBackup : undefined}
+              onDownloadCloudBackup={isAdmin ? onDownloadCloudBackup : undefined}
+              onDeleteCloudBackup={isAdmin ? onDeleteCloudBackup : undefined}
+              onRefreshCloudBackups={isAdmin ? onRefreshCloudBackups : undefined}
               onPushLocalToCloud={onPushLocalToCloud}
               onPullCloudToLocal={onPullCloudToLocal}
               onNotify={onNotify}
@@ -1268,6 +1304,9 @@ export function SettingsView({
         backupReminderInterval={backupReminderInterval}
         onChangeBackupReminderInterval={onChangeBackupReminderInterval}
         storageUsage={storageUsage}
+        isAdmin={isAdmin}
+        cloudConnected={Boolean(firebaseEmail && cloudWorkspaceRole === 'admin')}
+        lastCloudBackupAt={lastCloudBackupAt}
         onBindLocalFile={onBindLocalFile}
         onSyncNow={onSyncNow}
         onUnbindLocalFile={onUnbindLocalFile}
