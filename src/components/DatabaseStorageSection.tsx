@@ -19,16 +19,15 @@ interface DatabaseStorageSectionProps {
   transactionCount: number;
   schoolCount: number;
   mediaCount: number;
+  totalRecordCount?: number;
   boundFileName: string | null;
   lastFileSyncAt: string | null;
   lastManualBackupAt?: string | null;
   backupReminderInterval?: BackupReminderIntervalDays;
   onChangeBackupReminderInterval?: (days: BackupReminderIntervalDays) => void;
   storageUsage?: LocalStorageUsageStats;
-  isAdmin?: boolean;
-  cloudConnected?: boolean;
-  lastCloudBackupAt?: string | null;
   onBindLocalFile: () => Promise<void>;
+  onOpenLocalFile?: () => Promise<void>;
   onSyncNow: () => Promise<void>;
   onUnbindLocalFile: () => Promise<void>;
   onExportBackup: () => void;
@@ -39,29 +38,38 @@ export function DatabaseStorageSection({
   transactionCount,
   schoolCount,
   mediaCount,
+  totalRecordCount = 0,
   boundFileName,
   lastFileSyncAt,
   lastManualBackupAt = null,
   backupReminderInterval = 7,
   onChangeBackupReminderInterval,
   storageUsage,
-  isAdmin = false,
-  cloudConnected = false,
-  lastCloudBackupAt = null,
   onBindLocalFile,
+  onOpenLocalFile,
   onSyncNow,
   onUnbindLocalFile,
   onExportBackup,
   onRestoreBackup,
 }: DatabaseStorageSectionProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [busyAction, setBusyAction] = useState<'bind' | 'sync' | 'restore' | null>(null);
+  const [busyAction, setBusyAction] = useState<'bind' | 'open' | 'sync' | 'restore' | null>(null);
   const directFileSupported = isFileSystemAccessSupported();
 
   const handleBindClick = async () => {
     setBusyAction('bind');
     try {
       await onBindLocalFile();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleOpenClick = async () => {
+    if (!onOpenLocalFile) return;
+    setBusyAction('open');
+    try {
+      await onOpenLocalFile();
     } finally {
       setBusyAction(null);
     }
@@ -102,40 +110,36 @@ export function DatabaseStorageSection({
 
   return (
     <section
-      aria-label="Database Lokal dan Penyimpanan Laptop"
+      aria-label="Database Penyimpanan Internal Laptop"
       className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#263042] transition-colors"
     >
       {/* Header */}
       <div className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white">
-          Penyimpanan &amp; Cadangan
-        </h3>
-        <p className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-          {transactionCount} transaksi
+        <div>
+          <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
+            <HardDrive className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+            <span>Database Penyimpanan Internal Laptop</span>
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+            Mode pribadi 100% lokal di perangkat Anda tanpa koneksi ke server luar atau pihak lain.
+          </p>
+        </div>
+        <p className="text-xs text-slate-600 dark:text-slate-400 tabular-nums shrink-0">
+          {totalRecordCount > 0 ? `${totalRecordCount} total data` : `${transactionCount} transaksi`}
           <span className="mx-1.5" aria-hidden="true">·</span>
           {schoolCount} sekolah
           <span className="mx-1.5" aria-hidden="true">·</span>
           {mediaCount} media
           <span className="mx-1.5" aria-hidden="true">·</span>
-          <span className="text-emerald-700 dark:text-emerald-400 font-medium">Offline aktif</span>
-          {isAdmin && cloudConnected && (
-            <>
-              <span className="mx-1.5" aria-hidden="true">·</span>
-              <span className="text-sky-700 dark:text-sky-400 font-medium">
-                {lastCloudBackupAt
-                  ? `Backup Firebase: ${new Date(lastCloudBackupAt).toLocaleDateString('id-ID')}`
-                  : 'Backup Firebase siap'}
-              </span>
-            </>
-          )}
+          <span className="text-emerald-700 dark:text-emerald-400 font-medium">Lokal Aktif</span>
         </p>
       </div>
 
-      {/* Baris 1: Sinkron File Lokal */}
+      {/* Baris 1: Sinkron File Internal Laptop */}
       <div className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-medium text-black dark:text-white">
-            Sinkronisasi File Perangkat
+            File Database Otomatis di Harddisk / SSD Laptop
           </p>
           {boundFileName ? (
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
@@ -147,15 +151,15 @@ export function DatabaseStorageSection({
               {lastFileSyncAt && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span>{new Date(lastFileSyncAt).toLocaleString('id-ID')}</span>
+                  <span>Tersimpan {new Date(lastFileSyncAt).toLocaleString('id-ID')}</span>
                 </>
               )}
             </p>
           ) : (
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
               {directFileSupported
-                ? 'Simpan salinan database otomatis ke file di penyimpanan laptop Anda.'
-                : 'Tersedia saat dibuka langsung di Chrome / Edge desktop. Gunakan ekspor JSON di bawah untuk cadangan manual.'}
+                ? 'Pilih atau buat file .json di folder penyimpanan laptop agar setiap perubahan otomatis tersimpan langsung ke harddisk.'
+                : 'Tersedia saat dibuka langsung di Chrome / Edge desktop. Gunakan Ekspor & Pulihkan JSON di bawah untuk menyimpan ke folder laptop.'}
             </p>
           )}
         </div>
@@ -172,7 +176,7 @@ export function DatabaseStorageSection({
                 className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-primary text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-60"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{busyAction === 'sync' ? 'Menyimpan...' : 'Sinkronkan'}</span>
+                <span>{busyAction === 'sync' ? 'Menyimpan...' : 'Simpan ke File'}</span>
               </button>
               <button
                 type="button"
@@ -187,17 +191,32 @@ export function DatabaseStorageSection({
               </button>
             </>
           ) : (
-            <button
-              type="button"
-              onClick={() => {
-                void handleBindClick();
-              }}
-              disabled={!directFileSupported || busyAction !== null}
-              className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 glass-btn-secondary text-black dark:text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-45"
-            >
-              <FolderSync className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
-              <span>{busyAction === 'bind' ? 'Memilih...' : 'Tautkan File'}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  void handleBindClick();
+                }}
+                disabled={!directFileSupported || busyAction !== null}
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 glass-btn-primary text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-45"
+              >
+                <FolderSync className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{busyAction === 'bind' ? 'Memilih...' : 'Tautkan File Baru'}</span>
+              </button>
+              {onOpenLocalFile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleOpenClick();
+                  }}
+                  disabled={!directFileSupported || busyAction !== null}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-secondary text-black dark:text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-45"
+                >
+                  <Upload className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                  <span>{busyAction === 'open' ? 'Membuka...' : 'Buka File Database'}</span>
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -206,10 +225,10 @@ export function DatabaseStorageSection({
       <div className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-medium text-black dark:text-white">
-            Cadangan Manual (.json)
+            Cadangan &amp; Pemulihan Manual (.json)
           </p>
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-            Ekspor seluruh data ke file cadangan atau pulihkan dari file sebelumnya
+            Ekspor seluruh data (termasuk Rekap Keuangan tahunan) ke file laptop atau pulihkan dari file sebelumnya
           </p>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
             Terakhir ekspor manual:{' '}
@@ -228,7 +247,7 @@ export function DatabaseStorageSection({
             className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-secondary text-black dark:text-white text-xs font-semibold rounded-xl transition-all"
           >
             <Download className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
-            <span>Ekspor</span>
+            <span>Ekspor (.json)</span>
           </button>
 
           <input
@@ -248,7 +267,7 @@ export function DatabaseStorageSection({
             className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-secondary text-black dark:text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-60"
           >
             <Upload className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
-            <span>{busyAction === 'restore' ? 'Memulihkan...' : 'Pulihkan'}</span>
+            <span>{busyAction === 'restore' ? 'Memulihkan...' : 'Pulihkan (.json)'}</span>
           </button>
         </div>
       </div>

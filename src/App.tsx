@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
 import { AlertTriangle, BellRing, Clock, Download } from 'lucide-react';
 import { AdministrasiView } from './components/AdministrasiView';
 import { BambooBackdrop } from './components/BambooBackdrop';
@@ -10,11 +9,10 @@ import { KepegawaianView } from './components/KepegawaianView';
 import { KeuanganView } from './components/KeuanganView';
 import { LeftSidebar } from './components/LeftSidebar';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { SettingsView } from './components/SettingsView';
+import { SettingsView, type WorkspaceAccessRole } from './components/SettingsView';
 import { ToastRegion, type ToastItem } from './components/ToastRegion';
 import { TopBar } from './components/TopBar';
 import { LoginScreen } from './components/LoginScreen';
-import { auth, isQuotaExceededError, testConnection } from './firebase';
 import {
   ensureDefaultAccountsInitialized,
   getAccountById,
@@ -24,44 +22,13 @@ import {
   type LocalAuthAccount,
 } from './utils/authStorage';
 import {
-  bootstrapUserAndWorkspace,
-  createEmptyRemoteSigStore,
-  createFirebaseBackupSnapshot,
-  deleteFirebaseBackup,
-  fetchInitialWorkspaceSnapshot,
-  listFirebaseBackups,
-  loadFirebaseBackupBundle,
-  matchesScopedSchool,
-  subscribeWorkspaceSnapshots,
-  syncActivityLogsDiff,
-  syncAgendaDiff,
-  syncDaftar1AllDiff,
-  syncKepegawaianAllDiff,
-  syncMediaDiff,
-  syncNotesDiff,
-  syncRekapStatesDiff,
-  syncSchoolsDiff,
-  syncSettingsDiff,
-  syncSuratDiff,
-  syncTransactionsDiff,
-  uploadFullLocalBundleToCloud,
-  type FirebaseBackupRecord,
-  type LocalSyncBundle,
-  type RemoteSigStore,
-  type WorkspaceAccessRole,
-  type WorkspaceSnapshotData,
-} from './services/firestoreSync';
-import {
   evaluateBackupReminder,
   loadBackupReminderMeta,
-  loadCloudBackupPrefs,
   recordManualBackupNow,
-  saveCloudBackupPrefs,
   snoozeBackupReminderHours,
   updateBackupReminderInterval,
   type BackupReminderIntervalDays,
   type BackupReminderMeta,
-  type CloudBackupPrefs,
 } from './utils/backupReminder';
 import {
   DEFAULT_CATEGORIES,
@@ -114,7 +81,7 @@ import {
   buildDatabaseSnapshot,
   exportDatabaseToJsonFile,
   hydrateDatabaseFromIndexedDB,
-  loadDirtyCloudCollectionsFromDB,
+  openAndBindExistingLocalDatabaseFile,
   parseAndValidateDatabaseSnapshot,
   persistActivityLogsToDB,
   persistAgendaListToDB,
@@ -131,8 +98,6 @@ import {
   persistSuratListToDB,
   persistThemeToDB,
   persistTransactionsToDB,
-  readDirtyCloudCollectionsSync,
-  saveDirtyCloudCollectionsToDB,
   syncSnapshotToBoundFile,
   unbindLocalDatabaseFile,
 } from './utils/localDatabase';
@@ -143,7 +108,7 @@ import {
 import {
   MONTH_KEYS,
   REKAP_KORAN_UPDATED_EVENT,
-  applyCloudRekapKoranStates,
+  applyRekapKoranStatesFromBackup,
   canonicalizeMediaName,
   doesTextMatchSchoolName,
   loadAllRekapKoranStates,
@@ -161,6 +126,7 @@ import {
 } from './utils/rekapKoranStorage';
 import {
   canonicalizeSchoolName,
+  matchesScopedSchool,
   normalizeSchoolKey,
   sortByCanonicalSchool,
   sortSchoolItems,
@@ -190,260 +156,6 @@ import {
 } from './utils/storage';
 
 
-const CLOUD_SEEDED_PREFIX = 'catatan_keuangan_cloud_seeded_v1_';
-
-type CloudCollectionKey =
-  | 'transactions'
-  | 'surat'
-  | 'daftar1Records'
-  | 'kepegawaian'
-  | 'agenda'
-  | 'notes'
-  | 'activityLogs'
-  | 'rekapKoranEntries'
-  | 'schools'
-  | 'media'
-  | 'settings';
-
-function mergeItemsById<T extends { id: string }>(
-  cloudItems: T[],
-  localItems: T[],
-  preferLocal = false
-): T[] {
-  if (localItems.length === 0) return preferLocal ? [] : cloudItems;
-  if (preferLocal) {
-    const localIds = new Set(localItems.map((item) => item.id));
-    const missingCloud = cloudItems.filter((item) => item.id && !localIds.has(item.id));
-    return missingCloud.length > 0 ? [...localItems, ...missingCloud] : localItems;
-  }
-  const seen = new Set(cloudItems.map((item) => item.id));
-  const missingLocal = localItems.filter((item) => item.id && !seen.has(item.id));
-  return missingLocal.length > 0 ? [...cloudItems, ...missingLocal] : cloudItems;
-}
-
-function mergeSchoolsByKey(
-  cloudItems: SchoolItem[],
-  localItems: SchoolItem[],
-  preferLocal = false
-): SchoolItem[] {
-  if (localItems.length === 0) return preferLocal ? [] : cloudItems;
-  if (preferLocal) {
-    const localKeys = new Set(localItems.map((s) => normalizeSchoolKey(s.nama)));
-    const missingCloud = cloudItems.filter((s) => {
-      const k = normalizeSchoolKey(s.nama);
-      return k.length > 0 && !localKeys.has(k);
-    });
-    return missingCloud.length > 0 ? [...localItems, ...missingCloud] : localItems;
-  }
-  const seen = new Set(cloudItems.map((s) => normalizeSchoolKey(s.nama)));
-  const missingLocal = localItems.filter((s) => {
-    const k = normalizeSchoolKey(s.nama);
-    return k.length > 0 && !seen.has(k);
-  });
-  return missingLocal.length > 0 ? [...cloudItems, ...missingLocal] : cloudItems;
-}
-
-function mergeRekapStatesWithLocal(
-  cloudStates: LocalSyncBundle['rekapStates'],
-  localStates: LocalSyncBundle['rekapStates'],
-  preferLocal = false
-): LocalSyncBundle['rekapStates'] {
-  if (localStates.length === 0) return cloudStates;
-  if (preferLocal) {
-    const byYear = new Map(localStates.map((st) => [st.tahun, st]));
-    for (const cloudSt of cloudStates) {
-      if (!byYear.has(cloudSt.tahun)) {
-        byYear.set(cloudSt.tahun, cloudSt);
-      }
-    }
-    return Array.from(byYear.values()).sort((a, b) => b.tahun - a.tahun);
-  }
-  const byYear = new Map(cloudStates.map((st) => [st.tahun, st]));
-  let changed = false;
-
-  for (const localSt of localStates) {
-    const localCount =
-      localSt.rincianPemasukan.length +
-      localSt.rincianPengeluaran.length +
-      localSt.penerimaanSd.length +
-      localSt.pembayaranKoran.length;
-    if (localCount === 0) continue;
-
-    const existing = byYear.get(localSt.tahun);
-    if (!existing) {
-      byYear.set(localSt.tahun, localSt);
-      changed = true;
-      continue;
-    }
-
-    const mergedIn = mergeItemsById(existing.rincianPemasukan, localSt.rincianPemasukan);
-    const mergedOut = mergeItemsById(existing.rincianPengeluaran, localSt.rincianPengeluaran);
-    const seenSd = new Set(existing.penerimaanSd.map((r) => normalizeSchoolKey(r.namaSekolah)));
-    const extraSd = localSt.penerimaanSd.filter((r) => {
-      const k = normalizeSchoolKey(r.namaSekolah);
-      return k.length > 0 && !seenSd.has(k);
-    });
-    const seenKoran = new Set(
-      existing.pembayaranKoran.map((r) => r.namaMedia.trim().toLowerCase())
-    );
-    const extraKoran = localSt.pembayaranKoran.filter((r) => {
-      const k = r.namaMedia.trim().toLowerCase();
-      return k.length > 0 && !seenKoran.has(k);
-    });
-
-    if (
-      mergedIn.length !== existing.rincianPemasukan.length ||
-      mergedOut.length !== existing.rincianPengeluaran.length ||
-      extraSd.length > 0 ||
-      extraKoran.length > 0
-    ) {
-      byYear.set(localSt.tahun, {
-        tahun: existing.tahun,
-        rincianPemasukan: mergedIn,
-        rincianPengeluaran: mergedOut,
-        penerimaanSd: [...existing.penerimaanSd, ...extraSd],
-        pembayaranKoran: [...existing.pembayaranKoran, ...extraKoran],
-      });
-      changed = true;
-    }
-  }
-
-  return changed ? Array.from(byYear.values()).sort((a, b) => b.tahun - a.tahun) : cloudStates;
-}
-
-function mergeCloudSnapshotWithLocal(
-  snap: WorkspaceSnapshotData,
-  localBundle: LocalSyncBundle,
-  scopedSchool: string | null,
-  dirtySet?: ReadonlySet<string>
-): { mergedSnap: WorkspaceSnapshotData; mergedBundle: LocalSyncBundle; hasAdditions: boolean } {
-  const isDirty = (key: CloudCollectionKey) => Boolean(dirtySet?.has(key));
-  const transactions = mergeItemsById(
-    snap.transactions,
-    localBundle.transactions,
-    isDirty('transactions')
-  );
-  const suratList = mergeItemsById(snap.suratList, localBundle.suratList, isDirty('surat'));
-  const daftar1SiswaList = mergeItemsById(
-    snap.daftar1SiswaList,
-    localBundle.daftar1SiswaList,
-    isDirty('daftar1Records')
-  );
-  const daftar1GuruList = mergeItemsById(
-    snap.daftar1GuruList,
-    localBundle.daftar1GuruList,
-    isDirty('daftar1Records')
-  );
-  const daftar1List = mergeItemsById(
-    snap.daftar1List,
-    localBundle.daftar1List,
-    isDirty('daftar1Records')
-  );
-  const profilSekolahList = mergeItemsById(
-    snap.profilSekolahList,
-    localBundle.profilSekolahList,
-    isDirty('kepegawaian')
-  );
-  const profilGuruList = mergeItemsById(
-    snap.profilGuruList,
-    localBundle.profilGuruList,
-    isDirty('kepegawaian')
-  );
-  const profilTendikList = mergeItemsById(
-    snap.profilTendikList,
-    localBundle.profilTendikList,
-    isDirty('kepegawaian')
-  );
-  const agendaList = mergeItemsById(snap.agendaList, localBundle.agendaList, isDirty('agenda'));
-  const dashboardNotes = mergeItemsById(
-    snap.dashboardNotes,
-    localBundle.dashboardNotes,
-    isDirty('notes')
-  );
-  const activityLogs = mergeItemsById(
-    snap.activityLogs,
-    localBundle.activityLogs,
-    isDirty('activityLogs')
-  );
-  const schools = mergeSchoolsByKey(snap.schools, localBundle.schools, isDirty('schools'));
-  const mediaList = scopedSchool
-    ? []
-    : isDirty('media')
-      ? (() => {
-          const seen = new Set(localBundle.mediaList.map((m) => m.nama.trim().toLowerCase()));
-          const extra = snap.mediaList.filter(
-            (m) => m.nama.trim() && !seen.has(m.nama.trim().toLowerCase())
-          );
-          return [...localBundle.mediaList, ...extra];
-        })()
-      : (() => {
-          const seen = new Set(snap.mediaList.map((m) => m.nama.trim().toLowerCase()));
-          const extra = localBundle.mediaList.filter(
-            (m) => m.nama.trim() && !seen.has(m.nama.trim().toLowerCase())
-          );
-          return [...snap.mediaList, ...extra];
-        })();
-  const rekapStates = mergeRekapStatesWithLocal(
-    snap.rekapStates,
-    localBundle.rekapStates,
-    isDirty('rekapKoranEntries')
-  );
-
-  const hasAdditions =
-    (dirtySet && dirtySet.size > 0) ||
-    transactions.length > snap.transactions.length ||
-    suratList.length > snap.suratList.length ||
-    daftar1SiswaList.length > snap.daftar1SiswaList.length ||
-    daftar1GuruList.length > snap.daftar1GuruList.length ||
-    daftar1List.length > snap.daftar1List.length ||
-    profilSekolahList.length > snap.profilSekolahList.length ||
-    profilGuruList.length > snap.profilGuruList.length ||
-    profilTendikList.length > snap.profilTendikList.length ||
-    agendaList.length > snap.agendaList.length ||
-    dashboardNotes.length > snap.dashboardNotes.length ||
-    schools.length > snap.schools.length ||
-    mediaList.length > snap.mediaList.length ||
-    rekapStates !== snap.rekapStates;
-
-  const mergedSnap: WorkspaceSnapshotData = {
-    ...snap,
-    transactions,
-    suratList,
-    daftar1SiswaList,
-    daftar1GuruList,
-    daftar1List,
-    profilSekolahList,
-    profilGuruList,
-    profilTendikList,
-    agendaList,
-    dashboardNotes,
-    activityLogs,
-    schools,
-    mediaList,
-    rekapStates,
-  };
-
-  const mergedBundle: LocalSyncBundle = {
-    ...localBundle,
-    transactions,
-    suratList,
-    daftar1SiswaList,
-    daftar1GuruList,
-    daftar1List,
-    profilSekolahList,
-    profilGuruList,
-    profilTendikList,
-    agendaList,
-    dashboardNotes,
-    activityLogs,
-    schools,
-    mediaList,
-    rekapStates,
-  };
-
-  return { mergedSnap, mergedBundle, hasAdditions };
-}
-
 type ConfirmState =
   | { kind: 'single'; transaction: Transaction }
   | { kind: 'all' }
@@ -453,27 +165,6 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [currentAccount, setCurrentAccount] = useState<LocalAuthAccount | null>(null);
   const [showFirstLoginCredModal, setShowFirstLoginCredModal] = useState<boolean>(false);
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
-  const [cloudReconnectNonce, setCloudReconnectNonce] = useState<number>(0);
-  const [cloudWorkspaceRole, setCloudWorkspaceRole] =
-    useState<WorkspaceAccessRole>('unauthorized');
-  const [cloudAssignedSchool, setCloudAssignedSchool] = useState<string | null>(null);
-  const [cloudHydrated, setCloudHydrated] = useState<boolean>(false);
-  const [cloudSyncStatus, setCloudSyncStatus] = useState<
-    'synced' | 'syncing' | 'error' | 'offline'
-  >(() => (typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced'));
-  const [lastCloudSyncAt, setLastCloudSyncAt] = useState<string | null>(null);
-  const [firebaseBackups, setFirebaseBackups] = useState<FirebaseBackupRecord[]>([]);
-  const [loadingCloudBackups, setLoadingCloudBackups] = useState<boolean>(false);
-  const [backupsCheckedUid, setBackupsCheckedUid] = useState<string | null>(null);
-  const [cloudBackupPrefs, setCloudBackupPrefs] = useState<CloudBackupPrefs>(() =>
-    loadCloudBackupPrefs()
-  );
-  const autoCloudBackupDayRef = useRef<string | null>(null);
-  const cloudQuotaPausedRef = useRef<boolean>(false);
-  const quotaToastShownRef = useRef<boolean>(false);
-  const [fatalFirestoreError, setFatalFirestoreError] = useState<Error | null>(null);
-  const [brandingRevision, setBrandingRevision] = useState<number>(0);
 
   const workspaceRole: WorkspaceAccessRole = currentAccount
     ? currentAccount.role === 'admin'
@@ -485,14 +176,8 @@ export default function App() {
     if (!currentAccount) return null;
     if (currentAccount.role === 'admin') return null;
     const localSchool = currentAccount.assignedSchool?.trim();
-    if (localSchool) return localSchool;
-    if (cloudWorkspaceRole === 'operator' && cloudAssignedSchool?.trim()) {
-      return cloudAssignedSchool.trim();
-    }
-    return null;
-  }, [currentAccount, cloudWorkspaceRole, cloudAssignedSchool]);
-
-  const remoteSigStoreRef = useRef<RemoteSigStore>(createEmptyRemoteSigStore());
+    return localSchool || null;
+  }, [currentAccount]);
 
   const [transactions, setTransactions] = useState<Transaction[]>(() => loadTransactions());
   const [categories, setCategories] = useState<CategoryConfig>(() => loadCategories());
@@ -593,33 +278,15 @@ export default function App() {
 
   useEffect(() => {
     const bumpStorage = () => setStorageTick((t) => t + 1);
-    const bumpBranding = () => {
-      if (suppressBrandingDirtyCountRef.current > 0) {
-        suppressBrandingDirtyCountRef.current -= 1;
-        return;
-      }
-      setBrandingRevision((r) => r + 1);
-    };
-    const onOnline = () => {
-      setCloudSyncStatus('synced');
-      if (!cloudQuotaPausedRef.current) {
-        setCloudReconnectNonce((n) => n + 1);
-      }
-    };
-    const onOffline = () => setCloudSyncStatus('offline');
 
     window.addEventListener(REKAP_KORAN_UPDATED_EVENT, bumpStorage);
-    window.addEventListener('app-branding-updated', bumpBranding);
+    window.addEventListener('app-branding-updated', bumpStorage);
     window.addEventListener('storage', bumpStorage);
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
 
     return () => {
       window.removeEventListener(REKAP_KORAN_UPDATED_EVENT, bumpStorage);
-      window.removeEventListener('app-branding-updated', bumpBranding);
+      window.removeEventListener('app-branding-updated', bumpStorage);
       window.removeEventListener('storage', bumpStorage);
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
     };
   }, []);
 
@@ -634,19 +301,8 @@ export default function App() {
       }
       setAuthLoading(false);
     });
-
-    const unsub = onAuthStateChanged(auth, (user) => {
-      setFirebaseUser(user);
-      if (!user) {
-        setCloudWorkspaceRole('unauthorized');
-        setCloudAssignedSchool(null);
-        setCloudHydrated(false);
-        remoteSigStoreRef.current = createEmptyRemoteSigStore();
-      }
-    });
     return () => {
       active = false;
-      unsub();
     };
   }, []);
 
@@ -799,6 +455,10 @@ export default function App() {
       agendaList,
       activityLogs,
       dashboardNotes,
+      rekapStates: loadAllRekapKoranStates(),
+      activeRekapYear: loadRekapKoranState().tahun,
+      customTitle: loadCustomTitle(),
+      clockFormat: loadClockFormat(),
       theme,
     });
     void syncSnapshotToBoundFile(snapshot, false).then((status) => {
@@ -809,6 +469,7 @@ export default function App() {
   }, [
     dbHydrated,
     boundFileName,
+    storageTick,
     transactions,
     categories,
     schools,
@@ -1010,1498 +671,138 @@ export default function App() {
     [assignedSchool, activityLogs]
   );
 
-  const buildCurrentLocalSyncBundle = useCallback((): LocalSyncBundle => {
-    return {
-      transactions: scopedTransactions,
-      suratList: scopedSuratList,
-      daftar1List: scopedDaftar1List,
-      daftar1SiswaList: scopedDaftar1SiswaList,
-      daftar1GuruList: scopedDaftar1GuruList,
-      profilSekolahList: scopedProfilSekolahList,
-      profilGuruList: scopedProfilGuruList,
-      profilTendikList: scopedProfilTendikList,
-      agendaList: scopedAgendaList,
-      dashboardNotes: scopedDashboardNotes,
-      activityLogs: scopedActivityLogs,
-      schools: scopedSchools,
-      mediaList: scopedMediaList,
-      rekapStates: loadAllRekapKoranStates(),
-      categories,
-      customTitle: loadCustomTitle(),
-      clockFormat: loadClockFormat(),
-      theme,
-      activeRekapYear: loadRekapKoranState().tahun,
-    };
-  }, [
-    scopedTransactions,
-    scopedSuratList,
-    scopedDaftar1List,
-    scopedDaftar1SiswaList,
-    scopedDaftar1GuruList,
-    scopedProfilSekolahList,
-    scopedProfilGuruList,
-    scopedProfilTendikList,
-    scopedAgendaList,
-    scopedDashboardNotes,
-    scopedActivityLogs,
-    scopedSchools,
-    scopedMediaList,
-    categories,
-    theme,
-  ]);
-
-  const latestBundleRef = useRef<LocalSyncBundle>(buildCurrentLocalSyncBundle());
-  useEffect(() => {
-    latestBundleRef.current = buildCurrentLocalSyncBundle();
-  }, [buildCurrentLocalSyncBundle]);
-
-  const dirtyScopeKey = useMemo(
-    () => (assignedSchool ? `school_${normalizeSchoolKey(assignedSchool)}` : 'admin'),
-    [assignedSchool]
-  );
-  const dirtyScopeKeyRef = useRef<string>(dirtyScopeKey);
-  dirtyScopeKeyRef.current = dirtyScopeKey;
-
-  const dirtyCollectionsRef = useRef<Set<CloudCollectionKey>>(
-    new Set(readDirtyCloudCollectionsSync(dirtyScopeKey) as CloudCollectionKey[])
-  );
-  const remoteAppliedRefs = useRef<Record<string, unknown>>({});
-  const lastObservedLocalRefs = useRef<Record<string, unknown>>({});
-  const watcherInitializedRef = useRef<Record<string, boolean>>({});
-  const suppressBrandingDirtyCountRef = useRef<number>(0);
-  const unsubSnapshotsRef = useRef<(() => void) | null>(null);
-
-  useEffect(() => {
-    const syncKeys = readDirtyCloudCollectionsSync(dirtyScopeKey) as CloudCollectionKey[];
-    const merged = new Set<CloudCollectionKey>([...dirtyCollectionsRef.current, ...syncKeys]);
-    dirtyCollectionsRef.current = merged;
-    let active = true;
-    void loadDirtyCloudCollectionsFromDB(dirtyScopeKey).then((dbKeys) => {
-      if (!active) return;
-      for (const k of dbKeys) {
-        dirtyCollectionsRef.current.add(k as CloudCollectionKey);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [dirtyScopeKey]);
-
-  const markCollectionDirty = useCallback((key: CloudCollectionKey) => {
-    const scope = dirtyScopeKeyRef.current;
-    if (!dirtyCollectionsRef.current.has(key)) {
-      dirtyCollectionsRef.current.add(key);
-    }
-    void saveDirtyCloudCollectionsToDB(scope, Array.from(dirtyCollectionsRef.current));
-  }, []);
-
-  const clearCollectionDirty = useCallback((key: CloudCollectionKey) => {
-    const scope = dirtyScopeKeyRef.current;
-    if (dirtyCollectionsRef.current.delete(key)) {
-      void saveDirtyCloudCollectionsToDB(scope, Array.from(dirtyCollectionsRef.current));
-    }
-  }, []);
-
-  const clearAllCollectionsDirty = useCallback(() => {
-    const scope = dirtyScopeKeyRef.current;
-    if (dirtyCollectionsRef.current.size > 0) {
-      dirtyCollectionsRef.current.clear();
-      void saveDirtyCloudCollectionsToDB(scope, []);
-    }
-  }, []);
-
-  const applyRemoteField = useCallback(
-    <T,>(fieldKey: string, value: T, setter: (val: T) => void) => {
-      remoteAppliedRefs.current[fieldKey] = value;
-      setter(value);
-    },
-    []
-  );
-
-  const applyCloudSnapshotToState = useCallback(
-    (
-      snap: Awaited<ReturnType<typeof fetchInitialWorkspaceSnapshot>>,
-      scopedSchool?: string | null,
-      skipDirtySet?: ReadonlySet<string>
-    ) => {
-      const shouldSkip = (key: CloudCollectionKey) => Boolean(skipDirtySet?.has(key));
-
-      if (!shouldSkip('transactions')) {
-        applyRemoteField('transactions', snap.transactions, setTransactions);
-      }
-      if (!shouldSkip('surat')) {
-        applyRemoteField('suratList', snap.suratList, setSuratList);
-      }
-      if (!shouldSkip('daftar1Records')) {
-        applyRemoteField(
-          'daftar1SiswaList',
-          sortDaftar1ItemsBySchool(snap.daftar1SiswaList),
-          setDaftar1SiswaList
-        );
-        applyRemoteField(
-          'daftar1GuruList',
-          sortDaftar1ItemsBySchool(snap.daftar1GuruList),
-          setDaftar1GuruList
-        );
-        applyRemoteField(
-          'daftar1List',
-          sortDaftar1ItemsBySchool(snap.daftar1List),
-          setDaftar1List
-        );
-      }
-      if (!shouldSkip('kepegawaian')) {
-        applyRemoteField(
-          'profilSekolahList',
-          sortByCanonicalSchool(snap.profilSekolahList, (item) => item.namaSekolah),
-          setProfilSekolahList
-        );
-        applyRemoteField('profilGuruList', snap.profilGuruList, setProfilGuruList);
-        applyRemoteField('profilTendikList', snap.profilTendikList, setProfilTendikList);
-      }
-      if (!shouldSkip('agenda')) {
-        applyRemoteField('agendaList', snap.agendaList, setAgendaList);
-      }
-      if (!shouldSkip('notes')) {
-        applyRemoteField('dashboardNotes', snap.dashboardNotes, setDashboardNotes);
-      }
-      if (!shouldSkip('activityLogs')) {
-        applyRemoteField('activityLogs', snap.activityLogs, setActivityLogs);
-      }
-      if (scopedSchool) {
-        if (!shouldSkip('schools')) {
-          applyRemoteField('schools', sortSchoolItems(snap.schools), setSchools);
-        }
-        applyRemoteField('mediaList', [], setMediaList);
-      } else {
-        if (!shouldSkip('schools') && snap.schools.length > 0) {
-          applyRemoteField('schools', sortSchoolItems(snap.schools), setSchools);
-        }
-        if (!shouldSkip('media') && snap.mediaList.length > 0) {
-          applyRemoteField('mediaList', sortMediaItems(snap.mediaList), setMediaList);
-        }
-      }
-      if (!shouldSkip('rekapKoranEntries') && (snap.rekapStates.length > 0 || scopedSchool)) {
-        applyCloudRekapKoranStates(snap.rekapStates, snap.activeRekapYear, {
-          replaceEmpty: Boolean(scopedSchool),
-        });
-      }
-      if (!shouldSkip('settings')) {
-        if (
-          snap.categories &&
-          (snap.categories.masuk.length > 0 || snap.categories.keluar.length > 0)
-        ) {
-          const nextCats = {
-            masuk:
-              snap.categories.masuk.length > 0
-                ? snap.categories.masuk
-                : [...DEFAULT_CATEGORIES.masuk],
-            keluar:
-              snap.categories.keluar.length > 0
-                ? snap.categories.keluar
-                : [...DEFAULT_CATEGORIES.keluar],
-          };
-          applyRemoteField('categories', nextCats, setCategories);
-        }
-        if (snap.branding?.customTitle) {
-          suppressBrandingDirtyCountRef.current += 1;
-          saveCustomTitle(snap.branding.customTitle);
-        }
-        if (snap.branding?.clockFormat) {
-          suppressBrandingDirtyCountRef.current += 1;
-          saveClockFormat(snap.branding.clockFormat);
-        }
-        if (snap.branding?.theme) {
-          applyRemoteField('theme', snap.branding.theme, setTheme);
-        }
-      }
-    },
-    [applyRemoteField]
-  );
-
-  const outboundPendingCountsRef = useRef<Record<string, number>>({});
-  const outboundInflightCountsRef = useRef<Record<string, number>>({});
-  const suppressRemoteUntilRef = useRef<Record<string, number>>({});
-  const outboundChainsRef = useRef<Record<string, Promise<void>>>({});
-
-  const markCollectionPending = useCallback((key: string, delta: 1 | -1) => {
-    const next = Math.max(0, (outboundPendingCountsRef.current[key] ?? 0) + delta);
-    outboundPendingCountsRef.current[key] = next;
-  }, []);
-
-  const isCollectionLocallyBusy = useCallback((key: string): boolean => {
-    if ((outboundPendingCountsRef.current[key] ?? 0) > 0) return true;
-    if ((outboundInflightCountsRef.current[key] ?? 0) > 0) return true;
-    return Date.now() < (suppressRemoteUntilRef.current[key] ?? 0);
-  }, []);
-
-  // Immediately track local state mutations (even when offline or quota-paused) so reloads never overwrite unsynced edits
-  useEffect(() => {
-    if (!dbHydrated) return;
-    if (!watcherInitializedRef.current.transactions) {
-      watcherInitializedRef.current.transactions = true;
-      lastObservedLocalRefs.current.transactions = transactions;
-      return;
-    }
-    if (transactions === lastObservedLocalRefs.current.transactions) return;
-    lastObservedLocalRefs.current.transactions = transactions;
-    if (transactions === remoteAppliedRefs.current.transactions) return;
-    markCollectionDirty('transactions');
-  }, [dbHydrated, transactions, markCollectionDirty]);
-
-  useEffect(() => {
-    if (!dbHydrated) return;
-    if (!watcherInitializedRef.current.surat) {
-      watcherInitializedRef.current.surat = true;
-      lastObservedLocalRefs.current.suratList = suratList;
-      return;
-    }
-    if (suratList === lastObservedLocalRefs.current.suratList) return;
-    lastObservedLocalRefs.current.suratList = suratList;
-    if (suratList === remoteAppliedRefs.current.suratList) return;
-    markCollectionDirty('surat');
-  }, [dbHydrated, suratList, markCollectionDirty]);
-
-  useEffect(() => {
-    if (!dbHydrated) return;
-    if (!watcherInitializedRef.current.daftar1Records) {
-      watcherInitializedRef.current.daftar1Records = true;
-      lastObservedLocalRefs.current.daftar1SiswaList = daftar1SiswaList;
-      lastObservedLocalRefs.current.daftar1GuruList = daftar1GuruList;
-      lastObservedLocalRefs.current.daftar1List = daftar1List;
-      return;
-    }
-    const siswaChanged = daftar1SiswaList !== lastObservedLocalRefs.current.daftar1SiswaList;
-    const guruChanged = daftar1GuruList !== lastObservedLocalRefs.current.daftar1GuruList;
-    const tendikChanged = daftar1List !== lastObservedLocalRefs.current.daftar1List;
-    lastObservedLocalRefs.current.daftar1SiswaList = daftar1SiswaList;
-    lastObservedLocalRefs.current.daftar1GuruList = daftar1GuruList;
-    lastObservedLocalRefs.current.daftar1List = daftar1List;
-    const hasLocalMutation =
-      (siswaChanged && daftar1SiswaList !== remoteAppliedRefs.current.daftar1SiswaList) ||
-      (guruChanged && daftar1GuruList !== remoteAppliedRefs.current.daftar1GuruList) ||
-      (tendikChanged && daftar1List !== remoteAppliedRefs.current.daftar1List);
-    if (hasLocalMutation) {
-      markCollectionDirty('daftar1Records');
-    }
-  }, [dbHydrated, daftar1SiswaList, daftar1GuruList, daftar1List, markCollectionDirty]);
-
-  useEffect(() => {
-    if (!dbHydrated) return;
-    if (!watcherInitializedRef.current.kepegawaian) {
-      watcherInitializedRef.current.kepegawaian = true;
-      lastObservedLocalRefs.current.profilSekolahList = profilSekolahList;
-      lastObservedLocalRefs.current.profilGuruList = profilGuruList;
-      lastObservedLocalRefs.current.profilTendikList = profilTendikList;
-      return;
-    }
-    const sekChanged = profilSekolahList !== lastObservedLocalRefs.current.profilSekolahList;
-    const gurChanged = profilGuruList !== lastObservedLocalRefs.current.profilGuruList;
-    const tndChanged = profilTendikList !== lastObservedLocalRefs.current.profilTendikList;
-    lastObservedLocalRefs.current.profilSekolahList = profilSekolahList;
-    lastObservedLocalRefs.current.profilGuruList = profilGuruList;
-    lastObservedLocalRefs.current.profilTendikList = profilTendikList;
-    const hasLocalMutation =
-      (sekChanged && profilSekolahList !== remoteAppliedRefs.current.profilSekolahList) ||
-      (gurChanged && profilGuruList !== remoteAppliedRefs.current.profilGuruList) ||
-      (tndChanged && profilTendikList !== remoteAppliedRefs.current.profilTendikList);
-    if (hasLocalMutation) {
-      markCollectionDirty('kepegawaian');
-    }
-  }, [dbHydrated, profilSekolahList, profilGuruList, profilTendikList, markCollectionDirty]);
-
-  useEffect(() => {
-    if (!dbHydrated) return;
-    if (!watcherInitializedRef.current.agenda) {
-      watcherInitializedRef.current.agenda = true;
-      lastObservedLocalRefs.current.agendaList = agendaList;
-      return;
-    }
-    if (agendaList === lastObservedLocalRefs.current.agendaList) return;
-    lastObservedLocalRefs.current.agendaList = agendaList;
-    if (agendaList === remoteAppliedRefs.current.agendaList) return;
-    markCollectionDirty('agenda');
-  }, [dbHydrated, agendaList, markCollectionDirty]);
-
-  useEffect(() => {
-    if (!dbHydrated) return;
-    if (!watcherInitializedRef.current.notes) {
-      watcherInitializedRef.current.notes = true;
-      lastObservedLocalRefs.current.dashboardNotes = dashboardNotes;
-      return;
-    }
-    if (dashboardNotes === lastObservedLocalRefs.current.dashboardNotes) return;
-    lastObservedLocalRefs.current.dashboardNotes = dashboardNotes;
-    if (dashboardNotes === remoteAppliedRefs.current.dashboardNotes) return;
-    markCollectionDirty('notes');
-  }, [dbHydrated, dashboardNotes, markCollectionDirty]);
-
-  useEffect(() => {
-    if (!dbHydrated) return;
-    if (!watcherInitializedRef.current.activityLogs) {
-      watcherInitializedRef.current.activityLogs = true;
-      lastObservedLocalRefs.current.activityLogs = activityLogs;
-      return;
-    }
-    if (activityLogs === lastObservedLocalRefs.current.activityLogs) return;
-    lastObservedLocalRefs.current.activityLogs = activityLogs;
-    if (activityLogs === remoteAppliedRefs.current.activityLogs) return;
-    markCollectionDirty('activityLogs');
-  }, [dbHydrated, activityLogs, markCollectionDirty]);
-
-  useEffect(() => {
-    if (!dbHydrated) return;
-    if (!watcherInitializedRef.current.schools) {
-      watcherInitializedRef.current.schools = true;
-      lastObservedLocalRefs.current.schools = schools;
-      return;
-    }
-    if (schools === lastObservedLocalRefs.current.schools) return;
-    lastObservedLocalRefs.current.schools = schools;
-    if (schools === remoteAppliedRefs.current.schools) return;
-    markCollectionDirty('schools');
-  }, [dbHydrated, schools, markCollectionDirty]);
-
-  useEffect(() => {
-    if (!dbHydrated) return;
-    if (!watcherInitializedRef.current.media) {
-      watcherInitializedRef.current.media = true;
-      lastObservedLocalRefs.current.mediaList = mediaList;
-      return;
-    }
-    if (mediaList === lastObservedLocalRefs.current.mediaList) return;
-    lastObservedLocalRefs.current.mediaList = mediaList;
-    if (mediaList === remoteAppliedRefs.current.mediaList) return;
-    markCollectionDirty('media');
-  }, [dbHydrated, mediaList, markCollectionDirty]);
-
-  useEffect(() => {
-    if (!dbHydrated) return;
-    if (!watcherInitializedRef.current.settings) {
-      watcherInitializedRef.current.settings = true;
-      lastObservedLocalRefs.current.categories = categories;
-      lastObservedLocalRefs.current.theme = theme;
-      lastObservedLocalRefs.current.brandingRevision = brandingRevision;
-      return;
-    }
-    const catChanged = categories !== lastObservedLocalRefs.current.categories;
-    const themeChanged = theme !== lastObservedLocalRefs.current.theme;
-    const brandChanged = brandingRevision !== lastObservedLocalRefs.current.brandingRevision;
-    lastObservedLocalRefs.current.categories = categories;
-    lastObservedLocalRefs.current.theme = theme;
-    lastObservedLocalRefs.current.brandingRevision = brandingRevision;
-    const hasLocalMutation =
-      (catChanged && categories !== remoteAppliedRefs.current.categories) ||
-      (themeChanged && theme !== remoteAppliedRefs.current.theme) ||
-      brandChanged;
-    if (hasLocalMutation) {
-      markCollectionDirty('settings');
-    }
-  }, [dbHydrated, categories, theme, brandingRevision, markCollectionDirty]);
-
-  // Hydrate Cloud Firestore & attach real-time listeners once authenticated + Google Cloud connected + local DB ready
-  useEffect(() => {
-    if (!currentAccount || !firebaseUser || !dbHydrated) return;
-
-    let cancelled = false;
-    unsubSnapshotsRef.current?.();
-    unsubSnapshotsRef.current = null;
-
-    const initCloud = async () => {
-      setCloudSyncStatus('syncing');
-      setCloudHydrated(false);
-      cloudQuotaPausedRef.current = false;
-      remoteSigStoreRef.current = createEmptyRemoteSigStore();
-      outboundPendingCountsRef.current = {};
-      outboundInflightCountsRef.current = {};
-      suppressRemoteUntilRef.current = {};
-
-      try {
-        await testConnection();
-        const { role, assignedSchool: cloudSchool } = await bootstrapUserAndWorkspace(
-          firebaseUser
-        );
-        if (cancelled) return;
-
-        if (role === 'unauthorized') {
-          setCloudWorkspaceRole('unauthorized');
-          setCloudAssignedSchool(null);
-          setCloudSyncStatus(
-            typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced'
-          );
-          return;
-        }
-
-        setCloudWorkspaceRole(role);
-        setCloudAssignedSchool(cloudSchool ?? null);
-        const effectiveCloudScope =
-          currentAccount.role === 'operator'
-            ? currentAccount.assignedSchool?.trim() || cloudSchool || null
-            : null;
-        const effectiveScopeKey = effectiveCloudScope
-          ? `school_${normalizeSchoolKey(effectiveCloudScope)}`
-          : 'admin';
-
-        const dbDirtyKeys = await loadDirtyCloudCollectionsFromDB(effectiveScopeKey);
-        if (cancelled) return;
-        for (const k of dbDirtyKeys) {
-          dirtyCollectionsRef.current.add(k as CloudCollectionKey);
-        }
-
-        const snap = await fetchInitialWorkspaceSnapshot(
-          remoteSigStoreRef.current,
-          effectiveCloudScope
-        );
-        if (cancelled) return;
-
-        const scopeSeedKey = effectiveCloudScope
-          ? `${CLOUD_SEEDED_PREFIX}school_${normalizeSchoolKey(effectiveCloudScope)}`
-          : `${CLOUD_SEEDED_PREFIX}admin`;
-        let hasSeededBefore = false;
-        try {
-          hasSeededBefore = window.localStorage.getItem(scopeSeedKey) === '1';
-        } catch {
-          hasSeededBefore = false;
-        }
-
-        const localBundle = latestBundleRef.current;
-        const localRecordCount =
-          localBundle.transactions.length +
-          localBundle.suratList.length +
-          localBundle.daftar1SiswaList.length +
-          localBundle.daftar1GuruList.length +
-          localBundle.daftar1List.length +
-          localBundle.profilSekolahList.length +
-          localBundle.profilGuruList.length +
-          localBundle.profilTendikList.length +
-          localBundle.agendaList.length +
-          localBundle.dashboardNotes.length +
-          localBundle.rekapStates.reduce(
-            (acc, st) =>
-              acc +
-              st.rincianPemasukan.length +
-              st.rincianPengeluaran.length +
-              st.penerimaanSd.length +
-              st.pembayaranKoran.length,
-            0
-          );
-
-        const activeDirtySnapshot = new Set(dirtyCollectionsRef.current);
-
-        if (!hasSeededBefore) {
-          const { mergedSnap, mergedBundle, hasAdditions } = mergeCloudSnapshotWithLocal(
-            snap,
-            localBundle,
-            effectiveCloudScope,
-            activeDirtySnapshot
-          );
-          applyCloudSnapshotToState(mergedSnap, effectiveCloudScope);
-          if (hasAdditions || snap.cloudDocCount === 0) {
-            await uploadFullLocalBundleToCloud(
-              mergedBundle,
-              remoteSigStoreRef.current,
-              false,
-              effectiveCloudScope
-            );
-            clearAllCollectionsDirty();
-            if (!cancelled && localRecordCount > 0) {
-              pushToast(
-                effectiveCloudScope
-                  ? `Data lokal ${effectiveCloudScope} berhasil tersambung & disinkronkan ke akun Admin.`
-                  : 'Data lokal perangkat berhasil disinkronkan ke Cloud Firebase.',
-                'success'
-              );
-            }
-          }
-          try {
-            window.localStorage.setItem(scopeSeedKey, '1');
-          } catch {
-            // Ignore storage write error
-          }
-        } else if (snap.cloudDocCount > 0 || localRecordCount === 0) {
-          // Apply cloud updates ONLY to clean collections; never overwrite unsynced local edits
-          applyCloudSnapshotToState(snap, effectiveCloudScope, activeDirtySnapshot);
-        } else {
-          await uploadFullLocalBundleToCloud(
-            localBundle,
-            remoteSigStoreRef.current,
-            false,
-            effectiveCloudScope
-          );
-          clearAllCollectionsDirty();
-          if (!cancelled) {
-            pushToast('Data lokal perangkat berhasil disinkronkan ke Cloud Firebase.', 'success');
-          }
-        }
-
-        if (cancelled) return;
-
-        unsubSnapshotsRef.current = subscribeWorkspaceSnapshots(
-          remoteSigStoreRef.current,
-          {
-            onTransactions: (items) => {
-              if (
-                cloudQuotaPausedRef.current ||
-                isCollectionLocallyBusy('transactions') ||
-                dirtyCollectionsRef.current.has('transactions')
-              ) {
-                return;
-              }
-              applyRemoteField('transactions', items, setTransactions);
-            },
-            onSurat: (items) => {
-              if (
-                cloudQuotaPausedRef.current ||
-                isCollectionLocallyBusy('surat') ||
-                dirtyCollectionsRef.current.has('surat')
-              ) {
-                return;
-              }
-              applyRemoteField('suratList', items, setSuratList);
-            },
-            onDaftar1: ({ siswa, guru, tendik }) => {
-              if (
-                cloudQuotaPausedRef.current ||
-                isCollectionLocallyBusy('daftar1Records') ||
-                dirtyCollectionsRef.current.has('daftar1Records')
-              ) {
-                return;
-              }
-              applyRemoteField('daftar1SiswaList', sortDaftar1ItemsBySchool(siswa), setDaftar1SiswaList);
-              applyRemoteField('daftar1GuruList', sortDaftar1ItemsBySchool(guru), setDaftar1GuruList);
-              applyRemoteField('daftar1List', sortDaftar1ItemsBySchool(tendik), setDaftar1List);
-            },
-            onKepegawaian: ({ sekolah, guru, tendik }) => {
-              if (
-                cloudQuotaPausedRef.current ||
-                isCollectionLocallyBusy('kepegawaian') ||
-                dirtyCollectionsRef.current.has('kepegawaian')
-              ) {
-                return;
-              }
-              applyRemoteField(
-                'profilSekolahList',
-                sortByCanonicalSchool(sekolah, (item) => item.namaSekolah),
-                setProfilSekolahList
-              );
-              applyRemoteField('profilGuruList', guru, setProfilGuruList);
-              applyRemoteField('profilTendikList', tendik, setProfilTendikList);
-            },
-            onAgenda: (items) => {
-              if (
-                cloudQuotaPausedRef.current ||
-                isCollectionLocallyBusy('agenda') ||
-                dirtyCollectionsRef.current.has('agenda')
-              ) {
-                return;
-              }
-              applyRemoteField('agendaList', items, setAgendaList);
-            },
-            onNotes: (items) => {
-              if (
-                cloudQuotaPausedRef.current ||
-                isCollectionLocallyBusy('notes') ||
-                dirtyCollectionsRef.current.has('notes')
-              ) {
-                return;
-              }
-              applyRemoteField('dashboardNotes', items, setDashboardNotes);
-            },
-            onActivityLogs: (items) => {
-              if (
-                cloudQuotaPausedRef.current ||
-                isCollectionLocallyBusy('activityLogs') ||
-                dirtyCollectionsRef.current.has('activityLogs')
-              ) {
-                return;
-              }
-              applyRemoteField('activityLogs', items, setActivityLogs);
-            },
-            onRekapStates: (states) => {
-              if (
-                cloudQuotaPausedRef.current ||
-                isCollectionLocallyBusy('rekapKoranEntries') ||
-                dirtyCollectionsRef.current.has('rekapKoranEntries')
-              ) {
-                return;
-              }
-              if (states.length > 0 || effectiveCloudScope) {
-                applyCloudRekapKoranStates(states, undefined, {
-                  replaceEmpty: Boolean(effectiveCloudScope),
-                });
-              }
-            },
-            onSchools: (items) => {
-              if (
-                cloudQuotaPausedRef.current ||
-                isCollectionLocallyBusy('schools') ||
-                dirtyCollectionsRef.current.has('schools')
-              ) {
-                return;
-              }
-              applyRemoteField('schools', sortSchoolItems(items), setSchools);
-            },
-            onMedia: (items) => {
-              if (
-                cloudQuotaPausedRef.current ||
-                isCollectionLocallyBusy('media') ||
-                dirtyCollectionsRef.current.has('media')
-              ) {
-                return;
-              }
-              applyRemoteField(
-                'mediaList',
-                effectiveCloudScope ? [] : sortMediaItems(items),
-                setMediaList
-              );
-            },
-            onSettings: (settings) => {
-              if (
-                cloudQuotaPausedRef.current ||
-                isCollectionLocallyBusy('settings') ||
-                dirtyCollectionsRef.current.has('settings')
-              ) {
-                return;
-              }
-              if (
-                settings.categories &&
-                (settings.categories.masuk.length > 0 || settings.categories.keluar.length > 0)
-              ) {
-                applyRemoteField(
-                  'categories',
-                  {
-                    masuk:
-                      settings.categories.masuk.length > 0
-                        ? settings.categories.masuk
-                        : [...DEFAULT_CATEGORIES.masuk],
-                    keluar:
-                      settings.categories.keluar.length > 0
-                        ? settings.categories.keluar
-                        : [...DEFAULT_CATEGORIES.keluar],
-                  },
-                  setCategories
-                );
-              }
-              if (settings.branding?.customTitle) {
-                suppressBrandingDirtyCountRef.current += 1;
-                saveCustomTitle(settings.branding.customTitle);
-              }
-              if (settings.branding?.clockFormat) {
-                suppressBrandingDirtyCountRef.current += 1;
-                saveClockFormat(settings.branding.clockFormat);
-              }
-              if (settings.branding?.theme) {
-                applyRemoteField('theme', settings.branding.theme, setTheme);
-              }
-            },
-            onRemoteUpdate: () => {
-              setCloudSyncStatus('synced');
-              setLastCloudSyncAt(new Date().toISOString());
-            },
-            onError: (err) => {
-              if (cancelled) return;
-              if (isQuotaExceededError(err)) {
-                cloudQuotaPausedRef.current = true;
-                unsubSnapshotsRef.current?.();
-                unsubSnapshotsRef.current = null;
-                setCloudSyncStatus('offline');
-                if (!quotaToastShownRef.current) {
-                  quotaToastShownRef.current = true;
-                  pushToast(
-                    'Kuota harian Firestore telah tercapai (reset otomatis tengah malam Pasifik). Data tetap tersimpan lokal di perangkat.',
-                    'error'
-                  );
-                }
-              } else {
-                setCloudSyncStatus('error');
-                setFatalFirestoreError(err instanceof Error ? err : new Error(String(err)));
-              }
-            },
-          },
-          effectiveCloudScope
-        );
-
-        setCloudSyncStatus(
-          typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced'
-        );
-        setLastCloudSyncAt(new Date().toISOString());
-        setCloudHydrated(true);
-      } catch (err) {
-        if (!cancelled) {
-          if (isQuotaExceededError(err)) {
-            cloudQuotaPausedRef.current = true;
-            unsubSnapshotsRef.current?.();
-            unsubSnapshotsRef.current = null;
-            setCloudSyncStatus('offline');
-            if (!quotaToastShownRef.current) {
-              quotaToastShownRef.current = true;
-              pushToast(
-                'Kuota harian Firestore telah tercapai (reset otomatis tengah malam Pasifik). Aplikasi berjalan aman dalam mode lokal.',
-                'error'
-              );
-            }
-          } else {
-            setCloudSyncStatus('error');
-            setFatalFirestoreError(err instanceof Error ? err : new Error(String(err)));
-          }
-        }
-      }
-    };
-
-    void initCloud();
-
-    return () => {
-      cancelled = true;
-      unsubSnapshotsRef.current?.();
-      unsubSnapshotsRef.current = null;
-    };
-  }, [
-    currentAccount,
-    firebaseUser,
-    dbHydrated,
-    cloudReconnectNonce,
-    applyCloudSnapshotToState,
-    applyRemoteField,
-    clearAllCollectionsDirty,
-    isCollectionLocallyBusy,
-    pushToast,
-  ]);
-
-  const runCloudDiffTask = useCallback(
-    (collectionKey: CloudCollectionKey, task: () => Promise<number>) => {
-      if (
-        !firebaseUser ||
-        cloudWorkspaceRole === 'unauthorized' ||
-        !cloudHydrated ||
-        cloudQuotaPausedRef.current
-      ) {
-        return;
-      }
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setCloudSyncStatus('offline');
-        return;
-      }
-      outboundInflightCountsRef.current[collectionKey] =
-        (outboundInflightCountsRef.current[collectionKey] ?? 0) + 1;
-
-      const prevChain = outboundChainsRef.current[collectionKey] ?? Promise.resolve();
-      const nextChain = prevChain
-        .catch(() => undefined)
-        .then(async () => {
-          if (cloudQuotaPausedRef.current) return;
-          try {
-            setCloudSyncStatus('syncing');
-            const ops = await task();
-            clearCollectionDirty(collectionKey);
-            if (ops > 0) {
-              suppressRemoteUntilRef.current[collectionKey] = Date.now() + 1800;
-              setLastCloudSyncAt(new Date().toISOString());
-            }
-            setCloudSyncStatus(
-              typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced'
-            );
-          } catch (err) {
-            if (isQuotaExceededError(err)) {
-              cloudQuotaPausedRef.current = true;
-              unsubSnapshotsRef.current?.();
-              unsubSnapshotsRef.current = null;
-              setCloudSyncStatus('offline');
-              if (!quotaToastShownRef.current) {
-                quotaToastShownRef.current = true;
-                pushToast(
-                  'Kuota harian Firestore telah tercapai (reset tengah malam Pasifik). Perubahan tetap disimpan lokal di perangkat.',
-                  'error'
-                );
-              }
-            } else {
-              setCloudSyncStatus('error');
-              setFatalFirestoreError(err instanceof Error ? err : new Error(String(err)));
-            }
-          } finally {
-            outboundInflightCountsRef.current[collectionKey] = Math.max(
-              0,
-              (outboundInflightCountsRef.current[collectionKey] ?? 1) - 1
-            );
-          }
-        });
-
-      outboundChainsRef.current[collectionKey] = nextChain;
-    },
-    [firebaseUser, cloudWorkspaceRole, cloudHydrated, clearCollectionDirty, pushToast]
-  );
-
-  // Debounced outbound diff syncs per collection slice (500ms coalescing; skipped cleanly if unchanged & not dirty)
-  useEffect(() => {
-    if (!cloudHydrated || cloudWorkspaceRole === 'unauthorized') return;
-    markCollectionPending('transactions', 1);
-    const t = window.setTimeout(() => {
-      markCollectionPending('transactions', -1);
-      runCloudDiffTask('transactions', () =>
-        syncTransactionsDiff(scopedTransactions, remoteSigStoreRef.current, true, assignedSchool)
-      );
-    }, 500);
-    return () => {
-      window.clearTimeout(t);
-      markCollectionPending('transactions', -1);
-    };
-  }, [cloudHydrated, cloudWorkspaceRole, assignedSchool, scopedTransactions, markCollectionPending, runCloudDiffTask]);
-
-  useEffect(() => {
-    if (!cloudHydrated || cloudWorkspaceRole === 'unauthorized') return;
-    markCollectionPending('surat', 1);
-    const t = window.setTimeout(() => {
-      markCollectionPending('surat', -1);
-      runCloudDiffTask('surat', () =>
-        syncSuratDiff(scopedSuratList, remoteSigStoreRef.current, true, assignedSchool)
-      );
-    }, 500);
-    return () => {
-      window.clearTimeout(t);
-      markCollectionPending('surat', -1);
-    };
-  }, [cloudHydrated, cloudWorkspaceRole, assignedSchool, scopedSuratList, markCollectionPending, runCloudDiffTask]);
-
-  useEffect(() => {
-    if (!cloudHydrated || cloudWorkspaceRole === 'unauthorized') return;
-    markCollectionPending('daftar1Records', 1);
-    const t = window.setTimeout(() => {
-      markCollectionPending('daftar1Records', -1);
-      runCloudDiffTask('daftar1Records', () =>
-        syncDaftar1AllDiff(
-          scopedDaftar1SiswaList,
-          scopedDaftar1GuruList,
-          scopedDaftar1List,
-          remoteSigStoreRef.current,
-          true,
-          assignedSchool
-        )
-      );
-    }, 500);
-    return () => {
-      window.clearTimeout(t);
-      markCollectionPending('daftar1Records', -1);
-    };
-  }, [
-    cloudHydrated,
-    cloudWorkspaceRole,
-    assignedSchool,
-    scopedDaftar1SiswaList,
-    scopedDaftar1GuruList,
-    scopedDaftar1List,
-    markCollectionPending,
-    runCloudDiffTask,
-  ]);
-
-  useEffect(() => {
-    if (!cloudHydrated || cloudWorkspaceRole === 'unauthorized') return;
-    markCollectionPending('kepegawaian', 1);
-    const t = window.setTimeout(() => {
-      markCollectionPending('kepegawaian', -1);
-      runCloudDiffTask('kepegawaian', () =>
-        syncKepegawaianAllDiff(
-          scopedProfilSekolahList,
-          scopedProfilGuruList,
-          scopedProfilTendikList,
-          remoteSigStoreRef.current,
-          true,
-          assignedSchool
-        )
-      );
-    }, 500);
-    return () => {
-      window.clearTimeout(t);
-      markCollectionPending('kepegawaian', -1);
-    };
-  }, [
-    cloudHydrated,
-    cloudWorkspaceRole,
-    assignedSchool,
-    scopedProfilSekolahList,
-    scopedProfilGuruList,
-    scopedProfilTendikList,
-    markCollectionPending,
-    runCloudDiffTask,
-  ]);
-
-  useEffect(() => {
-    if (!cloudHydrated || cloudWorkspaceRole === 'unauthorized') return;
-    markCollectionPending('agenda', 1);
-    const t = window.setTimeout(() => {
-      markCollectionPending('agenda', -1);
-      runCloudDiffTask('agenda', () =>
-        syncAgendaDiff(scopedAgendaList, remoteSigStoreRef.current, true, assignedSchool)
-      );
-    }, 500);
-    return () => {
-      window.clearTimeout(t);
-      markCollectionPending('agenda', -1);
-    };
-  }, [cloudHydrated, cloudWorkspaceRole, assignedSchool, scopedAgendaList, markCollectionPending, runCloudDiffTask]);
-
-  useEffect(() => {
-    if (!cloudHydrated || cloudWorkspaceRole === 'unauthorized') return;
-    markCollectionPending('notes', 1);
-    const t = window.setTimeout(() => {
-      markCollectionPending('notes', -1);
-      runCloudDiffTask('notes', () =>
-        syncNotesDiff(scopedDashboardNotes, remoteSigStoreRef.current, true, assignedSchool)
-      );
-    }, 500);
-    return () => {
-      window.clearTimeout(t);
-      markCollectionPending('notes', -1);
-    };
-  }, [cloudHydrated, cloudWorkspaceRole, assignedSchool, scopedDashboardNotes, markCollectionPending, runCloudDiffTask]);
-
-  useEffect(() => {
-    if (!cloudHydrated || cloudWorkspaceRole === 'unauthorized') return;
-    markCollectionPending('activityLogs', 1);
-    const t = window.setTimeout(() => {
-      markCollectionPending('activityLogs', -1);
-      runCloudDiffTask('activityLogs', () =>
-        syncActivityLogsDiff(scopedActivityLogs, remoteSigStoreRef.current, true, assignedSchool)
-      );
-    }, 500);
-    return () => {
-      window.clearTimeout(t);
-      markCollectionPending('activityLogs', -1);
-    };
-  }, [cloudHydrated, cloudWorkspaceRole, assignedSchool, scopedActivityLogs, markCollectionPending, runCloudDiffTask]);
-
-  useEffect(() => {
-    if (!cloudHydrated || cloudWorkspaceRole === 'unauthorized') return;
-    markCollectionPending('schools', 1);
-    const t = window.setTimeout(() => {
-      markCollectionPending('schools', -1);
-      runCloudDiffTask('schools', () =>
-        syncSchoolsDiff(scopedSchools, remoteSigStoreRef.current, true, assignedSchool)
-      );
-    }, 500);
-    return () => {
-      window.clearTimeout(t);
-      markCollectionPending('schools', -1);
-    };
-  }, [cloudHydrated, cloudWorkspaceRole, assignedSchool, scopedSchools, markCollectionPending, runCloudDiffTask]);
-
-  useEffect(() => {
-    if (!cloudHydrated || cloudWorkspaceRole === 'unauthorized' || assignedSchool) return;
-    markCollectionPending('media', 1);
-    const t = window.setTimeout(() => {
-      markCollectionPending('media', -1);
-      runCloudDiffTask('media', () => syncMediaDiff(mediaList, remoteSigStoreRef.current));
-    }, 500);
-    return () => {
-      window.clearTimeout(t);
-      markCollectionPending('media', -1);
-    };
-  }, [cloudHydrated, cloudWorkspaceRole, assignedSchool, mediaList, markCollectionPending, runCloudDiffTask]);
-
-  useEffect(() => {
-    if (!cloudHydrated || cloudWorkspaceRole === 'unauthorized' || assignedSchool) return;
-    markCollectionPending('settings', 1);
-    const t = window.setTimeout(() => {
-      markCollectionPending('settings', -1);
-      runCloudDiffTask('settings', () =>
-        syncSettingsDiff(
-          {
-            categories,
-            customTitle: loadCustomTitle(),
-            clockFormat: loadClockFormat(),
-            theme,
-            activeRekapYear: loadRekapKoranState().tahun,
-          },
-          remoteSigStoreRef.current
-        )
-      );
-    }, 500);
-    return () => {
-      window.clearTimeout(t);
-      markCollectionPending('settings', -1);
-    };
-  }, [
-    cloudHydrated,
-    cloudWorkspaceRole,
-    assignedSchool,
-    categories,
-    theme,
-    brandingRevision,
-    markCollectionPending,
-    runCloudDiffTask,
-  ]);
-
-  useEffect(() => {
-    if (!dbHydrated) return;
-    let timer: number | null = null;
-    const scheduleRekapSync = () => {
-      if (!cloudHydrated || cloudWorkspaceRole === 'unauthorized') return;
-      if (timer !== null) {
-        window.clearTimeout(timer);
-        markCollectionPending('rekapKoranEntries', -1);
-      }
-      markCollectionPending('rekapKoranEntries', 1);
-      timer = window.setTimeout(() => {
-        timer = null;
-        markCollectionPending('rekapKoranEntries', -1);
-        runCloudDiffTask('rekapKoranEntries', async () => {
-          const ops1 = await syncRekapStatesDiff(
-            loadAllRekapKoranStates(),
-            remoteSigStoreRef.current,
-            true,
-            assignedSchool
-          );
-          const ops2 = assignedSchool
-            ? 0
-            : await syncSettingsDiff(
-                {
-                  categories,
-                  customTitle: loadCustomTitle(),
-                  clockFormat: loadClockFormat(),
-                  theme,
-                  activeRekapYear: loadRekapKoranState().tahun,
-                },
-                remoteSigStoreRef.current,
-                assignedSchool
-              );
-          return ops1 + ops2;
-        });
-      }, 500);
-    };
-
-    if (cloudHydrated && dirtyCollectionsRef.current.has('rekapKoranEntries')) {
-      scheduleRekapSync();
-    }
-
-    const handleRekapLocalChange = (event: Event) => {
-      const detail = (event as CustomEvent<{ source?: string }>).detail;
-      if (detail?.source === 'cloud') return;
-      markCollectionDirty('rekapKoranEntries');
-      scheduleRekapSync();
-    };
-    window.addEventListener(REKAP_KORAN_UPDATED_EVENT, handleRekapLocalChange);
-    return () => {
-      if (timer !== null) {
-        window.clearTimeout(timer);
-        markCollectionPending('rekapKoranEntries', -1);
-      }
-      window.removeEventListener(REKAP_KORAN_UPDATED_EVENT, handleRekapLocalChange);
-    };
-  }, [
-    dbHydrated,
-    cloudHydrated,
-    cloudWorkspaceRole,
-    assignedSchool,
-    categories,
-    theme,
-    markCollectionDirty,
-    markCollectionPending,
-    runCloudDiffTask,
-  ]);
-
-  const handlePushLocalToCloud = useCallback(async () => {
-    if (!firebaseUser || cloudWorkspaceRole === 'unauthorized') {
-      pushToast('Hubungkan akun Google terdaftar di Pengaturan terlebih dahulu.', 'error');
-      return;
-    }
-    try {
-      setCloudSyncStatus('syncing');
-      const ops = await uploadFullLocalBundleToCloud(
-        buildCurrentLocalSyncBundle(),
-        remoteSigStoreRef.current,
-        false,
-        assignedSchool
-      );
-      clearAllCollectionsDirty();
-      setCloudSyncStatus('synced');
-      setLastCloudSyncAt(new Date().toISOString());
-      pushToast(
-        ops > 0
-          ? `Berhasil mengunggah & menyinkronkan ${ops} perubahan ke Cloud Firebase.`
-          : 'Semua data lokal sudah sama dan tersinkron dengan Cloud Firebase.',
-        'success'
-      );
-    } catch (err) {
-      if (isQuotaExceededError(err)) {
-        cloudQuotaPausedRef.current = true;
-        unsubSnapshotsRef.current?.();
-        unsubSnapshotsRef.current = null;
-        setCloudSyncStatus('offline');
-        pushToast(
-          'Kuota harian Firestore telah tercapai (reset tengah malam Pasifik). Data tetap aman tersimpan di perangkat.',
-          'error'
-        );
-      } else {
-        setCloudSyncStatus('error');
-        setFatalFirestoreError(err instanceof Error ? err : new Error(String(err)));
-      }
-    }
-  }, [
-    firebaseUser,
-    cloudWorkspaceRole,
-    assignedSchool,
-    buildCurrentLocalSyncBundle,
-    clearAllCollectionsDirty,
-    pushToast,
-  ]);
-
-  const handlePullCloudToLocal = useCallback(async () => {
-    if (!firebaseUser || cloudWorkspaceRole === 'unauthorized') {
-      pushToast('Hubungkan akun Google terdaftar di Pengaturan terlebih dahulu.', 'error');
-      return;
-    }
-    try {
-      setCloudSyncStatus('syncing');
-      const snap = await fetchInitialWorkspaceSnapshot(
-        remoteSigStoreRef.current,
-        assignedSchool
-      );
-      if (snap.cloudDocCount > 0 || assignedSchool) {
-        clearAllCollectionsDirty();
-        applyCloudSnapshotToState(snap, assignedSchool);
-        pushToast('Data terbaru berhasil dimuat dari Cloud Firebase.', 'success');
-      } else {
-        pushToast('Belum ada data tersimpan di Cloud Firebase.', 'success');
-      }
-      setCloudSyncStatus('synced');
-      setLastCloudSyncAt(new Date().toISOString());
-    } catch (err) {
-      if (isQuotaExceededError(err)) {
-        cloudQuotaPausedRef.current = true;
-        unsubSnapshotsRef.current?.();
-        unsubSnapshotsRef.current = null;
-        setCloudSyncStatus('offline');
-        pushToast(
-          'Kuota harian Firestore telah tercapai (reset tengah malam Pasifik). Data lokal tetap tersedia.',
-          'error'
-        );
-      } else {
-        setCloudSyncStatus('error');
-        setFatalFirestoreError(err instanceof Error ? err : new Error(String(err)));
-      }
-    }
-  }, [
-    firebaseUser,
-    cloudWorkspaceRole,
-    assignedSchool,
-    applyCloudSnapshotToState,
-    clearAllCollectionsDirty,
-    pushToast,
-  ]);
-
-  const refreshFirebaseBackups = useCallback(async () => {
-    if (!firebaseUser || cloudWorkspaceRole !== 'admin') {
-      setFirebaseBackups([]);
-      setBackupsCheckedUid(null);
-      return;
-    }
-    setLoadingCloudBackups(true);
-    try {
-      const list = await listFirebaseBackups();
-      setFirebaseBackups(list);
-      setBackupsCheckedUid(firebaseUser.uid);
-      if (list[0]?.createdAtIso) {
-        setCloudBackupPrefs((prev) => {
-          const prevMs = prev.lastCloudBackupAt ? new Date(prev.lastCloudBackupAt).getTime() : 0;
-          const latestMs = new Date(list[0].createdAtIso).getTime();
-          if (Number.isFinite(latestMs) && latestMs > prevMs) {
-            return saveCloudBackupPrefs({
-              ...prev,
-              lastCloudBackupAt: list[0].createdAtIso,
-            });
-          }
-          return prev;
-        });
-      }
-    } catch (err) {
-      pushToast(
-        err instanceof Error ? err.message : 'Gagal memuat riwayat backup Firebase.',
-        'error'
-      );
-    } finally {
-      setLoadingCloudBackups(false);
-    }
-  }, [firebaseUser, cloudWorkspaceRole, pushToast]);
-
-  useEffect(() => {
-    if (!cloudHydrated || cloudWorkspaceRole !== 'admin' || currentAccount?.role !== 'admin') {
-      setFirebaseBackups([]);
-      setBackupsCheckedUid(null);
-      return;
-    }
-    void refreshFirebaseBackups();
-  }, [cloudHydrated, cloudWorkspaceRole, currentAccount?.role, refreshFirebaseBackups]);
-
-  const handleToggleAutoCloudBackup = useCallback(
-    (enabled: boolean) => {
-      setCloudBackupPrefs((prev) =>
-        saveCloudBackupPrefs({
-          ...prev,
-          autoBackupEnabled: enabled,
-        })
-      );
-      pushToast(
-        enabled
-          ? 'Auto-Backup harian ke Firebase diaktifkan.'
-          : 'Auto-Backup harian ke Firebase dinonaktifkan.'
-      );
-    },
-    [pushToast]
-  );
-
-  const handleCreateFirebaseBackup = useCallback(
-    async (label?: string) => {
-      if (!firebaseUser || cloudWorkspaceRole !== 'admin' || currentAccount?.role !== 'admin') {
-        pushToast('Hubungkan akun Google Admin di Pengaturan terlebih dahulu.', 'error');
-        return;
-      }
-      try {
-        const record = await createFirebaseBackupSnapshot(buildCurrentLocalSyncBundle(), {
-          label,
-          backupType: 'manual',
-        });
-        setFirebaseBackups((prev) => [record, ...prev.filter((b) => b.id !== record.id)]);
-        setCloudBackupPrefs((prev) =>
-          saveCloudBackupPrefs({
-            ...prev,
-            lastCloudBackupAt: record.createdAtIso,
-          })
-        );
-        appendActivityLog('pengaturan', 'Backup Snapshot Firebase', record.label, {
-          dataType: 'Backup Cloud Firebase',
-        });
-        pushToast(
-          `Snapshot "${record.label}" (${record.totalRecords} data) tersimpan di Firebase.`,
-          'success'
-        );
-      } catch (err) {
-        pushToast(
-          err instanceof Error ? err.message : 'Gagal membuat backup snapshot ke Firebase.',
-          'error'
-        );
-      }
-    },
+  const buildFullLaptopSnapshot = useCallback(
+    () =>
+      buildDatabaseSnapshot({
+        transactions: scopedTransactions,
+        categories,
+        schools: scopedSchools,
+        mediaList: scopedMediaList,
+        suratList: scopedSuratList,
+        daftar1List: scopedDaftar1List,
+        daftar1SiswaList: scopedDaftar1SiswaList,
+        daftar1GuruList: scopedDaftar1GuruList,
+        profilSekolahList: scopedProfilSekolahList,
+        profilGuruList: scopedProfilGuruList,
+        profilTendikList: scopedProfilTendikList,
+        agendaList: scopedAgendaList,
+        activityLogs: scopedActivityLogs,
+        dashboardNotes: scopedDashboardNotes,
+        rekapStates: loadAllRekapKoranStates(),
+        activeRekapYear: loadRekapKoranState().tahun,
+        customTitle: loadCustomTitle(),
+        clockFormat: loadClockFormat(),
+        theme,
+      }),
     [
-      firebaseUser,
-      cloudWorkspaceRole,
-      currentAccount?.role,
-      buildCurrentLocalSyncBundle,
-      appendActivityLog,
-      pushToast,
+      scopedTransactions,
+      categories,
+      scopedSchools,
+      scopedMediaList,
+      scopedSuratList,
+      scopedDaftar1List,
+      scopedDaftar1SiswaList,
+      scopedDaftar1GuruList,
+      scopedProfilSekolahList,
+      scopedProfilGuruList,
+      scopedProfilTendikList,
+      scopedAgendaList,
+      scopedActivityLogs,
+      scopedDashboardNotes,
+      theme,
     ]
   );
 
-  const handleRestoreFirebaseBackup = useCallback(
-    async (backupId: string) => {
-      if (!firebaseUser || cloudWorkspaceRole !== 'admin' || currentAccount?.role !== 'admin') {
-        pushToast('Pemulihan backup Firebase hanya dapat dilakukan oleh akun Admin.', 'error');
-        return;
+  const applyRestoredDatabaseSnapshot = useCallback(
+    (
+      restored: ReturnType<typeof parseAndValidateDatabaseSnapshot>,
+      sourceLabel: string,
+      activityType: string
+    ) => {
+      setTransactions(restored.transactions);
+      setCategories(restored.categories);
+      setSchools(restored.schools);
+      setMediaList(restored.mediaList);
+      if (restored.suratList) setSuratList(restored.suratList);
+      if (restored.daftar1List) setDaftar1List(restored.daftar1List);
+      if (restored.daftar1SiswaList) setDaftar1SiswaList(restored.daftar1SiswaList);
+      if (restored.daftar1GuruList) setDaftar1GuruList(restored.daftar1GuruList);
+      if (restored.profilSekolahList) setProfilSekolahList(restored.profilSekolahList);
+      if (restored.profilGuruList) setProfilGuruList(restored.profilGuruList);
+      if (restored.profilTendikList) setProfilTendikList(restored.profilTendikList);
+      if (restored.agendaList) setAgendaList(restored.agendaList);
+      if (restored.activityLogs) setActivityLogs(restored.activityLogs);
+      if (restored.dashboardNotes) setDashboardNotes(restored.dashboardNotes);
+      if (restored.rekapStates && restored.rekapStates.length > 0) {
+        applyRekapKoranStatesFromBackup(restored.rekapStates, restored.activeRekapYear);
       }
-      try {
-        setCloudSyncStatus('syncing');
-        const { manifest, bundle } = await loadFirebaseBackupBundle(backupId);
-        setTransactions(bundle.transactions);
-        setSuratList(bundle.suratList);
-        setDaftar1SiswaList(sortDaftar1ItemsBySchool(bundle.daftar1SiswaList));
-        setDaftar1GuruList(sortDaftar1ItemsBySchool(bundle.daftar1GuruList));
-        setDaftar1List(sortDaftar1ItemsBySchool(bundle.daftar1List));
-        setProfilSekolahList(
-          sortByCanonicalSchool(bundle.profilSekolahList, (item) => item.namaSekolah)
-        );
-        setProfilGuruList(bundle.profilGuruList);
-        setProfilTendikList(bundle.profilTendikList);
-        setAgendaList(bundle.agendaList);
-        setDashboardNotes(bundle.dashboardNotes);
-        setActivityLogs(bundle.activityLogs);
-        setSchools(sortSchoolItems(bundle.schools));
-        setMediaList(sortMediaItems(bundle.mediaList));
-        setCategories(bundle.categories);
-        setTheme(bundle.theme);
-        setEditingTransaction(null);
-        applyCloudRekapKoranStates(bundle.rekapStates, bundle.activeRekapYear, {
-          replaceEmpty: true,
-        });
-        if (bundle.customTitle) saveCustomTitle(bundle.customTitle);
-        if (bundle.clockFormat) saveClockFormat(bundle.clockFormat);
-
-        await uploadFullLocalBundleToCloud(bundle, remoteSigStoreRef.current, false, null);
-        setCloudSyncStatus('synced');
-        setLastCloudSyncAt(new Date().toISOString());
-        appendActivityLog('pengaturan', 'Pulihkan Backup Firebase', manifest.label, {
-          dataType: 'Backup Cloud Firebase',
-        });
-        pushToast(
-          `Backup "${manifest.label}" berhasil dipulihkan (${manifest.totalRecords} data).`,
-          'success'
-        );
-      } catch (err) {
-        setCloudSyncStatus('error');
-        pushToast(
-          err instanceof Error ? err.message : 'Gagal memulihkan snapshot backup Firebase.',
-          'error'
-        );
-      }
+      if (restored.customTitle) saveCustomTitle(restored.customTitle);
+      if (restored.clockFormat) saveClockFormat(restored.clockFormat);
+      setTheme(restored.theme);
+      setEditingTransaction(null);
+      appendActivityLog('pengaturan', activityType, sourceLabel, {
+        dataType: activityType,
+      });
     },
-    [firebaseUser, cloudWorkspaceRole, currentAccount?.role, appendActivityLog, pushToast]
-  );
-
-  const handleDownloadFirebaseBackupJson = useCallback(
-    async (backupId: string) => {
-      if (!firebaseUser || cloudWorkspaceRole !== 'admin' || currentAccount?.role !== 'admin') {
-        pushToast('Unduh backup Firebase hanya tersedia untuk Admin.', 'error');
-        return;
-      }
-      try {
-        const { manifest, bundle } = await loadFirebaseBackupBundle(backupId);
-        const snapshot = buildDatabaseSnapshot({
-          transactions: bundle.transactions,
-          categories: bundle.categories,
-          schools: bundle.schools,
-          mediaList: bundle.mediaList,
-          suratList: bundle.suratList,
-          daftar1List: bundle.daftar1List,
-          daftar1SiswaList: bundle.daftar1SiswaList,
-          daftar1GuruList: bundle.daftar1GuruList,
-          profilSekolahList: bundle.profilSekolahList,
-          profilGuruList: bundle.profilGuruList,
-          profilTendikList: bundle.profilTendikList,
-          agendaList: bundle.agendaList,
-          activityLogs: bundle.activityLogs,
-          dashboardNotes: bundle.dashboardNotes,
-          theme: bundle.theme,
-        });
-        exportDatabaseToJsonFile(snapshot);
-        pushToast(`File JSON dari backup "${manifest.label}" berhasil diunduh.`, 'success');
-      } catch (err) {
-        pushToast(
-          err instanceof Error ? err.message : 'Gagal mengunduh file backup dari Firebase.',
-          'error'
-        );
-      }
-    },
-    [firebaseUser, cloudWorkspaceRole, currentAccount?.role, pushToast]
-  );
-
-  const handleDeleteFirebaseBackup = useCallback(
-    async (backupId: string) => {
-      if (!firebaseUser || cloudWorkspaceRole !== 'admin' || currentAccount?.role !== 'admin') {
-        pushToast('Hapus backup Firebase hanya tersedia untuk Admin.', 'error');
-        return;
-      }
-      try {
-        await deleteFirebaseBackup(backupId);
-        setFirebaseBackups((prev) => prev.filter((b) => b.id !== backupId));
-        appendActivityLog('pengaturan', 'Hapus Backup Firebase', backupId, {
-          dataType: 'Backup Cloud Firebase',
-        });
-        pushToast('Snapshot backup dihapus dari Firebase.', 'success');
-      } catch (err) {
-        pushToast(
-          err instanceof Error ? err.message : 'Gagal menghapus snapshot backup Firebase.',
-          'error'
-        );
-      }
-    },
-    [firebaseUser, cloudWorkspaceRole, currentAccount?.role, appendActivityLog, pushToast]
+    [appendActivityLog]
   );
 
   const handleBindLocalFile = useCallback(async () => {
     try {
-      const snapshot = buildDatabaseSnapshot({
-        transactions,
-        categories,
-        schools,
-        mediaList,
-        suratList,
-        daftar1List,
-        daftar1SiswaList,
-        daftar1GuruList,
-        profilSekolahList,
-        profilGuruList,
-        profilTendikList,
-        agendaList,
-        activityLogs,
-        dashboardNotes,
-        theme,
-      });
+      const snapshot = buildFullLaptopSnapshot();
       const status = await bindNewLocalDatabaseFile(snapshot);
       setBoundFileName(status.fileName);
       setLastFileSyncAt(status.syncedAt);
-      appendActivityLog('pengaturan', 'Tautkan Database Lokal', status.fileName, {
-        dataType: 'Database Lokal',
+      appendActivityLog('pengaturan', 'Tautkan Database Laptop', status.fileName, {
+        dataType: 'Database Laptop',
       });
-      pushToast(`File database "${status.fileName}" ditautkan ke penyimpanan laptop.`);
+      pushToast(`File database "${status.fileName}" ditautkan ke penyimpanan internal laptop.`);
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return;
       pushToast(
-        err instanceof Error ? err.message : 'Gagal memilih file database lokal.',
+        err instanceof Error ? err.message : 'Gagal memilih file database laptop.',
         'error'
       );
     }
-  }, [
-    transactions,
-    categories,
-    schools,
-    mediaList,
-    suratList,
-    daftar1List,
-    daftar1SiswaList,
-    daftar1GuruList,
-    profilSekolahList,
-    profilGuruList,
-    profilTendikList,
-    agendaList,
-    activityLogs,
-    dashboardNotes,
-    theme,
-    appendActivityLog,
-    pushToast,
-  ]);
+  }, [buildFullLaptopSnapshot, appendActivityLog, pushToast]);
+
+  const handleOpenExistingLocalFile = useCallback(async () => {
+    if (assignedSchool) {
+      pushToast(
+        'Membuka file database penuh hanya dapat dilakukan oleh akun Admin / akses penuh.',
+        'error'
+      );
+      return;
+    }
+    try {
+      const { status, data } = await openAndBindExistingLocalDatabaseFile();
+      applyRestoredDatabaseSnapshot(data, status.fileName, 'Buka Database Laptop');
+      setBoundFileName(status.fileName);
+      setLastFileSyncAt(status.syncedAt);
+      pushToast(`Database "${status.fileName}" berhasil dimuat & ditautkan dari laptop.`);
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      pushToast(
+        err instanceof Error ? err.message : 'Gagal membuka file database dari laptop.',
+        'error'
+      );
+    }
+  }, [assignedSchool, applyRestoredDatabaseSnapshot, pushToast]);
 
   const handleSyncLocalFileNow = useCallback(async () => {
-    const snapshot = buildDatabaseSnapshot({
-      transactions,
-      categories,
-      schools,
-      mediaList,
-      suratList,
-      daftar1List,
-      daftar1SiswaList,
-      daftar1GuruList,
-      profilSekolahList,
-      profilGuruList,
-      profilTendikList,
-      agendaList,
-      activityLogs,
-      dashboardNotes,
-      theme,
-    });
+    const snapshot = buildFullLaptopSnapshot();
     const status = await syncSnapshotToBoundFile(snapshot, true);
     if (status) {
       setBoundFileName(status.fileName);
       setLastFileSyncAt(status.syncedAt);
-      pushToast(`Database berhasil disinkronkan ke "${status.fileName}".`);
+      pushToast(`Database berhasil disimpan ke "${status.fileName}" di laptop.`);
     } else {
       pushToast(
         'Izin tulis file belum diberikan. Silakan pilih ulang file database.',
         'error'
       );
     }
-  }, [
-    transactions,
-    categories,
-    schools,
-    mediaList,
-    suratList,
-    daftar1List,
-    daftar1SiswaList,
-    daftar1GuruList,
-    profilSekolahList,
-    profilGuruList,
-    profilTendikList,
-    agendaList,
-    activityLogs,
-    dashboardNotes,
-    theme,
-    pushToast,
-  ]);
+  }, [buildFullLaptopSnapshot, pushToast]);
 
   const handleUnbindLocalFile = useCallback(async () => {
     await unbindLocalDatabaseFile();
@@ -2527,71 +828,9 @@ export default function App() {
     return evaluateBackupReminder(
       backupMeta,
       lastFileSyncAt,
-      totalPersistedRecords,
-      cloudBackupPrefs.lastCloudBackupAt
+      totalPersistedRecords
     );
-  }, [backupMeta, lastFileSyncAt, totalPersistedRecords, cloudBackupPrefs.lastCloudBackupAt, storageTick]);
-
-  useEffect(() => {
-    if (
-      !cloudHydrated ||
-      !firebaseUser ||
-      cloudWorkspaceRole !== 'admin' ||
-      currentAccount?.role !== 'admin' ||
-      !cloudBackupPrefs.autoBackupEnabled ||
-      backupsCheckedUid !== firebaseUser.uid ||
-      totalPersistedRecords === 0
-    ) {
-      return;
-    }
-    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-
-    const todayKey = new Date().toISOString().slice(0, 10);
-    if (autoCloudBackupDayRef.current === todayKey) return;
-
-    const latestAutoIso =
-      firebaseBackups.find((b) => b.backupType === 'auto')?.createdAtIso ??
-      cloudBackupPrefs.lastCloudBackupAt;
-    const latestMs = latestAutoIso ? new Date(latestAutoIso).getTime() : 0;
-    const oneDayMs = 24 * 60 * 60 * 1000;
-    if (Number.isFinite(latestMs) && Date.now() - latestMs < oneDayMs) {
-      autoCloudBackupDayRef.current = todayKey;
-      return;
-    }
-
-    autoCloudBackupDayRef.current = todayKey;
-    let cancelled = false;
-    void createFirebaseBackupSnapshot(latestBundleRef.current, { backupType: 'auto' })
-      .then((record) => {
-        if (cancelled) return;
-        setFirebaseBackups((prev) =>
-          [record, ...prev.filter((b) => b.id !== record.id)].slice(0, 25)
-        );
-        setCloudBackupPrefs((prev) =>
-          saveCloudBackupPrefs({
-            ...prev,
-            lastCloudBackupAt: record.createdAtIso,
-          })
-        );
-      })
-      .catch(() => {
-        // Non-blocking auto backup failure
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    cloudHydrated,
-    firebaseUser,
-    cloudWorkspaceRole,
-    currentAccount?.role,
-    cloudBackupPrefs.autoBackupEnabled,
-    cloudBackupPrefs.lastCloudBackupAt,
-    backupsCheckedUid,
-    firebaseBackups,
-    totalPersistedRecords,
-  ]);
+  }, [backupMeta, lastFileSyncAt, totalPersistedRecords, storageTick]);
 
   const excelImportCounts = useMemo(() => {
     void storageTick;
@@ -2657,23 +896,7 @@ export default function App() {
   }, [pushToast]);
 
   const handleExportDatabaseBackup = useCallback(() => {
-    const snapshot = buildDatabaseSnapshot({
-      transactions: scopedTransactions,
-      categories,
-      schools: scopedSchools,
-      mediaList: scopedMediaList,
-      suratList: scopedSuratList,
-      daftar1List: scopedDaftar1List,
-      daftar1SiswaList: scopedDaftar1SiswaList,
-      daftar1GuruList: scopedDaftar1GuruList,
-      profilSekolahList: scopedProfilSekolahList,
-      profilGuruList: scopedProfilGuruList,
-      profilTendikList: scopedProfilTendikList,
-      agendaList: scopedAgendaList,
-      activityLogs: scopedActivityLogs,
-      dashboardNotes: scopedDashboardNotes,
-      theme,
-    });
+    const snapshot = buildFullLaptopSnapshot();
     exportDatabaseToJsonFile(snapshot);
     setBackupMeta(recordManualBackupNow());
     appendActivityLog(
@@ -2684,26 +907,8 @@ export default function App() {
         dataType: 'Cadangan JSON',
       }
     );
-    pushToast('Cadangan database (.json) berhasil diunduh.');
-  }, [
-    scopedTransactions,
-    categories,
-    scopedSchools,
-    scopedMediaList,
-    scopedSuratList,
-    scopedDaftar1List,
-    scopedDaftar1SiswaList,
-    scopedDaftar1GuruList,
-    scopedProfilSekolahList,
-    scopedProfilGuruList,
-    scopedProfilTendikList,
-    scopedAgendaList,
-    scopedActivityLogs,
-    scopedDashboardNotes,
-    theme,
-    appendActivityLog,
-    pushToast,
-  ]);
+    pushToast('Cadangan database (.json) berhasil diunduh ke laptop.');
+  }, [buildFullLaptopSnapshot, scopedTransactions.length, appendActivityLog, pushToast]);
 
   const handleRestoreDatabaseBackup = useCallback(
     async (file: File) => {
@@ -2717,25 +922,7 @@ export default function App() {
       try {
         const text = await file.text();
         const restored = parseAndValidateDatabaseSnapshot(text);
-        setTransactions(restored.transactions);
-        setCategories(restored.categories);
-        setSchools(restored.schools);
-        setMediaList(restored.mediaList);
-        if (restored.suratList) setSuratList(restored.suratList);
-        if (restored.daftar1List) setDaftar1List(restored.daftar1List);
-        if (restored.daftar1SiswaList) setDaftar1SiswaList(restored.daftar1SiswaList);
-        if (restored.daftar1GuruList) setDaftar1GuruList(restored.daftar1GuruList);
-        if (restored.profilSekolahList) setProfilSekolahList(restored.profilSekolahList);
-        if (restored.profilGuruList) setProfilGuruList(restored.profilGuruList);
-        if (restored.profilTendikList) setProfilTendikList(restored.profilTendikList);
-        if (restored.agendaList) setAgendaList(restored.agendaList);
-        if (restored.activityLogs) setActivityLogs(restored.activityLogs);
-        if (restored.dashboardNotes) setDashboardNotes(restored.dashboardNotes);
-        setTheme(restored.theme);
-        setEditingTransaction(null);
-        appendActivityLog('pengaturan', 'Pulihkan Cadangan', file.name, {
-          dataType: 'Pulihkan JSON',
-        });
+        applyRestoredDatabaseSnapshot(restored, file.name, 'Pulihkan JSON');
         pushToast(
           `Database berhasil dipulihkan (${restored.transactions.length} transaksi).`
         );
@@ -2746,7 +933,7 @@ export default function App() {
         );
       }
     },
-    [assignedSchool, appendActivityLog, pushToast]
+    [assignedSchool, applyRestoredDatabaseSnapshot, pushToast]
   );
 
   const daftar1SchoolNames = useMemo(() => {
@@ -5846,10 +4033,6 @@ export default function App() {
     [pushToast]
   );
 
-  if (fatalFirestoreError) {
-    throw fatalFirestoreError;
-  }
-
   if (authLoading || !currentAccount) {
     return (
       <>
@@ -5898,12 +4081,8 @@ export default function App() {
           handleThemeChange(theme === 'dark' ? 'light' : 'dark')
         }
         currentAccount={currentAccount}
-        firebaseEmail={firebaseUser?.email ?? null}
-        firebaseDisplayName={firebaseUser?.displayName ?? null}
-        firebasePhotoUrl={firebaseUser?.photoURL ?? null}
         workspaceRole={workspaceRole}
         assignedSchool={assignedSchool}
-        cloudSyncStatus={cloudSyncStatus}
         onOpenAccountSettings={() => {
           setActiveView('pengaturan');
           setSettingsTab('pengaturan-umum');
@@ -5940,12 +4119,8 @@ export default function App() {
             setSettingsTab(tab);
           }}
           currentAccount={currentAccount}
-          firebaseEmail={firebaseUser?.email ?? null}
-          firebaseDisplayName={firebaseUser?.displayName ?? null}
-          firebasePhotoUrl={firebaseUser?.photoURL ?? null}
           workspaceRole={workspaceRole}
           assignedSchool={assignedSchool}
-          cloudSyncStatus={cloudSyncStatus}
           onOpenAccountSettings={() => {
             setActiveView('pengaturan');
             setSettingsTab('pengaturan-umum');
@@ -6181,6 +4356,7 @@ export default function App() {
               onChangeBackupReminderInterval={handleChangeBackupReminderInterval}
               storageUsage={backupEvaluation.storage}
               onBindLocalFile={handleBindLocalFile}
+              onOpenLocalFile={handleOpenExistingLocalFile}
               onSyncNow={handleSyncLocalFileNow}
               onUnbindLocalFile={handleUnbindLocalFile}
               onExportBackup={handleExportDatabaseBackup}
@@ -6190,26 +4366,10 @@ export default function App() {
               onNavigateAfterImport={handleNavigateAfterImport}
               activeTab={settingsTab}
               onTabChange={setSettingsTab}
-              firebaseEmail={firebaseUser?.email ?? null}
               workspaceRole={workspaceRole}
-              cloudWorkspaceRole={cloudWorkspaceRole}
               assignedSchool={assignedSchool}
               profilSekolahList={scopedProfilSekolahList}
-              cloudSyncStatus={cloudSyncStatus}
-              lastCloudSyncAt={lastCloudSyncAt}
-              localRecordCount={totalPersistedRecords}
-              cloudBackups={firebaseBackups}
-              loadingCloudBackups={loadingCloudBackups}
-              lastCloudBackupAt={cloudBackupPrefs.lastCloudBackupAt}
-              autoCloudBackupEnabled={cloudBackupPrefs.autoBackupEnabled}
-              onToggleAutoCloudBackup={handleToggleAutoCloudBackup}
-              onCreateCloudBackup={handleCreateFirebaseBackup}
-              onRestoreCloudBackup={handleRestoreFirebaseBackup}
-              onDownloadCloudBackup={handleDownloadFirebaseBackupJson}
-              onDeleteCloudBackup={handleDeleteFirebaseBackup}
-              onRefreshCloudBackups={refreshFirebaseBackups}
-              onPushLocalToCloud={handlePushLocalToCloud}
-              onPullCloudToLocal={handlePullCloudToLocal}
+              totalPersistedRecords={totalPersistedRecords}
               currentAccount={currentAccount}
               onAccountUpdated={(updated) => setCurrentAccount(updated)}
               onLogAccountActivity={(action, detail) =>

@@ -392,7 +392,7 @@ const BASE_GUIDE_MODULES: GuideModuleSection[] = [
         routeLabel: 'Pengaturan → Pengaturan Sistem',
         targetRoute: { view: 'pengaturan', tab: 'pengaturan-umum' },
         purpose:
-          'Menyesuaikan nama Headbar (tersinkron ke cloud), ikon/logo foto, foto latar belakang Halaman & Layar Login (lengkap dengan drag posisi, zoom & transparansi), format jam, dan tema Gelap/Terang beraksen Ember.',
+          'Menyesuaikan nama Headbar, ikon/logo foto, foto latar belakang Halaman & Layar Login (lengkap dengan drag posisi, zoom & transparansi), format jam, dan tema Gelap/Terang beraksen Ember.',
         steps: [
           'Buka Pengaturan → Pengaturan Sistem.',
           'Pada bagian Nama Headbar & Icon, ubah judul instansi atau unggah logo/foto PNG/JPG dari perangkat.',
@@ -400,7 +400,7 @@ const BASE_GUIDE_MODULES: GuideModuleSection[] = [
           'Gunakan tombol tema Gelap/Terang di bilah atas (Headbar) untuk beralih antara tampilan Mode Gelap default dan Mode Terang.',
         ],
         tips: [
-          'Judul instansi, format jam, dan preferensi tema otomatis tersinkron ke akun Firebase saat Anda membuka aplikasi dari perangkat lain.',
+          'Seluruh pengaturan tampilan disimpan langsung secara lokal di perangkat dan ikut tersimpan ketika Anda menautkan atau mengekspor file database laptop (.json).',
         ],
       },
       {
@@ -450,21 +450,21 @@ const BASE_GUIDE_MODULES: GuideModuleSection[] = [
         id: 'set-database',
         moduleId: 'pengaturan',
         submenuId: 'pengaturan-umum',
-        featureVersionTag: '2026.12.14-v2',
-        title: 'Sinkronisasi Cloud Firebase, Akses Gmail per Sekolah & Cadangan JSON',
-        routeLabel: 'Pengaturan → Pengaturan Sistem (Sinkronisasi Cloud & Cadangan)',
+        featureVersionTag: '2026.12.16-v1',
+        title: 'Database Penyimpanan Internal Laptop & Cadangan JSON',
+        routeLabel: 'Pengaturan → Pengaturan Sistem (Database Penyimpanan Internal Laptop)',
         targetRoute: { view: 'pengaturan', tab: 'pengaturan-umum' },
         purpose:
-          'Menghubungkan akun Google terdaftar di Pengaturan untuk menyinkronkan data lintas perangkat via Cloud Firestore Firebase, mengatur akses akun Gmail operator berdasarkan nama sekolah yang tersinkron dengan Profil Sekolah, serta menyediakan cadangan file .json lokal.',
+          'Menyimpan seluruh data aplikasi secara pribadi 100% di penyimpanan internal laptop menggunakan database lokal browser (IndexedDB) sekaligus sinkronisasi otomatis ke file .json di folder penyimpanan laptop Anda.',
         steps: [
-          'Setelah masuk menggunakan Username & Password, buka Pengaturan → Sinkronisasi Cloud Firebase lalu klik "Hubungkan Google Cloud" apabila ingin menyinkronkan data ke server Firebase.',
-          'Jika memiliki data lama di perangkat sebelum tersambung ke cloud, klik "Unggah Data Lokal ke Cloud" untuk menyinkronkan seluruh catatan.',
-          'Admin utama dapat menambahkan banyak alamat Gmail di panel "Kelola Akses Operator" dan memilih nama sekolah dari daftar Profil Sekolah (hanya nama sekolahnya saja), atau memilih "Semua Sekolah (Akses Penuh Dinas)".',
-          'Tetap gunakan "Ekspor Cadangan (.json)" atau tautan file lokal sebagai arsip cadangan tambahan di komputer.',
+          'Buka Pengaturan → Pengaturan Sistem → panel "Database Penyimpanan Internal Laptop".',
+          'Klik "Tautkan File Baru" atau "Buka File Database" untuk memilih lokasi penyimpanan di harddisk/SSD laptop Anda (misalnya folder Documents atau Data D:).',
+          'Setelah ditautkan, setiap input atau perubahan data otomatis tersimpan langsung ke file .json di laptop Anda.',
+          'Anda juga dapat menggunakan tombol "Ekspor (.json)" dan "Pulihkan (.json)" kapan saja untuk arsip cadangan manual.',
         ],
         tips: [
-          'Satu sekolah dapat diberi akses ke banyak akun pengguna sekaligus, baik melalui Username & Password maupun alamat Gmail sinkronisasi cloud.',
-          'Nama sekolah pada pilihan akses operator selalu tersinkron otomatis dengan data Profil Sekolah.',
+          'Aplikasi berjalan sepenuhnya secara lokal dan pribadi tanpa koneksi ke server atau akun pihak lain.',
+          'File cadangan .json mencakup seluruh transaksi, rekap keuangan koran, surat, Daftar 1, data kepegawaian, agenda, catatan, dan pengaturan tampilan.',
         ],
       },
       {
@@ -515,24 +515,13 @@ export const GUIDE_CHANGELOG: GuideChangelogEntry[] = [
     source: 'system-release',
   },
   {
-    id: 'chg-20261214-akses-per-sekolah',
-    date: '2026-12-14',
+    id: 'chg-20261216-local-laptop-db',
+    date: '2026-12-16',
     moduleId: 'pengaturan',
-    moduleLabel: 'Pengaturan & Akses Sekolah',
-    title: 'Pilihan Akses Gmail per Sekolah (Multi-Akun) & Isolasi Data Sekolah',
+    moduleLabel: 'Pengaturan & Database Laptop',
+    title: 'Mode Pribadi Offline Penuh & Database Penyimpanan Internal Laptop',
     description:
-      'Admin kini dapat memilih nama sekolah yang tersinkron dari Profil Sekolah (mendukung banyak Gmail untuk satu sekolah) pada panel Kelola Akses Operator. Akun operator sekolah hanya menampilkan dan menyinkronkan data sekolah yang dipilih sehingga data sekolah lain tetap aman dan tersembunyi.',
-    relatedChapterIds: ['set-database'],
-    source: 'system-release',
-  },
-  {
-    id: 'chg-20261213-firebase-cloud-sync',
-    date: '2026-12-13',
-    moduleId: 'pengaturan',
-    moduleLabel: 'Pengaturan & Cloud Firebase',
-    title: 'Sinkronisasi Real-Time Cloud Firestore & Login Google Multi-Perangkat',
-    description:
-      'Aplikasi kini terhubung ke Cloud Firestore dan Google Authentication sehingga seluruh data Keuangan, Rekap Koran, Surat, Daftar 1, Kepegawaian, Agenda, dan Riwayat tersinkron otomatis lintas perangkat, lengkap dengan manajemen akses Gmail operator dan migrasi data lokal.',
+      'Seluruh koneksi server eksternal telah dihapus sehingga aplikasi berjalan 100% pribadi di perangkat Anda. Database lokal kini menyimpan seluruh modul lengkap (termasuk Rekap Keuangan tahunan) ke IndexedDB dan dapat ditautkan otomatis ke file .json di penyimpanan internal laptop.',
     relatedChapterIds: ['set-database', 'set-umum'],
     source: 'system-release',
   },
@@ -678,13 +667,6 @@ export const GUIDE_FAQS: GuideFaqItem[] = [
       'Daftar Asal Sekolah otomatis digabung dari Data Induk Sekolah Kecamatan (preset Daftar 1), Profil Sekolah yang sudah Anda input, dan daftar sekolah pada menu Keuangan.',
   },
   {
-    id: 'faq-akses-operator-sekolah',
-    moduleId: 'pengaturan',
-    question: 'Bisakah beberapa akun Gmail memakai satu sekolah yang sama tanpa melihat data sekolah lain?',
-    answer:
-      'Ya. Pada Pengaturan → Sinkronisasi Cloud Firebase → Kelola Akses Operator, Admin cukup memilih nama sekolah yang sama (tersinkron dari Profil Sekolah) untuk beberapa alamat Gmail berbeda. Saat operator login, seluruh menu otomatis hanya menampilkan dan menyimpan data sekolah tersebut.',
-  },
-  {
     id: 'faq-login-default',
     moduleId: 'pengaturan',
     question: 'Apa username & password awal saat pertama kali login dan bagaimana cara menggantinya?',
@@ -694,9 +676,9 @@ export const GUIDE_FAQS: GuideFaqItem[] = [
   {
     id: 'faq-backup-data',
     moduleId: 'pengaturan',
-    question: 'Bagaimana agar data tetap sama saat dibuka dari laptop lain atau HP?',
+    question: 'Bagaimana agar seluruh data aman tersimpan langsung di penyimpanan internal laptop?',
     answer:
-      'Setelah masuk dengan Username & Password, hubungkan akun Google yang terdaftar di Pengaturan → Sinkronisasi Cloud Firebase agar seluruh data tersinkron secara real-time melalui Cloud Firestore. Anda juga tetap bisa mengekspor cadangan (.json) sebagai arsip tambahan.',
+      'Buka Pengaturan → Pengaturan Sistem → panel "Database Penyimpanan Internal Laptop". Anda dapat menautkan file database (.json) langsung ke folder di harddisk/SSD laptop agar setiap perubahan otomatis tersimpan ke file tersebut, maupun mengekspor/memulihkan file cadangan .json secara manual kapan saja.',
   },
   {
     id: 'faq-panduan-auto',

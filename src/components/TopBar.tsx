@@ -49,12 +49,8 @@ interface TopBarProps {
   onOpenAccountSettings?: () => void;
   onNotify?: (message: string, variant?: 'success' | 'error') => void;
   currentAccount?: LocalAuthAccount | null;
-  firebaseEmail?: string | null;
-  firebaseDisplayName?: string | null;
-  firebasePhotoUrl?: string | null;
   workspaceRole?: 'admin' | 'operator' | 'unauthorized';
   assignedSchool?: string | null;
-  cloudSyncStatus?: 'synced' | 'syncing' | 'error' | 'offline';
 }
 
 function formatRealtimeDayAndTime(date: Date, format: '24h' | '12h'): string {
@@ -99,12 +95,8 @@ export function TopBar({
   onOpenAccountSettings,
   onNotify,
   currentAccount = null,
-  firebaseEmail,
-  firebaseDisplayName,
-  firebasePhotoUrl,
   workspaceRole,
   assignedSchool = null,
-  cloudSyncStatus,
 }: TopBarProps) {
   const isAdmin = currentAccount
     ? currentAccount.role === 'admin'
@@ -251,12 +243,8 @@ export function TopBar({
           <UserProfileControl
             compact
             currentAccount={currentAccount}
-            firebaseEmail={firebaseEmail}
-            firebaseDisplayName={firebaseDisplayName}
-            firebasePhotoUrl={firebasePhotoUrl}
             workspaceRole={workspaceRole}
             assignedSchool={assignedSchool}
-            cloudSyncStatus={cloudSyncStatus}
             onOpenAccountSettings={onOpenAccountSettings}
             onLogout={onLogout}
             onNotify={onNotify}

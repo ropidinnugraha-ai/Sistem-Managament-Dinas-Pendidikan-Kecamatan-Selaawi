@@ -34,12 +34,8 @@ interface LeftSidebarProps {
   onOpenAccountSettings?: () => void;
   onNotify?: (message: string, variant?: 'success' | 'error') => void;
   currentAccount?: LocalAuthAccount | null;
-  firebaseEmail?: string | null;
-  firebaseDisplayName?: string | null;
-  firebasePhotoUrl?: string | null;
   workspaceRole?: 'admin' | 'operator' | 'unauthorized';
   assignedSchool?: string | null;
-  cloudSyncStatus?: 'synced' | 'syncing' | 'error' | 'offline';
 }
 
 /**
@@ -63,12 +59,8 @@ export function LeftSidebar({
   onOpenAccountSettings,
   onNotify,
   currentAccount = null,
-  firebaseEmail,
-  firebaseDisplayName,
-  firebasePhotoUrl,
   workspaceRole,
   assignedSchool = null,
-  cloudSyncStatus,
 }: LeftSidebarProps) {
   const isAdmin = currentAccount
     ? currentAccount.role === 'admin'
@@ -361,12 +353,8 @@ export function LeftSidebar({
           </p>
           <UserProfileControl
             currentAccount={currentAccount}
-            firebaseEmail={firebaseEmail}
-            firebaseDisplayName={firebaseDisplayName}
-            firebasePhotoUrl={firebasePhotoUrl}
             workspaceRole={workspaceRole}
             assignedSchool={assignedSchool}
-            cloudSyncStatus={cloudSyncStatus}
             onOpenAccountSettings={() => {
               onOpenAccountSettings?.();
               onCloseMobile();

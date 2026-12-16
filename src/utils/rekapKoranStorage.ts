@@ -741,7 +741,7 @@ function normalizeMonthly(raw: unknown): MonthlyAmounts {
   return out;
 }
 
-function normalizeRekapKoranState(
+export function normalizeRekapKoranState(
   parsed: Partial<RekapKoranState>,
   fallbackYear: number = 2026
 ): RekapKoranState {
@@ -876,7 +876,7 @@ function saveYearMap(map: Record<string, RekapKoranState>): void {
   safeWriteLocalStorage(REKAP_KORAN_YEAR_MAP_KEY, JSON.stringify(map));
 }
 
-function notifyRekapUpdated(source: 'local' | 'cloud'): void {
+function notifyRekapUpdated(source: 'local' | 'restore'): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
       new CustomEvent(REKAP_KORAN_UPDATED_EVENT, { detail: { source } })
@@ -919,7 +919,7 @@ export function hydrateRekapKoranFromDB(
     memoryRekapYearMap = mergedMap;
     safeWriteLocalStorage(REKAP_KORAN_STORAGE_KEY, JSON.stringify(resolvedActive));
     safeWriteLocalStorage(REKAP_KORAN_YEAR_MAP_KEY, JSON.stringify(mergedMap));
-    notifyRekapUpdated('cloud');
+    notifyRekapUpdated('restore');
     return { active: resolvedActive, yearMap: mergedMap, restoredFromDb: true };
   }
 
@@ -1039,7 +1039,7 @@ export function saveRekapKoranState(state: RekapKoranState): void {
   notifyRekapUpdated('local');
 }
 
-export function applyCloudRekapKoranStates(
+export function applyRekapKoranStatesFromBackup(
   states: RekapKoranState[],
   preferredActiveYear?: number,
   options?: { replaceEmpty?: boolean }
@@ -1058,7 +1058,7 @@ export function applyCloudRekapKoranStates(
       saveYearMap(emptyMap);
       safeWriteLocalStorage(REKAP_KORAN_STORAGE_KEY, JSON.stringify(emptyState));
       rekapDbPersister?.(emptyState, emptyMap);
-      notifyRekapUpdated('cloud');
+      notifyRekapUpdated('restore');
     }
     return;
   }
@@ -1083,7 +1083,7 @@ export function applyCloudRekapKoranStates(
     rekapDbPersister?.(nextActive, map);
   }
 
-  notifyRekapUpdated('cloud');
+  notifyRekapUpdated('restore');
 }
 
 export function syncSchoolInRekapKoranStorage(
@@ -1441,7 +1441,10 @@ export function deletePengeluaranTransaction(
       targetItem.category,
       state.pembayaranKoran
     );
-    const linkedMonths = parseMonthKeysFromText(targetItem.category);
+    let linkedMonths = parseMonthKeysFromText(targetItem.category);
+    if (linkedMonths.length === 0) {
+      linkedMonths = parseMonthKeysFromText(targetItem.keterangan);
+    }
     if (linkedMedia && linkedMonths.length > 0) {
       const alloc = splitAmountAcrossMonths(
         targetItem.pengeluaran,
@@ -1733,7 +1736,10 @@ export function deletePemasukanTransaction(
       targetItem.keterangan,
       state.penerimaanSd
     );
-    const linkedMonths = parseMonthKeysFromText(targetItem.category);
+    let linkedMonths = parseMonthKeysFromText(targetItem.category);
+    if (linkedMonths.length === 0) {
+      linkedMonths = parseMonthKeysFromText(targetItem.keterangan);
+    }
     if (linkedSd && linkedMonths.length > 0) {
       const alloc = splitAmountAcrossMonths(
         targetItem.pemasukan,
@@ -2245,3 +2251,96 @@ export function exportRekapKoranWorkbook(state: RekapKoranState): void {
 
   XLSX.writeFile(wb, `Buku-Penerimaan-Pembayaran-Koran-${state.tahun}.xlsx`);
 }
+
+export interface DuplicateTransactionGroup<T> {
+  key: string;
+  keep: T;
+  duplicates: T[];
+  allItems: T[];
+}
+
+function normalizeTextForSignature(value: string): string {
+  return value.replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+export function getPemasukanSignature(item: RekapPemasukanItem): string {
+  const datePart = parseItemDateMeta(item.tanggal).iso || normalizeTextForSignature(item.tanggal);
+  const catPart = normalizeTextForSignature(item.category);
+  const nominalPart = Math.round(Number(item.pemasukan) || 0);
+  const ketPart = normalizeTextForSignature(item.keterangan);
+  return `${datePart}|${catPart}|${nominalPart}|${ketPart}`;
+}
+
+export function getPengeluaranSignature(item: RekapPengeluaranItem): string {
+  const datePart = parseItemDateMeta(item.tanggal).iso || normalizeTextForSignature(item.tanggal);
+  const catPart = normalizeTextForSignature(item.category);
+  const nominalPart = Math.round(Number(item.pengeluaran) || 0);
+  const ketPart = normalizeTextForSignature(item.keterangan);
+  return `${datePart}|${catPart}|${nominalPart}|${ketPart}`;
+}
+
+function buildDuplicateGroups<T extends { id: string }>(
+  items: T[],
+  getSignature: (item: T) => string,
+  seedPrefix: string
+): DuplicateTransactionGroup<T>[] {
+  const grouped = new Map<string, T[]>();
+  for (const item of items) {
+    const key = getSignature(item);
+    const list = grouped.get(key);
+    if (list) list.push(item);
+    else grouped.set(key, [item]);
+  }
+
+  const results: DuplicateTransactionGroup<T>[] = [];
+  for (const [key, list] of grouped.entries()) {
+    if (list.length < 2) continue;
+    // Prioritaskan item seed (atau yang paling awal) untuk dipertahankan,
+    // sehingga salinan terbaru (in-... / out-...) terdeteksi sebagai duplikat
+    // dan pengurangan saldo rekap bulanan berjalan akurat saat dihapus.
+    const sorted = [...list].sort((a, b) => {
+      const aSeed = a.id.startsWith(seedPrefix) ? 0 : 1;
+      const bSeed = b.id.startsWith(seedPrefix) ? 0 : 1;
+      if (aSeed !== bSeed) return aSeed - bSeed;
+      const aTs = Number(a.id.match(/^(?:in|out)-(\d+)-/)?.[1] ?? Number.MAX_SAFE_INTEGER);
+      const bTs = Number(b.id.match(/^(?:in|out)-(\d+)-/)?.[1] ?? Number.MAX_SAFE_INTEGER);
+      return aTs - bTs;
+    });
+    results.push({
+      key,
+      keep: sorted[0],
+      duplicates: sorted.slice(1),
+      allItems: sorted,
+    });
+  }
+  return results;
+}
+
+export function findDuplicatePemasukanGroups(
+  items: RekapPemasukanItem[]
+): DuplicateTransactionGroup<RekapPemasukanItem>[] {
+  return buildDuplicateGroups(items, getPemasukanSignature, 'in-seed-');
+}
+
+export function findDuplicatePengeluaranGroups(
+  items: RekapPengeluaranItem[]
+): DuplicateTransactionGroup<RekapPengeluaranItem>[] {
+  return buildDuplicateGroups(items, getPengeluaranSignature, 'out-seed-');
+}
+
+export function deletePemasukanTransactionsBatch(
+  state: RekapKoranState,
+  ids: string[]
+): RekapKoranState {
+  const uniqueIds = Array.from(new Set(ids));
+  return uniqueIds.reduce((acc, id) => deletePemasukanTransaction(acc, id), state);
+}
+
+export function deletePengeluaranTransactionsBatch(
+  state: RekapKoranState,
+  ids: string[]
+): RekapKoranState {
+  const uniqueIds = Array.from(new Set(ids));
+  return uniqueIds.reduce((acc, id) => deletePengeluaranTransaction(acc, id), state);
+}
+

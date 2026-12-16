@@ -24,12 +24,8 @@ import { ConfirmDialog } from './ConfirmDialog';
 interface UserProfileControlProps {
   compact?: boolean;
   currentAccount?: LocalAuthAccount | null;
-  firebaseEmail?: string | null;
-  firebaseDisplayName?: string | null;
-  firebasePhotoUrl?: string | null;
   workspaceRole?: 'admin' | 'operator' | 'unauthorized';
   assignedSchool?: string | null;
-  cloudSyncStatus?: 'synced' | 'syncing' | 'error' | 'offline';
   onOpenAccountSettings?: () => void;
   onLogout?: () => void;
   onNotify?: (message: string, variant?: 'success' | 'error') => void;
@@ -38,12 +34,8 @@ interface UserProfileControlProps {
 export function UserProfileControl({
   compact = false,
   currentAccount = null,
-  firebaseEmail,
-  firebaseDisplayName,
-  firebasePhotoUrl,
   workspaceRole,
   assignedSchool = null,
-  cloudSyncStatus,
   onOpenAccountSettings,
   onLogout,
   onNotify,
@@ -71,8 +63,7 @@ export function UserProfileControl({
   }, []);
 
   const activeProfilePhoto =
-    userProfile.foto ||
-    (currentAccount ? DEFAULT_PROFILE_PHOTO_URL : firebasePhotoUrl || '');
+    userProfile.foto || (currentAccount ? DEFAULT_PROFILE_PHOTO_URL : '');
   const isDefaultLogoPhoto = activeProfilePhoto === DEFAULT_PROFILE_PHOTO_URL;
   const isEditDefaultLogoPhoto = editFoto === DEFAULT_PROFILE_PHOTO_URL;
 
@@ -83,9 +74,7 @@ export function UserProfileControl({
     setEditHp(latest.hp);
     setEditEmail(latest.email);
     setEditAlamat(latest.alamat);
-    setEditFoto(
-      latest.foto || (currentAccount ? DEFAULT_PROFILE_PHOTO_URL : firebasePhotoUrl || '')
-    );
+    setEditFoto(latest.foto || (currentAccount ? DEFAULT_PROFILE_PHOTO_URL : ''));
     setShowProfileModal(true);
   };
 
@@ -150,7 +139,7 @@ export function UserProfileControl({
             {activeProfilePhoto ? (
               <img
                 src={activeProfilePhoto}
-                alt={currentAccount?.displayName || firebaseDisplayName || userProfile.nama}
+                alt={currentAccount?.displayName || userProfile.nama}
                 className={`w-full h-full ${
                   isDefaultLogoPhoto ? 'object-contain p-0.5' : 'object-cover'
                 }`}
@@ -161,7 +150,7 @@ export function UserProfileControl({
           </div>
           <div className={`min-w-0 ${compact ? 'hidden sm:block max-w-[190px]' : 'flex-1'}`}>
             <span className="block text-xs font-semibold text-slate-900 dark:text-[#F1F5F9] truncate group-hover:text-[#EA580C] dark:group-hover:text-[#FB923C] transition-colors leading-tight">
-              {currentAccount?.displayName || firebaseDisplayName || userProfile.nama}
+              {currentAccount?.displayName || userProfile.nama}
             </span>
             <span className="block font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 leading-tight tabular-nums">
               {currentAccount
@@ -172,37 +161,13 @@ export function UserProfileControl({
                         ? `Operator · ${assignedSchool}`
                         : 'Operator'
                   } · @${currentAccount.username}`
-                : firebaseEmail
-                  ? `${
-                      workspaceRole === 'admin'
-                        ? 'Admin'
-                        : assignedSchool
-                          ? `Operator · ${assignedSchool}`
-                          : 'Operator'
-                    } · ${firebaseEmail}`
-                  : userProfile.nip
-                    ? `NIP. ${userProfile.nip}`
-                    : 'Administrator'}
+                : userProfile.nip
+                  ? `NIP. ${userProfile.nip}`
+                  : workspaceRole === 'admin'
+                    ? 'Administrator'
+                    : 'Pengguna Lokal'}
             </span>
           </div>
-          {cloudSyncStatus && firebaseEmail && (
-            <span
-              className={`hidden md:inline-block w-2 h-2 rounded-full shrink-0 ${
-                cloudSyncStatus === 'synced'
-                  ? 'bg-emerald-500'
-                  : cloudSyncStatus === 'syncing'
-                    ? 'bg-amber-400 animate-pulse'
-                    : 'bg-rose-500'
-              }`}
-              title={
-                cloudSyncStatus === 'synced'
-                  ? 'Tersinkron ke Firebase'
-                  : cloudSyncStatus === 'syncing'
-                    ? 'Menyinkronkan ke Firebase...'
-                    : 'Sinkronisasi offline / tertunda'
-              }
-            />
-          )}
         </button>
 
         <button
@@ -443,7 +408,7 @@ export function UserProfileControl({
         <ConfirmDialog
           open={showLogoutConfirm}
           title="Konfirmasi Logout"
-          message={`Apakah Anda yakin ingin keluar dari sesi aplikasi${currentAccount ? ` (@${currentAccount.username})` : ''}? Data tetap tersimpan aman di perangkat${firebaseEmail ? ' dan tersinkron ke Cloud Firebase' : ''}.`}
+          message={`Apakah Anda yakin ingin keluar dari sesi aplikasi${currentAccount ? ` (@${currentAccount.username})` : ''}? Seluruh data tetap tersimpan aman di penyimpanan internal perangkat.`}
           confirmLabel="Ya, Logout"
           onConfirm={() => {
             setShowLogoutConfirm(false);

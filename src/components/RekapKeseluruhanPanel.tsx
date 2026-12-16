@@ -4,6 +4,7 @@ import {
   Calendar,
   CalendarDays,
   Check,
+  Copy,
   FileSpreadsheet,
   Pencil,
   Plus,
@@ -20,8 +21,12 @@ import {
   AVAILABLE_REKAP_YEARS,
   computeRekapKoranSummary,
   deletePemasukanTransaction,
+  deletePemasukanTransactionsBatch,
   deletePengeluaranTransaction,
+  deletePengeluaranTransactionsBatch,
   exportRekapKoranWorkbook,
+  findDuplicatePemasukanGroups,
+  findDuplicatePengeluaranGroups,
   findMatchingMediaForCategory,
   findMatchingSdForText,
   formatTanggalHariIndo,
@@ -37,6 +42,7 @@ import {
   type RekapPengeluaranItem,
 } from '../utils/rekapKoranStorage';
 import { normalizeSchoolKey } from '../utils/schoolMasterSync';
+import { DuplicateTransactionsModal } from './DuplicateTransactionsModal';
 import { TopScrollArea } from './TopScrollArea';
 
 interface RekapKeseluruhanPanelProps {
@@ -138,8 +144,22 @@ export function RekapKeseluruhanPanel({
   const [outManualCategory, setOutManualCategory] = useState('');
   const [outNominal, setOutNominal] = useState('');
   const [outKeterangan, setOutKeterangan] = useState('');
+  const [duplicateModalOpen, setDuplicateModalOpen] = useState(false);
 
   const summary = useMemo(() => computeRekapKoranSummary(state), [state]);
+
+  const exactDupInIds = useMemo(() => {
+    const groups = findDuplicatePemasukanGroups(state.rincianPemasukan);
+    return new Set(groups.flatMap((g) => g.duplicates.map((d) => d.id)));
+  }, [state.rincianPemasukan]);
+
+  const exactDupOutIds = useMemo(() => {
+    if (isScoped) return new Set<string>();
+    const groups = findDuplicatePengeluaranGroups(state.rincianPengeluaran);
+    return new Set(groups.flatMap((g) => g.duplicates.map((d) => d.id)));
+  }, [isScoped, state.rincianPengeluaran]);
+
+  const totalExactDupCount = exactDupInIds.size + exactDupOutIds.size;
 
   const scopedSdRow = useMemo(() => {
     if (!assignedSchool) return null;
@@ -560,6 +580,34 @@ export function RekapKeseluruhanPanel({
     onNotify('Workbook Excel 3 sheet dengan rumus antar-sheet berhasil diunduh.');
   };
 
+  const handleDeleteAllExactDuplicates = (
+    pemasukanIds: string[],
+    pengeluaranIds: string[]
+  ) => {
+    let nextState = state;
+    if (pemasukanIds.length > 0) {
+      nextState = deletePemasukanTransactionsBatch(nextState, pemasukanIds);
+      if (editingInId && pemasukanIds.includes(editingInId)) resetInForm();
+    }
+    if (pengeluaranIds.length > 0) {
+      nextState = deletePengeluaranTransactionsBatch(nextState, pengeluaranIds);
+      if (editingOutId && pengeluaranIds.includes(editingOutId)) resetOutForm();
+    }
+    const totalRemoved = pemasukanIds.length + pengeluaranIds.length;
+    if (totalRemoved === 0) return;
+
+    onChangeState(nextState);
+    onLogActivity?.(
+      'keuangan',
+      'Bersihkan Transaksi Double',
+      `${pemasukanIds.length} pemasukan & ${pengeluaranIds.length} pengeluaran double dihapus`,
+      { dataType: 'Rekap Keseluruhan', inputDate: getTodayIsoDate() }
+    );
+    onNotify(
+      `${totalRemoved} transaksi double berhasil dihapus & tabel rekap disesuaikan.`
+    );
+  };
+
   return (
     <div className="space-y-5">
       {/* Header & Aksi Utama */}
@@ -583,6 +631,22 @@ export function RekapKeseluruhanPanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 no-print">
+            <button
+              type="button"
+              onClick={() => setDuplicateModalOpen(true)}
+              className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                totalExactDupCount > 0
+                  ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/35 hover:bg-amber-500/25'
+                  : 'glass-btn-secondary text-black dark:text-white'
+              }`}
+            >
+              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                {totalExactDupCount > 0
+                  ? `Hapus Double (${totalExactDupCount})`
+                  : 'Cek Double'}
+              </span>
+            </button>
             <button
               type="button"
               onClick={handleOpenAddIn}
@@ -1284,16 +1348,29 @@ export function RekapKeseluruhanPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-[#263042]">
-                {filteredIn.map((item) => (
+                {filteredIn.map((item) => {
+                  const isDup = exactDupInIds.has(item.id);
+                  return (
                   <tr
                     key={item.id}
-                    className="hover:bg-white/45 dark:hover:bg-white/[0.04] transition-colors"
+                    className={`transition-colors ${
+                      isDup
+                        ? 'bg-rose-500/[0.06] hover:bg-rose-500/[0.11]'
+                        : 'hover:bg-white/45 dark:hover:bg-white/[0.04]'
+                    }`}
                   >
                     <td className="py-2 px-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">
                       {item.tanggal}
                     </td>
                     <td className="py-2 px-4 font-medium text-black dark:text-white">
-                      {item.category}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span>{item.category}</span>
+                        {isDup && (
+                          <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 font-mono text-[10px] font-semibold">
+                            Double
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-2 px-4 text-right font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
                       {formatRupiah(item.pemasukan)}
@@ -1320,7 +1397,8 @@ export function RekapKeseluruhanPanel({
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
                 {filteredIn.length === 0 && (
                   <tr>
                     <td colSpan={5} className="py-8 text-center text-slate-500 dark:text-slate-400">
@@ -1449,16 +1527,29 @@ export function RekapKeseluruhanPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-[#263042]">
-                {filteredOut.map((item) => (
+                {filteredOut.map((item) => {
+                  const isDup = exactDupOutIds.has(item.id);
+                  return (
                   <tr
                     key={item.id}
-                    className="hover:bg-white/45 dark:hover:bg-white/[0.04] transition-colors"
+                    className={`transition-colors ${
+                      isDup
+                        ? 'bg-rose-500/[0.06] hover:bg-rose-500/[0.11]'
+                        : 'hover:bg-white/45 dark:hover:bg-white/[0.04]'
+                    }`}
                   >
                     <td className="py-2 px-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">
                       {item.tanggal}
                     </td>
                     <td className="py-2 px-4 font-medium text-black dark:text-white">
-                      {item.category}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span>{item.category}</span>
+                        {isDup && (
+                          <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 font-mono text-[10px] font-semibold">
+                            Double
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-2 px-4 text-right font-mono tabular-nums font-semibold text-rose-700 dark:text-rose-300 whitespace-nowrap">
                       {formatRupiah(item.pengeluaran)}
@@ -1485,7 +1576,8 @@ export function RekapKeseluruhanPanel({
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
                 {filteredOut.length === 0 && (
                   <tr>
                     <td colSpan={5} className="py-8 text-center text-slate-500 dark:text-slate-400">
@@ -1518,6 +1610,16 @@ export function RekapKeseluruhanPanel({
         </section>
         )}
       </div>
+
+      <DuplicateTransactionsModal
+        open={duplicateModalOpen}
+        mode={isScoped ? 'pemasukan' : 'both'}
+        state={state}
+        onClose={() => setDuplicateModalOpen(false)}
+        onDeletePemasukan={handleDeleteIn}
+        onDeletePengeluaran={handleDeleteOut}
+        onDeleteAllExactDuplicates={handleDeleteAllExactDuplicates}
+      />
     </div>
   );
 }

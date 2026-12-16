@@ -41,6 +41,16 @@ export function toProfilStatus(status: Daftar1SchoolStatus | 'Negeri' | 'Swasta'
   return status === 'S' || status === 'Swasta' ? 'Swasta' : 'Negeri';
 }
 
+export function matchesScopedSchool(
+  candidate: string | undefined | null,
+  assignedSchool?: string | null
+): boolean {
+  const scopeKey = normalizeSchoolKey(assignedSchool ?? '');
+  if (!scopeKey) return true;
+  if (!candidate) return false;
+  return normalizeSchoolKey(candidate) === scopeKey;
+}
+
 export function buildUnifiedSchoolOptions(
   profilSekolahList: ProfilSekolahItem[] = [],
   schools: SchoolItem[] = [],

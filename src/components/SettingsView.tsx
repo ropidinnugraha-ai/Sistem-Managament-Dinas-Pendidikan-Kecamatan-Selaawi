@@ -28,10 +28,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import type { ProfilSekolahItem, SettingsTab, ThemeMode } from '../types/finance';
-import type {
-  FirebaseBackupRecord,
-  WorkspaceAccessRole,
-} from '../services/firestoreSync';
+export type WorkspaceAccessRole = 'admin' | 'operator' | 'unauthorized';
 import type {
   ExcelImportMode,
   ExcelImportResult,
@@ -65,7 +62,6 @@ import type { LocalAuthAccount } from '../utils/authStorage';
 import { AccountCredentialsSection } from './AccountCredentialsSection';
 import { DatabaseStorageSection } from './DatabaseStorageSection';
 import { ExcelImportSection } from './ExcelImportSection';
-import { FirebaseCloudSection } from './FirebaseCloudSection';
 import { SETTINGS_SUBMENUS } from './navItems';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SettingsGuidePanel } from './SettingsGuidePanel';
@@ -83,6 +79,7 @@ interface SettingsViewProps {
   onChangeBackupReminderInterval?: (days: BackupReminderIntervalDays) => void;
   storageUsage?: LocalStorageUsageStats;
   onBindLocalFile: () => Promise<void>;
+  onOpenLocalFile?: () => Promise<void>;
   onSyncNow: () => Promise<void>;
   onUnbindLocalFile: () => Promise<void>;
   onExportBackup: () => void;
@@ -109,27 +106,10 @@ interface SettingsViewProps {
   activeTab?: SettingsTab;
   onTabChange?: (tab: SettingsTab) => void;
   onNavigateGuideRoute?: (route: GuideTargetRoute) => void;
-  firebaseEmail?: string | null;
   workspaceRole?: WorkspaceAccessRole;
-  cloudWorkspaceRole?: WorkspaceAccessRole;
   assignedSchool?: string | null;
   profilSekolahList?: ProfilSekolahItem[];
-  cloudSyncStatus?: 'synced' | 'syncing' | 'error' | 'offline';
-  lastCloudSyncAt?: string | null;
-  localRecordCount?: number;
-
-  cloudBackups?: FirebaseBackupRecord[];
-  loadingCloudBackups?: boolean;
-  lastCloudBackupAt?: string | null;
-  autoCloudBackupEnabled?: boolean;
-  onToggleAutoCloudBackup?: (enabled: boolean) => void;
-  onCreateCloudBackup?: (label?: string) => Promise<void>;
-  onRestoreCloudBackup?: (backupId: string) => Promise<void>;
-  onDownloadCloudBackup?: (backupId: string) => Promise<void>;
-  onDeleteCloudBackup?: (backupId: string) => Promise<void>;
-  onRefreshCloudBackups?: () => Promise<void>;
-  onPushLocalToCloud?: () => Promise<void>;
-  onPullCloudToLocal?: () => Promise<void>;
+  totalPersistedRecords?: number;
   currentAccount?: LocalAuthAccount | null;
   onAccountUpdated?: (updated: LocalAuthAccount) => void;
   onLogAccountActivity?: (action: string, detail: string) => void;
@@ -158,6 +138,7 @@ export function SettingsView({
   onChangeBackupReminderInterval,
   storageUsage,
   onBindLocalFile,
+  onOpenLocalFile,
   onSyncNow,
   onUnbindLocalFile,
   onExportBackup,
@@ -168,27 +149,10 @@ export function SettingsView({
   activeTab = 'pengaturan-umum',
   onTabChange,
   onNavigateGuideRoute,
-  firebaseEmail = null,
   workspaceRole = 'operator',
-  cloudWorkspaceRole = 'unauthorized',
   assignedSchool = null,
   profilSekolahList = [],
-  cloudSyncStatus = 'synced',
-  lastCloudSyncAt = null,
-  localRecordCount = 0,
-
-  cloudBackups = [],
-  loadingCloudBackups = false,
-  lastCloudBackupAt = null,
-  autoCloudBackupEnabled = true,
-  onToggleAutoCloudBackup,
-  onCreateCloudBackup,
-  onRestoreCloudBackup,
-  onDownloadCloudBackup,
-  onDeleteCloudBackup,
-  onRefreshCloudBackups,
-  onPushLocalToCloud,
-  onPullCloudToLocal,
+  totalPersistedRecords = 0,
   currentAccount = null,
   onAccountUpdated,
   onLogAccountActivity,
@@ -538,31 +502,25 @@ export function SettingsView({
             />
           )}
 
-          {onPushLocalToCloud && onPullCloudToLocal && (
-            <FirebaseCloudSection
-              isAppAdmin={isAdmin}
-              firebaseEmail={firebaseEmail}
-              workspaceRole={cloudWorkspaceRole}
-              assignedSchool={assignedSchool}
-              profilSekolahList={profilSekolahList}
-              cloudSyncStatus={cloudSyncStatus}
-              lastCloudSyncAt={lastCloudSyncAt}
-              localRecordCount={localRecordCount}
-              cloudBackups={isAdmin ? cloudBackups : []}
-              loadingCloudBackups={isAdmin ? loadingCloudBackups : false}
-              lastCloudBackupAt={isAdmin ? lastCloudBackupAt : null}
-              autoCloudBackupEnabled={isAdmin ? autoCloudBackupEnabled : false}
-              onToggleAutoCloudBackup={isAdmin ? onToggleAutoCloudBackup : undefined}
-              onCreateCloudBackup={isAdmin ? onCreateCloudBackup : undefined}
-              onRestoreCloudBackup={isAdmin ? onRestoreCloudBackup : undefined}
-              onDownloadCloudBackup={isAdmin ? onDownloadCloudBackup : undefined}
-              onDeleteCloudBackup={isAdmin ? onDeleteCloudBackup : undefined}
-              onRefreshCloudBackups={isAdmin ? onRefreshCloudBackups : undefined}
-              onPushLocalToCloud={onPushLocalToCloud}
-              onPullCloudToLocal={onPullCloudToLocal}
-              onNotify={onNotify}
-            />
-          )}
+          {/* Database Penyimpanan Internal Laptop */}
+          <DatabaseStorageSection
+            transactionCount={transactionCount}
+            schoolCount={schoolCount}
+            mediaCount={mediaCount}
+            totalRecordCount={totalPersistedRecords}
+            boundFileName={boundFileName}
+            lastFileSyncAt={lastFileSyncAt}
+            lastManualBackupAt={lastManualBackupAt}
+            backupReminderInterval={backupReminderInterval}
+            onChangeBackupReminderInterval={onChangeBackupReminderInterval}
+            storageUsage={storageUsage}
+            onBindLocalFile={onBindLocalFile}
+            onOpenLocalFile={onOpenLocalFile}
+            onSyncNow={onSyncNow}
+            onUnbindLocalFile={onUnbindLocalFile}
+            onExportBackup={onExportBackup}
+            onRestoreBackup={onRestoreBackup}
+          />
 
           {/* Panel Preferensi Kustomisasi */}
           <div className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#263042] transition-colors">
@@ -1293,26 +1251,6 @@ export function SettingsView({
         />
       )}
 
-      {/* Penyimpanan & Cadangan */}
-      <DatabaseStorageSection
-        transactionCount={transactionCount}
-        schoolCount={schoolCount}
-        mediaCount={mediaCount}
-        boundFileName={boundFileName}
-        lastFileSyncAt={lastFileSyncAt}
-        lastManualBackupAt={lastManualBackupAt}
-        backupReminderInterval={backupReminderInterval}
-        onChangeBackupReminderInterval={onChangeBackupReminderInterval}
-        storageUsage={storageUsage}
-        isAdmin={isAdmin}
-        cloudConnected={Boolean(firebaseEmail && cloudWorkspaceRole === 'admin')}
-        lastCloudBackupAt={lastCloudBackupAt}
-        onBindLocalFile={onBindLocalFile}
-        onSyncNow={onSyncNow}
-        onUnbindLocalFile={onUnbindLocalFile}
-        onExportBackup={onExportBackup}
-        onRestoreBackup={onRestoreBackup}
-      />
         </>
       )}
     </div>

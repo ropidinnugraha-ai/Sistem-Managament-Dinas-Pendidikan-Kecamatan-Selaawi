@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   Calendar,
   CalendarDays,
   Check,
   CheckCircle2,
+  Copy,
   FileSpreadsheet,
   History,
   Pencil,
@@ -25,15 +27,21 @@ import {
   computeMonthlyColumnTotals,
   computeRekapArrearsSummary,
   createEmptyMonthlyAmounts,
+  deletePemasukanTransaction,
+  deletePemasukanTransactionsBatch,
   exportRekapKoranWorkbook,
+  findDuplicatePemasukanGroups,
+  getPemasukanSignature,
   MONTH_FULL_LABELS,
   MONTH_KEYS,
   MONTH_LABELS,
+  parseItemDateMeta,
   sortPenerimaanSdRows,
   sumMonthlyAmounts,
   type MonthlyAmounts,
   type MonthKey,
   type RekapKoranState,
+  type RekapPemasukanItem,
   type RekapPenerimaanSdRow,
   type SdMonthTransactionDetail,
 } from '../utils/rekapKoranStorage';
@@ -42,6 +50,7 @@ import {
   normalizeSchoolKey,
   type UnifiedSchoolOption,
 } from '../utils/schoolMasterSync';
+import { DuplicateTransactionsModal } from './DuplicateTransactionsModal';
 import { TopScrollArea } from './TopScrollArea';
 
 interface RekapPenerimaanSdPanelProps {
@@ -128,6 +137,9 @@ export function RekapPenerimaanSdPanel({
     monthKey: MonthKey;
   } | null>(null);
 
+  // Modal Deteksi & Hapus Transaksi Double
+  const [duplicateModalOpen, setDuplicateModalOpen] = useState(false);
+
   useEffect(() => {
     if (!editingRowId && !payModalOpen && !detailModal) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -160,6 +172,15 @@ export function RekapPenerimaanSdPanel({
     [state]
   );
 
+  const pemasukanDupCount = useMemo(
+    () =>
+      findDuplicatePemasukanGroups(state.rincianPemasukan).reduce(
+        (sum, g) => sum + g.duplicates.length,
+        0
+      ),
+    [state.rincianPemasukan]
+  );
+
   const selectedPaySchool = useMemo(
     () => state.penerimaanSd.find((s) => s.id === paySchoolId) ?? null,
     [state.penerimaanSd, paySchoolId]
@@ -180,6 +201,49 @@ export function RekapPenerimaanSdPanel({
         : [],
     [sdMonthTxMap, detailModal]
   );
+
+  const detailDupInfo = useMemo(() => {
+    const exactDupIds = new Set<string>();
+    const sameAmountDupIds = new Set<string>();
+    if (detailTxList.length < 2) {
+      return { exactDupIds, sameAmountDupIds };
+    }
+
+    const bySig = new Map<string, SdMonthTransactionDetail[]>();
+    for (const entry of detailTxList) {
+      const sig = getPemasukanSignature(entry.item);
+      const list = bySig.get(sig);
+      if (list) list.push(entry);
+      else bySig.set(sig, [entry]);
+    }
+    for (const list of bySig.values()) {
+      if (list.length < 2) continue;
+      const sorted = [...list].sort((a, b) => {
+        const aSeed = a.item.id.startsWith('in-seed-') ? 0 : 1;
+        const bSeed = b.item.id.startsWith('in-seed-') ? 0 : 1;
+        return aSeed - bSeed;
+      });
+      for (let i = 1; i < sorted.length; i++) {
+        exactDupIds.add(sorted[i].item.id);
+      }
+    }
+
+    const byAmount = new Map<number, SdMonthTransactionDetail[]>();
+    for (const entry of detailTxList) {
+      if (entry.allocatedAmount <= 0 || exactDupIds.has(entry.item.id)) continue;
+      const list = byAmount.get(entry.allocatedAmount);
+      if (list) list.push(entry);
+      else byAmount.set(entry.allocatedAmount, [entry]);
+    }
+    for (const list of byAmount.values()) {
+      if (list.length < 2) continue;
+      for (let i = 1; i < list.length; i++) {
+        sameAmountDupIds.add(list[i].item.id);
+      }
+    }
+
+    return { exactDupIds, sameAmountDupIds };
+  }, [detailTxList]);
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -401,6 +465,49 @@ export function RekapPenerimaanSdPanel({
     setPayModalOpen(false);
   };
 
+  const handleDeletePemasukanItem = (item: RekapPemasukanItem) => {
+    onChangeState(deletePemasukanTransaction(state, item.id));
+    onLogActivity?.(
+      'keuangan',
+      'Hapus Transaksi Penerimaan SD',
+      `${item.category} · ${formatRupiah(item.pemasukan)}`,
+      {
+        dataType: 'Penerimaan SD',
+        inputDate: parseItemDateMeta(item.tanggal).iso || undefined,
+      }
+    );
+    onNotify(
+      item.id.startsWith('in-seed-')
+        ? 'Catatan riwayat transaksi dihapus.'
+        : 'Transaksi penerimaan dihapus & nominal bulan pada tabel disesuaikan.'
+    );
+  };
+
+  const handleDeleteDetailExactDuplicates = () => {
+    const ids = Array.from(detailDupInfo.exactDupIds);
+    if (ids.length === 0) return;
+    onChangeState(deletePemasukanTransactionsBatch(state, ids));
+    onLogActivity?.(
+      'keuangan',
+      'Hapus Transaksi Double Penerimaan SD',
+      `${detailRow?.namaSekolah ?? 'SD'} (${detailModal ? MONTH_FULL_LABELS[detailModal.monthKey] : ''}) · ${ids.length} transaksi double dihapus`,
+      { dataType: 'Penerimaan SD', inputDate: getTodayIsoDate() }
+    );
+    onNotify(`${ids.length} transaksi double berhasil dihapus & total bulan disesuaikan.`);
+  };
+
+  const handleDeleteAllExactDuplicates = (pemasukanIds: string[]) => {
+    if (pemasukanIds.length === 0) return;
+    onChangeState(deletePemasukanTransactionsBatch(state, pemasukanIds));
+    onLogActivity?.(
+      'keuangan',
+      'Bersihkan Transaksi Double Penerimaan SD',
+      `${pemasukanIds.length} transaksi double dihapus otomatis`,
+      { dataType: 'Penerimaan SD', inputDate: getTodayIsoDate() }
+    );
+    onNotify(`${pemasukanIds.length} transaksi pemasukan double berhasil dihapus.`);
+  };
+
   return (
     <section className="glass-panel rounded-2xl overflow-hidden">
       <div className="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-[#263042] space-y-4">
@@ -421,6 +528,22 @@ export function RekapPenerimaanSdPanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 no-print">
+            <button
+              type="button"
+              onClick={() => setDuplicateModalOpen(true)}
+              className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                pemasukanDupCount > 0
+                  ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/35 hover:bg-amber-500/25'
+                  : 'glass-btn-secondary text-black dark:text-white'
+              }`}
+            >
+              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                {pemasukanDupCount > 0
+                  ? `Hapus Double (${pemasukanDupCount})`
+                  : 'Cek Double'}
+              </span>
+            </button>
             <button
               type="button"
               onClick={onBackToRekap}
@@ -1359,6 +1482,40 @@ export function RekapPenerimaanSdPanel({
               </div>
 
               <div className="p-5 space-y-3 overflow-y-auto">
+                {detailDupInfo.exactDupIds.size > 0 && (
+                  <div className="rounded-xl px-3.5 py-2.5 bg-rose-500/10 border border-rose-500/25 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <AlertTriangle
+                        className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <p className="text-xs font-semibold text-rose-800 dark:text-rose-200">
+                        Terdeteksi {detailDupInfo.exactDupIds.size} transaksi double pada bulan ini.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleDeleteDetailExactDuplicates}
+                      className="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors inline-flex items-center gap-1 shadow-sm"
+                    >
+                      <Trash2 className="w-3 h-3" aria-hidden="true" />
+                      <span>Hapus Double ({detailDupInfo.exactDupIds.size})</span>
+                    </button>
+                  </div>
+                )}
+
+                {detailDupInfo.exactDupIds.size === 0 && detailTxList.length > 1 && (
+                  <div className="rounded-xl px-3.5 py-2 bg-amber-500/10 border border-amber-500/25 flex items-center gap-2">
+                    <AlertTriangle
+                      className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <p className="text-[11px] text-amber-800 dark:text-amber-200">
+                      Terdapat {detailTxList.length} transaksi di bulan ini. Klik ikon tempat sampah pada transaksi yang double untuk menghapusnya.
+                    </p>
+                  </div>
+                )}
+
                 {detailTxList.length === 0 ? (
                   <div className="glass-inset rounded-xl p-4 text-center space-y-1.5">
                     <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -1377,39 +1534,70 @@ export function RekapPenerimaanSdPanel({
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {detailTxList.map((entry, idx) => (
-                      <div
-                        key={entry.item.id}
-                        className="glass-inset rounded-xl px-3.5 py-2.5 flex items-start justify-between gap-3"
-                      >
-                        <div className="min-w-0 space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="px-1.5 py-0.5 rounded bg-slate-500/15 text-slate-700 dark:text-slate-200 font-mono text-[10px] font-semibold">
-                              #{idx + 1}
-                            </span>
-                            <span className="text-xs font-semibold text-black dark:text-white">
-                              {entry.item.tanggal}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
-                            {entry.item.category}
-                          </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Keterangan: {entry.item.keterangan.trim() || '—'}
-                          </p>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <p className="font-mono font-bold text-xs text-emerald-700 dark:text-emerald-300 tabular-nums">
-                            {formatRupiah(entry.allocatedAmount)}
-                          </p>
-                          {entry.item.pemasukan !== entry.allocatedAmount && (
-                            <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
-                              Total struk: {formatRupiah(entry.item.pemasukan)}
+                    {detailTxList.map((entry, idx) => {
+                      const isExactDup = detailDupInfo.exactDupIds.has(entry.item.id);
+                      const isSameAmountDup = detailDupInfo.sameAmountDupIds.has(entry.item.id);
+                      return (
+                        <div
+                          key={entry.item.id}
+                          className={`glass-inset rounded-xl px-3.5 py-2.5 flex items-start justify-between gap-3 ${
+                            isExactDup
+                              ? 'border border-rose-500/35 bg-rose-500/5'
+                              : isSameAmountDup
+                                ? 'border border-amber-500/35 bg-amber-500/5'
+                                : ''
+                          }`}
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="px-1.5 py-0.5 rounded bg-slate-500/15 text-slate-700 dark:text-slate-200 font-mono text-[10px] font-semibold">
+                                #{idx + 1}
+                              </span>
+                              <span className="text-xs font-semibold text-black dark:text-white">
+                                {entry.item.tanggal}
+                              </span>
+                              {isExactDup && (
+                                <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 font-mono text-[10px] font-semibold">
+                                  Double
+                                </span>
+                              )}
+                              {!isExactDup && isSameAmountDup && (
+                                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-mono text-[10px] font-semibold">
+                                  Ganda
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                              {entry.item.category}
                             </p>
-                          )}
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              Keterangan: {entry.item.keterangan.trim() || '—'}
+                            </p>
+                          </div>
+                          <div className="flex items-start gap-2.5 shrink-0">
+                            <div className="text-right">
+                              <p className="font-mono font-bold text-xs text-emerald-700 dark:text-emerald-300 tabular-nums">
+                                {formatRupiah(entry.allocatedAmount)}
+                              </p>
+                              {entry.item.pemasukan !== entry.allocatedAmount && (
+                                <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                                  Total struk: {formatRupiah(entry.item.pemasukan)}
+                                </p>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePemasukanItem(entry.item)}
+                              title="Hapus transaksi ini"
+                              aria-label={`Hapus transaksi ${entry.item.tanggal} ${entry.item.category}`}
+                              className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -1440,6 +1628,21 @@ export function RekapPenerimaanSdPanel({
           </div>,
           document.body
         )}
+
+      <DuplicateTransactionsModal
+        open={duplicateModalOpen}
+        mode="pemasukan"
+        state={state}
+        onClose={() => setDuplicateModalOpen(false)}
+        onDeletePemasukan={(id) => {
+          const item = state.rincianPemasukan.find((i) => i.id === id);
+          if (item) handleDeletePemasukanItem(item);
+        }}
+        onDeletePengeluaran={() => {}}
+        onDeleteAllExactDuplicates={(pemasukanIds) =>
+          handleDeleteAllExactDuplicates(pemasukanIds)
+        }
+      />
     </section>
   );
 }

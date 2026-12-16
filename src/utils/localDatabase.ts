@@ -30,6 +30,7 @@ import {
 } from './masterKoranSekolah';
 import {
   hydrateRekapKoranFromDB,
+  normalizeRekapKoranState,
   registerRekapIndexedDbSync,
   type RekapKoranState,
 } from './rekapKoranStorage';
@@ -103,6 +104,10 @@ export interface FinanceDatabaseSnapshot {
   agendaList?: AgendaItem[];
   activityLogs?: ActivityLogItem[];
   dashboardNotes?: DashboardNoteItem[];
+  rekapStates?: RekapKoranState[];
+  activeRekapYear?: number;
+  customTitle?: string;
+  clockFormat?: '24h' | '12h';
   theme: ThemeMode;
 }
 
@@ -227,6 +232,9 @@ async function replaceStoreItems<T>(
 
 export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceState> {
   try {
+    if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
+      void navigator.storage.persist().catch(() => undefined);
+    }
     const db = await openDatabase();
     const migrated = await readMetaValue<boolean>(db, 'migratedV1');
 
@@ -686,67 +694,6 @@ registerRekapIndexedDbSync((active, yearMap) => {
   void persistRekapKoranToDB(active, yearMap);
 });
 
-const DIRTY_CLOUD_LS_PREFIX = 'catatan_keuangan_dirty_cloud_v1_';
-
-export function readDirtyCloudCollectionsSync(scopeKey: string): string[] {
-  try {
-    const raw =
-      typeof localStorage !== 'undefined'
-        ? localStorage.getItem(`${DIRTY_CLOUD_LS_PREFIX}${scopeKey}`)
-        : null;
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed)
-      ? parsed.filter((x): x is string => typeof x === 'string' && x.length > 0)
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-export async function loadDirtyCloudCollectionsFromDB(scopeKey: string): Promise<string[]> {
-  const fromLs = readDirtyCloudCollectionsSync(scopeKey);
-  try {
-    const db = await openDatabase();
-    const fromDb = await readMetaValue<string[]>(db, `dirtyCloud_${scopeKey}`);
-    db.close();
-    const combined = new Set<string>(fromLs);
-    if (Array.isArray(fromDb)) {
-      for (const k of fromDb) {
-        if (typeof k === 'string' && k.length > 0) combined.add(k);
-      }
-    }
-    return Array.from(combined);
-  } catch {
-    return fromLs;
-  }
-}
-
-export async function saveDirtyCloudCollectionsToDB(
-  scopeKey: string,
-  keys: string[]
-): Promise<void> {
-  const unique = Array.from(new Set(keys.filter((k) => typeof k === 'string' && k.length > 0)));
-  try {
-    if (typeof localStorage !== 'undefined') {
-      if (unique.length === 0) {
-        localStorage.removeItem(`${DIRTY_CLOUD_LS_PREFIX}${scopeKey}`);
-      } else {
-        localStorage.setItem(`${DIRTY_CLOUD_LS_PREFIX}${scopeKey}`, JSON.stringify(unique));
-      }
-    }
-  } catch {
-    // Ignore localStorage quota errors cleanly
-  }
-  try {
-    const db = await openDatabase();
-    await writeMetaValue(db, `dirtyCloud_${scopeKey}`, unique);
-    db.close();
-  } catch {
-    // Ignore IndexedDB error if unavailable
-  }
-}
-
 // File System Access API (Laptop Internal Storage Sync)
 export function isFileSystemAccessSupported(): boolean {
   if (typeof window === 'undefined') return false;
@@ -778,11 +725,15 @@ export function buildDatabaseSnapshot(data: {
   agendaList?: AgendaItem[];
   activityLogs?: ActivityLogItem[];
   dashboardNotes?: DashboardNoteItem[];
+  rekapStates?: RekapKoranState[];
+  activeRekapYear?: number;
+  customTitle?: string;
+  clockFormat?: '24h' | '12h';
   theme: ThemeMode;
 }): FinanceDatabaseSnapshot {
   return {
     app: 'Catatan Keuangan Koran Dinas Pendidikan Kecamatan Selaawi',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     transactions: data.transactions,
     categories: data.categories,
@@ -798,6 +749,10 @@ export function buildDatabaseSnapshot(data: {
     agendaList: data.agendaList ?? [],
     activityLogs: data.activityLogs ?? [],
     dashboardNotes: data.dashboardNotes ?? [],
+    rekapStates: data.rekapStates ?? [],
+    activeRekapYear: data.activeRekapYear,
+    customTitle: data.customTitle,
+    clockFormat: data.clockFormat,
     theme: data.theme,
   };
 }
@@ -849,6 +804,59 @@ export async function bindNewLocalDatabaseFile(
   });
 
   return writeSnapshotToHandle(handle, snapshot);
+}
+
+export async function openAndBindExistingLocalDatabaseFile(): Promise<{
+  status: LocalFileSyncStatus;
+  data: Omit<FinanceDatabaseSnapshot, 'app' | 'version' | 'exportedAt'>;
+}> {
+  const picker = (
+    window as unknown as {
+      showOpenFilePicker?: (opts: unknown) => Promise<LocalFileHandleLike[]>;
+    }
+  ).showOpenFilePicker;
+
+  if (!picker) {
+    throw new Error(
+      'Pemilihan file database langsung hanya didukung pada mode aplikasi terpasang / browser desktop.'
+    );
+  }
+
+  const [handle] = await picker({
+    multiple: false,
+    types: [
+      {
+        description: 'Database Catatan Keuangan (JSON)',
+        accept: { 'application/json': ['.json'] },
+      },
+    ],
+  });
+  if (!handle) {
+    throw new Error('Tidak ada file database yang dipilih.');
+  }
+
+  if (handle.requestPermission) {
+    const perm = await handle.requestPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') {
+      throw new Error('Izin baca-tulis file database tidak diberikan.');
+    }
+  }
+
+  const file = await handle.getFile();
+  const rawText = await file.text();
+  const data = parseAndValidateDatabaseSnapshot(rawText);
+
+  const status: LocalFileSyncStatus = {
+    fileName: handle.name,
+    syncedAt: new Date().toISOString(),
+  };
+
+  const db = await openDatabase();
+  await writeMetaValue(db, 'localFileHandle', handle);
+  await writeMetaValue(db, 'lastLocalFileSync', status);
+  db.close();
+
+  return { status, data };
 }
 
 export async function syncSnapshotToBoundFile(
@@ -1105,6 +1113,33 @@ export function parseAndValidateDatabaseSnapshot(
         .filter((item): item is DashboardNoteItem => item !== null)
     : [];
 
+  const rekapStates: RekapKoranState[] = Array.isArray(obj.rekapStates)
+    ? obj.rekapStates
+        .filter((st): st is Partial<RekapKoranState> => Boolean(st && typeof st === 'object'))
+        .map((st) =>
+          normalizeRekapKoranState(
+            st,
+            typeof st.tahun === 'number' && Number.isFinite(st.tahun) ? st.tahun : 2026
+          )
+        )
+    : [];
+
+  const activeRekapYear =
+    typeof obj.activeRekapYear === 'number' &&
+    Number.isFinite(obj.activeRekapYear) &&
+    obj.activeRekapYear >= 2020 &&
+    obj.activeRekapYear <= 2100
+      ? Math.round(obj.activeRekapYear)
+      : undefined;
+
+  const customTitle =
+    typeof obj.customTitle === 'string' && obj.customTitle.trim().length > 0
+      ? obj.customTitle.trim()
+      : undefined;
+
+  const clockFormat: '24h' | '12h' | undefined =
+    obj.clockFormat === '12h' ? '12h' : obj.clockFormat === '24h' ? '24h' : undefined;
+
   const theme: ThemeMode = obj.theme === 'dark' ? 'dark' : 'light';
 
   return {
@@ -1122,6 +1157,10 @@ export function parseAndValidateDatabaseSnapshot(
     agendaList,
     activityLogs,
     dashboardNotes,
+    rekapStates,
+    activeRekapYear,
+    customTitle,
+    clockFormat,
     theme,
   };
 }
