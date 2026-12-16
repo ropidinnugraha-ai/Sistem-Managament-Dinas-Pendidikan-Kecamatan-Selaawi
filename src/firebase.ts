@@ -46,11 +46,50 @@ export interface FirestoreErrorInfo {
   };
 }
 
+export const FIRESTORE_UPGRADE_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/firestore/databases/${firebaseConfig.firestoreDatabaseId}/data?openUpgradeDialog=true`;
+
+export class FirestoreQuotaError extends Error {
+  readonly path: string | null;
+  readonly operationType: OperationType;
+
+  constructor(message: string, operationType: OperationType, path: string | null) {
+    super(message);
+    this.name = 'FirestoreQuotaError';
+    this.operationType = operationType;
+    this.path = path;
+  }
+}
+
+export function isQuotaExceededError(error: unknown): boolean {
+  if (error instanceof FirestoreQuotaError) return true;
+  const code =
+    error && typeof error === 'object' && 'code' in error
+      ? String((error as { code?: unknown }).code).toLowerCase()
+      : '';
+  if (code.includes('resource-exhausted') || code.includes('resource_exhausted')) {
+    return true;
+  }
+  const msg = (error instanceof Error ? error.message : String(error ?? '')).toLowerCase();
+  return (
+    msg.includes('quota exceeded') ||
+    msg.includes('quota_exceeded') ||
+    msg.includes('resource-exhausted') ||
+    msg.includes('resource_exhausted')
+  );
+}
+
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
   path: string | null
 ): never {
+  if (isQuotaExceededError(error)) {
+    throw new FirestoreQuotaError(
+      error instanceof Error ? error.message : 'Quota exceeded.',
+      operationType,
+      path
+    );
+  }
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {

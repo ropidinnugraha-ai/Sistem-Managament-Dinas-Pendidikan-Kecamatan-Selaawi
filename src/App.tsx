@@ -14,7 +14,7 @@ import { SettingsView } from './components/SettingsView';
 import { ToastRegion, type ToastItem } from './components/ToastRegion';
 import { TopBar } from './components/TopBar';
 import { LoginScreen } from './components/LoginScreen';
-import { auth, testConnection } from './firebase';
+import { auth, isQuotaExceededError, testConnection } from './firebase';
 import {
   ensureDefaultAccountsInitialized,
   getAccountById,
@@ -372,6 +372,8 @@ export default function App() {
     loadCloudBackupPrefs()
   );
   const autoCloudBackupDayRef = useRef<string | null>(null);
+  const cloudQuotaPausedRef = useRef<boolean>(false);
+  const quotaToastShownRef = useRef<boolean>(false);
   const [fatalFirestoreError, setFatalFirestoreError] = useState<Error | null>(null);
   const [brandingRevision, setBrandingRevision] = useState<number>(0);
 
@@ -1028,6 +1030,7 @@ export default function App() {
     const initCloud = async () => {
       setCloudSyncStatus('syncing');
       setCloudHydrated(false);
+      cloudQuotaPausedRef.current = false;
       remoteSigStoreRef.current = createEmptyRemoteSigStore();
       outboundPendingCountsRef.current = {};
       outboundInflightCountsRef.current = {};
@@ -1224,6 +1227,23 @@ export default function App() {
               setCloudSyncStatus('synced');
               setLastCloudSyncAt(new Date().toISOString());
             },
+            onError: (err) => {
+              if (cancelled) return;
+              if (isQuotaExceededError(err)) {
+                cloudQuotaPausedRef.current = true;
+                setCloudSyncStatus('offline');
+                if (!quotaToastShownRef.current) {
+                  quotaToastShownRef.current = true;
+                  pushToast(
+                    'Kuota harian Firestore telah tercapai (reset otomatis tengah malam Pasifik). Data tetap tersimpan lokal di perangkat.',
+                    'error'
+                  );
+                }
+              } else {
+                setCloudSyncStatus('error');
+                setFatalFirestoreError(err instanceof Error ? err : new Error(String(err)));
+              }
+            },
           },
           effectiveCloudScope
         );
@@ -1235,10 +1255,16 @@ export default function App() {
         setCloudHydrated(true);
       } catch (err) {
         if (!cancelled) {
-          const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
-          if (msg.includes('quota') || msg.includes('exceeded') || msg.includes('resource-exhausted') || msg.includes('resource_exhausted')) {
+          if (isQuotaExceededError(err)) {
+            cloudQuotaPausedRef.current = true;
             setCloudSyncStatus('offline');
-            pushToast('Kuota Firebase terlampaui (Quota exceeded). Aplikasi berjalan dalam mode lokal / offline.', 'error');
+            if (!quotaToastShownRef.current) {
+              quotaToastShownRef.current = true;
+              pushToast(
+                'Kuota harian Firestore telah tercapai (reset otomatis tengah malam Pasifik). Aplikasi berjalan aman dalam mode lokal.',
+                'error'
+              );
+            }
           } else {
             setCloudSyncStatus('error');
             setFatalFirestoreError(err instanceof Error ? err : new Error(String(err)));
@@ -1265,7 +1291,14 @@ export default function App() {
 
   const runCloudDiffTask = useCallback(
     (collectionKey: string, task: () => Promise<number>) => {
-      if (!firebaseUser || cloudWorkspaceRole === 'unauthorized' || !cloudHydrated) return;
+      if (
+        !firebaseUser ||
+        cloudWorkspaceRole === 'unauthorized' ||
+        !cloudHydrated ||
+        cloudQuotaPausedRef.current
+      ) {
+        return;
+      }
       outboundInflightCountsRef.current[collectionKey] =
         (outboundInflightCountsRef.current[collectionKey] ?? 0) + 1;
 
@@ -1273,6 +1306,7 @@ export default function App() {
       const nextChain = prevChain
         .catch(() => undefined)
         .then(async () => {
+          if (cloudQuotaPausedRef.current) return;
           try {
             setCloudSyncStatus('syncing');
             const ops = await task();
@@ -1284,8 +1318,20 @@ export default function App() {
               typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced'
             );
           } catch (err) {
-            setCloudSyncStatus('error');
-            setFatalFirestoreError(err instanceof Error ? err : new Error(String(err)));
+            if (isQuotaExceededError(err)) {
+              cloudQuotaPausedRef.current = true;
+              setCloudSyncStatus('offline');
+              if (!quotaToastShownRef.current) {
+                quotaToastShownRef.current = true;
+                pushToast(
+                  'Kuota harian Firestore telah tercapai (reset tengah malam Pasifik). Perubahan tetap disimpan lokal di perangkat.',
+                  'error'
+                );
+              }
+            } else {
+              setCloudSyncStatus('error');
+              setFatalFirestoreError(err instanceof Error ? err : new Error(String(err)));
+            }
           } finally {
             outboundInflightCountsRef.current[collectionKey] = Math.max(
               0,
@@ -1296,7 +1342,7 @@ export default function App() {
 
       outboundChainsRef.current[collectionKey] = nextChain;
     },
-    [firebaseUser, cloudWorkspaceRole, cloudHydrated]
+    [firebaseUser, cloudWorkspaceRole, cloudHydrated, pushToast]
   );
 
   // Debounced outbound diff syncs per collection slice
@@ -1308,7 +1354,7 @@ export default function App() {
       runCloudDiffTask('transactions', () =>
         syncTransactionsDiff(scopedTransactions, remoteSigStoreRef.current, true, assignedSchool)
       );
-    }, 300);
+    }, 1500);
     return () => {
       window.clearTimeout(t);
       markCollectionPending('transactions', -1);
@@ -1323,7 +1369,7 @@ export default function App() {
       runCloudDiffTask('surat', () =>
         syncSuratDiff(scopedSuratList, remoteSigStoreRef.current, true, assignedSchool)
       );
-    }, 300);
+    }, 1500);
     return () => {
       window.clearTimeout(t);
       markCollectionPending('surat', -1);
@@ -1345,7 +1391,7 @@ export default function App() {
           assignedSchool
         )
       );
-    }, 300);
+    }, 1500);
     return () => {
       window.clearTimeout(t);
       markCollectionPending('daftar1Records', -1);
@@ -1376,7 +1422,7 @@ export default function App() {
           assignedSchool
         )
       );
-    }, 300);
+    }, 1500);
     return () => {
       window.clearTimeout(t);
       markCollectionPending('kepegawaian', -1);
@@ -1400,7 +1446,7 @@ export default function App() {
       runCloudDiffTask('agenda', () =>
         syncAgendaDiff(scopedAgendaList, remoteSigStoreRef.current, true, assignedSchool)
       );
-    }, 300);
+    }, 1500);
     return () => {
       window.clearTimeout(t);
       markCollectionPending('agenda', -1);
@@ -1415,7 +1461,7 @@ export default function App() {
       runCloudDiffTask('notes', () =>
         syncNotesDiff(scopedDashboardNotes, remoteSigStoreRef.current, true, assignedSchool)
       );
-    }, 300);
+    }, 1500);
     return () => {
       window.clearTimeout(t);
       markCollectionPending('notes', -1);
@@ -1430,7 +1476,7 @@ export default function App() {
       runCloudDiffTask('activityLogs', () =>
         syncActivityLogsDiff(scopedActivityLogs, remoteSigStoreRef.current, true, assignedSchool)
       );
-    }, 400);
+    }, 1500);
     return () => {
       window.clearTimeout(t);
       markCollectionPending('activityLogs', -1);
@@ -1445,7 +1491,7 @@ export default function App() {
       runCloudDiffTask('schools', () =>
         syncSchoolsDiff(scopedSchools, remoteSigStoreRef.current, true, assignedSchool)
       );
-    }, 300);
+    }, 1500);
     return () => {
       window.clearTimeout(t);
       markCollectionPending('schools', -1);
@@ -1458,7 +1504,7 @@ export default function App() {
     const t = window.setTimeout(() => {
       markCollectionPending('media', -1);
       runCloudDiffTask('media', () => syncMediaDiff(mediaList, remoteSigStoreRef.current));
-    }, 300);
+    }, 1500);
     return () => {
       window.clearTimeout(t);
       markCollectionPending('media', -1);
@@ -1482,7 +1528,7 @@ export default function App() {
           remoteSigStoreRef.current
         )
       );
-    }, 300);
+    }, 1500);
     return () => {
       window.clearTimeout(t);
       markCollectionPending('settings', -1);
@@ -1534,7 +1580,7 @@ export default function App() {
               );
           return ops1 + ops2;
         });
-      }, 300);
+      }, 1500);
     };
     window.addEventListener(REKAP_KORAN_UPDATED_EVENT, handleRekapLocalChange);
     return () => {
@@ -1576,8 +1622,17 @@ export default function App() {
         'success'
       );
     } catch (err) {
-      setCloudSyncStatus('error');
-      setFatalFirestoreError(err instanceof Error ? err : new Error(String(err)));
+      if (isQuotaExceededError(err)) {
+        cloudQuotaPausedRef.current = true;
+        setCloudSyncStatus('offline');
+        pushToast(
+          'Kuota harian Firestore telah tercapai (reset tengah malam Pasifik). Data tetap aman tersimpan di perangkat.',
+          'error'
+        );
+      } else {
+        setCloudSyncStatus('error');
+        setFatalFirestoreError(err instanceof Error ? err : new Error(String(err)));
+      }
     }
   }, [firebaseUser, cloudWorkspaceRole, assignedSchool, buildCurrentLocalSyncBundle, pushToast]);
 
@@ -1601,8 +1656,17 @@ export default function App() {
       setCloudSyncStatus('synced');
       setLastCloudSyncAt(new Date().toISOString());
     } catch (err) {
-      setCloudSyncStatus('error');
-      setFatalFirestoreError(err instanceof Error ? err : new Error(String(err)));
+      if (isQuotaExceededError(err)) {
+        cloudQuotaPausedRef.current = true;
+        setCloudSyncStatus('offline');
+        pushToast(
+          'Kuota harian Firestore telah tercapai (reset tengah malam Pasifik). Data lokal tetap tersedia.',
+          'error'
+        );
+      } else {
+        setCloudSyncStatus('error');
+        setFatalFirestoreError(err instanceof Error ? err : new Error(String(err)));
+      }
     }
   }, [firebaseUser, cloudWorkspaceRole, assignedSchool, applyCloudSnapshotToState, pushToast]);
 
@@ -5322,14 +5386,9 @@ export default function App() {
         firebaseDisplayName={firebaseUser?.displayName ?? null}
         firebasePhotoUrl={firebaseUser?.photoURL ?? null}
         workspaceRole={workspaceRole}
-        cloudWorkspaceRole={cloudWorkspaceRole}
         assignedSchool={assignedSchool}
         cloudSyncStatus={cloudSyncStatus}
         onOpenAccountSettings={() => {
-          setActiveView('pengaturan');
-          setSettingsTab('pengaturan-umum');
-        }}
-        onOpenCloudSync={() => {
           setActiveView('pengaturan');
           setSettingsTab('pengaturan-umum');
         }}

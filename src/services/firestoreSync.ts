@@ -22,6 +22,7 @@ import {
   auth,
   db,
   handleFirestoreError,
+  isQuotaExceededError,
 } from '../firebase';
 import {
   DEFAULT_CATEGORIES,
@@ -260,6 +261,17 @@ export async function bootstrapUserAndWorkspace(
   const email = (user.email ?? '').trim().toLowerCase();
   const displayName = clampRequiredStr(user.displayName || email.split('@')[0] || 'Pengguna', 160);
   const isBootAdmin = isBootstrappedAdminUser(user);
+  const bootCacheKey = `selaawi_fb_boot_v1_${uid}`;
+
+  if (isBootAdmin && typeof window !== 'undefined') {
+    try {
+      if (window.localStorage.getItem(bootCacheKey) === '1') {
+        return { role: 'admin', workspaceExists: true, assignedSchool: null };
+      }
+    } catch {
+      // Ignore localStorage read errors
+    }
+  }
 
   // 1. Check /admins/{uid} if not bootstrapped admin
   let isAdminUser = isBootAdmin;
@@ -267,7 +279,10 @@ export async function bootstrapUserAndWorkspace(
     try {
       const adminSnap = await getDoc(doc(db, 'admins', uid));
       isAdminUser = adminSnap.exists();
-    } catch {
+    } catch (err) {
+      if (isQuotaExceededError(err)) {
+        handleFirestoreError(err, OperationType.GET, `admins/${uid}`);
+      }
       isAdminUser = false;
     }
   }
@@ -286,12 +301,7 @@ export async function bootstrapUserAndWorkspace(
       });
     }
   } catch (err) {
-    const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
-    if (msg.includes('quota') || msg.includes('exceeded') || msg.includes('resource-exhausted') || msg.includes('resource_exhausted')) {
-      console.warn('Firestore quota exceeded on user doc write, continuing offline/local.');
-    } else {
-      handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
-    }
+    handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
   }
 
   try {
@@ -306,12 +316,7 @@ export async function bootstrapUserAndWorkspace(
       });
     }
   } catch (err) {
-    const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
-    if (msg.includes('quota') || msg.includes('exceeded') || msg.includes('resource-exhausted') || msg.includes('resource_exhausted')) {
-      console.warn('Firestore quota exceeded on private profile write, continuing offline/local.');
-    } else {
-      handleFirestoreError(err, OperationType.WRITE, `users/${uid}/private/profile`);
-    }
+    handleFirestoreError(err, OperationType.WRITE, `users/${uid}/private/profile`);
   }
 
   // 3. Ensure /admins/{uid} marker for bootstrapped admin
@@ -342,6 +347,13 @@ export async function bootstrapUserAndWorkspace(
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+      }
+      if (isBootAdmin && typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(bootCacheKey, '1');
+        } catch {
+          // Ignore localStorage write errors
+        }
       }
       return { role: 'admin', workspaceExists: true, assignedSchool: null };
     } catch (err) {
@@ -1725,6 +1737,7 @@ export interface WorkspaceSnapshotCallbacks {
     activeRekapYear?: number;
   }) => void;
   onRemoteUpdate?: () => void;
+  onError?: (err: unknown) => void;
 }
 
 export function subscribeWorkspaceSnapshots(
@@ -1768,7 +1781,15 @@ export function subscribeWorkspaceSnapshots(
         callbacks.onRemoteUpdate?.();
       },
       (err) => {
-        handleFirestoreError(err, OperationType.LIST, path);
+        if (isQuotaExceededError(err)) {
+          callbacks.onError?.(err);
+          return;
+        }
+        try {
+          handleFirestoreError(err, OperationType.LIST, path);
+        } catch (wrapped) {
+          callbacks.onError?.(wrapped);
+        }
       }
     );
     unsubs.push(unsub);
