@@ -577,7 +577,7 @@ export function loadActivityLogs(): ActivityLogItem[] {
 
 export function saveActivityLogs(items: ActivityLogItem[]): void {
   try {
-    localStorage.setItem(ACTIVITY_LOG_STORAGE_KEY, JSON.stringify(items));
+    localStorage.setItem(ACTIVITY_LOG_STORAGE_KEY, JSON.stringify(items.slice(0, 80)));
   } catch {
     // Ignore storage quota errors cleanly
   }

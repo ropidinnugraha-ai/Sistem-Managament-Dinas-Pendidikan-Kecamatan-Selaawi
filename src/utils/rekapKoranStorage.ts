@@ -823,9 +823,37 @@ function normalizeRekapKoranState(
   };
 }
 
-function loadYearMap(): Record<string, RekapKoranState> {
+let memoryActiveRekapState: RekapKoranState | null = null;
+let memoryRekapYearMap: Record<string, RekapKoranState> | null = null;
+let rekapDbPersister:
+  | ((active: RekapKoranState, yearMap: Record<string, RekapKoranState>) => void)
+  | null = null;
+
+export function registerRekapIndexedDbSync(
+  persister: (active: RekapKoranState, yearMap: Record<string, RekapKoranState>) => void
+): void {
+  rekapDbPersister = persister;
+}
+
+function safeWriteLocalStorage(key: string, value: string): void {
   try {
-    const raw = localStorage.getItem(REKAP_KORAN_YEAR_MAP_KEY);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(key, value);
+    }
+  } catch {
+    // Ignore localStorage quota error; in-memory + IndexedDB still hold canonical data
+  }
+}
+
+function loadYearMap(): Record<string, RekapKoranState> {
+  if (memoryRekapYearMap !== null) {
+    return { ...memoryRekapYearMap };
+  }
+  try {
+    const raw =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem(REKAP_KORAN_YEAR_MAP_KEY)
+        : null;
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, Partial<RekapKoranState>> | null;
     if (!parsed || typeof parsed !== 'object') return {};
@@ -836,23 +864,82 @@ function loadYearMap(): Record<string, RekapKoranState> {
         out[key] = normalizeRekapKoranState(val, y);
       }
     }
-    return out;
+    memoryRekapYearMap = out;
+    return { ...out };
   } catch {
     return {};
   }
 }
 
 function saveYearMap(map: Record<string, RekapKoranState>): void {
-  try {
-    localStorage.setItem(REKAP_KORAN_YEAR_MAP_KEY, JSON.stringify(map));
-  } catch {
-    // Ignore quota error
+  memoryRekapYearMap = { ...map };
+  safeWriteLocalStorage(REKAP_KORAN_YEAR_MAP_KEY, JSON.stringify(map));
+}
+
+function notifyRekapUpdated(source: 'local' | 'cloud'): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent(REKAP_KORAN_UPDATED_EVENT, { detail: { source } })
+    );
   }
 }
 
+export function hydrateRekapKoranFromDB(
+  dbActive: RekapKoranState | null,
+  dbYearMap: Record<string, RekapKoranState> | null
+): { active: RekapKoranState; yearMap: Record<string, RekapKoranState>; restoredFromDb: boolean } {
+  const localMap = loadYearMap();
+  const normalizedDbMap: Record<string, RekapKoranState> = {};
+  if (dbYearMap && typeof dbYearMap === 'object') {
+    for (const [key, val] of Object.entries(dbYearMap)) {
+      const y = Number(key);
+      if (val && typeof val === 'object' && Number.isFinite(y)) {
+        normalizedDbMap[key] = normalizeRekapKoranState(val, y);
+      }
+    }
+  }
+
+  const hasDbData =
+    Boolean(dbActive && typeof dbActive === 'object') ||
+    Object.keys(normalizedDbMap).length > 0;
+
+  if (hasDbData) {
+    const mergedMap: Record<string, RekapKoranState> = {
+      ...localMap,
+      ...normalizedDbMap,
+    };
+    const resolvedActive = dbActive
+      ? normalizeRekapKoranState(dbActive, dbActive.tahun || 2026)
+      : mergedMap[String(loadRekapKoranState().tahun)] ??
+        Object.values(mergedMap).sort((a, b) => b.tahun - a.tahun)[0] ??
+        createSeedRekapKoranState();
+    mergedMap[String(resolvedActive.tahun)] = resolvedActive;
+
+    memoryActiveRekapState = resolvedActive;
+    memoryRekapYearMap = mergedMap;
+    safeWriteLocalStorage(REKAP_KORAN_STORAGE_KEY, JSON.stringify(resolvedActive));
+    safeWriteLocalStorage(REKAP_KORAN_YEAR_MAP_KEY, JSON.stringify(mergedMap));
+    notifyRekapUpdated('cloud');
+    return { active: resolvedActive, yearMap: mergedMap, restoredFromDb: true };
+  }
+
+  const currentActive = loadRekapKoranState();
+  const currentMap = loadYearMap();
+  currentMap[String(currentActive.tahun)] = currentActive;
+  memoryActiveRekapState = currentActive;
+  memoryRekapYearMap = currentMap;
+  return { active: currentActive, yearMap: currentMap, restoredFromDb: false };
+}
+
 export function loadRekapKoranState(): RekapKoranState {
+  if (memoryActiveRekapState) {
+    return memoryActiveRekapState;
+  }
   try {
-    const raw = localStorage.getItem(REKAP_KORAN_STORAGE_KEY);
+    const raw =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem(REKAP_KORAN_STORAGE_KEY)
+        : null;
     if (!raw) {
       const seed = createSeedRekapKoranState();
       saveRekapKoranState(seed);
@@ -866,6 +953,7 @@ export function loadRekapKoranState(): RekapKoranState {
     }
 
     const normalized = normalizeRekapKoranState(parsed, 2026);
+    memoryActiveRekapState = normalized;
     const map = loadYearMap();
     if (!map[String(normalized.tahun)]) {
       map[String(normalized.tahun)] = normalized;
@@ -937,24 +1025,18 @@ export function loadRekapKoranStateForYear(
 }
 
 export function saveRekapKoranState(state: RekapKoranState): void {
-  try {
-    const orderedState: RekapKoranState = {
-      ...state,
-      penerimaanSd: sortPenerimaanSdRows(state.penerimaanSd),
-      pembayaranKoran: sortPembayaranKoranRows(state.pembayaranKoran),
-    };
-    localStorage.setItem(REKAP_KORAN_STORAGE_KEY, JSON.stringify(orderedState));
-    const map = loadYearMap();
-    map[String(orderedState.tahun)] = orderedState;
-    saveYearMap(map);
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent(REKAP_KORAN_UPDATED_EVENT, { detail: { source: 'local' } })
-      );
-    }
-  } catch {
-    // Ignore quota error
-  }
+  const orderedState: RekapKoranState = {
+    ...state,
+    penerimaanSd: sortPenerimaanSdRows(state.penerimaanSd),
+    pembayaranKoran: sortPembayaranKoranRows(state.pembayaranKoran),
+  };
+  memoryActiveRekapState = orderedState;
+  const map = loadYearMap();
+  map[String(orderedState.tahun)] = orderedState;
+  saveYearMap(map);
+  safeWriteLocalStorage(REKAP_KORAN_STORAGE_KEY, JSON.stringify(orderedState));
+  rekapDbPersister?.(orderedState, map);
+  notifyRekapUpdated('local');
 }
 
 export function applyCloudRekapKoranStates(
@@ -962,53 +1044,46 @@ export function applyCloudRekapKoranStates(
   preferredActiveYear?: number,
   options?: { replaceEmpty?: boolean }
 ): void {
-  try {
-    if (states.length === 0) {
-      if (options?.replaceEmpty) {
-        saveYearMap({});
-        const emptyState: RekapKoranState = {
-          tahun: preferredActiveYear ?? 2026,
-          rincianPemasukan: [],
-          rincianPengeluaran: [],
-          penerimaanSd: [],
-          pembayaranKoran: [],
-        };
-        localStorage.setItem(REKAP_KORAN_STORAGE_KEY, JSON.stringify(emptyState));
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(
-            new CustomEvent(REKAP_KORAN_UPDATED_EVENT, { detail: { source: 'cloud' } })
-          );
-        }
-      }
-      return;
+  if (states.length === 0) {
+    if (options?.replaceEmpty) {
+      const emptyState: RekapKoranState = {
+        tahun: preferredActiveYear ?? 2026,
+        rincianPemasukan: [],
+        rincianPengeluaran: [],
+        penerimaanSd: [],
+        pembayaranKoran: [],
+      };
+      const emptyMap: Record<string, RekapKoranState> = {};
+      memoryActiveRekapState = emptyState;
+      saveYearMap(emptyMap);
+      safeWriteLocalStorage(REKAP_KORAN_STORAGE_KEY, JSON.stringify(emptyState));
+      rekapDbPersister?.(emptyState, emptyMap);
+      notifyRekapUpdated('cloud');
     }
-    const map: Record<string, RekapKoranState> = {};
-    for (const st of states) {
-      map[String(st.tahun)] = normalizeRekapKoranState(st, st.tahun);
-    }
-    saveYearMap(map);
-
-    const currentActive = loadRekapKoranState();
-    const targetYear =
-      preferredActiveYear && map[String(preferredActiveYear)]
-        ? preferredActiveYear
-        : map[String(currentActive.tahun)]
-          ? currentActive.tahun
-          : states[0].tahun;
-
-    const nextActive = map[String(targetYear)] ?? states[0];
-    if (nextActive) {
-      localStorage.setItem(REKAP_KORAN_STORAGE_KEY, JSON.stringify(nextActive));
-    }
-
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent(REKAP_KORAN_UPDATED_EVENT, { detail: { source: 'cloud' } })
-      );
-    }
-  } catch {
-    // Ignore quota error
+    return;
   }
+  const map: Record<string, RekapKoranState> = {};
+  for (const st of states) {
+    map[String(st.tahun)] = normalizeRekapKoranState(st, st.tahun);
+  }
+  saveYearMap(map);
+
+  const currentActive = loadRekapKoranState();
+  const targetYear =
+    preferredActiveYear && map[String(preferredActiveYear)]
+      ? preferredActiveYear
+      : map[String(currentActive.tahun)]
+        ? currentActive.tahun
+        : states[0].tahun;
+
+  const nextActive = map[String(targetYear)] ?? states[0];
+  if (nextActive) {
+    memoryActiveRekapState = nextActive;
+    safeWriteLocalStorage(REKAP_KORAN_STORAGE_KEY, JSON.stringify(nextActive));
+    rekapDbPersister?.(nextActive, map);
+  }
+
+  notifyRekapUpdated('cloud');
 }
 
 export function syncSchoolInRekapKoranStorage(
@@ -1069,40 +1144,36 @@ export function syncSchoolInRekapKoranStorage(
     };
   };
 
-  try {
-    let anyChanged = false;
-    const active = loadRekapKoranState();
-    const activeResult = updateStateRowList(active, upsertIfMissing);
-    if (activeResult.changed) {
-      localStorage.setItem(REKAP_KORAN_STORAGE_KEY, JSON.stringify(activeResult.next));
+  let anyChanged = false;
+  const active = loadRekapKoranState();
+  const activeResult = updateStateRowList(active, upsertIfMissing);
+  const nextActive = activeResult.next;
+  if (activeResult.changed) {
+    memoryActiveRekapState = nextActive;
+    safeWriteLocalStorage(REKAP_KORAN_STORAGE_KEY, JSON.stringify(nextActive));
+    anyChanged = true;
+  }
+
+  const map = loadYearMap();
+  let mapChanged = false;
+  for (const [yearKey, yearState] of Object.entries(map)) {
+    const res = updateStateRowList(yearState, false);
+    if (res.changed) {
+      map[yearKey] = res.next;
+      mapChanged = true;
       anyChanged = true;
     }
-
-    const map = loadYearMap();
-    let mapChanged = false;
-    for (const [yearKey, yearState] of Object.entries(map)) {
-      const res = updateStateRowList(yearState, false);
-      if (res.changed) {
-        map[yearKey] = res.next;
-        mapChanged = true;
-        anyChanged = true;
-      }
-    }
-    if (activeResult.changed) {
-      map[String(activeResult.next.tahun)] = activeResult.next;
-      mapChanged = true;
-    }
-    if (mapChanged) {
-      saveYearMap(map);
-    }
-
-    if (anyChanged && typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent(REKAP_KORAN_UPDATED_EVENT, { detail: { source: 'local' } })
-      );
-    }
-  } catch {
-    // Ignore storage quota errors
+  }
+  if (activeResult.changed) {
+    map[String(nextActive.tahun)] = nextActive;
+    mapChanged = true;
+  }
+  if (mapChanged) {
+    saveYearMap(map);
+  }
+  if (anyChanged) {
+    rekapDbPersister?.(nextActive, map);
+    notifyRekapUpdated('local');
   }
 }
 

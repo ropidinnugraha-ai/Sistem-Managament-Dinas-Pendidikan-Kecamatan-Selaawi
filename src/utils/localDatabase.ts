@@ -29,6 +29,11 @@ import {
   sortSchoolItems,
 } from './masterKoranSekolah';
 import {
+  hydrateRekapKoranFromDB,
+  registerRekapIndexedDbSync,
+  type RekapKoranState,
+} from './rekapKoranStorage';
+import {
   loadActivityLogs,
   loadAgendaList,
   loadCategories,
@@ -262,6 +267,12 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
         writeMetaValue(db, 'masterKoranSchoolsSeededV1', true),
       ]);
 
+      const rekapSync = hydrateRekapKoranFromDB(null, null);
+      await Promise.all([
+        writeMetaValue(db, 'rekapKoranActive', rekapSync.active),
+        writeMetaValue(db, 'rekapKoranYearMap', rekapSync.yearMap),
+      ]);
+
       const syncMeta = await readMetaValue<LocalFileSyncStatus>(db, 'lastLocalFileSync');
       db.close();
       return {
@@ -305,6 +316,8 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       syncMeta,
       masterKoranSeeded,
       obsidianEmberDefault,
+      rekapActiveMeta,
+      rekapYearMapMeta,
     ] = await Promise.all([
       readAllFromStore<Transaction>(db, STORE_TRANSACTIONS),
       readAllFromStore<SchoolItem>(db, STORE_SCHOOLS),
@@ -325,7 +338,17 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       readMetaValue<LocalFileSyncStatus>(db, 'lastLocalFileSync'),
       readMetaValue<boolean>(db, 'masterKoranSchoolsSeededV1'),
       readMetaValue<boolean>(db, 'obsidianEmberDefaultV1'),
+      readMetaValue<RekapKoranState>(db, 'rekapKoranActive'),
+      readMetaValue<Record<string, RekapKoranState>>(db, 'rekapKoranYearMap'),
     ]);
+
+    const rekapHydration = hydrateRekapKoranFromDB(rekapActiveMeta, rekapYearMapMeta);
+    if (!rekapHydration.restoredFromDb) {
+      await Promise.all([
+        writeMetaValue(db, 'rekapKoranActive', rekapHydration.active),
+        writeMetaValue(db, 'rekapKoranYearMap', rekapHydration.yearMap),
+      ]);
+    }
 
     let safeSchools = sortSchoolItems(
       schools.map((item) => ({
@@ -637,6 +660,87 @@ export async function persistProfilTendikListToDB(items: ProfilTendikItem[]): Pr
   try {
     const db = await openDatabase();
     await writeMetaValue(db, 'profilTendikList', items);
+    db.close();
+  } catch {
+    // Ignore IndexedDB error if unavailable
+  }
+}
+
+export async function persistRekapKoranToDB(
+  active: RekapKoranState,
+  yearMap: Record<string, RekapKoranState>
+): Promise<void> {
+  try {
+    const db = await openDatabase();
+    await Promise.all([
+      writeMetaValue(db, 'rekapKoranActive', active),
+      writeMetaValue(db, 'rekapKoranYearMap', yearMap),
+    ]);
+    db.close();
+  } catch {
+    // Ignore IndexedDB error if unavailable
+  }
+}
+
+registerRekapIndexedDbSync((active, yearMap) => {
+  void persistRekapKoranToDB(active, yearMap);
+});
+
+const DIRTY_CLOUD_LS_PREFIX = 'catatan_keuangan_dirty_cloud_v1_';
+
+export function readDirtyCloudCollectionsSync(scopeKey: string): string[] {
+  try {
+    const raw =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem(`${DIRTY_CLOUD_LS_PREFIX}${scopeKey}`)
+        : null;
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is string => typeof x === 'string' && x.length > 0)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function loadDirtyCloudCollectionsFromDB(scopeKey: string): Promise<string[]> {
+  const fromLs = readDirtyCloudCollectionsSync(scopeKey);
+  try {
+    const db = await openDatabase();
+    const fromDb = await readMetaValue<string[]>(db, `dirtyCloud_${scopeKey}`);
+    db.close();
+    const combined = new Set<string>(fromLs);
+    if (Array.isArray(fromDb)) {
+      for (const k of fromDb) {
+        if (typeof k === 'string' && k.length > 0) combined.add(k);
+      }
+    }
+    return Array.from(combined);
+  } catch {
+    return fromLs;
+  }
+}
+
+export async function saveDirtyCloudCollectionsToDB(
+  scopeKey: string,
+  keys: string[]
+): Promise<void> {
+  const unique = Array.from(new Set(keys.filter((k) => typeof k === 'string' && k.length > 0)));
+  try {
+    if (typeof localStorage !== 'undefined') {
+      if (unique.length === 0) {
+        localStorage.removeItem(`${DIRTY_CLOUD_LS_PREFIX}${scopeKey}`);
+      } else {
+        localStorage.setItem(`${DIRTY_CLOUD_LS_PREFIX}${scopeKey}`, JSON.stringify(unique));
+      }
+    }
+  } catch {
+    // Ignore localStorage quota errors cleanly
+  }
+  try {
+    const db = await openDatabase();
+    await writeMetaValue(db, `dirtyCloud_${scopeKey}`, unique);
     db.close();
   } catch {
     // Ignore IndexedDB error if unavailable
