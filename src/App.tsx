@@ -154,6 +154,23 @@ import {
   saveClockFormat,
   saveCustomTitle,
 } from './utils/storage';
+import { isSupabaseConfigured } from './utils/supabaseClient';
+import {
+  extractSupabaseUserId,
+  fetchCloudBackup,
+  getCurrentSupabaseSessionAccount,
+  getLastCloudSyncAt,
+  getLastLocalMutationAt,
+  getLastSyncedCloudUserId,
+  getOrCreateDeviceSyncToken,
+  markLocalMutationNow,
+  pushCloudBackup,
+  setLastCloudSyncAt,
+  setLastSyncedCloudUserId,
+  signOutSupabase,
+  subscribeCloudBackupRealtime,
+  subscribeSupabaseAuthChange,
+} from './utils/supabaseSync';
 
 
 type ConfirmState =
@@ -274,6 +291,20 @@ export default function App() {
   );
   const [storageTick, setStorageTick] = useState(0);
 
+  const supabaseConfigured = isSupabaseConfigured();
+  const cloudUserId = extractSupabaseUserId(currentAccount);
+  const cloudUserEmail = cloudUserId
+    ? currentAccount?.email || currentAccount?.username || null
+    : null;
+  const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [lastCloudSyncAt, setLastCloudSyncAtState] = useState<string | null>(() =>
+    getLastCloudSyncAt()
+  );
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
+  const cloudHydratedUserRef = useRef<string | null>(null);
+  const suppressCloudPushUntilRef = useRef<number>(0);
+  const lastCloudStampRef = useRef<string | null>(getLastCloudSyncAt());
+
   const descriptionInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -292,19 +323,56 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    void ensureDefaultAccountsInitialized().then(() => {
+    void (async () => {
+      await ensureDefaultAccountsInitialized();
       if (!active) return;
+
+      if (supabaseConfigured) {
+        try {
+          const { account: cloudAccount } = await getCurrentSupabaseSessionAccount();
+          if (!active) return;
+          if (cloudAccount) {
+            setCurrentAccount(cloudAccount);
+            setShowFirstLoginCredModal(false);
+            setAuthLoading(false);
+            return;
+          }
+        } catch {
+          // Fall back to local session if cloud check fails offline
+        }
+      }
+
       const sessionAcc = getActiveSessionAccount();
       setCurrentAccount(sessionAcc);
       if (sessionAcc?.mustChangeDefaultCredentials) {
         setShowFirstLoginCredModal(true);
       }
       setAuthLoading(false);
-    });
+    })();
+
+    const unsubscribeAuth = supabaseConfigured
+      ? subscribeSupabaseAuthChange((cloudAcc, event) => {
+          if (!active) return;
+          if (event === 'SIGNED_OUT') {
+            cloudHydratedUserRef.current = null;
+            setCurrentAccount((prev) =>
+              extractSupabaseUserId(prev) ? null : prev
+            );
+            return;
+          }
+          if (cloudAcc && (event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED')) {
+            setCurrentAccount((prev) =>
+              extractSupabaseUserId(prev) ? cloudAcc : prev
+            );
+          }
+        })
+      : () => undefined;
+
     return () => {
       active = false;
+      unsubscribeAuth();
     };
-  }, []);
+  }, [supabaseConfigured]);
 
   useEffect(() => {
     if (assignedSchool && keuanganTab === 'rekap-pembayaran-koran') {
@@ -526,11 +594,18 @@ export default function App() {
 
   const handleLoginSuccess = useCallback(
     (account: LocalAuthAccount) => {
-      setActiveSessionAccount(account.id);
+      const isCloudAcc = Boolean(extractSupabaseUserId(account));
+      if (!isCloudAcc) {
+        setActiveSessionAccount(account.id);
+      } else {
+        setActiveSessionAccount(null);
+      }
       setCurrentAccount(account);
-      setShowFirstLoginCredModal(Boolean(account.mustChangeDefaultCredentials));
+      setShowFirstLoginCredModal(!isCloudAcc && Boolean(account.mustChangeDefaultCredentials));
       pushToast(
-        `Selamat datang, ${account.displayName} (@${account.username}).`,
+        isCloudAcc
+          ? `Tersambung ke Cloud sebagai ${account.displayName}.`
+          : `Selamat datang, ${account.displayName} (@${account.username}).`,
         'success'
       );
     },
@@ -538,6 +613,8 @@ export default function App() {
   );
 
   const handleLogout = useCallback(() => {
+    cloudHydratedUserRef.current = null;
+    void signOutSupabase();
     setActiveSessionAccount(null);
     setCurrentAccount(null);
     setShowFirstLoginCredModal(false);
@@ -717,7 +794,8 @@ export default function App() {
     (
       restored: ReturnType<typeof parseAndValidateDatabaseSnapshot>,
       sourceLabel: string,
-      activityType: string
+      activityType: string,
+      options?: { silent?: boolean }
     ) => {
       setTransactions(restored.transactions);
       setCategories(restored.categories);
@@ -740,9 +818,11 @@ export default function App() {
       if (restored.clockFormat) saveClockFormat(restored.clockFormat);
       setTheme(restored.theme);
       setEditingTransaction(null);
-      appendActivityLog('pengaturan', activityType, sourceLabel, {
-        dataType: activityType,
-      });
+      if (!options?.silent) {
+        appendActivityLog('pengaturan', activityType, sourceLabel, {
+          dataType: activityType,
+        });
+      }
     },
     [appendActivityLog]
   );
@@ -822,6 +902,282 @@ export default function App() {
     scopedProfilTendikList.length +
     scopedAgendaList.length +
     scopedDashboardNotes.length;
+
+  const buildFullSnapshotRef = useRef(buildFullLaptopSnapshot);
+  buildFullSnapshotRef.current = buildFullLaptopSnapshot;
+  const totalPersistedRecordsRef = useRef(totalPersistedRecords);
+  totalPersistedRecordsRef.current = totalPersistedRecords;
+  const applyRestoredSnapshotRef = useRef(applyRestoredDatabaseSnapshot);
+  applyRestoredSnapshotRef.current = applyRestoredDatabaseSnapshot;
+
+  // Initial Cloud Hydration when logged in via Supabase
+  useEffect(() => {
+    if (!dbHydrated || !supabaseConfigured || !cloudUserId) return;
+    if (cloudHydratedUserRef.current === cloudUserId) return;
+
+    let active = true;
+    setCloudSyncing(true);
+    setCloudSyncError(null);
+
+    void (async () => {
+      try {
+        const remote = await fetchCloudBackup(cloudUserId);
+        if (!active) return;
+
+        if (!remote) {
+          const snapshot = buildFullSnapshotRef.current();
+          const res = await pushCloudBackup(
+            cloudUserId,
+            snapshot,
+            totalPersistedRecordsRef.current
+          );
+          if (!active) return;
+          lastCloudStampRef.current = res.syncedAt;
+          setLastCloudSyncAtState(res.syncedAt);
+          cloudHydratedUserRef.current = cloudUserId;
+          return;
+        }
+
+        const localRecords = totalPersistedRecordsRef.current;
+        const localSnapshot = buildFullSnapshotRef.current();
+        const localHasRekapData = (localSnapshot.rekapStates ?? []).some(
+          (st) => st.rincianPemasukan.length > 0 || st.rincianPengeluaran.length > 0
+        );
+        const remoteHasRekapData = (remote.data.rekapStates ?? []).some(
+          (st) => st.rincianPemasukan.length > 0 || st.rincianPengeluaran.length > 0
+        );
+        const localHasAnyData = localRecords > 0 || localHasRekapData;
+        const remoteHasAnyData = remote.recordCount > 0 || remoteHasRekapData;
+
+        const localMutationIso = getLastLocalMutationAt();
+        const remoteMs = Date.parse(remote.clientUpdatedAt) || 0;
+        const localMs = localMutationIso ? Date.parse(localMutationIso) || 0 : 0;
+        const sameUserBefore = getLastSyncedCloudUserId() === cloudUserId;
+
+        const shouldPullFromCloud =
+          remoteHasAnyData &&
+          (!localHasAnyData || !sameUserBefore || remoteMs > localMs);
+
+        if (shouldPullFromCloud) {
+          suppressCloudPushUntilRef.current = Date.now() + 1200;
+          applyRestoredSnapshotRef.current(
+            remote.data,
+            remote.deviceLabel || 'Cloud Supabase',
+            'Sinkronisasi Cloud',
+            { silent: true }
+          );
+          lastCloudStampRef.current = remote.clientUpdatedAt;
+          setLastCloudSyncAt(remote.clientUpdatedAt);
+          setLastCloudSyncAtState(remote.clientUpdatedAt);
+          setLastSyncedCloudUserId(cloudUserId);
+        } else {
+          const res = await pushCloudBackup(cloudUserId, localSnapshot, localRecords);
+          if (!active) return;
+          lastCloudStampRef.current = res.syncedAt;
+          setLastCloudSyncAtState(res.syncedAt);
+        }
+
+        cloudHydratedUserRef.current = cloudUserId;
+      } catch (err) {
+        if (!active) return;
+        const msg =
+          err instanceof Error ? err.message : 'Gagal menyinkronkan data dengan Supabase.';
+        setCloudSyncError(msg);
+        // Prevent auto-pushing empty local state over cloud when initial fetch fails
+      } finally {
+        if (active) setCloudSyncing(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [dbHydrated, supabaseConfigured, cloudUserId]);
+
+  // Realtime & Tab-Focus Multi-Device Pull
+  useEffect(() => {
+    if (!dbHydrated || !supabaseConfigured || !cloudUserId) return;
+
+    const localToken = getOrCreateDeviceSyncToken();
+
+    const applyIncomingRemote = (
+      remote: Awaited<ReturnType<typeof fetchCloudBackup>>,
+      notify: boolean
+    ) => {
+      if (!remote) return;
+      if (remote.syncToken && remote.syncToken === localToken) return;
+      if (lastCloudStampRef.current === remote.clientUpdatedAt) return;
+
+      suppressCloudPushUntilRef.current = Date.now() + 1200;
+      applyRestoredSnapshotRef.current(
+        remote.data,
+        remote.deviceLabel || 'Perangkat Lain',
+        'Sinkronisasi Cloud',
+        { silent: true }
+      );
+      lastCloudStampRef.current = remote.clientUpdatedAt;
+      setLastCloudSyncAt(remote.clientUpdatedAt);
+      setLastCloudSyncAtState(remote.clientUpdatedAt);
+      setLastSyncedCloudUserId(cloudUserId);
+      setCloudSyncError(null);
+
+      if (notify) {
+        pushToast(
+          `Data diperbarui otomatis dari ${remote.deviceLabel || 'perangkat lain'}.`
+        );
+      }
+    };
+
+    const unsubscribeRealtime = subscribeCloudBackupRealtime(cloudUserId, (remote) => {
+      applyIncomingRemote(remote, true);
+    });
+
+    const handleVisibilityOrOnline = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (cloudHydratedUserRef.current !== cloudUserId) return;
+      void fetchCloudBackup(cloudUserId)
+        .then((remote) => {
+          if (!remote) return;
+          const lastKnownMs = lastCloudStampRef.current
+            ? Date.parse(lastCloudStampRef.current) || 0
+            : 0;
+          const remoteMs = Date.parse(remote.clientUpdatedAt) || 0;
+          if (remoteMs > lastKnownMs) {
+            applyIncomingRemote(remote, true);
+          }
+        })
+        .catch(() => undefined);
+    };
+
+    window.addEventListener('focus', handleVisibilityOrOnline);
+    window.addEventListener('online', handleVisibilityOrOnline);
+    document.addEventListener('visibilitychange', handleVisibilityOrOnline);
+
+    return () => {
+      unsubscribeRealtime();
+      window.removeEventListener('focus', handleVisibilityOrOnline);
+      window.removeEventListener('online', handleVisibilityOrOnline);
+      document.removeEventListener('visibilitychange', handleVisibilityOrOnline);
+    };
+  }, [dbHydrated, supabaseConfigured, cloudUserId, pushToast]);
+
+  // Debounced Auto-Push to Supabase when local data changes
+  useEffect(() => {
+    if (!dbHydrated || !supabaseConfigured || !cloudUserId) return;
+    if (cloudHydratedUserRef.current !== cloudUserId) return;
+    if (Date.now() < suppressCloudPushUntilRef.current) return;
+
+    markLocalMutationNow();
+
+    const timer = window.setTimeout(() => {
+      if (Date.now() < suppressCloudPushUntilRef.current) return;
+      const snapshot = buildFullSnapshotRef.current();
+      setCloudSyncing(true);
+      void pushCloudBackup(cloudUserId, snapshot, totalPersistedRecordsRef.current)
+        .then((res) => {
+          lastCloudStampRef.current = res.syncedAt;
+          setLastCloudSyncAtState(res.syncedAt);
+          setCloudSyncError(null);
+        })
+        .catch((err) => {
+          setCloudSyncError(
+            err instanceof Error ? err.message : 'Sinkronisasi cloud tertunda.'
+          );
+        })
+        .finally(() => {
+          setCloudSyncing(false);
+        });
+    }, 1800);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    dbHydrated,
+    supabaseConfigured,
+    cloudUserId,
+    storageTick,
+    transactions,
+    categories,
+    schools,
+    mediaList,
+    suratList,
+    daftar1List,
+    daftar1SiswaList,
+    daftar1GuruList,
+    profilSekolahList,
+    profilGuruList,
+    profilTendikList,
+    agendaList,
+    activityLogs,
+    dashboardNotes,
+    theme,
+  ]);
+
+  const handlePushCloudNow = useCallback(async () => {
+    if (!cloudUserId) {
+      pushToast('Masuk menggunakan akun Cloud Supabase untuk menyimpan ke cloud.', 'error');
+      return;
+    }
+    setCloudSyncing(true);
+    setCloudSyncError(null);
+    try {
+      const snapshot = buildFullSnapshotRef.current();
+      const res = await pushCloudBackup(
+        cloudUserId,
+        snapshot,
+        totalPersistedRecordsRef.current
+      );
+      lastCloudStampRef.current = res.syncedAt;
+      setLastCloudSyncAtState(res.syncedAt);
+      cloudHydratedUserRef.current = cloudUserId;
+      pushToast('Seluruh data berhasil disimpan ke Cloud Supabase.');
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal menyimpan data ke Cloud Supabase.';
+      setCloudSyncError(msg);
+      pushToast(msg, 'error');
+    } finally {
+      setCloudSyncing(false);
+    }
+  }, [cloudUserId, pushToast]);
+
+  const handlePullCloudNow = useCallback(async () => {
+    if (!cloudUserId) {
+      pushToast('Masuk menggunakan akun Cloud Supabase untuk memuat data cloud.', 'error');
+      return;
+    }
+    setCloudSyncing(true);
+    setCloudSyncError(null);
+    try {
+      const remote = await fetchCloudBackup(cloudUserId);
+      if (!remote) {
+        pushToast('Belum ada cadangan data di Cloud Supabase untuk akun ini.', 'error');
+        return;
+      }
+      suppressCloudPushUntilRef.current = Date.now() + 1200;
+      applyRestoredDatabaseSnapshot(
+        remote.data,
+        remote.deviceLabel || 'Cloud Supabase',
+        'Muat Data Cloud'
+      );
+      lastCloudStampRef.current = remote.clientUpdatedAt;
+      setLastCloudSyncAt(remote.clientUpdatedAt);
+      setLastCloudSyncAtState(remote.clientUpdatedAt);
+      setLastSyncedCloudUserId(cloudUserId);
+      cloudHydratedUserRef.current = cloudUserId;
+      pushToast(
+        `Data terbaru dari Cloud berhasil dimuat (${remote.data.transactions.length} transaksi).`
+      );
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal memuat data dari Cloud Supabase.';
+      setCloudSyncError(msg);
+      pushToast(msg, 'error');
+    } finally {
+      setCloudSyncing(false);
+    }
+  }, [cloudUserId, applyRestoredDatabaseSnapshot, pushToast]);
 
   const backupEvaluation = useMemo(() => {
     void storageTick;
@@ -4361,6 +4717,13 @@ export default function App() {
               onUnbindLocalFile={handleUnbindLocalFile}
               onExportBackup={handleExportDatabaseBackup}
               onRestoreBackup={handleRestoreDatabaseBackup}
+              supabaseConfigured={supabaseConfigured}
+              cloudUserEmail={cloudUserEmail}
+              cloudSyncing={cloudSyncing}
+              lastCloudSyncAt={lastCloudSyncAt}
+              cloudSyncError={cloudSyncError}
+              onPushCloudNow={handlePushCloudNow}
+              onPullCloudNow={handlePullCloudNow}
               excelCounts={excelImportCounts}
               onImportExcelComplete={handleImportExcelComplete}
               onNavigateAfterImport={handleNavigateAfterImport}

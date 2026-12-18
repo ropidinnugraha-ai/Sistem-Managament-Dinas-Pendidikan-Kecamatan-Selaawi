@@ -84,6 +84,13 @@ interface SettingsViewProps {
   onUnbindLocalFile: () => Promise<void>;
   onExportBackup: () => void;
   onRestoreBackup: (file: File) => Promise<void>;
+  supabaseConfigured?: boolean;
+  cloudUserEmail?: string | null;
+  cloudSyncing?: boolean;
+  lastCloudSyncAt?: string | null;
+  cloudSyncError?: string | null;
+  onPushCloudNow?: () => Promise<void>;
+  onPullCloudNow?: () => Promise<void>;
   excelCounts: {
     dashboardAgenda: number;
     administrasiSurat: number;
@@ -143,6 +150,13 @@ export function SettingsView({
   onUnbindLocalFile,
   onExportBackup,
   onRestoreBackup,
+  supabaseConfigured = false,
+  cloudUserEmail = null,
+  cloudSyncing = false,
+  lastCloudSyncAt = null,
+  cloudSyncError = null,
+  onPushCloudNow,
+  onPullCloudNow,
   excelCounts,
   onImportExcelComplete,
   onNavigateAfterImport,
@@ -502,7 +516,7 @@ export function SettingsView({
             />
           )}
 
-          {/* Database Penyimpanan Internal Laptop */}
+          {/* Database Penyimpanan Internal Laptop & Cloud */}
           <DatabaseStorageSection
             transactionCount={transactionCount}
             schoolCount={schoolCount}
@@ -520,6 +534,13 @@ export function SettingsView({
             onUnbindLocalFile={onUnbindLocalFile}
             onExportBackup={onExportBackup}
             onRestoreBackup={onRestoreBackup}
+            supabaseConfigured={supabaseConfigured}
+            cloudUserEmail={cloudUserEmail}
+            cloudSyncing={cloudSyncing}
+            lastCloudSyncAt={lastCloudSyncAt}
+            cloudSyncError={cloudSyncError}
+            onPushCloudNow={onPushCloudNow}
+            onPullCloudNow={onPullCloudNow}
           />
 
           {/* Panel Preferensi Kustomisasi */}

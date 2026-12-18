@@ -12,6 +12,8 @@ export interface LocalAuthAccount {
   id: string;
   username: string;
   displayName: string;
+  email?: string;
+  authProvider?: 'local' | 'supabase';
   role: AppUserRole;
   assignedSchool: string;
   passwordHash: string;

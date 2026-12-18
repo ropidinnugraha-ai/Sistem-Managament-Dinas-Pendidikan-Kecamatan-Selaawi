@@ -4,16 +4,21 @@ import {
   Award,
   BookOpen,
   Building2,
+  CheckCircle2,
+  Cloud,
   Eye,
   EyeOff,
   GraduationCap,
+  HardDrive,
   KeyRound,
   Landmark,
   Loader2,
   Lock,
   LogIn,
+  Mail,
   Shield,
   User,
+  UserPlus,
 } from 'lucide-react';
 import {
   authenticateWithCredentials,
@@ -21,6 +26,11 @@ import {
   type LocalAuthAccount,
 } from '../utils/authStorage';
 import { loadCustomIcon, loadCustomTitle } from '../utils/storage';
+import { isSupabaseConfigured } from '../utils/supabaseClient';
+import {
+  signInWithSupabaseEmail,
+  signUpWithSupabaseEmail,
+} from '../utils/supabaseSync';
 import { BambooBackdrop } from './BambooBackdrop';
 
 interface LoginScreenProps {
@@ -36,12 +46,25 @@ export function LoginScreen({
 }: LoginScreenProps) {
   const customTitle = loadCustomTitle();
   const customIcon = loadCustomIcon();
+  const supabaseAvailable = isSupabaseConfigured();
 
+  const [authChannel, setAuthChannel] = useState<'cloud' | 'local'>(() =>
+    supabaseAvailable ? 'cloud' : 'local'
+  );
+  const [cloudAction, setCloudAction] = useState<'signin' | 'signup'>('signin');
+
+  // Cloud state
+  const [email, setEmail] = useState('');
+  const [fullName, setFullName] = useState('');
+
+  // Shared / Local state
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authInfo, setAuthInfo] = useState<string | null>(null);
   const [defaultHints, setDefaultHints] = useState(() => hasPendingDefaultCredentials());
 
   useEffect(() => {
@@ -51,10 +74,80 @@ export function LoginScreen({
     return () => window.removeEventListener('auth-accounts-updated', syncHints);
   }, [authLoading]);
 
+  const handleChannelSwitch = (channel: 'cloud' | 'local') => {
+    setAuthChannel(channel);
+    setAuthError(null);
+    setAuthInfo(null);
+    setPassword('');
+    setConfirmPassword('');
+  };
+
+  const handleCloudActionSwitch = (action: 'signin' | 'signup') => {
+    setCloudAction(action);
+    setAuthError(null);
+    setAuthInfo(null);
+    setConfirmPassword('');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    setAuthInfo(null);
 
+    if (authChannel === 'cloud' && supabaseAvailable) {
+      const cleanEmail = email.trim();
+      if (!cleanEmail || !password) {
+        setAuthError('Masukkan alamat email dan password Anda.');
+        return;
+      }
+      if (cloudAction === 'signup') {
+        if (password.length < 6) {
+          setAuthError('Password minimal terdiri dari 6 karakter.');
+          return;
+        }
+        if (password !== confirmPassword) {
+          setAuthError('Konfirmasi password tidak cocok.');
+          return;
+        }
+      }
+
+      setSubmitting(true);
+      try {
+        if (cloudAction === 'signin') {
+          const account = await signInWithSupabaseEmail(cleanEmail, password);
+          onLoginSuccess(account);
+        } else {
+          const res = await signUpWithSupabaseEmail({
+            email: cleanEmail,
+            password,
+            displayName: fullName.trim(),
+          });
+          if (res.account) {
+            onLoginSuccess(res.account);
+          } else if (res.needsEmailConfirmation) {
+            const msg =
+              'Akun berhasil dibuat! Silakan buka kotak masuk email Anda untuk konfirmasi sebelum masuk.';
+            setAuthInfo(msg);
+            setCloudAction('signin');
+            setPassword('');
+            setConfirmPassword('');
+            onNotify(msg, 'success');
+          }
+        }
+      } catch (err) {
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Gagal memverifikasi akun cloud. Silakan coba lagi.';
+        setAuthError(msg);
+        onNotify(msg, 'error');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    // Local Offline Auth
     const cleanedUser = username.trim();
     if (!cleanedUser || !password) {
       const msg = 'Masukkan username dan password Anda.';
@@ -113,7 +206,8 @@ export function LoginScreen({
   };
 
   const showDefaultHintBox =
-    defaultHints.adminDefaultActive || defaultHints.userDefaultActive;
+    authChannel === 'local' &&
+    (defaultHints.adminDefaultActive || defaultHints.userDefaultActive);
 
   return (
     <div className="min-h-screen w-full flex flex-col items-center justify-between p-4 sm:p-6 relative overflow-hidden">
@@ -122,7 +216,7 @@ export function LoginScreen({
       <div className="w-full h-1 shrink-0 pointer-events-none" aria-hidden="true" />
 
       <div className="w-full max-w-md my-auto relative z-10 rounded-2xl p-6 sm:p-8 shadow-2xl border border-[#263042] bg-[#121721]/95 backdrop-blur-md">
-        <div className="text-center mb-6">
+        <div className="text-center mb-5">
           <div className="w-14 h-14 rounded-2xl bg-[#EA580C] border border-[#FB923C]/30 shadow-md flex items-center justify-center mx-auto mb-4 overflow-hidden">
             {renderAppIcon()}
           </div>
@@ -133,9 +227,40 @@ export function LoginScreen({
             {customTitle}
           </h1>
           <p className="text-xs text-slate-400 mt-1.5">
-            Masuk menggunakan username dan password untuk mengelola administrasi, kepegawaian, dan keuangan.
+            {authChannel === 'cloud' && supabaseAvailable
+              ? 'Masuk dengan akun Cloud Supabase agar data tersinkron otomatis antar perangkat.'
+              : 'Masuk menggunakan username dan password untuk mengelola administrasi, kepegawaian, dan keuangan.'}
           </p>
         </div>
+
+        {supabaseAvailable && !authLoading && (
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#0B0E14] border border-[#263042] mb-5">
+            <button
+              type="button"
+              onClick={() => handleChannelSwitch('cloud')}
+              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                authChannel === 'cloud'
+                  ? 'bg-[#EA580C] text-white shadow-xs'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Cloud className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Cloud Multi-Perangkat</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleChannelSwitch('local')}
+              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                authChannel === 'local'
+                  ? 'bg-[#1E293B] text-white border border-slate-700'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <HardDrive className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Mode Lokal</span>
+            </button>
+          </div>
+        )}
 
         {authLoading ? (
           <div className="py-6 flex flex-col items-center justify-center gap-3 text-center">
@@ -159,37 +284,111 @@ export function LoginScreen({
               </div>
             )}
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="login-username"
-                className="block text-xs font-semibold text-slate-200"
+            {authInfo && (
+              <div
+                role="status"
+                className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/35 text-xs text-emerald-200 flex items-start gap-2.5"
               >
-                Username
-              </label>
-              <div className="relative">
-                <User
-                  className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                <CheckCircle2
+                  className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
-                <input
-                  id="login-username"
-                  type="text"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  autoFocus
-                  required
-                  value={username}
-                  onChange={(e) => {
-                    setUsername(e.target.value);
-                    if (authError) setAuthError(null);
-                  }}
-                  placeholder="Masukkan username atau NPSN sekolah"
-                  className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors"
-                />
+                <span className="leading-relaxed">{authInfo}</span>
               </div>
-            </div>
+            )}
+
+            {authChannel === 'cloud' && supabaseAvailable ? (
+              <>
+                {cloudAction === 'signup' && (
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="login-fullname"
+                      className="block text-xs font-semibold text-slate-200"
+                    >
+                      Nama Lengkap / Jabatan
+                    </label>
+                    <div className="relative">
+                      <User
+                        className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="login-fullname"
+                        type="text"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Contoh: Ropidin Nugraha, S.Pd"
+                        className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="login-email"
+                    className="block text-xs font-semibold text-slate-200"
+                  >
+                    Email Akun Cloud
+                  </label>
+                  <div className="relative">
+                    <Mail
+                      className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="login-email"
+                      type="email"
+                      autoComplete="email"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      autoFocus
+                      required
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (authError) setAuthError(null);
+                      }}
+                      placeholder="nama@email.com"
+                      className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors"
+                    />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="login-username"
+                  className="block text-xs font-semibold text-slate-200"
+                >
+                  Username
+                </label>
+                <div className="relative">
+                  <User
+                    className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="login-username"
+                    type="text"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    autoFocus
+                    required
+                    value={username}
+                    onChange={(e) => {
+                      setUsername(e.target.value);
+                      if (authError) setAuthError(null);
+                    }}
+                    placeholder="Masukkan username atau NPSN sekolah"
+                    className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors"
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <label
@@ -206,14 +405,22 @@ export function LoginScreen({
                 <input
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
+                  autoComplete={
+                    authChannel === 'cloud' && cloudAction === 'signup'
+                      ? 'new-password'
+                      : 'current-password'
+                  }
                   required
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
                     if (authError) setAuthError(null);
                   }}
-                  placeholder="Masukkan password"
+                  placeholder={
+                    authChannel === 'cloud' && cloudAction === 'signup'
+                      ? 'Minimal 6 karakter'
+                      : 'Masukkan password'
+                  }
                   className="w-full min-h-[44px] pl-10 pr-11 py-2.5 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors"
                 />
                 <button
@@ -231,6 +438,36 @@ export function LoginScreen({
               </div>
             </div>
 
+            {authChannel === 'cloud' && supabaseAvailable && cloudAction === 'signup' && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="login-confirm-password"
+                  className="block text-xs font-semibold text-slate-200"
+                >
+                  Konfirmasi Password
+                </label>
+                <div className="relative">
+                  <Lock
+                    className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="login-confirm-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (authError) setAuthError(null);
+                    }}
+                    placeholder="Ulangi password"
+                    className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors"
+                  />
+                </div>
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={submitting}
@@ -238,11 +475,37 @@ export function LoginScreen({
             >
               {submitting ? (
                 <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              ) : authChannel === 'cloud' && cloudAction === 'signup' ? (
+                <UserPlus className="w-4 h-4" aria-hidden="true" />
               ) : (
                 <LogIn className="w-4 h-4" aria-hidden="true" />
               )}
-              <span>{submitting ? 'Memverifikasi...' : 'Masuk ke Sistem'}</span>
+              <span>
+                {submitting
+                  ? 'Memverifikasi...'
+                  : authChannel === 'cloud' && cloudAction === 'signup'
+                    ? 'Daftar Akun Cloud'
+                    : authChannel === 'cloud' && supabaseAvailable
+                      ? 'Masuk & Sinkronkan Data'
+                      : 'Masuk ke Sistem'}
+              </span>
             </button>
+
+            {authChannel === 'cloud' && supabaseAvailable && (
+              <div className="text-center pt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCloudActionSwitch(cloudAction === 'signin' ? 'signup' : 'signin')
+                  }
+                  className="text-xs text-slate-400 hover:text-[#FB923C] transition-colors"
+                >
+                  {cloudAction === 'signin'
+                    ? 'Belum punya akun cloud? Daftar Akun Baru'
+                    : 'Sudah punya akun cloud? Masuk di sini'}
+                </button>
+              </div>
+            )}
 
             {showDefaultHintBox && (
               <div className="pt-3 border-t border-[#263042] flex items-start gap-2.5 text-[11px] text-slate-400 leading-relaxed">

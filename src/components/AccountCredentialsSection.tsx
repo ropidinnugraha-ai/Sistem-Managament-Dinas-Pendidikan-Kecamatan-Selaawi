@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   Check,
+  Cloud,
   Eye,
   EyeOff,
   KeyRound,
   Loader2,
   Lock,
+  Mail,
   ShieldAlert,
   User,
 } from 'lucide-react';
@@ -15,6 +17,7 @@ import {
   updateOwnCredentials,
   type LocalAuthAccount,
 } from '../utils/authStorage';
+import { updateSupabaseAccountProfile } from '../utils/supabaseSync';
 
 interface AccountCredentialsSectionProps {
   currentAccount: LocalAuthAccount;
@@ -31,6 +34,8 @@ export function AccountCredentialsSection({
   onNotify,
 }: AccountCredentialsSectionProps) {
   const isAdmin = currentAccount.role === 'admin';
+  const isSupabaseUser =
+    currentAccount.authProvider === 'supabase' || currentAccount.id.startsWith('supabase:');
 
   // --- Own Credential Form State ---
   const [newUsername, setNewUsername] = useState(currentAccount.username);
@@ -49,8 +54,6 @@ export function AccountCredentialsSection({
     setNewDisplayName(currentAccount.displayName);
   }, [currentAccount.id, currentAccount.username, currentAccount.displayName]);
 
-
-
   const handleSaveOwnCredentials = async (e: React.FormEvent) => {
     e.preventDefault();
     setOwnError(null);
@@ -59,6 +62,41 @@ export function AccountCredentialsSection({
       setOwnError('Masukkan password Anda saat ini untuk verifikasi.');
       return;
     }
+
+    if (isSupabaseUser) {
+      if (newPassword && newPassword !== confirmPassword) {
+        setOwnError('Konfirmasi password baru tidak cocok.');
+        return;
+      }
+
+      setSavingOwn(true);
+      try {
+        const updated = await updateSupabaseAccountProfile({
+          email: currentAccount.email || '',
+          currentPassword,
+          newPassword: newPassword || undefined,
+          displayName: newDisplayName.trim(),
+        });
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+        onAccountUpdated(updated);
+        onLogActivity?.(
+          'Perbarui Akun Cloud',
+          `Akun Cloud (${updated.email || updated.username}) memperbarui profil / password`
+        );
+        onNotify('Profil dan password akun Cloud berhasil diperbarui.', 'success');
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : 'Gagal memperbarui akun Cloud.';
+        setOwnError(msg);
+        onNotify(msg, 'error');
+      } finally {
+        setSavingOwn(false);
+      }
+      return;
+    }
+
     if (!newUsername.trim()) {
       setOwnError('Username baru tidak boleh kosong.');
       return;
@@ -104,8 +142,6 @@ export function AccountCredentialsSection({
     }
   };
 
-
-
   return (
     <section
       aria-label="Pengaturan Username dan Password Login"
@@ -114,20 +150,26 @@ export function AccountCredentialsSection({
       {/* Header */}
       <div className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <KeyRound className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+          {isSupabaseUser ? (
+            <Cloud className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+          ) : (
+            <KeyRound className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+          )}
           <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white">
-            Akun Login, Username &amp; Password
+            {isSupabaseUser ? 'Akun Cloud & Password Login' : 'Akun Login, Username & Password'}
           </h3>
         </div>
         <p className="text-xs font-mono text-slate-600 dark:text-slate-400">
-          <span>@{currentAccount.username}</span>
+          <span>{isSupabaseUser ? currentAccount.email || currentAccount.username : `@${currentAccount.username}`}</span>
           <span className="mx-1.5" aria-hidden="true">·</span>
           <span className="font-semibold text-[#C2410C] dark:text-[#FB923C]">
-            {isAdmin
-              ? 'Administrator'
-              : currentAccount.assignedSchool
-                ? `Operator · ${currentAccount.assignedSchool}`
-                : 'Pengguna / Operator'}
+            {isSupabaseUser
+              ? 'Cloud Multi-Perangkat'
+              : isAdmin
+                ? 'Administrator'
+                : currentAccount.assignedSchool
+                  ? `Operator · ${currentAccount.assignedSchool}`
+                  : 'Pengguna / Operator'}
           </span>
         </p>
       </div>
@@ -136,14 +178,16 @@ export function AccountCredentialsSection({
       <div className="px-6 py-5 space-y-4">
         <div>
           <h4 className="text-sm font-semibold text-black dark:text-white">
-            Ubah Username &amp; Password Anda
+            {isSupabaseUser ? 'Ubah Profil & Password Akun Cloud' : 'Ubah Username & Password Anda'}
           </h4>
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-            Perbarui username, nama tampilan, dan password login akun yang sedang aktif.
+            {isSupabaseUser
+              ? 'Perbarui nama tampilan dan password login Supabase untuk semua perangkat Anda.'
+              : 'Perbarui username, nama tampilan, dan password login akun yang sedang aktif.'}
           </p>
         </div>
 
-        {currentAccount.mustChangeDefaultCredentials && (
+        {currentAccount.mustChangeDefaultCredentials && !isSupabaseUser && (
           <div className="p-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-200">
             <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
             <p className="leading-relaxed">
@@ -164,29 +208,50 @@ export function AccountCredentialsSection({
 
         <form onSubmit={handleSaveOwnCredentials} className="space-y-3.5" noValidate>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="settings-own-username"
-                className="block text-xs font-semibold text-black dark:text-white mb-1.5"
-              >
-                Username Baru
-              </label>
-              <div className="relative">
-                <User className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-                <input
-                  id="settings-own-username"
-                  type="text"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  required
-                  value={newUsername}
-                  onChange={(e) => setNewUsername(e.target.value)}
-                  placeholder="Minimal 3 karakter"
-                  className="w-full min-h-[40px] pl-9 pr-3 rounded-xl glass-input text-xs sm:text-sm text-black dark:text-white focus:outline-none"
-                />
+            {isSupabaseUser ? (
+              <div>
+                <label
+                  htmlFor="settings-cloud-email"
+                  className="block text-xs font-semibold text-black dark:text-white mb-1.5"
+                >
+                  Email Akun Cloud
+                </label>
+                <div className="relative">
+                  <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                  <input
+                    id="settings-cloud-email"
+                    type="email"
+                    readOnly
+                    value={currentAccount.email || currentAccount.username}
+                    className="w-full min-h-[40px] pl-9 pr-3 rounded-xl glass-input text-xs sm:text-sm text-slate-600 dark:text-slate-300 opacity-85 focus:outline-none"
+                  />
+                </div>
               </div>
-            </div>
+            ) : (
+              <div>
+                <label
+                  htmlFor="settings-own-username"
+                  className="block text-xs font-semibold text-black dark:text-white mb-1.5"
+                >
+                  Username Baru
+                </label>
+                <div className="relative">
+                  <User className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                  <input
+                    id="settings-own-username"
+                    type="text"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    required
+                    value={newUsername}
+                    onChange={(e) => setNewUsername(e.target.value)}
+                    placeholder="Minimal 3 karakter"
+                    className="w-full min-h-[40px] pl-9 pr-3 rounded-xl glass-input text-xs sm:text-sm text-black dark:text-white focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
 
             <div>
               <label
@@ -242,7 +307,7 @@ export function AccountCredentialsSection({
                 htmlFor="settings-new-pw"
                 className="block text-xs font-semibold text-black dark:text-white mb-1.5"
               >
-                Password Baru
+                {isSupabaseUser ? 'Password Baru (Opsional)' : 'Password Baru'}
               </label>
               <div className="relative">
                 <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
@@ -250,7 +315,7 @@ export function AccountCredentialsSection({
                   id="settings-new-pw"
                   type={showNewPw ? 'text' : 'password'}
                   autoComplete="new-password"
-                  required
+                  required={!isSupabaseUser}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Minimal 6 karakter"
@@ -280,7 +345,7 @@ export function AccountCredentialsSection({
                   id="settings-confirm-pw"
                   type={showConfirmPw ? 'text' : 'password'}
                   autoComplete="new-password"
-                  required
+                  required={!isSupabaseUser}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Ulangi password baru"
@@ -309,12 +374,17 @@ export function AccountCredentialsSection({
               ) : (
                 <Check className="w-4 h-4" aria-hidden="true" />
               )}
-              <span>{savingOwn ? 'Menyimpan...' : 'Simpan Username & Password'}</span>
+              <span>
+                {savingOwn
+                  ? 'Menyimpan...'
+                  : isSupabaseUser
+                    ? 'Simpan Profil & Password Cloud'
+                    : 'Simpan Username & Password'}
+              </span>
             </button>
           </div>
         </form>
       </div>
-
     </section>
   );
 }

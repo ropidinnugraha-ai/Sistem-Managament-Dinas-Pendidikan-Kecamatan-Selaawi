@@ -2,6 +2,9 @@ import { useRef, useState } from 'react';
 import {
   BellRing,
   CheckCircle2,
+  Cloud,
+  CloudDownload,
+  CloudUpload,
   Download,
   FolderSync,
   HardDrive,
@@ -32,6 +35,13 @@ interface DatabaseStorageSectionProps {
   onUnbindLocalFile: () => Promise<void>;
   onExportBackup: () => void;
   onRestoreBackup: (file: File) => Promise<void>;
+  supabaseConfigured?: boolean;
+  cloudUserEmail?: string | null;
+  cloudSyncing?: boolean;
+  lastCloudSyncAt?: string | null;
+  cloudSyncError?: string | null;
+  onPushCloudNow?: () => Promise<void>;
+  onPullCloudNow?: () => Promise<void>;
 }
 
 export function DatabaseStorageSection({
@@ -51,9 +61,18 @@ export function DatabaseStorageSection({
   onUnbindLocalFile,
   onExportBackup,
   onRestoreBackup,
+  supabaseConfigured = false,
+  cloudUserEmail = null,
+  cloudSyncing = false,
+  lastCloudSyncAt = null,
+  cloudSyncError = null,
+  onPushCloudNow,
+  onPullCloudNow,
 }: DatabaseStorageSectionProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [busyAction, setBusyAction] = useState<'bind' | 'open' | 'sync' | 'restore' | null>(null);
+  const [busyAction, setBusyAction] = useState<
+    'bind' | 'open' | 'sync' | 'restore' | 'cloud-push' | 'cloud-pull' | null
+  >(null);
   const directFileSupported = isFileSystemAccessSupported();
 
   const handleBindClick = async () => {
@@ -84,6 +103,26 @@ export function DatabaseStorageSection({
     }
   };
 
+  const handleCloudPushClick = async () => {
+    if (!onPushCloudNow) return;
+    setBusyAction('cloud-push');
+    try {
+      await onPushCloudNow();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleCloudPullClick = async () => {
+    if (!onPullCloudNow) return;
+    setBusyAction('cloud-pull');
+    try {
+      await onPullCloudNow();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const handleRestoreChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -108,20 +147,28 @@ export function DatabaseStorageSection({
       ? 'text-amber-700 dark:text-amber-300'
       : 'text-emerald-700 dark:text-emerald-400';
 
+  const isCloudConnected = Boolean(supabaseConfigured && cloudUserEmail);
+
   return (
     <section
-      aria-label="Database Penyimpanan Internal Laptop"
+      aria-label="Database dan Sinkronisasi Perangkat"
       className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#263042] transition-colors"
     >
       {/* Header */}
       <div className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
-            <HardDrive className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
-            <span>Database Penyimpanan Internal Laptop</span>
+            {isCloudConnected ? (
+              <Cloud className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+            ) : (
+              <HardDrive className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+            )}
+            <span>Database &amp; Sinkronisasi Multi-Perangkat</span>
           </h3>
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-            Mode pribadi 100% lokal di perangkat Anda tanpa koneksi ke server luar atau pihak lain.
+            {isCloudConnected
+              ? 'Penyimpanan lokal cepat di perangkat + sinkronisasi otomatis antar perangkat via Supabase.'
+              : 'Penyimpanan lokal di perangkat Anda, siap dihubungkan ke Supabase untuk sinkronisasi antar perangkat.'}
           </p>
         </div>
         <p className="text-xs text-slate-600 dark:text-slate-400 tabular-nums shrink-0">
@@ -131,8 +178,112 @@ export function DatabaseStorageSection({
           <span className="mx-1.5" aria-hidden="true">·</span>
           {mediaCount} media
           <span className="mx-1.5" aria-hidden="true">·</span>
-          <span className="text-emerald-700 dark:text-emerald-400 font-medium">Lokal Aktif</span>
+          <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+            {isCloudConnected ? 'Cloud & Lokal Aktif' : 'Lokal Aktif'}
+          </span>
         </p>
+      </div>
+
+      {/* Baris 0: Sinkronisasi Cloud Multi-Perangkat (Supabase) */}
+      <div className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-black dark:text-white flex items-center gap-1.5">
+            <Cloud className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C] shrink-0" aria-hidden="true" />
+            <span>Sinkronisasi Cloud Supabase (2+ Perangkat)</span>
+          </p>
+
+          {isCloudConnected ? (
+            <div className="mt-1 space-y-0.5">
+              <p className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1.5 flex-wrap">
+                <CheckCircle2
+                  className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>
+                  Tersambung sebagai{' '}
+                  <span className="font-semibold text-black dark:text-white">
+                    {cloudUserEmail}
+                  </span>
+                </span>
+                {cloudSyncing ? (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[#C2410C] dark:text-[#FB923C] font-medium">
+                      Menyinkronkan...
+                    </span>
+                  </>
+                ) : lastCloudSyncAt ? (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>Tersinkron {new Date(lastCloudSyncAt).toLocaleString('id-ID')}</span>
+                  </>
+                ) : null}
+              </p>
+              {cloudSyncError && (
+                <p className="text-xs text-rose-600 dark:text-rose-400">
+                  {cloudSyncError}
+                </p>
+              )}
+            </div>
+          ) : supabaseConfigured ? (
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              Anda masuk menggunakan Mode Lokal. Keluar lalu masuk di tab{' '}
+              <span className="font-semibold text-black dark:text-white">Cloud Multi-Perangkat</span>{' '}
+              untuk mengaktifkan sinkronisasi otomatis ke laptop &amp; HP lain.
+            </p>
+          ) : (
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              Siap dihubungkan ke Supabase. Atur environment variable{' '}
+              <span className="font-mono text-[11px] text-black dark:text-white">
+                VITE_SUPABASE_URL
+              </span>{' '}
+              &amp;{' '}
+              <span className="font-mono text-[11px] text-black dark:text-white">
+                VITE_SUPABASE_ANON_KEY
+              </span>{' '}
+              lalu jalankan <span className="font-mono text-[11px]">supabase_schema.sql</span> di
+              SQL Editor Supabase.
+            </p>
+          )}
+        </div>
+
+        {isCloudConnected && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+            {onPushCloudNow && (
+              <button
+                type="button"
+                onClick={() => {
+                  void handleCloudPushClick();
+                }}
+                disabled={busyAction !== null || cloudSyncing}
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-primary text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-60"
+              >
+                <CloudUpload className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  {busyAction === 'cloud-push' ? 'Mengunggah...' : 'Simpan ke Cloud'}
+                </span>
+              </button>
+            )}
+            {onPullCloudNow && (
+              <button
+                type="button"
+                onClick={() => {
+                  void handleCloudPullClick();
+                }}
+                disabled={busyAction !== null || cloudSyncing}
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-secondary text-black dark:text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-60"
+              >
+                <CloudDownload
+                  className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]"
+                  aria-hidden="true"
+                />
+                <span>
+                  {busyAction === 'cloud-pull' ? 'Mengambil...' : 'Muat dari Cloud'}
+                </span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Baris 1: Sinkron File Internal Laptop */}
