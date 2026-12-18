@@ -29,6 +29,10 @@ alter table public.app_user_backups
 alter table public.app_user_backups
   add column if not exists updated_at timestamptz not null default now();
 
+-- Berikan izin akses schema & tabel ke role authenticated
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table public.app_user_backups to authenticated;
+
 -- Aktifkan Row-Level Security (RLS)
 alter table public.app_user_backups enable row level security;
 

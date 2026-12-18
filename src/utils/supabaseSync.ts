@@ -244,7 +244,7 @@ function translateSupabaseAuthError(err: unknown): string {
     lower.includes('row-level security') ||
     lower.includes('permission denied')
   ) {
-    return 'Izin akses database ditolak oleh kebijakan RLS Supabase. Jalankan ulang script supabase_schema.sql di SQL Editor Supabase.';
+    return `Izin akses database ditolak Supabase (${raw || code}). Pastikan Anda sudah menjalankan script SQL terbaru di SQL Editor Supabase lalu login ulang.`;
   }
   if (code === 'PGRST301' || lower.includes('jwt expired')) {
     return 'Sesi login Cloud telah berakhir. Silakan keluar lalu masuk kembali.';
@@ -406,16 +406,44 @@ export function subscribeSupabaseAuthChange(
   };
 }
 
+async function resolveAuthenticatedUserId(
+  fallbackUserId: string
+): Promise<string> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Konfigurasi Supabase belum tersedia.');
+  }
+
+  const { data } = await client.auth.getSession();
+  if (data.session?.user?.id) {
+    return data.session.user.id;
+  }
+
+  const { data: refreshed, error: refreshErr } = await client.auth.refreshSession();
+  if (!refreshErr && refreshed.session?.user?.id) {
+    return refreshed.session.user.id;
+  }
+
+  if (fallbackUserId) {
+    throw new Error(
+      'Sesi login Cloud belum aktif atau sudah kedaluwarsa. Silakan keluar lalu masuk kembali.'
+    );
+  }
+  throw new Error('Anda belum masuk ke akun Cloud Supabase.');
+}
+
 export async function fetchCloudBackup(
   userId: string
 ): Promise<CloudBackupRecord | null> {
   const client = getSupabaseClient();
   if (!client || !isSupabaseConfigured()) return null;
 
+  const activeUserId = await resolveAuthenticatedUserId(userId);
+
   const { data, error } = await client
     .from(SUPABASE_BACKUP_TABLE)
     .select('user_id, snapshot, record_count, device_label, sync_token, client_updated_at, updated_at')
-    .eq('user_id', userId)
+    .eq('user_id', activeUserId)
     .maybeSingle();
 
   if (error) {
@@ -429,7 +457,7 @@ export async function fetchCloudBackup(
   const validated = parseAndValidateDatabaseSnapshot(rawJson);
 
   return {
-    userId: String(data.user_id ?? userId),
+    userId: String(data.user_id ?? activeUserId),
     data: validated,
     recordCount: typeof data.record_count === 'number' ? data.record_count : 0,
     deviceLabel: typeof data.device_label === 'string' ? data.device_label : '',
@@ -455,13 +483,14 @@ export async function pushCloudBackup(
     throw new Error('Konfigurasi Supabase belum tersedia.');
   }
 
+  const activeUserId = await resolveAuthenticatedUserId(userId);
   const syncToken = getOrCreateDeviceSyncToken();
   const deviceLabel = getDeviceLabel();
   const nowIso = new Date().toISOString();
 
   const { error } = await client.from(SUPABASE_BACKUP_TABLE).upsert(
     {
-      user_id: userId,
+      user_id: activeUserId,
       snapshot,
       record_count: Math.max(0, Math.round(recordCount)),
       device_label: deviceLabel,
@@ -476,7 +505,7 @@ export async function pushCloudBackup(
   }
 
   setLastCloudSyncAt(nowIso);
-  setLastSyncedCloudUserId(userId);
+  setLastSyncedCloudUserId(activeUserId);
 
   return {
     syncedAt: nowIso,
