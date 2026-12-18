@@ -35,12 +35,14 @@ import { BambooBackdrop } from './BambooBackdrop';
 
 interface LoginScreenProps {
   authLoading?: boolean;
+  externalError?: string | null;
   onLoginSuccess: (account: LocalAuthAccount) => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
 }
 
 export function LoginScreen({
   authLoading = false,
+  externalError = null,
   onLoginSuccess,
   onNotify,
 }: LoginScreenProps) {
@@ -271,7 +273,7 @@ export function LoginScreen({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            {authError && (
+            {(authError || externalError) && (
               <div
                 role="alert"
                 className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/35 text-xs text-rose-200 flex items-start gap-2.5"
@@ -280,7 +282,7 @@ export function LoginScreen({
                   className="w-4 h-4 text-rose-400 shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
-                <span className="leading-relaxed">{authError}</span>
+                <span className="leading-relaxed">{authError || externalError}</span>
               </div>
             )}
 

@@ -76,8 +76,10 @@ function isSchemaFunctionOrTableMissing(err: unknown): boolean {
     code === 'PGRST205' ||
     code === '42P01' ||
     code === '42883' ||
+    code === '42702' ||
     lower.includes('could not find the function') ||
     lower.includes('could not find the table') ||
+    lower.includes('is ambiguous') ||
     (lower.includes('relation') && lower.includes('does not exist'))
   );
 }

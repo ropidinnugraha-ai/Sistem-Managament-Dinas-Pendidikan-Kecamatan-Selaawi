@@ -230,6 +230,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+#variable_conflict use_column
 declare
   v_uid uuid := auth.uid();
   v_email text := lower(trim(coalesce(auth.jwt() ->> 'email', '')));
@@ -240,7 +241,7 @@ begin
   end if;
 
   -- Jika belum ada satu pun Admin di database, jadikan pengguna pertama sebagai Admin
-  if not exists (select 1 from public.cloud_school_accounts where role = 'admin') then
+  if not exists (select 1 from public.cloud_school_accounts csa where csa.role = 'admin') then
     insert into public.cloud_school_accounts (
       email,
       user_id,
@@ -269,10 +270,10 @@ begin
 
   select *
   into v_row
-  from public.cloud_school_accounts a
-  where a.user_id = v_uid
-     or a.email = v_email
-  order by case when a.user_id = v_uid then 0 else 1 end
+  from public.cloud_school_accounts csa
+  where csa.user_id = v_uid
+     or csa.email = v_email
+  order by case when csa.user_id = v_uid then 0 else 1 end
   limit 1;
 
   if not found then
@@ -288,11 +289,11 @@ begin
   end if;
 
   if v_row.user_id is null then
-    update public.cloud_school_accounts
+    update public.cloud_school_accounts csa
     set user_id = v_uid,
         updated_at = now()
-    where email = v_row.email
-      and (user_id is null or user_id = v_uid);
+    where csa.email = v_row.email
+      and (csa.user_id is null or csa.user_id = v_uid);
   end if;
 
   return query

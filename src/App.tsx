@@ -317,6 +317,7 @@ export default function App() {
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
   const [cloudAccess, setCloudAccess] = useState<CloudAccountResolution | null>(null);
   const [cloudAccessLoading, setCloudAccessLoading] = useState<boolean>(false);
+  const [loginExternalError, setLoginExternalError] = useState<string | null>(null);
   const [cloudBackupReadyForUser, setCloudBackupReadyForUser] = useState<string | null>(null);
   const [cloudProfilSekolah, setCloudProfilSekolah] = useState<ProfilSekolahItem[]>([]);
   const [cloudProfilGuru, setCloudProfilGuru] = useState<ProfilGuruItem[]>([]);
@@ -676,6 +677,7 @@ export default function App() {
       const isCloudAcc = Boolean(extractSupabaseUserId(account));
       if (!isCloudAcc) {
         setCloudAccess(null);
+        setLoginExternalError(null);
         setActiveSessionAccount(account.id);
         setCurrentAccount(account);
         setShowFirstLoginCredModal(Boolean(account.mustChangeDefaultCredentials));
@@ -689,6 +691,7 @@ export default function App() {
       setActiveSessionAccount(null);
       setShowFirstLoginCredModal(false);
       setCloudAccessLoading(true);
+      setLoginExternalError(null);
       setCloudBackupReadyForUser(null);
       setCurrentAccount(account);
       void resolveCloudAccountAccess(account.email)
@@ -718,15 +721,15 @@ export default function App() {
           }
         })
         .catch((err) => {
-          setCloudAccess(null);
-          setCurrentAccount(null);
-          void signOutSupabase();
-          pushToast(
+          const msg =
             err instanceof Error
               ? err.message
-              : 'Gagal memverifikasi akses akun Cloud.',
-            'error'
-          );
+              : 'Gagal memverifikasi akses akun Cloud.';
+          setCloudAccess(null);
+          setCurrentAccount(null);
+          setLoginExternalError(msg);
+          void signOutSupabase();
+          pushToast(msg, 'error');
         })
         .finally(() => {
           setCloudAccessLoading(false);
@@ -739,6 +742,7 @@ export default function App() {
     cloudHydratedUserRef.current = null;
     cloudKepegawaianBootstrappedRef.current = null;
     setCloudBackupReadyForUser(null);
+    setLoginExternalError(null);
     setCloudAccess(null);
     setCloudProfilSekolah([]);
     setCloudProfilGuru([]);
@@ -5145,6 +5149,7 @@ export default function App() {
         <ToastRegion toasts={toasts} />
         <LoginScreen
           authLoading={authLoading || cloudAccessLoading}
+          externalError={loginExternalError}
           onLoginSuccess={handleLoginSuccess}
           onNotify={pushToast}
         />
