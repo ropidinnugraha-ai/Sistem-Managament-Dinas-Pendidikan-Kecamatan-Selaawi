@@ -1,18 +1,47 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 let cachedClient: SupabaseClient | null = null;
+let cachedConfigSignature = '';
+
+function stripWrappingQuotes(value: string): string {
+  return value.trim().replace(/^["']+|["']+$/g, '').trim();
+}
 
 function readSupabaseEnv(): { url: string; key: string } {
   const rawUrl =
     typeof import.meta !== 'undefined' && import.meta.env
-      ? String(import.meta.env.VITE_SUPABASE_URL ?? '').trim()
+      ? stripWrappingQuotes(String(import.meta.env.VITE_SUPABASE_URL ?? ''))
       : '';
   const rawKey =
     typeof import.meta !== 'undefined' && import.meta.env
-      ? String(import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim()
+      ? stripWrappingQuotes(String(import.meta.env.VITE_SUPABASE_ANON_KEY ?? ''))
       : '';
 
-  return { url: rawUrl, key: rawKey };
+  return { url: normalizeSupabaseUrl(rawUrl), key: rawKey };
+}
+
+function normalizeSupabaseUrl(rawUrl: string): string {
+  if (!rawUrl) return '';
+  try {
+    const parsed = new URL(rawUrl);
+    // Reject Supabase web dashboard URLs accidentally pasted instead of API Project URL
+    if (
+      parsed.hostname === 'supabase.com' ||
+      parsed.hostname === 'www.supabase.com' ||
+      parsed.hostname === 'app.supabase.com'
+    ) {
+      // Auto-convert dashboard project URL if format is /dashboard/project/<ref>
+      const match = parsed.pathname.match(/\/project\/([a-z0-9]{10,40})/i);
+      if (match?.[1]) {
+        return `https://${match[1].toLowerCase()}.supabase.co`;
+      }
+      return '';
+    }
+    // Always use clean origin so trailing paths like /rest/v1 or /auth/v1 never break requests
+    return parsed.origin;
+  } catch {
+    return rawUrl;
+  }
 }
 
 function isValidSupabaseUrl(rawUrl: string): boolean {
@@ -46,9 +75,12 @@ export function isSupabaseConfigured(): boolean {
 
 export function getSupabaseClient(): SupabaseClient | null {
   if (!isSupabaseConfigured()) return null;
-  if (cachedClient) return cachedClient;
 
   const { url, key } = readSupabaseEnv();
+  const signature = `${url}|${key}`;
+  if (cachedClient && cachedConfigSignature === signature) return cachedClient;
+
+  cachedConfigSignature = signature;
   cachedClient = createClient(url, key, {
     auth: {
       persistSession: true,

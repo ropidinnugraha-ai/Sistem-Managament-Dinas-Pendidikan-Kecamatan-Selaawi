@@ -189,6 +189,9 @@ function translateSupabaseAuthError(err: unknown): string {
   if (lower.includes('rate limit') || lower.includes('too many requests')) {
     return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
   }
+  if (lower.includes('invalid path specified in request url')) {
+    return 'Format VITE_SUPABASE_URL di Vercel belum tepat (ada path tambahan atau bukan Project URL). Pastikan nilainya hanya https://kodeproyek.supabase.co lalu Redeploy.';
+  }
   if (lower.includes('network') || lower.includes('failed to fetch')) {
     return 'Gagal terhubung ke server Supabase. Periksa koneksi internet Anda.';
   }
