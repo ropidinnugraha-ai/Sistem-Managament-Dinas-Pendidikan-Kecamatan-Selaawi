@@ -3,13 +3,18 @@ import {
   BookOpen,
   Building2,
   Check,
+  CheckCircle2,
   Clock,
   Copy,
   Edit3,
   Eye,
+  FileSpreadsheet,
   GraduationCap,
+  HardDrive,
   Image,
+  KeyRound,
   Landmark,
+  LayoutGrid,
   Maximize2,
   Minimize2,
   Moon,
@@ -25,7 +30,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import type { ProfilSekolahItem, SettingsTab, ThemeMode } from '../types/finance';
 export type WorkspaceAccessRole = 'admin' | 'operator' | 'unauthorized';
@@ -194,6 +199,108 @@ export function SettingsView({
       setInternalTab(tab);
     }
   };
+
+  type SystemCategoryId = 'akun' | 'tampilan' | 'database' | 'impor' | 'semua';
+
+  const hasAccountPanel = Boolean(
+    (currentAccount && onAccountUpdated) || (supabaseConfigured && isCloudAdmin)
+  );
+  const hasDatabasePanel = !isCloudSchoolOperator;
+  const hasImportPanel = isAdmin;
+
+  const systemCategories = useMemo(() => {
+    const items: {
+      id: SystemCategoryId;
+      label: string;
+      description: string;
+      icon: typeof KeyRound;
+    }[] = [];
+
+    if (hasAccountPanel) {
+      items.push({
+        id: 'akun',
+        label: 'Akun & Akses',
+        description:
+          supabaseConfigured && isCloudAdmin
+            ? 'Kelola akun login, password Cloud, dan akses 29 sekolah'
+            : 'Kelola profil akun, username, dan password login Anda',
+        icon: KeyRound,
+      });
+    }
+
+    items.push({
+      id: 'tampilan',
+      label: 'Tampilan & Identitas',
+      description:
+        'Atur mode terang/gelap, format jam, aplikasi WebApp, nama headbar, logo, dan gambar latar belakang',
+      icon: Wallpaper,
+    });
+
+    if (hasDatabasePanel) {
+      items.push({
+        id: 'database',
+        label: 'Database & Cadangan',
+        description:
+          'Sinkronisasi Cloud Supabase, file database harddisk (.json), cadangan manual, dan kapasitas browser',
+        icon: HardDrive,
+      });
+    }
+
+    if (hasImportPanel) {
+      items.push({
+        id: 'impor',
+        label: 'Impor Excel',
+        description:
+          'Unggah data massal (.xlsx, .xls, .csv) langsung terhubung ke Dashboard, Administrasi, Kepegawaian, dan Keuangan',
+        icon: FileSpreadsheet,
+      });
+    }
+
+    items.push({
+      id: 'semua',
+      label: 'Semua',
+      description: 'Tampilkan seluruh kategori pengaturan sistem secara berurutan',
+      icon: LayoutGrid,
+    });
+
+    return items;
+  }, [hasAccountPanel, hasDatabasePanel, hasImportPanel, supabaseConfigured, isCloudAdmin]);
+
+  const [selectedCategory, setSelectedCategory] = useState<SystemCategoryId>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = window.sessionStorage.getItem('settings_system_category');
+      if (
+        saved === 'akun' ||
+        saved === 'tampilan' ||
+        saved === 'database' ||
+        saved === 'impor' ||
+        saved === 'semua'
+      ) {
+        return saved;
+      }
+    }
+    return hasAccountPanel ? 'akun' : 'tampilan';
+  });
+
+  const activeCategory: SystemCategoryId = systemCategories.some(
+    (cat) => cat.id === selectedCategory
+  )
+    ? selectedCategory
+    : systemCategories[0]?.id ?? 'tampilan';
+
+  const handleSelectCategory = (catId: SystemCategoryId) => {
+    setSelectedCategory(catId);
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.setItem('settings_system_category', catId);
+      } catch {
+        // Abaikan jika sessionStorage tidak tersedia
+      }
+    }
+  };
+
+  const activeCategoryMeta =
+    systemCategories.find((c) => c.id === activeCategory) ?? systemCategories[0];
 
   const { isInstalled } = usePWAInstall();
   const [isOnline, setIsOnline] = useState(() =>
@@ -465,7 +572,7 @@ export function SettingsView({
       : 'Siap dipasang';
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="max-w-6xl space-y-6">
       {/* Header & Submenu Pengaturan */}
       <header className="px-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -475,7 +582,7 @@ export function SettingsView({
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
             {currentTab === 'panduan-bantuan'
               ? 'Buku Panduan penggunaan lengkap, FAQ, dan pembaruan fitur otomatis'
-              : 'Preferensi tampilan, akun login, nama headbar, icon, format jam, dan data lokal'}
+              : 'Kelola akun, akses sekolah, database, tampilan aplikasi, dan impor data'}
           </p>
         </div>
 
@@ -488,7 +595,7 @@ export function SettingsView({
                 key={sub.id}
                 type="button"
                 onClick={() => handleSelectTab(sub.id)}
-                className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   isActive
                     ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
@@ -514,72 +621,277 @@ export function SettingsView({
           onNotify={onNotify}
         />
       ) : (
-        <>
-          {currentAccount && onAccountUpdated && (
-            <AccountCredentialsSection
-              currentAccount={currentAccount}
-              profilSekolahList={profilSekolahList}
-              onAccountUpdated={onAccountUpdated}
-              onLogActivity={onLogAccountActivity}
-              onNotify={onNotify}
-            />
-          )}
-
-          {/* Database Penyimpanan Internal Laptop & Cloud (disembunyikan untuk Operator Portal Sekolah) */}
-          {!isCloudSchoolOperator && (
-            <DatabaseStorageSection
-              transactionCount={transactionCount}
-              schoolCount={schoolCount}
-              mediaCount={mediaCount}
-              totalRecordCount={totalPersistedRecords}
-              boundFileName={boundFileName}
-              lastFileSyncAt={lastFileSyncAt}
-              lastManualBackupAt={lastManualBackupAt}
-              backupReminderInterval={backupReminderInterval}
-              onChangeBackupReminderInterval={onChangeBackupReminderInterval}
-              storageUsage={storageUsage}
-              onBindLocalFile={onBindLocalFile}
-              onOpenLocalFile={onOpenLocalFile}
-              onSyncNow={onSyncNow}
-              onUnbindLocalFile={onUnbindLocalFile}
-              onExportBackup={onExportBackup}
-              onRestoreBackup={onRestoreBackup}
-              supabaseConfigured={supabaseConfigured}
-              cloudUserEmail={cloudUserEmail}
-              cloudSyncing={cloudSyncing}
-              lastCloudSyncAt={lastCloudSyncAt}
-              cloudSyncError={cloudSyncError}
-              onPushCloudNow={onPushCloudNow}
-              onPullCloudNow={onPullCloudNow}
-            />
-          )}
-
-          {/* Manajemen Akses Email 29 Sekolah & Portal Persetujuan (Khusus Admin Cloud) */}
-          {supabaseConfigured && isCloudAdmin && (
-            <CloudSchoolAccessSection
-              currentAdminEmail={cloudUserEmail}
-              schemaMissing={cloudSchemaMissing}
-              onPublishKepegawaianToCloud={onPublishKepegawaianToCloud}
-              onNotify={onNotify}
-            />
-          )}
-
-          {/* Panel Preferensi Kustomisasi */}
-          <div className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#263042] transition-colors">
-
-        {/* Rubah Nama di Headbar & Login */}
-        <section aria-label="Ubah Nama Aplikasi" className="px-6 py-5 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
-                <Edit3 className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
-                <span>Nama Headbar &amp; Halaman Utama</span>
-              </h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                Sesuaikan nama instansi atau judul sistem yang tampil di bilah atas (Headbar) dan layar utama
-              </p>
+        <div className="space-y-6">
+          {/* Bar Navigasi Kategori Pengaturan Sistem */}
+          <nav
+            aria-label="Kategori Pengaturan Sistem"
+            className="glass-panel rounded-2xl p-3 sm:p-4 space-y-2.5"
+          >
+            <div
+              role="tablist"
+              aria-label="Pilih kategori pengaturan"
+              className="flex items-center gap-1.5 p-1 glass-inset rounded-xl overflow-x-auto no-native-scrollbar"
+            >
+              {systemCategories.map((cat) => {
+                const CatIcon = cat.icon;
+                const isSelected = activeCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => handleSelectCategory(cat.id)}
+                    className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
+                      isSelected
+                        ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
+                    }`}
+                  >
+                    <CatIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{cat.label}</span>
+                  </button>
+                );
+              })}
             </div>
-          </div>
+
+            {activeCategoryMeta && (
+              <p className="px-1 text-xs text-slate-600 dark:text-slate-400">
+                <span className="font-semibold text-black dark:text-white">
+                  {activeCategoryMeta.label}
+                </span>
+                <span className="mx-1.5" aria-hidden="true">·</span>
+                <span>{activeCategoryMeta.description}</span>
+              </p>
+            )}
+          </nav>
+
+          {/* KATEGORI 1: AKUN & AKSES */}
+          {hasAccountPanel && (activeCategory === 'akun' || activeCategory === 'semua') && (
+            <div className="space-y-5">
+              {activeCategory === 'semua' && (
+                <div className="px-1 flex items-center justify-between border-b border-slate-200 dark:border-[#263042] pb-2">
+                  <h3 className="font-display font-semibold text-sm text-black dark:text-white">
+                    01. Akun &amp; Akses Sekolah
+                  </h3>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    Kredensial &amp; otorisasi pengguna
+                  </span>
+                </div>
+              )}
+
+              {currentAccount && onAccountUpdated && (
+                <AccountCredentialsSection
+                  currentAccount={currentAccount}
+                  profilSekolahList={profilSekolahList}
+                  onAccountUpdated={onAccountUpdated}
+                  onLogActivity={onLogAccountActivity}
+                  onNotify={onNotify}
+                />
+              )}
+
+              {supabaseConfigured && isCloudAdmin && (
+                <CloudSchoolAccessSection
+                  currentAdminEmail={cloudUserEmail}
+                  schemaMissing={cloudSchemaMissing}
+                  onPublishKepegawaianToCloud={onPublishKepegawaianToCloud}
+                  onNotify={onNotify}
+                />
+              )}
+            </div>
+          )}
+
+          {/* KATEGORI 2: TAMPILAN & IDENTITAS */}
+          {(activeCategory === 'tampilan' || activeCategory === 'semua') && (
+            <div className="space-y-5">
+              {activeCategory === 'semua' && (
+                <div className="px-1 flex items-center justify-between border-b border-slate-200 dark:border-[#263042] pb-2">
+                  <h3 className="font-display font-semibold text-sm text-black dark:text-white">
+                    {hasAccountPanel ? '02.' : '01.'} Tampilan, Identitas &amp; Aplikasi
+                  </h3>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    Tema, jam, logo, dan latar belakang
+                  </span>
+                </div>
+              )}
+
+              {/* Sub-panel A: Preferensi Antarmuka & Aplikasi */}
+              <div className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#263042] transition-colors">
+                <div className="px-6 py-4">
+                  <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
+                    <Sliders className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                    <span>Preferensi Antarmuka &amp; Aplikasi</span>
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                    Sesuaikan mode warna layar, format penunjuk waktu, dan status pemasangan aplikasi offline
+                  </p>
+                </div>
+
+                {/* Tampilan Aplikasi (Tema) */}
+                <section
+                  aria-label="Pengaturan Tema Tampilan"
+                  className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-semibold text-black dark:text-white">
+                      Mode Warna Tampilan
+                    </h4>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                      {theme === 'dark'
+                        ? 'Mode gelap Obsidian & Ember sedang aktif.'
+                        : 'Mode terang sedang aktif dengan kontras tinggi dan bersih.'}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 self-start sm:self-center shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onThemeChange('light')}
+                      className={`inline-flex items-center gap-1.5 px-1.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                        theme === 'light'
+                          ? 'text-black dark:text-white font-semibold'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white'
+                      }`}
+                    >
+                      <Sun className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Terang</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={theme === 'dark'}
+                      aria-label={
+                        theme === 'dark'
+                          ? 'Geser untuk mengaktifkan Mode Terang'
+                          : 'Geser untuk mengaktifkan Mode Gelap'
+                      }
+                      onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
+                      className={`relative inline-flex h-7 w-13 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0D1017] ${
+                        theme === 'dark'
+                          ? 'bg-[#EA580C]'
+                          : 'bg-slate-300 dark:bg-slate-600'
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none inline-flex h-6 w-6 transform items-center justify-center rounded-full bg-white shadow-sm transition-transform duration-200 ease-out ${
+                          theme === 'dark' ? 'translate-x-6' : 'translate-x-0'
+                        }`}
+                      >
+                        {theme === 'dark' ? (
+                          <Moon className="w-3 h-3 text-[#EA580C]" />
+                        ) : (
+                          <Sun className="w-3 h-3 text-amber-500" />
+                        )}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onThemeChange('dark')}
+                      className={`inline-flex items-center gap-1.5 px-1.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                        theme === 'dark'
+                          ? 'text-[#EA580C] dark:text-[#FB923C] font-semibold'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white'
+                      }`}
+                    >
+                      <Moon className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Gelap</span>
+                    </button>
+                  </div>
+                </section>
+
+                {/* Format Jam (12 Jam AM/PM atau 24 Jam) */}
+                <section
+                  aria-label="Format Jam Realtime"
+                  className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-semibold text-black dark:text-white flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                      <span>Format Jam Realtime</span>
+                    </h4>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                      Pilih tampilan penunjuk waktu di bilah atas antara format 24 Jam atau 12 Jam (AM/PM)
+                    </p>
+                  </div>
+
+                  <div className="inline-flex items-center p-1 glass-inset rounded-xl shrink-0 self-start sm:self-center">
+                    <button
+                      type="button"
+                      onClick={() => handleClockChange('24h')}
+                      className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                        clockFormat === '24h'
+                          ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
+                      }`}
+                    >
+                      24 Jam
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleClockChange('12h')}
+                      className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                        clockFormat === '12h'
+                          ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
+                      }`}
+                    >
+                      12 Jam (AM/PM)
+                    </button>
+                  </div>
+                </section>
+
+                {/* Status WebApp & Pemasangan */}
+                <section
+                  aria-label="Aplikasi WebApp dan Mode Offline"
+                  className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-semibold text-black dark:text-white">
+                      Aplikasi WebApp &amp; Mode Offline
+                    </h4>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                      {appStatusLabel}
+                      <span className="mx-1.5" aria-hidden="true">·</span>
+                      <span className={isOnline ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
+                        {isOnline ? 'Terhubung ke jaringan' : 'Mode offline'}
+                      </span>
+                    </p>
+                  </div>
+
+                  <div className="shrink-0 self-start sm:self-center">
+                    <PWAInstallButton />
+                  </div>
+                </section>
+              </div>
+
+              {/* Sub-panel B: Identitas Instansi & Logo */}
+              <div className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#263042] transition-colors">
+                <div className="px-6 py-4">
+                  <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                    <span>Identitas Instansi &amp; Logo</span>
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                    Ubah nama instansi serta ikon atau logo yang tampil di Headbar dan layar masuk
+                  </p>
+                </div>
+
+                {/* Rubah Nama di Headbar & Login */}
+                <section aria-label="Ubah Nama Aplikasi" className="px-6 py-5 space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h4 className="text-sm font-semibold text-black dark:text-white flex items-center gap-2">
+                        <Edit3 className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                        <span>Nama Headbar &amp; Halaman Utama</span>
+                      </h4>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                        Sesuaikan nama instansi atau judul sistem yang tampil di bilah atas (Headbar) dan layar utama
+                      </p>
+                    </div>
+                  </div>
 
           <form onSubmit={handleSaveTitle} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <input
@@ -603,10 +915,10 @@ export function SettingsView({
         <section aria-label="Ganti Icon Aplikasi" className="px-6 py-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
+              <h4 className="text-sm font-semibold text-black dark:text-white flex items-center gap-2">
                 <Image className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
                 <span>Icon Headbar &amp; Layar Utama</span>
-              </h3>
+              </h4>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                 Pilih simbol ikon resmi atau upload foto/logo dari penyimpanan internal (format JPG, JPEG, PNG)
               </p>
@@ -644,7 +956,7 @@ export function SettingsView({
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                     <p className="text-xs sm:text-sm font-semibold text-[#C2410C] dark:text-[#FB923C]">
                       Foto Kustom Aktif
                     </p>
@@ -718,9 +1030,13 @@ export function SettingsView({
             </div>
           </div>
         </section>
+              </div>
 
-        {/* Ganti Background Halaman & Layar Login */}
-        <section aria-label="Background Halaman dan Layar Login" className="px-6 py-5 space-y-5">
+              {/* Sub-panel C: Studio Background Halaman & Layar Login */}
+              <section
+                aria-label="Background Halaman dan Layar Login"
+                className="glass-panel rounded-2xl px-6 py-5 space-y-5 transition-colors"
+              >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
@@ -1143,157 +1459,81 @@ export function SettingsView({
               </div>
             </div>
           </div>
-        </section>
+              </section>
+            </div>
+          )}
 
-        {/* Format Jam (12 Jam AM/PM atau 24 Jam) */}
-        <section aria-label="Format Jam Realtime" className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="min-w-0">
-            <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
-              <Clock className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
-              <span>Format Jam Realtime</span>
-            </h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-              Pilih tampilan penunjuk waktu di bilah atas antara format 24 Jam atau 12 Jam (AM/PM)
-            </p>
-          </div>
+          {/* KATEGORI 3: DATABASE & CADANGAN */}
+          {hasDatabasePanel && (activeCategory === 'database' || activeCategory === 'semua') && (
+            <div className="space-y-5">
+              {activeCategory === 'semua' && (
+                <div className="px-1 flex items-center justify-between border-b border-slate-200 dark:border-[#263042] pb-2">
+                  <h3 className="font-display font-semibold text-sm text-black dark:text-white">
+                    {hasAccountPanel ? '03.' : '02.'} Database &amp; Cadangan
+                  </h3>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    Cloud, file harddisk, dan cadangan manual
+                  </span>
+                </div>
+              )}
 
-          <div className="inline-flex items-center p-1 glass-inset rounded-xl shrink-0 self-start sm:self-center">
-            <button
-              type="button"
-              onClick={() => handleClockChange('24h')}
-              className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors ${
-                clockFormat === '24h'
-                  ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
-              }`}
-            >
-              24 Jam
-            </button>
-            <button
-              type="button"
-              onClick={() => handleClockChange('12h')}
-              className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors ${
-                clockFormat === '12h'
-                  ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
-              }`}
-            >
-              12 Jam (AM/PM)
-            </button>
-          </div>
-        </section>
+              <DatabaseStorageSection
+                transactionCount={transactionCount}
+                schoolCount={schoolCount}
+                mediaCount={mediaCount}
+                totalRecordCount={totalPersistedRecords}
+                boundFileName={boundFileName}
+                lastFileSyncAt={lastFileSyncAt}
+                lastManualBackupAt={lastManualBackupAt}
+                backupReminderInterval={backupReminderInterval}
+                onChangeBackupReminderInterval={onChangeBackupReminderInterval}
+                storageUsage={storageUsage}
+                onBindLocalFile={onBindLocalFile}
+                onOpenLocalFile={onOpenLocalFile}
+                onSyncNow={onSyncNow}
+                onUnbindLocalFile={onUnbindLocalFile}
+                onExportBackup={onExportBackup}
+                onRestoreBackup={onRestoreBackup}
+                supabaseConfigured={supabaseConfigured}
+                cloudUserEmail={cloudUserEmail}
+                cloudSyncing={cloudSyncing}
+                lastCloudSyncAt={lastCloudSyncAt}
+                cloudSyncError={cloudSyncError}
+                onPushCloudNow={onPushCloudNow}
+                onPullCloudNow={onPullCloudNow}
+              />
+            </div>
+          )}
 
-        {/* Tampilan Aplikasi (Tema) */}
-        <section
-          aria-label="Pengaturan Tema Tampilan"
-          className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        >
-          <div className="min-w-0">
-            <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white">
-              Tampilan Aplikasi
-            </h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-              {theme === 'dark'
-                ? 'Mode gelap Obsidian & Ember aktif sesuai desain referensi.'
-                : 'Mode terang aktif dengan kontras tinggi dan bersih.'}
-            </p>
-          </div>
+          {/* KATEGORI 4: IMPOR DATA EXCEL */}
+          {hasImportPanel && (activeCategory === 'impor' || activeCategory === 'semua') && (
+            <div className="space-y-5">
+              {activeCategory === 'semua' && (
+                <div className="px-1 flex items-center justify-between border-b border-slate-200 dark:border-[#263042] pb-2">
+                  <h3 className="font-display font-semibold text-sm text-black dark:text-white">
+                    {hasAccountPanel && hasDatabasePanel
+                      ? '04.'
+                      : hasAccountPanel || hasDatabasePanel
+                        ? '03.'
+                        : '02.'}{' '}
+                    Impor Data Format Excel
+                  </h3>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    Impor massal terhubung ke menu
+                  </span>
+                </div>
+              )}
 
-          <div className="flex items-center gap-2.5 self-start sm:self-center shrink-0">
-            <button
-              type="button"
-              onClick={() => onThemeChange('light')}
-              className={`inline-flex items-center gap-1.5 px-1.5 py-1 text-xs font-medium transition-colors ${
-                theme === 'light'
-                  ? 'text-black dark:text-white font-semibold'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white'
-              }`}
-            >
-              <Sun className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Terang</span>
-            </button>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={theme === 'dark'}
-              aria-label={
-                theme === 'dark'
-                  ? 'Geser untuk mengaktifkan Mode Terang'
-                  : 'Geser untuk mengaktifkan Mode Gelap'
-              }
-              onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
-              className={`relative inline-flex h-7 w-13 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0D1017] ${
-                theme === 'dark'
-                  ? 'bg-[#EA580C]'
-                  : 'bg-slate-300 dark:bg-slate-600'
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`pointer-events-none inline-flex h-6 w-6 transform items-center justify-center rounded-full bg-white shadow-sm transition-transform duration-200 ease-out ${
-                  theme === 'dark' ? 'translate-x-6' : 'translate-x-0'
-                }`}
-              >
-                {theme === 'dark' ? (
-                  <Moon className="w-3 h-3 text-[#EA580C]" />
-                ) : (
-                  <Sun className="w-3 h-3 text-amber-500" />
-                )}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onThemeChange('dark')}
-              className={`inline-flex items-center gap-1.5 px-1.5 py-1 text-xs font-medium transition-colors ${
-                theme === 'dark'
-                  ? 'text-[#EA580C] dark:text-[#FB923C] font-semibold'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white'
-              }`}
-            >
-              <Moon className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Gelap</span>
-            </button>
-          </div>
-        </section>
-
-        {/* Status WebApp & Pemasangan */}
-        <section
-          aria-label="Aplikasi WebApp dan Mode Offline"
-          className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        >
-          <div className="min-w-0">
-            <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white">
-              Aplikasi WebApp
-            </h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-              {appStatusLabel}
-              <span className="mx-1.5" aria-hidden="true">·</span>
-              <span className={isOnline ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
-                {isOnline ? 'Terhubung ke jaringan' : 'Mode offline'}
-              </span>
-            </p>
-          </div>
-
-          <div className="shrink-0 self-start sm:self-center">
-            <PWAInstallButton />
-          </div>
-        </section>
-      </div>
-
-      {/* Impor Data Excel (Khusus Admin) */}
-      {isAdmin && (
-        <ExcelImportSection
-          assignedSchool={assignedSchool}
-          counts={excelCounts}
-          onImportComplete={onImportExcelComplete}
-          onNavigateToTarget={onNavigateAfterImport}
-          onNotify={onNotify}
-        />
-      )}
-
-        </>
+              <ExcelImportSection
+                assignedSchool={assignedSchool}
+                counts={excelCounts}
+                onImportComplete={onImportExcelComplete}
+                onNavigateToTarget={onNavigateAfterImport}
+                onNotify={onNotify}
+              />
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
