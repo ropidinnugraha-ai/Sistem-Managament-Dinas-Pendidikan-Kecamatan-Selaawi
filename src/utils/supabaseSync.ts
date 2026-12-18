@@ -384,6 +384,51 @@ export async function updateSupabaseAccountProfile(params: {
   return mapSupabaseUserToAccount(data.user);
 }
 
+export async function sendSupabasePasswordResetEmail(email: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    throw new Error('Konfigurasi Supabase belum tersedia.');
+  }
+  const cleanEmail = email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('Format alamat email tidak valid.');
+  }
+
+  const redirectTo =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : undefined;
+
+  const { error } = await client.auth.resetPasswordForEmail(cleanEmail, {
+    redirectTo,
+  });
+
+  if (error) {
+    throw new Error(translateSupabaseAuthError(error));
+  }
+}
+
+export async function completeSupabasePasswordRecovery(
+  newPassword: string
+): Promise<LocalAuthAccount> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Koneksi Supabase belum dikonfigurasi.');
+  }
+  if (!newPassword || newPassword.length < 6) {
+    throw new Error('Password baru minimal terdiri dari 6 karakter.');
+  }
+
+  const { data, error } = await client.auth.updateUser({
+    password: newPassword,
+  });
+  if (error || !data.user) {
+    throw new Error(translateSupabaseAuthError(error));
+  }
+
+  return mapSupabaseUserToAccount(data.user);
+}
+
 export async function signOutSupabase(): Promise<void> {
   const client = getSupabaseClient();
   if (!client) return;

@@ -34,6 +34,9 @@ export interface CloudSchoolAccountRow {
   assignedSchool: string;
   npsn: string;
   isActive: boolean;
+  passwordInitializedAt: string | null;
+  passwordUpdatedAt: string | null;
+  passwordResetRequestedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -93,6 +96,16 @@ function mapCloudSchoolAccountRow(row: Record<string, unknown>): CloudSchoolAcco
     assignedSchool: String(row.assigned_school ?? ''),
     npsn: String(row.npsn ?? ''),
     isActive: row.is_active !== false,
+    passwordInitializedAt:
+      typeof row.password_initialized_at === 'string'
+        ? row.password_initialized_at
+        : null,
+    passwordUpdatedAt:
+      typeof row.password_updated_at === 'string' ? row.password_updated_at : null,
+    passwordResetRequestedAt:
+      typeof row.password_reset_requested_at === 'string'
+        ? row.password_reset_requested_at
+        : null,
     createdAt: typeof row.created_at === 'string' ? row.created_at : '',
     updatedAt: typeof row.updated_at === 'string' ? row.updated_at : '',
   };
@@ -215,7 +228,7 @@ export async function listCloudSchoolAccounts(): Promise<CloudSchoolAccountRow[]
   const { data, error } = await client
     .from('cloud_school_accounts')
     .select(
-      'email, user_id, role, school_key, assigned_school, npsn, is_active, created_at, updated_at'
+      'email, user_id, role, school_key, assigned_school, npsn, is_active, password_initialized_at, password_updated_at, password_reset_requested_at, created_at, updated_at'
     )
     .order('role', { ascending: true })
     .order('assigned_school', { ascending: true });
@@ -271,7 +284,7 @@ export async function upsertCloudSchoolAccount(params: {
       { onConflict: 'email' }
     )
     .select(
-      'email, user_id, role, school_key, assigned_school, npsn, is_active, created_at, updated_at'
+      'email, user_id, role, school_key, assigned_school, npsn, is_active, password_initialized_at, password_updated_at, password_reset_requested_at, created_at, updated_at'
     )
     .single();
 
@@ -280,6 +293,33 @@ export async function upsertCloudSchoolAccount(params: {
   }
 
   return mapCloudSchoolAccountRow(data as Record<string, unknown>);
+}
+
+export async function recordCloudPasswordResetRequest(
+  email: string
+): Promise<CloudSchoolAccountRow | null> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) return null;
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail) return null;
+
+  const { data, error } = await client
+    .from('cloud_school_accounts')
+    .update({ password_reset_requested_at: new Date().toISOString() })
+    .eq('email', cleanEmail)
+    .select(
+      'email, user_id, role, school_key, assigned_school, npsn, is_active, password_initialized_at, password_updated_at, password_reset_requested_at, created_at, updated_at'
+    )
+    .maybeSingle();
+
+  if (error || !data) return null;
+  return mapCloudSchoolAccountRow(data as Record<string, unknown>);
+}
+
+export async function markCloudPasswordUpdated(): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) return;
+  await client.rpc('mark_cloud_password_updated').then(() => undefined, () => undefined);
 }
 
 export async function deleteCloudSchoolAccount(email: string): Promise<void> {

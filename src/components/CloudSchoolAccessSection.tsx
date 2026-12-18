@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   CloudUpload,
+  KeyRound,
   Loader2,
   Mail,
   RefreshCw,
@@ -17,9 +18,11 @@ import { normalizeSchoolKey } from '../utils/schoolMasterSync';
 import {
   deleteCloudSchoolAccount,
   listCloudSchoolAccounts,
+  recordCloudPasswordResetRequest,
   upsertCloudSchoolAccount,
   type CloudSchoolAccountRow,
 } from '../utils/supabaseMultiSchool';
+import { sendSupabasePasswordResetEmail } from '../utils/supabaseSync';
 
 interface CloudSchoolAccessSectionProps {
   currentAdminEmail: string | null;
@@ -40,7 +43,19 @@ export function CloudSchoolAccessSection({
   const [searchQuery, setSearchQuery] = useState('');
   const [emailDrafts, setEmailDrafts] = useState<Record<string, string>>({});
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [resettingKey, setResettingKey] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
+
+  const formatShortDate = (iso: string | null): string => {
+    if (!iso) return '';
+    const parsed = Date.parse(iso);
+    if (!Number.isFinite(parsed)) return '';
+    return new Date(parsed).toLocaleDateString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  };
 
   const loadAccounts = async () => {
     setLoading(true);
@@ -211,6 +226,43 @@ export function CloudSchoolAccessSection({
     }
   };
 
+  const handleResetSchoolPassword = async (existing: CloudSchoolAccountRow) => {
+    const key = existing.schoolKey;
+    setResettingKey(key);
+    try {
+      await sendSupabasePasswordResetEmail(existing.email);
+      const updatedRow = await recordCloudPasswordResetRequest(existing.email).catch(
+        () => null
+      );
+      if (updatedRow) {
+        setAccounts((prev) =>
+          prev.map((a) => (a.email === updatedRow.email ? updatedRow : a))
+        );
+      } else {
+        setAccounts((prev) =>
+          prev.map((a) =>
+            a.email === existing.email
+              ? { ...a, passwordResetRequestedAt: new Date().toISOString() }
+              : a
+          )
+        );
+      }
+      onNotify(
+        `Tautan reset password dikirim ke ${existing.email} untuk ${existing.assignedSchool}.`,
+        'success'
+      );
+    } catch (err) {
+      onNotify(
+        err instanceof Error
+          ? err.message
+          : 'Gagal mengirim tautan reset password.',
+        'error'
+      );
+    } finally {
+      setResettingKey(null);
+    }
+  };
+
   const handlePublish = async () => {
     if (!onPublishKepegawaianToCloud) return;
     setPublishing(true);
@@ -334,15 +386,16 @@ export function CloudSchoolAccessSection({
         </div>
 
         <div className="overflow-x-auto max-h-[460px] overflow-y-auto rounded-xl border border-slate-200 dark:border-[#263042]">
-          <table className="w-full min-w-[760px] text-left border-collapse text-xs">
+          <table className="w-full min-w-[960px] text-left border-collapse text-xs">
             <thead className="sticky top-0 z-10 bg-[#F1F5F9] dark:bg-[#171E2C] text-[10px] uppercase tracking-wider text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-[#263042]">
               <tr>
                 <th className="py-2.5 px-3 w-[44px] text-center font-semibold">No</th>
-                <th className="py-2.5 px-3 w-[195px] font-semibold">Nama Sekolah</th>
-                <th className="py-2.5 px-3 w-[95px] font-semibold">NPSN</th>
-                <th className="py-2.5 px-3 font-semibold">Email Login Sekolah</th>
-                <th className="py-2.5 px-3 w-[145px] font-semibold">Status</th>
-                <th className="py-2.5 px-3 w-[170px] text-right font-semibold">Aksi</th>
+                <th className="py-2.5 px-3 w-[180px] font-semibold">Nama Sekolah</th>
+                <th className="py-2.5 px-3 w-[90px] font-semibold">NPSN</th>
+                <th className="py-2.5 px-3 min-w-[205px] font-semibold">Email Login Sekolah</th>
+                <th className="py-2.5 px-3 w-[165px] font-semibold">Password</th>
+                <th className="py-2.5 px-3 w-[135px] font-semibold">Status</th>
+                <th className="py-2.5 px-3 w-[235px] text-right font-semibold">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-[#263042]">
@@ -352,7 +405,17 @@ export function CloudSchoolAccessSection({
                 const existing = accountBySchoolKey.get(key);
                 const draft = emailDrafts[key] ?? '';
                 const isBusy = savingKey === key;
+                const isResetting = resettingKey === key;
                 const isDirty = existing ? existing.email !== draft.trim().toLowerCase() : Boolean(draft.trim());
+                const passwordReady = Boolean(
+                  existing && (existing.passwordInitializedAt || existing.userId)
+                );
+                const passwordDateLabel = formatShortDate(
+                  existing?.passwordUpdatedAt || existing?.passwordInitializedAt || null
+                );
+                const resetRequestedLabel = formatShortDate(
+                  existing?.passwordResetRequestedAt || null
+                );
 
                 return (
                   <tr
@@ -389,6 +452,41 @@ export function CloudSchoolAccessSection({
                       </div>
                     </td>
                     <td className="py-2 px-3">
+                      {passwordReady ? (
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-xs tracking-widest text-black dark:text-white select-none">
+                              ••••••••
+                            </span>
+                            <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                              Terisi
+                            </span>
+                          </div>
+                          {existing?.passwordResetRequestedAt ? (
+                            <p className="text-[10px] text-amber-600 dark:text-amber-400">
+                              Reset dikirim{resetRequestedLabel ? ` · ${resetRequestedLabel}` : ''}
+                            </p>
+                          ) : passwordDateLabel ? (
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                              Oleh operator · {passwordDateLabel}
+                            </p>
+                          ) : (
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                              Terenkripsi otomatis
+                            </p>
+                          )}
+                        </div>
+                      ) : existing ? (
+                        <span className="text-[11px] text-amber-600 dark:text-amber-400">
+                          Menunggu daftar operator
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">
+                          Belum diatur
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2 px-3">
                       {existing ? (
                         <div className="flex items-center gap-1.5">
                           <CheckCircle2
@@ -419,7 +517,7 @@ export function CloudSchoolAccessSection({
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
-                          disabled={isBusy || (!draft.trim() && !existing)}
+                          disabled={isBusy || isResetting || (!draft.trim() && !existing)}
                           onClick={() =>
                             void handleSaveSchoolEmail(
                               preset.namaSekolah,
@@ -445,7 +543,21 @@ export function CloudSchoolAccessSection({
                           <>
                             <button
                               type="button"
-                              disabled={isBusy}
+                              disabled={isBusy || isResetting}
+                              onClick={() => void handleResetSchoolPassword(existing)}
+                              title={`Kirim tautan reset password ke ${existing.email}`}
+                              className="min-h-[30px] px-2 py-1 rounded-lg text-[11px] font-semibold glass-btn-secondary text-[#C2410C] dark:text-[#FB923C] inline-flex items-center gap-1 disabled:opacity-45"
+                            >
+                              {isResetting ? (
+                                <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <KeyRound className="w-3 h-3" aria-hidden="true" />
+                              )}
+                              <span>Reset</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy || isResetting}
                               onClick={() => void handleToggleActive(existing)}
                               className="min-h-[30px] px-2 py-1 rounded-lg text-[11px] font-semibold glass-btn-secondary text-slate-700 dark:text-slate-200 disabled:opacity-45"
                             >
@@ -453,7 +565,7 @@ export function CloudSchoolAccessSection({
                             </button>
                             <button
                               type="button"
-                              disabled={isBusy}
+                              disabled={isBusy || isResetting}
                               onClick={() => void handleDeleteSchoolAccess(existing)}
                               title="Cabut akses email sekolah"
                               aria-label={`Hapus akses ${preset.namaSekolah}`}

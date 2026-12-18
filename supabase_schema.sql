@@ -89,10 +89,20 @@ create table if not exists public.cloud_school_accounts (
   assigned_school text not null default '',
   npsn text not null default '',
   is_active boolean not null default true,
+  password_initialized_at timestamptz,
+  password_updated_at timestamptz,
+  password_reset_requested_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint cloud_school_accounts_email_lowercase check (email = lower(trim(email)))
 );
+
+alter table public.cloud_school_accounts
+  add column if not exists password_initialized_at timestamptz;
+alter table public.cloud_school_accounts
+  add column if not exists password_updated_at timestamptz;
+alter table public.cloud_school_accounts
+  add column if not exists password_reset_requested_at timestamptz;
 
 create index if not exists idx_cloud_school_accounts_user_id
   on public.cloud_school_accounts (user_id);
@@ -288,9 +298,11 @@ begin
     return;
   end if;
 
-  if v_row.user_id is null then
+  if v_row.user_id is null or v_row.password_initialized_at is null then
     update public.cloud_school_accounts csa
-    set user_id = v_uid,
+    set user_id = coalesce(csa.user_id, v_uid),
+        password_initialized_at = coalesce(csa.password_initialized_at, now()),
+        password_updated_at = coalesce(csa.password_updated_at, now()),
         updated_at = now()
     where csa.email = v_row.email
       and (csa.user_id is null or csa.user_id = v_uid);
@@ -304,6 +316,30 @@ begin
     v_row.school_key,
     v_row.npsn,
     v_row.is_active;
+end;
+$$;
+
+create or replace function public.mark_cloud_password_updated()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_email text := lower(trim(coalesce(auth.jwt() ->> 'email', '')));
+begin
+  if v_uid is null or v_email = '' then
+    return;
+  end if;
+
+  update public.cloud_school_accounts csa
+  set password_initialized_at = coalesce(csa.password_initialized_at, now()),
+      password_updated_at = now(),
+      password_reset_requested_at = null,
+      updated_at = now()
+  where csa.user_id = v_uid
+     or csa.email = v_email;
 end;
 $$;
 
@@ -695,6 +731,7 @@ grant execute on function public.current_user_school_key() to authenticated;
 grant execute on function public.current_user_school_name() to authenticated;
 grant execute on function public.is_active_school_operator() to authenticated;
 grant execute on function public.claim_cloud_school_account() to authenticated;
+grant execute on function public.mark_cloud_password_updated() to authenticated;
 grant execute on function public.review_school_change_request(uuid, text, text) to authenticated;
 
 -- ============================================================================

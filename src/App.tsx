@@ -156,6 +156,7 @@ import {
 } from './utils/storage';
 import { isSupabaseConfigured } from './utils/supabaseClient';
 import {
+  completeSupabasePasswordRecovery,
   extractSupabaseUserId,
   fetchCloudBackup,
   getCurrentSupabaseSessionAccount,
@@ -175,6 +176,7 @@ import {
   cancelPendingSchoolChangeRequest,
   fetchCloudKepegawaianData,
   fetchSchoolChangeRequests,
+  markCloudPasswordUpdated,
   resolveCloudAccountAccess,
   reviewSchoolChangeRequest,
   submitSchoolChangeRequest,
@@ -318,6 +320,17 @@ export default function App() {
   const [cloudAccess, setCloudAccess] = useState<CloudAccountResolution | null>(null);
   const [cloudAccessLoading, setCloudAccessLoading] = useState<boolean>(false);
   const [loginExternalError, setLoginExternalError] = useState<string | null>(null);
+  const [passwordRecoveryMode, setPasswordRecoveryMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.location.hash.includes('type=recovery') ||
+      window.location.search.includes('type=recovery')
+    );
+  });
+  const [recoveryPassword, setRecoveryPassword] = useState<string>('');
+  const [recoveryConfirm, setRecoveryConfirm] = useState<string>('');
+  const [recoverySaving, setRecoverySaving] = useState<boolean>(false);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const [cloudBackupReadyForUser, setCloudBackupReadyForUser] = useState<string | null>(null);
   const [cloudProfilSekolah, setCloudProfilSekolah] = useState<ProfilSekolahItem[]>([]);
   const [cloudProfilGuru, setCloudProfilGuru] = useState<ProfilGuruItem[]>([]);
@@ -405,10 +418,19 @@ export default function App() {
     const unsubscribeAuth = supabaseConfigured
       ? subscribeSupabaseAuthChange((cloudAcc, event) => {
           if (!active) return;
+          if (event === 'PASSWORD_RECOVERY') {
+            setPasswordRecoveryMode(true);
+            setRecoveryError(null);
+            if (cloudAcc) {
+              setCurrentAccount(cloudAcc);
+            }
+            return;
+          }
           if (event === 'SIGNED_OUT') {
             cloudHydratedUserRef.current = null;
             cloudKepegawaianBootstrappedRef.current = null;
             setCloudBackupReadyForUser(null);
+            setPasswordRecoveryMode(false);
             setCloudAccess(null);
             setCloudProfilSekolah([]);
             setCloudProfilGuru([]);
@@ -5142,6 +5164,130 @@ export default function App() {
     },
     [pushToast]
   );
+
+  if (passwordRecoveryMode && currentAccount) {
+    const handleFinishPasswordRecovery = (e: React.FormEvent) => {
+      e.preventDefault();
+      setRecoveryError(null);
+      if (recoveryPassword.length < 6) {
+        setRecoveryError('Password baru minimal terdiri dari 6 karakter.');
+        return;
+      }
+      if (recoveryPassword !== recoveryConfirm) {
+        setRecoveryError('Konfirmasi password tidak cocok.');
+        return;
+      }
+      setRecoverySaving(true);
+      void completeSupabasePasswordRecovery(recoveryPassword)
+        .then(async (updated) => {
+          await markCloudPasswordUpdated().catch(() => undefined);
+          const access = await resolveCloudAccountAccess(updated.email);
+          setCloudAccess(access);
+          setCurrentAccount({
+            ...updated,
+            role: access.role === 'admin' ? 'admin' : 'operator',
+            assignedSchool: access.role === 'operator' ? access.assignedSchool : '',
+          });
+          setPasswordRecoveryMode(false);
+          setRecoveryPassword('');
+          setRecoveryConfirm('');
+          if (typeof window !== 'undefined') {
+            window.history.replaceState(null, '', window.location.pathname);
+          }
+          pushToast('Password baru Cloud berhasil disimpan!', 'success');
+        })
+        .catch((err) => {
+          setRecoveryError(
+            err instanceof Error ? err.message : 'Gagal memperbarui password baru.'
+          );
+        })
+        .finally(() => setRecoverySaving(false));
+    };
+
+    return (
+      <div className="min-h-screen w-full flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+        <BambooBackdrop forceDark target="login" />
+        <ToastRegion toasts={toasts} />
+        <form
+          onSubmit={handleFinishPasswordRecovery}
+          className="relative z-10 w-full max-w-md rounded-2xl p-6 sm:p-8 shadow-2xl border border-[#263042] bg-[#121721]/95 backdrop-blur-md space-y-4"
+        >
+          <div className="space-y-1">
+            <h1 className="font-display font-bold text-lg text-white">
+              Buat Password Baru Akun Cloud
+            </h1>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Masukkan password baru untuk akun{' '}
+              <span className="font-mono font-semibold text-[#FB923C]">
+                {currentAccount.email || currentAccount.username}
+              </span>
+              .
+            </p>
+          </div>
+          {recoveryError && (
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/35 text-xs text-rose-200"
+            >
+              {recoveryError}
+            </div>
+          )}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="recovery-password"
+              className="block text-xs font-semibold text-slate-200"
+            >
+              Password Baru
+            </label>
+            <input
+              id="recovery-password"
+              type="password"
+              required
+              minLength={6}
+              value={recoveryPassword}
+              onChange={(e) => setRecoveryPassword(e.target.value)}
+              placeholder="Minimal 6 karakter"
+              className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="recovery-confirm"
+              className="block text-xs font-semibold text-slate-200"
+            >
+              Konfirmasi Password Baru
+            </label>
+            <input
+              id="recovery-confirm"
+              type="password"
+              required
+              minLength={6}
+              value={recoveryConfirm}
+              onChange={(e) => setRecoveryConfirm(e.target.value)}
+              placeholder="Ulangi password baru"
+              className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none"
+            />
+          </div>
+          <div className="flex items-center gap-2.5 pt-1">
+            <button
+              type="submit"
+              disabled={recoverySaving}
+              className="flex-1 min-h-[42px] px-4 py-2 glass-btn-primary text-white rounded-xl text-xs font-semibold disabled:opacity-60"
+            >
+              {recoverySaving ? 'Menyimpan...' : 'Simpan Password Baru'}
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="min-h-[42px] px-4 py-2 glass-btn-secondary text-white rounded-xl text-xs font-semibold"
+            >
+              Batal
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
 
   if (authLoading || cloudAccessLoading || !currentAccount) {
     return (

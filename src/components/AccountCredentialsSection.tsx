@@ -17,6 +17,7 @@ import {
   updateOwnCredentials,
   type LocalAuthAccount,
 } from '../utils/authStorage';
+import { markCloudPasswordUpdated } from '../utils/supabaseMultiSchool';
 import { updateSupabaseAccountProfile } from '../utils/supabaseSync';
 
 interface AccountCredentialsSectionProps {
@@ -77,6 +78,9 @@ export function AccountCredentialsSection({
           newPassword: newPassword || undefined,
           displayName: newDisplayName.trim(),
         });
+        if (newPassword) {
+          void markCloudPasswordUpdated();
+        }
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');

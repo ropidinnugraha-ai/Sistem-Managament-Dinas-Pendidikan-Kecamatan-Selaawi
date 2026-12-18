@@ -28,6 +28,7 @@ import {
 import { loadCustomIcon, loadCustomTitle } from '../utils/storage';
 import { isSupabaseConfigured } from '../utils/supabaseClient';
 import {
+  sendSupabasePasswordResetEmail,
   signInWithSupabaseEmail,
   signUpWithSupabaseEmail,
 } from '../utils/supabaseSync';
@@ -53,7 +54,7 @@ export function LoginScreen({
   const [authChannel, setAuthChannel] = useState<'cloud' | 'local'>(() =>
     supabaseAvailable ? 'cloud' : 'local'
   );
-  const [cloudAction, setCloudAction] = useState<'signin' | 'signup'>('signin');
+  const [cloudAction, setCloudAction] = useState<'signin' | 'signup' | 'forgot'>('signin');
 
   // Cloud state
   const [email, setEmail] = useState('');
@@ -84,11 +85,14 @@ export function LoginScreen({
     setConfirmPassword('');
   };
 
-  const handleCloudActionSwitch = (action: 'signin' | 'signup') => {
+  const handleCloudActionSwitch = (action: 'signin' | 'signup' | 'forgot') => {
     setCloudAction(action);
     setAuthError(null);
     setAuthInfo(null);
     setConfirmPassword('');
+    if (action === 'forgot') {
+      setPassword('');
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -98,6 +102,32 @@ export function LoginScreen({
 
     if (authChannel === 'cloud' && supabaseAvailable) {
       const cleanEmail = email.trim();
+      if (cloudAction === 'forgot') {
+        if (!cleanEmail) {
+          setAuthError('Masukkan alamat email akun Cloud yang ingin direset.');
+          return;
+        }
+        setSubmitting(true);
+        try {
+          await sendSupabasePasswordResetEmail(cleanEmail);
+          const msg = `Tautan atur ulang password telah dikirim ke ${cleanEmail}. Buka email Anda lalu klik tautannya.`;
+          setAuthInfo(msg);
+          setCloudAction('signin');
+          setPassword('');
+          onNotify(msg, 'success');
+        } catch (err) {
+          const msg =
+            err instanceof Error && err.message
+              ? err.message
+              : 'Gagal mengirim tautan reset password.';
+          setAuthError(msg);
+          onNotify(msg, 'error');
+        } finally {
+          setSubmitting(false);
+        }
+        return;
+      }
+
       if (!cleanEmail || !password) {
         setAuthError('Masukkan alamat email dan password Anda.');
         return;
@@ -392,6 +422,7 @@ export function LoginScreen({
               </div>
             )}
 
+            {!(authChannel === 'cloud' && supabaseAvailable && cloudAction === 'forgot') && (
             <div className="space-y-1.5">
               <label
                 htmlFor="login-password"
@@ -439,6 +470,7 @@ export function LoginScreen({
                 </button>
               </div>
             </div>
+            )}
 
             {authChannel === 'cloud' && supabaseAvailable && cloudAction === 'signup' && (
               <div className="space-y-1.5">
@@ -485,27 +517,38 @@ export function LoginScreen({
               <span>
                 {submitting
                   ? 'Memverifikasi...'
-                  : authChannel === 'cloud' && cloudAction === 'signup'
-                    ? 'Daftar Akun Cloud'
-                    : authChannel === 'cloud' && supabaseAvailable
-                      ? 'Masuk & Sinkronkan Data'
-                      : 'Masuk ke Sistem'}
+                  : authChannel === 'cloud' && cloudAction === 'forgot'
+                    ? 'Kirim Link Reset Password'
+                    : authChannel === 'cloud' && cloudAction === 'signup'
+                      ? 'Daftar Akun Cloud'
+                      : authChannel === 'cloud' && supabaseAvailable
+                        ? 'Masuk & Sinkronkan Data'
+                        : 'Masuk ke Sistem'}
               </span>
             </button>
 
             {authChannel === 'cloud' && supabaseAvailable && (
-              <div className="text-center pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
                 <button
                   type="button"
                   onClick={() =>
                     handleCloudActionSwitch(cloudAction === 'signin' ? 'signup' : 'signin')
                   }
-                  className="text-xs text-slate-400 hover:text-[#FB923C] transition-colors"
+                  className="text-slate-400 hover:text-[#FB923C] transition-colors"
                 >
                   {cloudAction === 'signin'
-                    ? 'Belum punya akun cloud? Daftar Akun Baru'
+                    ? 'Belum punya akun cloud? Daftar Baru'
                     : 'Sudah punya akun cloud? Masuk di sini'}
                 </button>
+                {cloudAction !== 'forgot' && (
+                  <button
+                    type="button"
+                    onClick={() => handleCloudActionSwitch('forgot')}
+                    className="text-slate-400 hover:text-[#FB923C] transition-colors"
+                  >
+                    Lupa Password?
+                  </button>
+                )}
               </div>
             )}
 
