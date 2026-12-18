@@ -1338,7 +1338,7 @@ export function RekapKeseluruhanPanel({
 
           <TopScrollArea className="max-h-[540px] overflow-y-auto" hasVerticalScroll>
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 z-10 bg-[#F1F5F9] dark:bg-[#171E2C]">
+              <thead className="sticky top-0 z-10 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
                 <tr className="border-b border-slate-200 dark:border-[#263042] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   <th className="py-2.5 px-4 font-semibold">Tanggal</th>
                   <th className="py-2.5 px-4 font-semibold">Category</th>
@@ -1517,7 +1517,7 @@ export function RekapKeseluruhanPanel({
 
           <TopScrollArea className="max-h-[540px] overflow-y-auto" hasVerticalScroll>
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 z-10 bg-[#F1F5F9] dark:bg-[#171E2C]">
+              <thead className="sticky top-0 z-10 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
                 <tr className="border-b border-slate-200 dark:border-[#263042] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   <th className="py-2.5 px-4 font-semibold">Tanggal</th>
                   <th className="py-2.5 px-4 font-semibold">Category</th>

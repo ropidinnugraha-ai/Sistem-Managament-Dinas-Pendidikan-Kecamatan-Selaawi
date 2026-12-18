@@ -185,22 +185,22 @@ const BASE_GUIDE_MODULES: GuideModuleSection[] = [
         id: 'admin-daftar1',
         moduleId: 'administrasi',
         submenuId: 'daftar-1',
-        featureVersionTag: '2026.12.13-v2',
-        title: 'Daftar 1 Bulanan (Siswa, Guru & Tendik)',
+        featureVersionTag: '2026.12.18-v4',
+        title: 'Daftar 1 Bulanan (Siswa, Guru & Tendik) + Mode Layar Penuh & Portal Sekolah',
         routeLabel: 'Administrasi → Daftar 1',
         targetRoute: { view: 'administrasi', tab: 'daftar-1' },
         purpose:
-          'Menyusun rekap statistik bulanan sekolah (Siswa per kelas/usia/agama/ABK/rombel, Guru ASN/Non-ASN/mapel, dan Tendik) beserta Tanggal Input yang otomatis tersinkron ke Kalender dan Riwayat Aktivitas Dashboard.',
+          'Menyusun rekap statistik bulanan sekolah (Siswa, Guru, dan Tendik) beserta Tanggal Input yang tersinkron ke Kalender Dashboard, dilengkapi mode tabel Layar Penuh dan pengajuan perubahan dari Operator 29 Sekolah.',
         steps: [
           'Pilih sub-tab kategori yang diinginkan: Siswa, Guru, atau Tendik, serta pilih periode Bulan, Tahun, dan Tanggal Input.',
-          'Klik tombol "Isi Template Sekolah" untuk memuat seluruh sekolah binaan, atau gunakan "Salin Bulan Lalu" untuk menyalin data periode sebelumnya.',
-          'Saat menggeser tabel ke samping, kolom identitas sekolah (No, Nama Sekolah, Status, NPSN, dll.) tetap diam di kiri; saat digeser ke atas/bawah, judul kolom tetap menempel di atas.',
-          'Klik baris atau tombol Detail/Edit untuk mengisi rincian angka L/P atau menyesuaikan Tanggal Input, lalu ekspor ke Excel atau PDF bila diperlukan.',
+          'Klik "Isi Template Sekolah" untuk memuat sekolah binaan, atau "Salin Bulan Lalu" untuk menyalin data periode sebelumnya.',
+          'Gunakan tombol "Layar Penuh" di kanan atas tabel untuk memperluas tabel ratusan kolom Daftar 1 ke seluruh layar (tekan Esc atau "Tutup Penuh" untuk kembali). Kolom identitas kiri, header atas, dan baris jumlah tampil dengan efek kaca transparan (frosted glass).',
+          'Khusus akun Operator Sekolah pada mode Cloud Supabase hanya melihat dan mengajukan laporan Daftar 1 sekolahnya, lalu Admin Utama menyetujuinya lewat Kepegawaian → Persetujuan Data.',
         ],
         tips: [
           'Setiap entri Daftar 1 Siswa, Guru, maupun Tendik otomatis muncul pada Kalender Dashboard sesuai Tanggal Input dan tercatat di Riwayat Aktivitas.',
-          'Data sekolah yang ditambahkan dari Profil Sekolah dapat disinkronkan ke Daftar 1 melalui manajemen data induk sekolah.',
-          'Anda juga dapat mengimpor file rekap Daftar 1 (.xlsx) secara massal lewat menu Pengaturan → Impor Data Excel.',
+          'Submenu Persuratan (Surat Masuk/Keluar) tetap eksklusif untuk Admin Utama.',
+          'Anda juga dapat mengimpor file rekap Daftar 1 (.xlsx) secara massal lewat menu Pengaturan → Pengaturan Sistem → Kategori Impor Excel.',
         ],
       },
     ],
@@ -387,20 +387,20 @@ const BASE_GUIDE_MODULES: GuideModuleSection[] = [
         id: 'set-umum',
         moduleId: 'pengaturan',
         submenuId: 'pengaturan-umum',
-        featureVersionTag: '2026.12.13-v3',
-        title: 'Identitas Aplikasi, Background & Tema Gelap/Terang',
+        featureVersionTag: '2026.12.18-v4',
+        title: 'Pengaturan Sistem Berkategori, Glassmorphism & Tema Gelap/Terang',
         routeLabel: 'Pengaturan → Pengaturan Sistem',
         targetRoute: { view: 'pengaturan', tab: 'pengaturan-umum' },
         purpose:
-          'Menyesuaikan nama Headbar, ikon/logo foto, foto latar belakang Halaman & Layar Login (lengkap dengan drag posisi, zoom & transparansi), format jam, dan tema Gelap/Terang beraksen Ember.',
+          'Menata Pengaturan Sistem ke dalam 4 kategori rapi (Akun & Akses, Tampilan & Identitas, Database & Cadangan, serta Impor Excel), lengkap dengan efek papan transparan glass blur di Mode Terang & Gelap (termasuk Layar Login).',
         steps: [
-          'Buka Pengaturan → Pengaturan Sistem.',
-          'Pada bagian Nama Headbar & Icon, ubah judul instansi atau unggah logo/foto PNG/JPG dari perangkat.',
-          'Pada bagian Background Halaman & Layar Login, unggah foto latar lalu seret posisi, atur zoom, dan transparansi sesuai selera.',
-          'Gunakan tombol tema Gelap/Terang di bilah atas (Headbar) untuk beralih antara tampilan Mode Gelap default dan Mode Terang.',
+          'Buka Pengaturan → Pengaturan Sistem lalu pilih salah satu dari 4 tab kategori: Akun & Akses, Tampilan & Identitas, Database & Cadangan, atau Impor Excel.',
+          'Pada kategori Tampilan & Identitas, ubah Nama Headbar, unggah logo/ikon instansi, atur Background Halaman & Layar Login (posisi, zoom, dan transparansi), serta format jam.',
+          'Gunakan tombol tema Gelap/Terang di bilah atas (maupun di pojok kanan atas Layar Login & Pemulihan Akun) untuk beralih antara Mode Terang dan Mode Gelap.',
         ],
         tips: [
-          'Seluruh pengaturan tampilan disimpan langsung secara lokal di perangkat dan ikut tersimpan ketika Anda menautkan atau mengekspor file database laptop (.json).',
+          'Seluruh papan, kartu, header/footer tabel, dan kolom beku menggunakan lapisan kaca frosted glass blur yang menyesuaikan kontras Mode Terang dan Gelap secara otomatis.',
+          'Pada panel menu samping (sidebar), seluruh submenu berada dalam posisi tertutup awal dan cukup 1 kali klik untuk membuka atau menutup.',
         ],
       },
       {
@@ -409,12 +409,12 @@ const BASE_GUIDE_MODULES: GuideModuleSection[] = [
         submenuId: 'pengaturan-umum',
         featureVersionTag: '2026.12.14-v3',
         title: 'Impor Data Format Excel Terpadu untuk Setiap Menu (.xlsx / .csv)',
-        routeLabel: 'Pengaturan → Pengaturan Sistem (Impor Data Format Excel Terpadu)',
+        routeLabel: 'Pengaturan → Pengaturan Sistem → Kategori Impor Excel',
         targetRoute: { view: 'pengaturan', tab: 'pengaturan-umum' },
         purpose:
           'Memasukkan data massal dari file Excel (.xlsx, .xls, .csv) langsung terhubung ke setiap menu: Dashboard (Agenda Kerja), Administrasi (Surat Masuk/Keluar & Daftar 1 Siswa/Guru/Tendik), Kepegawaian (Profil Sekolah, Guru, Tendik & Masa Kerja Pensiun), dan Keuangan (Rekap Keseluruhan, Rekap Penerimaan SD & Rekap Pembayaran Koran).',
         steps: [
-          'Buka Pengaturan → Pengaturan Sistem → panel "Impor Data Format Excel Terpadu".',
+          'Buka Pengaturan → Pengaturan Sistem → tab kategori "Impor Excel".',
           'Pilih Menu Utama (Dashboard, Administrasi, Kepegawaian, atau Keuangan) lalu pilih submenu tujuan yang diinginkan.',
           'Klik "Unduh Format (...)" untuk mendapatkan template .xlsx sesuai menu yang dipilih, atau langsung unggah file ekspor Excel dari menu Keuangan/Kepegawaian.',
           'Pilih mode "Gabungkan" (menambah & memperbarui data yang cocok) atau "Ganti Data Lama", lalu pilih/seret file Excel dan klik "Lihat Data di Menu" untuk langsung membuka hasilnya.',
@@ -429,41 +429,41 @@ const BASE_GUIDE_MODULES: GuideModuleSection[] = [
         id: 'set-akun',
         moduleId: 'pengaturan',
         submenuId: 'pengaturan-umum',
-        featureVersionTag: '2026.12.14-v2',
-        title: 'Login Username & Password, Ubah Kredensial Awal & Kelola Pengguna',
-        routeLabel: 'Pengaturan → Pengaturan Sistem (Akun Login, Username & Password)',
+        featureVersionTag: '2026.12.18-v4',
+        title: 'Portal Cloud 29 Sekolah, Lupa/Reset Password & Persetujuan Massal',
+        routeLabel: 'Pengaturan → Pengaturan Sistem → Akun & Akses',
         targetRoute: { view: 'pengaturan', tab: 'pengaturan-umum' },
         purpose:
-          'Mengamankan akses aplikasi menggunakan Username dan Password (bawaan awal: admin/admin untuk Admin dan user/user untuk Pengguna Non-Admin), memunculkan popup penggantian otomatis saat login pertama, serta menyediakan pengaturan ganti username & password mandiri maupun manajemen akun oleh Admin.',
+          'Mengelola login Cloud Supabase (Email & Password) untuk Admin Utama dan 29 Operator Sekolah, reset/lupa password, filter & impor/ekspor CSV daftar email 29 sekolah, panduan batas email gratis Supabase, serta persetujuan massal pengajuan sekolah.',
         steps: [
-          'Pada layar masuk, masukkan Username dan Password Anda (akun bawaan Admin: admin / admin, Pengguna Selain Admin: user / user).',
-          'Saat pertama kali masuk menggunakan username dan password bawaan, popup "Ubah Username & Password Default" otomatis muncul agar Anda segera menetapkan kredensial pribadi yang aman.',
-          'Untuk mengganti username, nama tampilan, atau password kapan saja, buka Pengaturan → Pengaturan Sistem → panel "Akun Login, Username & Password".',
-          'Khusus Admin dapat membuat akun pengguna baru (Operator/Admin), menetapkan nama sekolah dari data Profil Sekolah agar data terisolasi per sekolah, mereset password akun pengguna, atau menghapus akun non-aktif.',
+          'Login Cloud memakai Email dan Password (pengaturan awal operator sekolah menggunakan password default "user" yang terisi otomatis saat penyiapan awal dan dapat di-reset ulang kapan saja). Jika lupa password, gunakan tombol "Lupa Password?" di layar login.',
+          'Pada Pengaturan → Pengaturan Sistem → kategori "Akun & Akses", Admin dapat mengisi email operator untuk masing-masing 29 sekolah, menyaring status (Semua / Terisi / Belum Diisi / Terverifikasi), maupun mengimpor/mengekspor daftar CSV.',
+          'Apabila muncul kendala batas pengiriman email gratis Supabase (~2 email/jam), ikuti panduan Custom SMTP atau penyesuaian Confirm Email yang tersedia di panel Akses Email 29 Sekolah.',
+          'Perubahan Profil Sekolah, Profil Guru, Profil Tendik, dan Daftar 1 dari operator sekolah masuk ke Kepegawaian → Persetujuan Data. Admin dapat menyetujui/menolak satu per satu, memakai "Pilih Semua" untuk Persetujuan Massal, atau mengekspor riwayat ke CSV.',
         ],
         tips: [
-          'Setelah password default diganti, kartu petunjuk username/password bawaan di layar login otomatis disembunyikan.',
-          'Operator yang ditetapkan ke satu sekolah otomatis hanya menampilkan dan menyimpan data milik sekolah tersebut.',
+          'Untuk mode offline/lokal tanpa Cloud, aplikasi tetap mendukung login lokal default (admin/admin dan user/user) dengan popup pengubah kredensial saat login pertama.',
+          'Pastikan nama sekolah operator sesuai dengan 29 sekolah agar isolasi Row Level Security (RLS) bekerja ketat per sekolah.',
         ],
       },
       {
         id: 'set-database',
         moduleId: 'pengaturan',
         submenuId: 'pengaturan-umum',
-        featureVersionTag: '2026.12.16-v1',
-        title: 'Database Penyimpanan Internal Laptop & Cadangan JSON',
-        routeLabel: 'Pengaturan → Pengaturan Sistem (Database Penyimpanan Internal Laptop)',
+        featureVersionTag: '2026.12.18-v2',
+        title: 'Database Cloud Supabase, Multi-Perangkat & Cadangan Lokal JSON',
+        routeLabel: 'Pengaturan → Pengaturan Sistem → Database & Cadangan',
         targetRoute: { view: 'pengaturan', tab: 'pengaturan-umum' },
         purpose:
-          'Menyimpan seluruh data aplikasi secara pribadi 100% di penyimpanan internal laptop menggunakan database lokal browser (IndexedDB) sekaligus sinkronisasi otomatis ke file .json di folder penyimpanan laptop Anda.',
+          'Menyinkronkan data aplikasi secara real-time antar-perangkat melalui Cloud Supabase (PostgreSQL + RLS) sekaligus menyimpan salinan lokal di IndexedDB dan file cadangan .json di perangkat Anda.',
         steps: [
-          'Buka Pengaturan → Pengaturan Sistem → panel "Database Penyimpanan Internal Laptop".',
-          'Klik "Tautkan File Baru" atau "Buka File Database" untuk memilih lokasi penyimpanan di harddisk/SSD laptop Anda (misalnya folder Documents atau Data D:).',
-          'Setelah ditautkan, setiap input atau perubahan data otomatis tersimpan langsung ke file .json di laptop Anda.',
-          'Anda juga dapat menggunakan tombol "Ekspor (.json)" dan "Pulihkan (.json)" kapan saja untuk arsip cadangan manual.',
+          'Buka Pengaturan → Pengaturan Sistem → kategori "Database & Cadangan".',
+          'Saat masuk memakai akun Cloud Supabase yang aktif, data disinkronkan real-time antar-perangkat Admin dan 29 Operator Sekolah.',
+          'Untuk cadangan ekstra di komputer/laptop, klik "Tautkan File Baru" atau "Ekspor (.json)" agar seluruh modul tersimpan aman ke harddisk/SSD.',
+          'Gunakan "Pulihkan (.json)" kapan saja bila ingin memulihkan arsip dari file cadangan lokal.',
         ],
         tips: [
-          'Aplikasi berjalan sepenuhnya secara lokal dan pribadi tanpa koneksi ke server atau akun pihak lain.',
+          'Jika koneksi internet sedang terputus, data lokal di IndexedDB tetap menjaga tampilan Anda tetap aman hingga koneksi tersambung kembali.',
           'File cadangan .json mencakup seluruh transaksi, rekap keuangan koran, surat, Daftar 1, data kepegawaian, agenda, catatan, dan pengaturan tampilan.',
         ],
       },
@@ -492,6 +492,17 @@ const BASE_GUIDE_MODULES: GuideModuleSection[] = [
 ];
 
 export const GUIDE_CHANGELOG: GuideChangelogEntry[] = [
+  {
+    id: 'chg-20261218-cloud-portal-glass-polish',
+    date: '2026-12-18',
+    moduleId: 'pengaturan',
+    moduleLabel: 'Portal Cloud, Persetujuan & Glassmorphism',
+    title: 'Portal Daftar 1 untuk 29 Sekolah, Persetujuan Massal, Glass Blur & Layar Penuh Tabel',
+    description:
+      'Memperluas akses 29 operator sekolah ke Daftar 1 (Siswa/Guru/Tendik) dengan alur persetujuan Admin, menambahkan Persetujuan Massal & ekspor CSV, filter/impor CSV 29 email sekolah + panduan batas email Supabase, tampilan papan transparan frosted glass di Mode Terang & Gelap (termasuk Login & sticky tabel), serta tombol Layar Penuh untuk tabel lebar.',
+    relatedChapterIds: ['set-akun', 'set-umum', 'set-database', 'admin-daftar1'],
+    source: 'system-release',
+  },
   {
     id: 'chg-20261214-impor-semua-menu',
     date: '2026-12-14',
@@ -669,16 +680,30 @@ export const GUIDE_FAQS: GuideFaqItem[] = [
   {
     id: 'faq-login-default',
     moduleId: 'pengaturan',
-    question: 'Apa username & password awal saat pertama kali login dan bagaimana cara menggantinya?',
+    question: 'Apa password awal operator sekolah dan bagaimana jika lupa password?',
     answer:
-      'Username & password bawaan untuk Admin adalah admin / admin, sedangkan untuk pengguna selain Admin (Operator) adalah user / user. Saat pertama kali login memakai kredensial bawaan tersebut, popup ubah username & password langsung muncul; Anda juga dapat mengubahnya kapan saja melalui menu Pengaturan → Pengaturan Sistem → Akun Login, Username & Password.',
+      'Pada mode Cloud Supabase, Admin dapat menautkan email 29 sekolah dengan password awal default "user" yang terisi otomatis (atau tombol Reset Password jika operator meminta reset). Operator juga dapat menekan "Lupa Password?" di layar login untuk mengirim tautan reset ke emailnya. Pada mode lokal offline, kredensial awal adalah admin/admin (Admin) dan user/user (Operator).',
+  },
+  {
+    id: 'faq-email-limit',
+    moduleId: 'pengaturan',
+    question: 'Mengapa terkadang muncul pesan batas pengiriman email saat mendaftarkan banyak akun 29 sekolah?',
+    answer:
+      'Supabase paket gratis membatasi pengiriman email bawaan (~2 email per jam). Anda dapat mengatasinya dengan memasang Custom SMTP (misal Resend/Brevo) di Supabase Dashboard → Project Settings → Auth → SMTP, atau menyesuaikan opsi Confirm Email sesuai panduan di panel Akses Email 29 Sekolah.',
+  },
+  {
+    id: 'faq-29-sekolah',
+    moduleId: 'administrasi',
+    question: 'Menu apa saja yang bisa diakses oleh Operator 29 Sekolah di Portal Cloud?',
+    answer:
+      'Operator sekolah dapat melihat Dashboard sekolahnya, mengelola Kepegawaian (Profil Sekolah, Profil Guru, Profil Tendik, Status Pengajuan), dan mengisi Administrasi → Daftar 1 (Siswa, Guru, Tendik). Semua perubahan diajukan ke Admin Utama lewat Persetujuan Data (bisa disetujui massal).',
   },
   {
     id: 'faq-backup-data',
     moduleId: 'pengaturan',
-    question: 'Bagaimana agar seluruh data aman tersimpan langsung di penyimpanan internal laptop?',
+    question: 'Bagaimana cadangan data lokal bekerja bersama Cloud Supabase?',
     answer:
-      'Buka Pengaturan → Pengaturan Sistem → panel "Database Penyimpanan Internal Laptop". Anda dapat menautkan file database (.json) langsung ke folder di harddisk/SSD laptop agar setiap perubahan otomatis tersimpan ke file tersebut, maupun mengekspor/memulihkan file cadangan .json secara manual kapan saja.',
+      'Saat terhubung ke Cloud Supabase, seluruh data tersinkron real-time antar-perangkat. Anda tetap bisa membuka Pengaturan → Pengaturan Sistem → kategori "Database & Cadangan" untuk menautkan file .json ke laptop atau mengekspor/memulihkan cadangan lokal kapan saja.',
   },
   {
     id: 'faq-panduan-auto',

@@ -54,11 +54,17 @@ export function BambooBackdrop({
         forceDark ? 'bg-[#0B0E14]' : 'bg-[#F8FAFC] dark:bg-[#0B0E14]'
       }`}
     >
-      {/* Subtle quiet radial ambient tint */}
+      {/* Subtle atmospheric ambient tints for glass blur depth */}
       {forceDark ? (
-        <div className="absolute -top-48 left-1/2 -translate-x-1/2 w-[720px] h-[360px] rounded-full bg-[#EA580C]/[0.07] blur-[140px]" />
+        <>
+          <div className="absolute -top-40 left-1/4 -translate-x-1/2 w-[680px] h-[380px] rounded-full bg-[#EA580C]/[0.14] blur-[140px]" />
+          <div className="absolute -bottom-36 right-[-6%] w-[560px] h-[420px] rounded-full bg-[#38BDF8]/[0.09] blur-[150px]" />
+        </>
       ) : (
-        <div className="absolute -top-48 left-1/2 -translate-x-1/2 w-[720px] h-[360px] rounded-full bg-[#FDBA74]/[0.14] dark:bg-[#EA580C]/[0.07] blur-[140px]" />
+        <>
+          <div className="absolute -top-40 left-1/4 -translate-x-1/2 w-[680px] h-[380px] rounded-full bg-[#FDBA74]/[0.28] dark:bg-[#EA580C]/[0.14] blur-[140px]" />
+          <div className="absolute -bottom-36 right-[-6%] w-[560px] h-[420px] rounded-full bg-[#93C5FD]/[0.26] dark:bg-[#38BDF8]/[0.09] blur-[150px]" />
+        </>
       )}
 
       {/* Foto Background Kustom jika diunggah */}

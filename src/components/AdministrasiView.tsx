@@ -31,6 +31,9 @@ interface AdministrasiViewProps {
   activeTab: AdministrasiTab;
   onTabChange?: (tab: AdministrasiTab) => void;
   isAdmin?: boolean;
+  isCloudSchoolOperator?: boolean;
+  pendingApprovalCount?: number;
+  onOpenApprovalStatus?: () => void;
   assignedSchool?: string | null;
   schools: SchoolItem[];
   profilSekolahList?: ProfilSekolahItem[];
@@ -182,6 +185,9 @@ export function AdministrasiView({
   activeTab,
   onTabChange,
   isAdmin,
+  isCloudSchoolOperator = false,
+  pendingApprovalCount = 0,
+  onOpenApprovalStatus,
   assignedSchool = null,
   schools,
   profilSekolahList = [],
@@ -324,6 +330,25 @@ export function AdministrasiView({
           </div>
         )}
       </div>
+
+      {isCloudSchoolOperator && (
+        <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs no-print">
+          <p className="text-amber-900 dark:text-amber-200 leading-relaxed">
+            <strong>Portal {assignedSchool} — Daftar 1</strong>: Anda hanya melihat data
+            Daftar 1 resmi milik {assignedSchool}. Setiap tambah, edit, salin bulan, atau
+            hapus Daftar 1 akan dikirim ke <strong>Admin Utama</strong> untuk persetujuan.
+          </p>
+          {onOpenApprovalStatus && (
+            <button
+              type="button"
+              onClick={onOpenApprovalStatus}
+              className="min-h-[34px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white shrink-0 self-start sm:self-center"
+            >
+              Status Pengajuan ({pendingApprovalCount} menunggu)
+            </button>
+          )}
+        </div>
+      )}
 
       {/* === SUBMENU 1: SURAT (Khusus Admin) === */}
       {canAccessSurat && effectiveTab === 'surat' && (

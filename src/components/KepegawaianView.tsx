@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Building2,
   Check,
   Download,
   Eye,
   FileSpreadsheet,
   FileText,
+  Maximize2,
+  Minimize2,
   Pencil,
   Plus,
   Printer,
@@ -13,6 +16,7 @@ import {
   Search,
   Sparkles,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
@@ -84,8 +88,14 @@ interface KepegawaianViewProps {
   onRefreshCloudApprovals?: () => void;
   onApproveSchoolChangeRequest?: (req: SchoolChangeRequestRow, note: string) => Promise<void>;
   onRejectSchoolChangeRequest?: (req: SchoolChangeRequestRow, note: string) => Promise<void>;
+  onBulkReviewSchoolChangeRequests?: (
+    reqs: SchoolChangeRequestRow[],
+    decision: 'approved' | 'rejected',
+    note: string
+  ) => Promise<void>;
   onCancelSchoolChangeRequest?: (req: SchoolChangeRequestRow) => Promise<void>;
   onPublishAllToCloud?: () => Promise<void>;
+  onOpenDaftar1?: (category?: 'siswa' | 'guru' | 'tendik') => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
 }
 
@@ -567,10 +577,13 @@ export function KepegawaianView({
   onRefreshCloudApprovals,
   onApproveSchoolChangeRequest,
   onRejectSchoolChangeRequest,
+  onBulkReviewSchoolChangeRequests,
   onCancelSchoolChangeRequest,
   onPublishAllToCloud,
+  onOpenDaftar1,
   onNotify,
 }: KepegawaianViewProps) {
+  const [isSekolahTableExpanded, setIsSekolahTableExpanded] = useState(false);
   const showApprovalTab = isCloudAdmin || isCloudSchoolOperator;
   const pendingApprovalCount = useMemo(
     () => cloudApprovalRequests.filter((r) => r.status === 'pending').length,
@@ -1210,16 +1223,17 @@ export function KepegawaianView({
   };
 
   useEffect(() => {
-    if (!sekolahModalOpen && !guruModalOpen && !tendikModalOpen) return;
+    if (!sekolahModalOpen && !guruModalOpen && !tendikModalOpen && !isSekolahTableExpanded) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (sekolahModalOpen) closeSekolahModal();
       if (guruModalOpen) closeGuruModal();
       if (tendikModalOpen) closeTendikModal();
+      if (isSekolahTableExpanded && !sekolahModalOpen) setIsSekolahTableExpanded(false);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [sekolahModalOpen, guruModalOpen, tendikModalOpen]);
+  }, [sekolahModalOpen, guruModalOpen, tendikModalOpen, isSekolahTableExpanded]);
 
   const availableTendikSekolah = useMemo(() => {
     const byKey = new Map<string, string>();
@@ -1317,8 +1331,8 @@ export function KepegawaianView({
   return (
     <div className="space-y-6">
       {/* Header Kepegawaian */}
-      <div className="glass-panel rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 no-print">
-        <div>
+      <div className="glass-panel rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3 no-print">
+        <div className="min-w-0">
           <h2 className="font-display font-bold text-base sm:text-lg text-black dark:text-white">
             Kepegawaian
           </h2>
@@ -1328,13 +1342,13 @@ export function KepegawaianView({
         </div>
 
         {onTabChange && (
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl shrink-0">
             {visibleSubmenus.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onTabChange(item.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
                   activeTab === item.id
                     ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
@@ -1363,7 +1377,7 @@ export function KepegawaianView({
             <button
               type="button"
               onClick={() => onTabChange('persetujuan-data')}
-              className="min-h-[34px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white shrink-0 self-start sm:self-center"
+              className="min-h-[34px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white shrink-0 self-start sm:self-center whitespace-nowrap"
             >
               Status Pengajuan ({pendingApprovalCount} menunggu)
             </button>
@@ -1381,7 +1395,7 @@ export function KepegawaianView({
             <button
               type="button"
               onClick={() => onTabChange('persetujuan-data')}
-              className="min-h-[34px] px-3.5 py-1.5 glass-btn-primary text-white rounded-xl text-xs font-semibold shrink-0 self-start sm:self-center"
+              className="min-h-[34px] px-3.5 py-1.5 glass-btn-primary text-white rounded-xl text-xs font-semibold shrink-0 self-start sm:self-center whitespace-nowrap"
             >
               Tinjau Persetujuan
             </button>
@@ -1400,6 +1414,7 @@ export function KepegawaianView({
           onRefresh={() => onRefreshCloudApprovals?.()}
           onApprove={onApproveSchoolChangeRequest}
           onReject={onRejectSchoolChangeRequest}
+          onBulkReview={onBulkReviewSchoolChangeRequests}
           onCancelPending={onCancelSchoolChangeRequest}
           onPublishAllToCloud={onPublishAllToCloud}
         />
@@ -1434,9 +1449,20 @@ export function KepegawaianView({
             </div>
           </div>
 
-          <section className="glass-panel rounded-2xl overflow-hidden print-surface">
-            <div className="px-6 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div
+            className={
+              isSekolahTableExpanded
+                ? 'fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm p-3 sm:p-6 flex flex-col'
+                : ''
+            }
+          >
+          <section
+            className={`glass-panel rounded-2xl overflow-hidden print-surface ${
+              isSekolahTableExpanded ? 'flex-1 min-h-0 flex flex-col shadow-2xl' : ''
+            }`}
+          >
+            <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3 shrink-0">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div>
                   <h3 className="font-display font-bold text-base text-black dark:text-white">
                     Daftar Profil Sekolah
@@ -1499,7 +1525,7 @@ export function KepegawaianView({
                       )
                     }
                     disabled={filteredSekolah.length === 0}
-                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40 whitespace-nowrap"
                   >
                     <FileSpreadsheet
                       className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]"
@@ -1546,7 +1572,7 @@ export function KepegawaianView({
                       )
                     }
                     disabled={filteredSekolah.length === 0}
-                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40 whitespace-nowrap"
                   >
                     <FileText
                       className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400"
@@ -1558,13 +1584,31 @@ export function KepegawaianView({
                     type="button"
                     onClick={() => window.print()}
                     disabled={filteredSekolah.length === 0}
-                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40 whitespace-nowrap"
                   >
                     <Printer
                       className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]"
                       aria-hidden="true"
                     />
                     <span>Cetak</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsSekolahTableExpanded((prev) => !prev)}
+                    aria-label={isSekolahTableExpanded ? 'Keluar dari layar penuh tabel' : 'Perluas tabel ke layar penuh'}
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold glass-btn-secondary text-black dark:text-white rounded-xl whitespace-nowrap"
+                  >
+                    {isSekolahTableExpanded ? (
+                      <>
+                        <Minimize2 className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                        <span>Tutup Penuh</span>
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                        <span>Layar Penuh</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
@@ -1576,7 +1620,7 @@ export function KepegawaianView({
                       key={st}
                       type="button"
                       onClick={() => setSkStatusFilter(st)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                         skStatusFilter === st
                           ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
                           : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
@@ -1633,7 +1677,7 @@ export function KepegawaianView({
                   <button
                     type="button"
                     onClick={resetSekolahFilters}
-                    className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
+                    className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Reset Filter</span>
@@ -1644,49 +1688,53 @@ export function KepegawaianView({
 
             {filteredSekolah.length > 0 ? (
               <TopScrollArea
-                className="max-h-[65vh] overflow-y-auto print:max-h-none print:overflow-visible"
+                className={
+                  isSekolahTableExpanded
+                    ? 'flex-1 min-h-0 overflow-y-auto print:max-h-none print:overflow-visible'
+                    : 'max-h-[65vh] overflow-y-auto print:max-h-none print:overflow-visible'
+                }
                 hasVerticalScroll
               >
                 <table className="w-full min-w-[1100px] table-fixed text-left border-collapse text-[10.5px] sm:text-[11px]">
-                  <thead className="sticky top-0 z-30 bg-[#F1F5F9] dark:bg-[#171E2C]">
-                    <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9.5px] uppercase tracking-wider text-slate-700 dark:text-slate-200 bg-[#F1F5F9] dark:bg-[#171E2C]">
-                      <th className="py-2 px-1.5 font-semibold text-center w-[30px] sticky top-0 left-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-40">
+                  <thead className="sticky top-0 z-30 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
+                    <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9.5px] uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                      <th className="py-2 px-1.5 font-semibold text-center w-[30px] sticky top-0 left-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-40">
                         No
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[134px] sticky top-0 left-[30px] bg-[#F1F5F9] dark:bg-[#171E2C] z-40">
+                      <th className="py-2 px-1.5 font-semibold w-[134px] sticky top-0 left-[30px] bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-40">
                         Nama Sekolah
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[68px] sticky top-0 left-[164px] bg-[#F1F5F9] dark:bg-[#171E2C] z-40">
+                      <th className="py-2 px-1.5 font-semibold w-[68px] sticky top-0 left-[164px] bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-40">
                         NPSN
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[54px] sticky top-0 left-[232px] bg-[#F1F5F9] dark:bg-[#171E2C] z-40 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+                      <th className="py-2 px-1.5 font-semibold w-[54px] sticky top-0 left-[232px] bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-40 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                         Status
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[114px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[114px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
                         Nama Kepala Sekolah
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
                         NIP Kepala Sekolah
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[58px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30 leading-tight">
+                      <th className="py-2 px-1.5 font-semibold w-[58px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 leading-tight">
                         Status Kepsek
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[98px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[98px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
                         Golongan/Jabatan
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[48px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[48px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
                         Gugus
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[98px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[98px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
                         Nama Pengawas
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
                         NIP Pengawas
                       </th>
-                      <th className="py-2 px-1.5 font-semibold min-w-[102px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
+                      <th className="py-2 px-1.5 font-semibold min-w-[102px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
                         Alamat
                       </th>
-                      <th className="py-2 px-1.5 font-semibold text-right w-[72px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30 no-print">
+                      <th className="py-2 px-1.5 font-semibold text-right w-[72px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 no-print">
                         Aksi
                       </th>
                     </tr>
@@ -1697,16 +1745,16 @@ export function KepegawaianView({
                         key={item.id}
                         className="group hover:bg-[#F8FAFC] dark:hover:bg-[#1B2232] transition-colors"
                       >
-                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] sticky left-0 z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232]">
+                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] sticky left-0 z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95">
                           {idx + 1}
                         </td>
-                        <td className="py-2 px-1.5 font-semibold text-black dark:text-white leading-snug break-words w-[134px] sticky left-[30px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232]">
+                        <td className="py-2 px-1.5 font-semibold text-black dark:text-white leading-snug break-words w-[134px] sticky left-[30px] z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95">
                           {item.namaSekolah}
                         </td>
-                        <td className="py-2 px-1.5 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[68px] sticky left-[164px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232]">
+                        <td className="py-2 px-1.5 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[68px] sticky left-[164px] z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95">
                           {item.npsn || '—'}
                         </td>
-                        <td className="py-2 px-1.5 text-slate-700 dark:text-slate-300 whitespace-nowrap w-[54px] sticky left-[232px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+                        <td className="py-2 px-1.5 text-slate-700 dark:text-slate-300 whitespace-nowrap w-[54px] sticky left-[232px] z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                           {item.status}
                         </td>
                         <td className="py-2 px-1.5 text-black dark:text-white leading-snug break-words w-[114px]">
@@ -1767,6 +1815,39 @@ export function KepegawaianView({
                   </tbody>
                 </table>
               </TopScrollArea>
+            ) : profilSekolahList.length === 0 && isCloudSchoolOperator ? (
+              <div className="py-10 px-6 text-center max-w-lg mx-auto space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-[#EA580C]/15 text-[#EA580C] dark:text-[#FB923C] flex items-center justify-center mx-auto">
+                  <Building2 className="w-6 h-6" aria-hidden="true" />
+                </div>
+                <div className="space-y-1">
+                  <h4 className="font-display font-bold text-sm text-black dark:text-white">
+                    Profil {assignedSchool} Belum Tersedia di Cloud
+                  </h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    Lengkapi data kepala sekolah, NPSN, gugus, pengawas, dan alamat sekolah Anda. Setelah dikirim, pengajuan akan diverifikasi oleh Admin Utama.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={openAddSekolahModal}
+                    className="min-h-[38px] px-4 py-2 glass-btn-primary text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                    <span>Ajukan Profil Sekolah</span>
+                  </button>
+                  {onOpenDaftar1 && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenDaftar1('tendik')}
+                      className="min-h-[38px] px-4 py-2 glass-btn-secondary text-black dark:text-white rounded-xl text-xs font-semibold"
+                    >
+                      Buka Daftar 1 Sekolah
+                    </button>
+                  )}
+                </div>
+              </div>
             ) : (
               <div className="py-12 px-6 text-center text-xs sm:text-sm text-slate-600 dark:text-slate-400">
                 {profilSekolahList.length > 0
@@ -1775,6 +1856,7 @@ export function KepegawaianView({
               </div>
             )}
           </section>
+          </div>
         </div>
       )}
 
@@ -2040,10 +2122,13 @@ export function KepegawaianView({
             </div>
 
             {filteredGuru.length > 0 ? (
-              <TopScrollArea>
+              <TopScrollArea
+                className="max-h-[65vh] overflow-y-auto print:max-h-none print:overflow-visible"
+                hasVerticalScroll
+              >
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 dark:border-[#263042] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300 bg-white/30 dark:bg-white/[0.03]">
+                  <thead className="sticky top-0 z-20 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
+                    <tr className="border-b border-slate-200 dark:border-[#263042] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       <th className="py-3 px-4 font-semibold w-12">No</th>
                       <th className="py-3 px-4 font-semibold">Nama</th>
                       <th className="py-3 px-4 font-semibold">NIP</th>
@@ -2127,6 +2212,39 @@ export function KepegawaianView({
                   </tbody>
                 </table>
               </TopScrollArea>
+            ) : profilGuruList.length === 0 && isCloudSchoolOperator ? (
+              <div className="py-10 px-6 text-center max-w-lg mx-auto space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-[#EA580C]/15 text-[#EA580C] dark:text-[#FB923C] flex items-center justify-center mx-auto">
+                  <Users className="w-6 h-6" aria-hidden="true" />
+                </div>
+                <div className="space-y-1">
+                  <h4 className="font-display font-bold text-sm text-black dark:text-white">
+                    Belum Ada Data Guru untuk {assignedSchool}
+                  </h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    Tambahkan data guru ASN maupun Non-ASN sekolah Anda untuk diajukan ke data resmi Dinas Pendidikan.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={openAddGuruModal}
+                    className="min-h-[38px] px-4 py-2 glass-btn-primary text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                    <span>Ajukan Data Guru</span>
+                  </button>
+                  {onOpenDaftar1 && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenDaftar1('guru')}
+                      className="min-h-[38px] px-4 py-2 glass-btn-secondary text-black dark:text-white rounded-xl text-xs font-semibold"
+                    >
+                      Buka Daftar 1 Guru
+                    </button>
+                  )}
+                </div>
+              </div>
             ) : (
               <div className="py-12 px-6 text-center text-xs sm:text-sm text-slate-600 dark:text-slate-400">
                 {profilGuruList.length > 0
@@ -2380,10 +2498,13 @@ export function KepegawaianView({
             </div>
 
             {filteredTendik.length > 0 ? (
-              <TopScrollArea>
+              <TopScrollArea
+                className="max-h-[65vh] overflow-y-auto print:max-h-none print:overflow-visible"
+                hasVerticalScroll
+              >
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 dark:border-[#263042] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300 bg-white/30 dark:bg-white/[0.03]">
+                  <thead className="sticky top-0 z-20 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
+                    <tr className="border-b border-slate-200 dark:border-[#263042] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       <th className="py-3 px-4 font-semibold w-12">No</th>
                       <th className="py-3 px-4 font-semibold">Nama</th>
                       <th className="py-3 px-4 font-semibold">NIP</th>
@@ -2463,6 +2584,39 @@ export function KepegawaianView({
                   </tbody>
                 </table>
               </TopScrollArea>
+            ) : profilTendikList.length === 0 && isCloudSchoolOperator ? (
+              <div className="py-10 px-6 text-center max-w-lg mx-auto space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-[#EA580C]/15 text-[#EA580C] dark:text-[#FB923C] flex items-center justify-center mx-auto">
+                  <Users className="w-6 h-6" aria-hidden="true" />
+                </div>
+                <div className="space-y-1">
+                  <h4 className="font-display font-bold text-sm text-black dark:text-white">
+                    Belum Ada Data Tendik untuk {assignedSchool}
+                  </h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    Tambahkan data tenaga kependidikan (Operator, Penjaga, Pustakawan, atau Administrasi) untuk diverifikasi Admin Utama.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={openAddTendikModal}
+                    className="min-h-[38px] px-4 py-2 glass-btn-primary text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                    <span>Ajukan Data Tendik</span>
+                  </button>
+                  {onOpenDaftar1 && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenDaftar1('tendik')}
+                      className="min-h-[38px] px-4 py-2 glass-btn-secondary text-black dark:text-white rounded-xl text-xs font-semibold"
+                    >
+                      Buka Daftar 1 Tendik
+                    </button>
+                  )}
+                </div>
+              </div>
             ) : (
               <div className="py-12 px-6 text-center text-xs sm:text-sm text-slate-600 dark:text-slate-400">
                 {profilTendikList.length > 0

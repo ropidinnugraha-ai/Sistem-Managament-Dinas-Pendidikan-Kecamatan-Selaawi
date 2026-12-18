@@ -76,6 +76,7 @@ export function LeftSidebar({
     ? NAV_ITEMS.filter(
         (item) =>
           item.id === 'dashboard' ||
+          item.id === 'administrasi' ||
           item.id === 'kepegawaian' ||
           item.id === 'pengaturan'
       )
@@ -89,17 +90,19 @@ export function LeftSidebar({
       : sub
   );
 
-  const [adminExpanded, setAdminExpanded] = useState(true);
-  const [kepegawaianExpanded, setKepegawaianExpanded] = useState(true);
-  const [keuanganExpanded, setKeuanganExpanded] = useState(true);
-  const [settingsExpanded, setSettingsExpanded] = useState(true);
+  const [adminExpanded, setAdminExpanded] = useState(false);
+  const [kepegawaianExpanded, setKepegawaianExpanded] = useState(false);
+  const [keuanganExpanded, setKeuanganExpanded] = useState(false);
+  const [settingsExpanded, setSettingsExpanded] = useState(false);
 
   useEffect(() => {
-    if (activeView === 'administrasi') setAdminExpanded(true);
-    if (activeView === 'kepegawaian') setKepegawaianExpanded(true);
-    if (activeView === 'keuangan') setKeuanganExpanded(true);
-    if (activeView === 'pengaturan') setSettingsExpanded(true);
-  }, [activeView]);
+    if (mobileOpen) {
+      setAdminExpanded(false);
+      setKepegawaianExpanded(false);
+      setKeuanganExpanded(false);
+      setSettingsExpanded(false);
+    }
+  }, [mobileOpen]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -162,37 +165,33 @@ export function LeftSidebar({
 
               const handleMainClick = () => {
                 if (item.id === 'administrasi') {
-                  if (activeView === 'administrasi') {
-                    setAdminExpanded((prev) => !prev);
-                  } else {
-                    setAdminExpanded(true);
+                  const next = !adminExpanded;
+                  setAdminExpanded(next);
+                  if (next && activeView !== 'administrasi') {
                     onNavigate('administrasi');
                   }
                   return;
                 }
                 if (item.id === 'kepegawaian') {
-                  if (activeView === 'kepegawaian') {
-                    setKepegawaianExpanded((prev) => !prev);
-                  } else {
-                    setKepegawaianExpanded(true);
+                  const next = !kepegawaianExpanded;
+                  setKepegawaianExpanded(next);
+                  if (next && activeView !== 'kepegawaian') {
                     onNavigate('kepegawaian');
                   }
                   return;
                 }
                 if (item.id === 'keuangan') {
-                  if (activeView === 'keuangan') {
-                    setKeuanganExpanded((prev) => !prev);
-                  } else {
-                    setKeuanganExpanded(true);
+                  const next = !keuanganExpanded;
+                  setKeuanganExpanded(next);
+                  if (next && activeView !== 'keuangan') {
                     onNavigate('keuangan');
                   }
                   return;
                 }
                 if (item.id === 'pengaturan') {
-                  if (activeView === 'pengaturan') {
-                    setSettingsExpanded((prev) => !prev);
-                  } else {
-                    setSettingsExpanded(true);
+                  const next = !settingsExpanded;
+                  setSettingsExpanded(next);
+                  if (next && activeView !== 'pengaturan') {
                     onNavigate('pengaturan');
                   }
                   return;

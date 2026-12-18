@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, BellRing, Clock, Download } from 'lucide-react';
+import { AlertTriangle, BellRing, Clock, Download, Moon, Sun } from 'lucide-react';
 import { AdministrasiView } from './components/AdministrasiView';
 import { BambooBackdrop } from './components/BambooBackdrop';
 import { ConfirmDialog } from './components/ConfirmDialog';
@@ -174,14 +174,18 @@ import {
 } from './utils/supabaseSync';
 import {
   cancelPendingSchoolChangeRequest,
+  fetchCloudDaftar1Data,
   fetchCloudKepegawaianData,
   fetchSchoolChangeRequests,
   markCloudPasswordUpdated,
   resolveCloudAccountAccess,
   reviewSchoolChangeRequest,
+  reviewSchoolChangeRequestsBatch,
   submitSchoolChangeRequest,
+  subscribeCloudDaftar1Realtime,
   subscribeCloudKepegawaianRealtime,
   subscribeSchoolChangeRequestsRealtime,
+  syncAdminDaftar1ToCloud,
   syncAdminKepegawaianToCloud,
   type CloudAccountResolution,
   type SchoolChangeRequestRow,
@@ -335,6 +339,9 @@ export default function App() {
   const [cloudProfilSekolah, setCloudProfilSekolah] = useState<ProfilSekolahItem[]>([]);
   const [cloudProfilGuru, setCloudProfilGuru] = useState<ProfilGuruItem[]>([]);
   const [cloudProfilTendik, setCloudProfilTendik] = useState<ProfilTendikItem[]>([]);
+  const [cloudDaftar1List, setCloudDaftar1List] = useState<Daftar1Item[]>([]);
+  const [cloudDaftar1Siswa, setCloudDaftar1Siswa] = useState<Daftar1SiswaItem[]>([]);
+  const [cloudDaftar1Guru, setCloudDaftar1Guru] = useState<Daftar1GuruItem[]>([]);
   const [schoolChangeRequests, setSchoolChangeRequests] = useState<SchoolChangeRequestRow[]>([]);
   const [cloudRequestsLoading, setCloudRequestsLoading] = useState<boolean>(false);
 
@@ -353,6 +360,7 @@ export default function App() {
 
   const cloudHydratedUserRef = useRef<string | null>(null);
   const cloudKepegawaianBootstrappedRef = useRef<string | null>(null);
+  const cloudDaftar1BootstrappedRef = useRef<string | null>(null);
   const suppressCloudPushUntilRef = useRef<number>(0);
   const lastCloudStampRef = useRef<string | null>(getLastCloudSyncAt());
   const profilSekolahListRef = useRef(profilSekolahList);
@@ -361,6 +369,12 @@ export default function App() {
   profilGuruListRef.current = profilGuruList;
   const profilTendikListRef = useRef(profilTendikList);
   profilTendikListRef.current = profilTendikList;
+  const daftar1ListRef = useRef(daftar1List);
+  daftar1ListRef.current = daftar1List;
+  const daftar1SiswaListRef = useRef(daftar1SiswaList);
+  daftar1SiswaListRef.current = daftar1SiswaList;
+  const daftar1GuruListRef = useRef(daftar1GuruList);
+  daftar1GuruListRef.current = daftar1GuruList;
 
   const descriptionInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -429,12 +443,16 @@ export default function App() {
           if (event === 'SIGNED_OUT') {
             cloudHydratedUserRef.current = null;
             cloudKepegawaianBootstrappedRef.current = null;
+            cloudDaftar1BootstrappedRef.current = null;
             setCloudBackupReadyForUser(null);
             setPasswordRecoveryMode(false);
             setCloudAccess(null);
             setCloudProfilSekolah([]);
             setCloudProfilGuru([]);
             setCloudProfilTendik([]);
+            setCloudDaftar1List([]);
+            setCloudDaftar1Siswa([]);
+            setCloudDaftar1Guru([]);
             setSchoolChangeRequests([]);
             setCurrentAccount((prev) =>
               extractSupabaseUserId(prev) ? null : prev
@@ -476,7 +494,7 @@ export default function App() {
   useEffect(() => {
     if (
       isCloudSchoolOperator &&
-      (activeView === 'administrasi' || keuanganTab === 'rekap-pembayaran-koran' || activeView === 'keuangan')
+      (keuanganTab === 'rekap-pembayaran-koran' || activeView === 'keuangan')
     ) {
       setActiveView('dashboard');
     }
@@ -763,12 +781,16 @@ export default function App() {
   const handleLogout = useCallback(() => {
     cloudHydratedUserRef.current = null;
     cloudKepegawaianBootstrappedRef.current = null;
+    cloudDaftar1BootstrappedRef.current = null;
     setCloudBackupReadyForUser(null);
     setLoginExternalError(null);
     setCloudAccess(null);
     setCloudProfilSekolah([]);
     setCloudProfilGuru([]);
     setCloudProfilTendik([]);
+    setCloudDaftar1List([]);
+    setCloudDaftar1Siswa([]);
+    setCloudDaftar1Guru([]);
     setSchoolChangeRequests([]);
     void signOutSupabase();
     setActiveSessionAccount(null);
@@ -822,26 +844,32 @@ export default function App() {
 
   const scopedDaftar1SiswaList = useMemo(
     () =>
-      !assignedSchool
-        ? daftar1SiswaList
-        : daftar1SiswaList.filter((i) => matchesScopedSchool(i.namaSekolah, assignedSchool)),
-    [assignedSchool, daftar1SiswaList]
+      isCloudSchoolOperator
+        ? cloudDaftar1Siswa
+        : !assignedSchool
+          ? daftar1SiswaList
+          : daftar1SiswaList.filter((i) => matchesScopedSchool(i.namaSekolah, assignedSchool)),
+    [isCloudSchoolOperator, cloudDaftar1Siswa, assignedSchool, daftar1SiswaList]
   );
 
   const scopedDaftar1GuruList = useMemo(
     () =>
-      !assignedSchool
-        ? daftar1GuruList
-        : daftar1GuruList.filter((i) => matchesScopedSchool(i.namaSekolah, assignedSchool)),
-    [assignedSchool, daftar1GuruList]
+      isCloudSchoolOperator
+        ? cloudDaftar1Guru
+        : !assignedSchool
+          ? daftar1GuruList
+          : daftar1GuruList.filter((i) => matchesScopedSchool(i.namaSekolah, assignedSchool)),
+    [isCloudSchoolOperator, cloudDaftar1Guru, assignedSchool, daftar1GuruList]
   );
 
   const scopedDaftar1List = useMemo(
     () =>
-      !assignedSchool
-        ? daftar1List
-        : daftar1List.filter((i) => matchesScopedSchool(i.namaSekolah, assignedSchool)),
-    [assignedSchool, daftar1List]
+      isCloudSchoolOperator
+        ? cloudDaftar1List
+        : !assignedSchool
+          ? daftar1List
+          : daftar1List.filter((i) => matchesScopedSchool(i.namaSekolah, assignedSchool)),
+    [isCloudSchoolOperator, cloudDaftar1List, assignedSchool, daftar1List]
   );
 
   const scopedProfilSekolahList = useMemo(
@@ -1287,9 +1315,10 @@ export default function App() {
 
     setCloudRequestsLoading(true);
     try {
-      const [reqs, cloudKep] = await Promise.all([
+      const [reqs, cloudKep, cloudD1] = await Promise.all([
         fetchSchoolChangeRequests(),
         fetchCloudKepegawaianData(),
+        fetchCloudDaftar1Data(),
       ]);
       setSchoolChangeRequests(reqs);
 
@@ -1297,6 +1326,11 @@ export default function App() {
         setCloudProfilSekolah(cloudKep.profilSekolahList);
         setCloudProfilGuru(cloudKep.profilGuruList);
         setCloudProfilTendik(cloudKep.profilTendikList);
+        if (!cloudD1.schemaMissing) {
+          setCloudDaftar1Siswa(cloudD1.daftar1Siswa);
+          setCloudDaftar1Guru(cloudD1.daftar1Guru);
+          setCloudDaftar1List(cloudD1.daftar1Tendik);
+        }
       }
     } catch {
       // Ignore transient network failures during background poll
@@ -1322,9 +1356,10 @@ export default function App() {
     void (async () => {
       setCloudRequestsLoading(true);
       try {
-        const [reqs, cloudKep] = await Promise.all([
+        const [reqs, cloudKep, cloudD1] = await Promise.all([
           fetchSchoolChangeRequests(),
           fetchCloudKepegawaianData(),
+          fetchCloudDaftar1Data(),
         ]);
         if (!active) return;
         setSchoolChangeRequests(reqs);
@@ -1333,6 +1368,11 @@ export default function App() {
           setCloudProfilSekolah(cloudKep.profilSekolahList);
           setCloudProfilGuru(cloudKep.profilGuruList);
           setCloudProfilTendik(cloudKep.profilTendikList);
+          if (!cloudD1.schemaMissing) {
+            setCloudDaftar1Siswa(cloudD1.daftar1Siswa);
+            setCloudDaftar1Guru(cloudD1.daftar1Guru);
+            setCloudDaftar1List(cloudD1.daftar1Tendik);
+          }
         } else if (isCloudAdmin) {
           const curSekolah = profilSekolahListRef.current;
           const curGuru = profilGuruListRef.current;
@@ -1357,6 +1397,30 @@ export default function App() {
             setProfilTendikList(cloudKep.profilTendikList);
           }
           cloudKepegawaianBootstrappedRef.current = cloudUserId;
+
+          if (!cloudD1.schemaMissing) {
+            const curD1S = daftar1SiswaListRef.current;
+            const curD1G = daftar1GuruListRef.current;
+            const curD1T = daftar1ListRef.current;
+            const cloudD1Empty =
+              cloudD1.daftar1Siswa.length === 0 &&
+              cloudD1.daftar1Guru.length === 0 &&
+              cloudD1.daftar1Tendik.length === 0;
+            const hasLocalD1 =
+              curD1S.length > 0 || curD1G.length > 0 || curD1T.length > 0;
+            if (cloudD1Empty && hasLocalD1) {
+              await syncAdminDaftar1ToCloud({
+                daftar1Siswa: curD1S,
+                daftar1Guru: curD1G,
+                daftar1Tendik: curD1T,
+              });
+            } else if (!cloudD1Empty && !hasLocalD1) {
+              setDaftar1SiswaList(cloudD1.daftar1Siswa);
+              setDaftar1GuruList(cloudD1.daftar1Guru);
+              setDaftar1List(cloudD1.daftar1Tendik);
+            }
+            cloudDaftar1BootstrappedRef.current = cloudUserId;
+          }
         }
       } catch {
         // Silently ignore on initial mount
@@ -1381,6 +1445,14 @@ export default function App() {
             setCloudProfilTendik(cloudKep.profilTendikList);
           })
           .catch(() => undefined);
+        void fetchCloudDaftar1Data()
+          .then((cloudD1) => {
+            if (!active || cloudD1.schemaMissing) return;
+            setCloudDaftar1Siswa(cloudD1.daftar1Siswa);
+            setCloudDaftar1Guru(cloudD1.daftar1Guru);
+            setCloudDaftar1List(cloudD1.daftar1Tendik);
+          })
+          .catch(() => undefined);
       }
     });
 
@@ -1397,10 +1469,24 @@ export default function App() {
         .catch(() => undefined);
     });
 
+    const unsubD1 = subscribeCloudDaftar1Realtime(cloudUserId, () => {
+      void fetchCloudDaftar1Data()
+        .then((cloudD1) => {
+          if (!active || cloudD1.schemaMissing) return;
+          if (isCloudSchoolOperator) {
+            setCloudDaftar1Siswa(cloudD1.daftar1Siswa);
+            setCloudDaftar1Guru(cloudD1.daftar1Guru);
+            setCloudDaftar1List(cloudD1.daftar1Tendik);
+          }
+        })
+        .catch(() => undefined);
+    });
+
     return () => {
       active = false;
       unsubRequests();
       unsubKep();
+      unsubD1();
     };
   }, [
     dbHydrated,
@@ -1440,20 +1526,56 @@ export default function App() {
     profilTendikList,
   ]);
 
+  // Auto-publish Admin Daftar 1 changes to cloud_daftar1_* so 29 schools stay in sync
+  useEffect(() => {
+    if (!dbHydrated || !supabaseConfigured || !cloudUserId || !isCloudAdmin) return;
+    if (cloudAccess?.schemaMissing) return;
+    if (cloudDaftar1BootstrappedRef.current !== cloudUserId) return;
+
+    const timer = window.setTimeout(() => {
+      void syncAdminDaftar1ToCloud({
+        daftar1Siswa: daftar1SiswaList,
+        daftar1Guru: daftar1GuruList,
+        daftar1Tendik: daftar1List,
+      }).catch(() => undefined);
+    }, 1800);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    dbHydrated,
+    supabaseConfigured,
+    cloudUserId,
+    isCloudAdmin,
+    cloudAccess?.schemaMissing,
+    daftar1SiswaList,
+    daftar1GuruList,
+    daftar1List,
+  ]);
+
   const handlePublishKepegawaianToCloud = useCallback(async () => {
     if (!isCloudAdmin) {
       pushToast('Hanya Admin Utama yang dapat mempublikasikan data ke 29 sekolah.', 'error');
       return;
     }
     try {
-      const res = await syncAdminKepegawaianToCloud({
-        profilSekolahList,
-        profilGuruList,
-        profilTendikList,
-      });
+      const [res, d1Res] = await Promise.all([
+        syncAdminKepegawaianToCloud({
+          profilSekolahList,
+          profilGuruList,
+          profilTendikList,
+        }),
+        syncAdminDaftar1ToCloud({
+          daftar1Siswa: daftar1SiswaList,
+          daftar1Guru: daftar1GuruList,
+          daftar1Tendik: daftar1List,
+        }),
+      ]);
       cloudKepegawaianBootstrappedRef.current = cloudUserId;
+      cloudDaftar1BootstrappedRef.current = cloudUserId;
       pushToast(
-        `Data kepegawaian berhasil dipublikasikan ke 29 sekolah (${res.sekolahCount} sekolah, ${res.guruCount} guru, ${res.tendikCount} tendik).`
+        `Data berhasil dipublikasikan ke 29 sekolah (${res.sekolahCount} sekolah, ${res.guruCount} guru, ${res.tendikCount} tendik, dan ${d1Res.siswaCount + d1Res.guruCount + d1Res.tendikCount} entri Daftar 1).`
       );
     } catch (err) {
       pushToast(
@@ -1469,6 +1591,9 @@ export default function App() {
     profilSekolahList,
     profilGuruList,
     profilTendikList,
+    daftar1SiswaList,
+    daftar1GuruList,
+    daftar1List,
     pushToast,
   ]);
 
@@ -1490,11 +1615,18 @@ export default function App() {
       setLastCloudSyncAtState(res.syncedAt);
       cloudHydratedUserRef.current = cloudUserId;
       if (isCloudAdmin && !cloudAccess?.schemaMissing) {
-        await syncAdminKepegawaianToCloud({
-          profilSekolahList,
-          profilGuruList,
-          profilTendikList,
-        });
+        await Promise.all([
+          syncAdminKepegawaianToCloud({
+            profilSekolahList,
+            profilGuruList,
+            profilTendikList,
+          }),
+          syncAdminDaftar1ToCloud({
+            daftar1Siswa: daftar1SiswaList,
+            daftar1Guru: daftar1GuruList,
+            daftar1Tendik: daftar1List,
+          }),
+        ]);
       }
       pushToast('Seluruh data berhasil disimpan ke Cloud Supabase.');
     } catch (err) {
@@ -1512,6 +1644,9 @@ export default function App() {
     profilSekolahList,
     profilGuruList,
     profilTendikList,
+    daftar1SiswaList,
+    daftar1GuruList,
+    daftar1List,
     pushToast,
   ]);
 
@@ -1890,6 +2025,44 @@ export default function App() {
         namaSekolah: namaSekolahFinal,
         tanggalInput,
       };
+
+      if (isCloudSchoolOperator && assignedSchool) {
+        const recordId =
+          editId ?? `d1-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        const prevItem = editId
+          ? cloudDaftar1List.find((item) => item.id === editId) ?? null
+          : null;
+        const afterItem: Daftar1Item = {
+          ...normalizedPayload,
+          id: recordId,
+          namaSekolah: canonicalizeSchoolName(assignedSchool),
+        };
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType: 'daftar1_tendik',
+          action: editId ? 'update' : 'create',
+          recordId,
+          targetLabel: `${afterItem.namaSekolah}${periodeLabel}`,
+          beforeData: prevItem as unknown as Record<string, unknown> | null,
+          afterData: afterItem as unknown as Record<string, unknown>,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(
+              `Pengajuan ${editId ? 'perubahan' : 'penambahan'} Daftar 1 Tendik${periodeLabel} dikirim ke Admin Utama.`
+            );
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengirim pengajuan Daftar 1 Tendik.',
+              'error'
+            );
+          });
+        return;
+      }
+
       if (editId) {
         setDaftar1List((prev) =>
           sortDaftar1ItemsBySchool(
@@ -1918,11 +2091,48 @@ export default function App() {
         pushToast('Data berhasil ditambahkan ke Daftar 1 Tendik.');
       }
     },
-    [assignedSchool, appendActivityLog, pushToast]
+    [
+      assignedSchool,
+      isCloudSchoolOperator,
+      cloudDaftar1List,
+      appendActivityLog,
+      pushToast,
+    ]
   );
 
   const handleDeleteDaftar1 = useCallback(
     (id: string) => {
+      if (isCloudSchoolOperator && assignedSchool) {
+        const target = cloudDaftar1List.find((item) => item.id === id);
+        if (!target) return;
+        const periodeLabel =
+          target.bulan && target.tahun ? ` (${target.bulan} ${target.tahun})` : '';
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType: 'daftar1_tendik',
+          action: 'delete',
+          recordId: id,
+          targetLabel: `${target.namaSekolah}${periodeLabel}`,
+          beforeData: target as unknown as Record<string, unknown>,
+          afterData: null,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(
+              `Pengajuan hapus Daftar 1 Tendik${periodeLabel} dikirim ke Admin Utama.`
+            );
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengirim pengajuan hapus Daftar 1 Tendik.',
+              'error'
+            );
+          });
+        return;
+      }
+
       const target = daftar1List.find((item) => item.id === id);
       setDaftar1List((prev) => prev.filter((item) => item.id !== id));
       appendActivityLog('daftar-1', 'Hapus Daftar 1 Tendik', target?.namaSekolah ?? id, {
@@ -1931,7 +2141,14 @@ export default function App() {
       });
       pushToast('Baris Daftar 1 Tendik berhasil dihapus.');
     },
-    [daftar1List, appendActivityLog, pushToast]
+    [
+      isCloudSchoolOperator,
+      assignedSchool,
+      cloudDaftar1List,
+      daftar1List,
+      appendActivityLog,
+      pushToast,
+    ]
   );
 
   const handleSaveDaftar1Guru = useCallback(
@@ -1947,6 +2164,44 @@ export default function App() {
         namaSekolah: namaSekolahFinal,
         tanggalInput,
       };
+
+      if (isCloudSchoolOperator && assignedSchool) {
+        const recordId =
+          editId ?? `d1g-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        const prevItem = editId
+          ? cloudDaftar1Guru.find((item) => item.id === editId) ?? null
+          : null;
+        const afterItem: Daftar1GuruItem = {
+          ...normalizedPayload,
+          id: recordId,
+          namaSekolah: canonicalizeSchoolName(assignedSchool),
+        };
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType: 'daftar1_guru',
+          action: editId ? 'update' : 'create',
+          recordId,
+          targetLabel: `${afterItem.namaSekolah}${periodeLabel}`,
+          beforeData: prevItem as unknown as Record<string, unknown> | null,
+          afterData: afterItem as unknown as Record<string, unknown>,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(
+              `Pengajuan ${editId ? 'perubahan' : 'penambahan'} Daftar 1 Guru${periodeLabel} dikirim ke Admin Utama.`
+            );
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengirim pengajuan Daftar 1 Guru.',
+              'error'
+            );
+          });
+        return;
+      }
+
       if (editId) {
         setDaftar1GuruList((prev) =>
           sortDaftar1ItemsBySchool(
@@ -1975,11 +2230,48 @@ export default function App() {
         pushToast('Data berhasil ditambahkan ke Daftar 1 Guru.');
       }
     },
-    [assignedSchool, appendActivityLog, pushToast]
+    [
+      assignedSchool,
+      isCloudSchoolOperator,
+      cloudDaftar1Guru,
+      appendActivityLog,
+      pushToast,
+    ]
   );
 
   const handleDeleteDaftar1Guru = useCallback(
     (id: string) => {
+      if (isCloudSchoolOperator && assignedSchool) {
+        const target = cloudDaftar1Guru.find((item) => item.id === id);
+        if (!target) return;
+        const periodeLabel =
+          target.bulan && target.tahun ? ` (${target.bulan} ${target.tahun})` : '';
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType: 'daftar1_guru',
+          action: 'delete',
+          recordId: id,
+          targetLabel: `${target.namaSekolah}${periodeLabel}`,
+          beforeData: target as unknown as Record<string, unknown>,
+          afterData: null,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(
+              `Pengajuan hapus Daftar 1 Guru${periodeLabel} dikirim ke Admin Utama.`
+            );
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengirim pengajuan hapus Daftar 1 Guru.',
+              'error'
+            );
+          });
+        return;
+      }
+
       const target = daftar1GuruList.find((item) => item.id === id);
       setDaftar1GuruList((prev) => prev.filter((item) => item.id !== id));
       appendActivityLog('daftar-1', 'Hapus Daftar 1 Guru', target?.namaSekolah ?? id, {
@@ -1988,7 +2280,14 @@ export default function App() {
       });
       pushToast('Baris Daftar 1 Guru berhasil dihapus.');
     },
-    [daftar1GuruList, appendActivityLog, pushToast]
+    [
+      isCloudSchoolOperator,
+      assignedSchool,
+      cloudDaftar1Guru,
+      daftar1GuruList,
+      appendActivityLog,
+      pushToast,
+    ]
   );
 
   const handleSaveDaftar1Siswa = useCallback(
@@ -2004,6 +2303,44 @@ export default function App() {
         namaSekolah: namaSekolahFinal,
         tanggalInput,
       };
+
+      if (isCloudSchoolOperator && assignedSchool) {
+        const recordId =
+          editId ?? `d1s-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        const prevItem = editId
+          ? cloudDaftar1Siswa.find((item) => item.id === editId) ?? null
+          : null;
+        const afterItem: Daftar1SiswaItem = {
+          ...normalizedPayload,
+          id: recordId,
+          namaSekolah: canonicalizeSchoolName(assignedSchool),
+        };
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType: 'daftar1_siswa',
+          action: editId ? 'update' : 'create',
+          recordId,
+          targetLabel: `${afterItem.namaSekolah}${periodeLabel}`,
+          beforeData: prevItem as unknown as Record<string, unknown> | null,
+          afterData: afterItem as unknown as Record<string, unknown>,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(
+              `Pengajuan ${editId ? 'perubahan' : 'penambahan'} Daftar 1 Siswa${periodeLabel} dikirim ke Admin Utama.`
+            );
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengirim pengajuan Daftar 1 Siswa.',
+              'error'
+            );
+          });
+        return;
+      }
+
       if (editId) {
         setDaftar1SiswaList((prev) =>
           sortDaftar1ItemsBySchool(
@@ -2032,11 +2369,48 @@ export default function App() {
         pushToast('Data berhasil ditambahkan ke Daftar 1 Siswa.');
       }
     },
-    [assignedSchool, appendActivityLog, pushToast]
+    [
+      assignedSchool,
+      isCloudSchoolOperator,
+      cloudDaftar1Siswa,
+      appendActivityLog,
+      pushToast,
+    ]
   );
 
   const handleDeleteDaftar1Siswa = useCallback(
     (id: string) => {
+      if (isCloudSchoolOperator && assignedSchool) {
+        const target = cloudDaftar1Siswa.find((item) => item.id === id);
+        if (!target) return;
+        const periodeLabel =
+          target.bulan && target.tahun ? ` (${target.bulan} ${target.tahun})` : '';
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType: 'daftar1_siswa',
+          action: 'delete',
+          recordId: id,
+          targetLabel: `${target.namaSekolah}${periodeLabel}`,
+          beforeData: target as unknown as Record<string, unknown>,
+          afterData: null,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(
+              `Pengajuan hapus Daftar 1 Siswa${periodeLabel} dikirim ke Admin Utama.`
+            );
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengirim pengajuan hapus Daftar 1 Siswa.',
+              'error'
+            );
+          });
+        return;
+      }
+
       const target = daftar1SiswaList.find((item) => item.id === id);
       setDaftar1SiswaList((prev) => prev.filter((item) => item.id !== id));
       appendActivityLog('daftar-1', 'Hapus Daftar 1 Siswa', target?.namaSekolah ?? id, {
@@ -2045,7 +2419,14 @@ export default function App() {
       });
       pushToast('Baris Daftar 1 Siswa berhasil dihapus.');
     },
-    [daftar1SiswaList, appendActivityLog, pushToast]
+    [
+      isCloudSchoolOperator,
+      assignedSchool,
+      cloudDaftar1Siswa,
+      daftar1SiswaList,
+      appendActivityLog,
+      pushToast,
+    ]
   );
 
   const handleImportSchoolsToDaftar1 = useCallback(
@@ -2120,6 +2501,33 @@ export default function App() {
           pushToast(`Semua sekolah terdaftar sudah ada di Daftar 1 Siswa (${bulan} ${tahun}).`);
           return;
         }
+        if (isCloudSchoolOperator && assignedSchool) {
+          const item = toAdd[0];
+          void submitSchoolChangeRequest({
+            schoolName: assignedSchool,
+            entityType: 'daftar1_siswa',
+            action: 'create',
+            recordId: item.id,
+            targetLabel: `${item.namaSekolah} (${bulan} ${tahun})`,
+            beforeData: null,
+            afterData: item as unknown as Record<string, unknown>,
+          })
+            .then((req) => {
+              setSchoolChangeRequests((prev) => [req, ...prev]);
+              pushToast(
+                `Pengajuan Daftar 1 Siswa (${bulan} ${tahun}) dikirim ke Admin Utama.`
+              );
+            })
+            .catch((err) => {
+              pushToast(
+                err instanceof Error
+                  ? err.message
+                  : 'Gagal mengajukan Daftar 1 Siswa.',
+                'error'
+              );
+            });
+          return;
+        }
         setDaftar1SiswaList((prev) => sortDaftar1ItemsBySchool([...prev, ...toAdd]));
         appendActivityLog(
           'daftar-1',
@@ -2155,6 +2563,33 @@ export default function App() {
           });
         if (toAdd.length === 0) {
           pushToast(`Semua sekolah terdaftar sudah ada di Daftar 1 Guru (${bulan} ${tahun}).`);
+          return;
+        }
+        if (isCloudSchoolOperator && assignedSchool) {
+          const item = toAdd[0];
+          void submitSchoolChangeRequest({
+            schoolName: assignedSchool,
+            entityType: 'daftar1_guru',
+            action: 'create',
+            recordId: item.id,
+            targetLabel: `${item.namaSekolah} (${bulan} ${tahun})`,
+            beforeData: null,
+            afterData: item as unknown as Record<string, unknown>,
+          })
+            .then((req) => {
+              setSchoolChangeRequests((prev) => [req, ...prev]);
+              pushToast(
+                `Pengajuan Daftar 1 Guru (${bulan} ${tahun}) dikirim ke Admin Utama.`
+              );
+            })
+            .catch((err) => {
+              pushToast(
+                err instanceof Error
+                  ? err.message
+                  : 'Gagal mengajukan Daftar 1 Guru.',
+                'error'
+              );
+            });
           return;
         }
         setDaftar1GuruList((prev) => sortDaftar1ItemsBySchool([...prev, ...toAdd]));
@@ -2195,6 +2630,34 @@ export default function App() {
         return;
       }
 
+      if (isCloudSchoolOperator && assignedSchool) {
+        const item = toAdd[0];
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType: 'daftar1_tendik',
+          action: 'create',
+          recordId: item.id,
+          targetLabel: `${item.namaSekolah} (${bulan} ${tahun})`,
+          beforeData: null,
+          afterData: item as unknown as Record<string, unknown>,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(
+              `Pengajuan Daftar 1 Tendik (${bulan} ${tahun}) dikirim ke Admin Utama.`
+            );
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengajukan Daftar 1 Tendik.',
+              'error'
+            );
+          });
+        return;
+      }
+
       setDaftar1List((prev) => sortDaftar1ItemsBySchool([...prev, ...toAdd]));
       appendActivityLog(
         'daftar-1',
@@ -2206,6 +2669,7 @@ export default function App() {
     },
     [
       assignedSchool,
+      isCloudSchoolOperator,
       scopedSchools,
       scopedProfilSekolahList,
       scopedDaftar1SiswaList,
@@ -2265,6 +2729,33 @@ export default function App() {
           pushToast(`Sekolah Format Daftar 1 Siswa sudah ada pada ${bulan} ${tahun}.`);
           return;
         }
+        if (isCloudSchoolOperator && assignedSchool) {
+          const item = toAdd[0];
+          void submitSchoolChangeRequest({
+            schoolName: assignedSchool,
+            entityType: 'daftar1_siswa',
+            action: 'create',
+            recordId: item.id,
+            targetLabel: `${item.namaSekolah} (${bulan} ${tahun})`,
+            beforeData: null,
+            afterData: item as unknown as Record<string, unknown>,
+          })
+            .then((req) => {
+              setSchoolChangeRequests((prev) => [req, ...prev]);
+              pushToast(
+                `Pengajuan template Daftar 1 Siswa (${bulan} ${tahun}) dikirim ke Admin Utama.`
+              );
+            })
+            .catch((err) => {
+              pushToast(
+                err instanceof Error
+                  ? err.message
+                  : 'Gagal mengajukan template Daftar 1 Siswa.',
+                'error'
+              );
+            });
+          return;
+        }
         setDaftar1SiswaList((prev) => sortDaftar1ItemsBySchool([...prev, ...toAdd]));
         appendActivityLog(
           'daftar-1',
@@ -2297,6 +2788,33 @@ export default function App() {
           }));
         if (toAdd.length === 0) {
           pushToast(`Sekolah Format Daftar 1 Guru sudah ada pada ${bulan} ${tahun}.`);
+          return;
+        }
+        if (isCloudSchoolOperator && assignedSchool) {
+          const item = toAdd[0];
+          void submitSchoolChangeRequest({
+            schoolName: assignedSchool,
+            entityType: 'daftar1_guru',
+            action: 'create',
+            recordId: item.id,
+            targetLabel: `${item.namaSekolah} (${bulan} ${tahun})`,
+            beforeData: null,
+            afterData: item as unknown as Record<string, unknown>,
+          })
+            .then((req) => {
+              setSchoolChangeRequests((prev) => [req, ...prev]);
+              pushToast(
+                `Pengajuan template Daftar 1 Guru (${bulan} ${tahun}) dikirim ke Admin Utama.`
+              );
+            })
+            .catch((err) => {
+              pushToast(
+                err instanceof Error
+                  ? err.message
+                  : 'Gagal mengajukan template Daftar 1 Guru.',
+                'error'
+              );
+            });
           return;
         }
         setDaftar1GuruList((prev) => sortDaftar1ItemsBySchool([...prev, ...toAdd]));
@@ -2334,6 +2852,34 @@ export default function App() {
         return;
       }
 
+      if (isCloudSchoolOperator && assignedSchool) {
+        const item = toAdd[0];
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType: 'daftar1_tendik',
+          action: 'create',
+          recordId: item.id,
+          targetLabel: `${item.namaSekolah} (${bulan} ${tahun})`,
+          beforeData: null,
+          afterData: item as unknown as Record<string, unknown>,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(
+              `Pengajuan template Daftar 1 Tendik (${bulan} ${tahun}) dikirim ke Admin Utama.`
+            );
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengajukan template Daftar 1 Tendik.',
+              'error'
+            );
+          });
+        return;
+      }
+
       setDaftar1List((prev) => sortDaftar1ItemsBySchool([...prev, ...toAdd]));
       appendActivityLog(
         'daftar-1',
@@ -2345,6 +2891,7 @@ export default function App() {
     },
     [
       assignedSchool,
+      isCloudSchoolOperator,
       scopedDaftar1SiswaList,
       scopedDaftar1GuruList,
       scopedDaftar1List,
@@ -2401,6 +2948,33 @@ export default function App() {
           );
           return;
         }
+        if (isCloudSchoolOperator && assignedSchool) {
+          const item = copied[0];
+          void submitSchoolChangeRequest({
+            schoolName: assignedSchool,
+            entityType: 'daftar1_siswa',
+            action: 'create',
+            recordId: item.id,
+            targetLabel: `${item.namaSekolah} (${targetBulan} ${targetTahun})`,
+            beforeData: null,
+            afterData: item as unknown as Record<string, unknown>,
+          })
+            .then((req) => {
+              setSchoolChangeRequests((prev) => [req, ...prev]);
+              pushToast(
+                `Pengajuan salin Daftar 1 Siswa ke ${targetBulan} ${targetTahun} dikirim ke Admin Utama.`
+              );
+            })
+            .catch((err) => {
+              pushToast(
+                err instanceof Error
+                  ? err.message
+                  : 'Gagal mengajukan salinan Daftar 1 Siswa.',
+                'error'
+              );
+            });
+          return;
+        }
         setDaftar1SiswaList((prev) => sortDaftar1ItemsBySchool([...prev, ...copied]));
         appendActivityLog(
           'daftar-1',
@@ -2447,6 +3021,33 @@ export default function App() {
           pushToast(
             `Semua data sekolah Guru dari ${prevPeriod.bulan} ${prevPeriod.tahun} sudah ada di ${targetBulan} ${targetTahun}.`
           );
+          return;
+        }
+        if (isCloudSchoolOperator && assignedSchool) {
+          const item = copied[0];
+          void submitSchoolChangeRequest({
+            schoolName: assignedSchool,
+            entityType: 'daftar1_guru',
+            action: 'create',
+            recordId: item.id,
+            targetLabel: `${item.namaSekolah} (${targetBulan} ${targetTahun})`,
+            beforeData: null,
+            afterData: item as unknown as Record<string, unknown>,
+          })
+            .then((req) => {
+              setSchoolChangeRequests((prev) => [req, ...prev]);
+              pushToast(
+                `Pengajuan salin Daftar 1 Guru ke ${targetBulan} ${targetTahun} dikirim ke Admin Utama.`
+              );
+            })
+            .catch((err) => {
+              pushToast(
+                err instanceof Error
+                  ? err.message
+                  : 'Gagal mengajukan salinan Daftar 1 Guru.',
+                'error'
+              );
+            });
           return;
         }
         setDaftar1GuruList((prev) => sortDaftar1ItemsBySchool([...prev, ...copied]));
@@ -2496,6 +3097,33 @@ export default function App() {
         );
         return;
       }
+      if (isCloudSchoolOperator && assignedSchool) {
+        const item = copied[0];
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType: 'daftar1_tendik',
+          action: 'create',
+          recordId: item.id,
+          targetLabel: `${item.namaSekolah} (${targetBulan} ${targetTahun})`,
+          beforeData: null,
+          afterData: item as unknown as Record<string, unknown>,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(
+              `Pengajuan salin Daftar 1 Tendik ke ${targetBulan} ${targetTahun} dikirim ke Admin Utama.`
+            );
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengajukan salinan Daftar 1 Tendik.',
+              'error'
+            );
+          });
+        return;
+      }
       setDaftar1List((prev) => sortDaftar1ItemsBySchool([...prev, ...copied]));
       appendActivityLog(
         'daftar-1',
@@ -2508,6 +3136,8 @@ export default function App() {
       );
     },
     [
+      assignedSchool,
+      isCloudSchoolOperator,
       scopedDaftar1SiswaList,
       scopedDaftar1GuruList,
       scopedDaftar1List,
@@ -3251,6 +3881,131 @@ export default function App() {
     ]
   );
 
+  const applyApprovedSchoolChangeToAdminState = useCallback(
+    (req: SchoolChangeRequestRow) => {
+      if (req.entityType === 'profil_sekolah') {
+        if (req.action === 'delete') {
+          setProfilSekolahList((prev) =>
+            prev.filter((item) => item.id !== req.recordId)
+          );
+        } else if (req.afterData) {
+          const nextItem = {
+            ...(req.afterData as unknown as ProfilSekolahItem),
+            id: req.recordId,
+            namaSekolah: canonicalizeSchoolName(req.schoolName),
+          };
+          setProfilSekolahList((prev) => {
+            const exists = prev.some((item) => item.id === nextItem.id);
+            const next = exists
+              ? prev.map((item) => (item.id === nextItem.id ? nextItem : item))
+              : [...prev, nextItem];
+            return sortByCanonicalSchool(next, (item) => item.namaSekolah);
+          });
+          syncUnifiedSchoolMaster({
+            namaSekolah: nextItem.namaSekolah,
+            nominal: findMasterKoranNominal(nextItem.namaSekolah) ?? 185000,
+            status: nextItem.status,
+            npsn: nextItem.npsn,
+          });
+        }
+      } else if (req.entityType === 'profil_guru') {
+        if (req.action === 'delete') {
+          setProfilGuruList((prev) =>
+            prev.filter((item) => item.id !== req.recordId)
+          );
+        } else if (req.afterData) {
+          const nextItem = {
+            ...(req.afterData as unknown as ProfilGuruItem),
+            id: req.recordId,
+            asalSekolah: canonicalizeSchoolName(req.schoolName),
+          };
+          setProfilGuruList((prev) => {
+            const exists = prev.some((item) => item.id === nextItem.id);
+            return exists
+              ? prev.map((item) => (item.id === nextItem.id ? nextItem : item))
+              : [nextItem, ...prev];
+          });
+        }
+      } else if (req.entityType === 'profil_tendik') {
+        if (req.action === 'delete') {
+          setProfilTendikList((prev) =>
+            prev.filter((item) => item.id !== req.recordId)
+          );
+        } else if (req.afterData) {
+          const nextItem = {
+            ...(req.afterData as unknown as ProfilTendikItem),
+            id: req.recordId,
+            asalSekolah: canonicalizeSchoolName(req.schoolName),
+          };
+          setProfilTendikList((prev) => {
+            const exists = prev.some((item) => item.id === nextItem.id);
+            return exists
+              ? prev.map((item) => (item.id === nextItem.id ? nextItem : item))
+              : [nextItem, ...prev];
+          });
+        }
+      } else if (req.entityType === 'daftar1_siswa') {
+        if (req.action === 'delete') {
+          setDaftar1SiswaList((prev) =>
+            prev.filter((item) => item.id !== req.recordId)
+          );
+        } else if (req.afterData) {
+          const nextItem = {
+            ...(req.afterData as unknown as Daftar1SiswaItem),
+            id: req.recordId,
+            namaSekolah: canonicalizeSchoolName(req.schoolName),
+          };
+          setDaftar1SiswaList((prev) => {
+            const exists = prev.some((item) => item.id === nextItem.id);
+            const next = exists
+              ? prev.map((item) => (item.id === nextItem.id ? nextItem : item))
+              : [...prev, nextItem];
+            return sortDaftar1ItemsBySchool(next);
+          });
+        }
+      } else if (req.entityType === 'daftar1_guru') {
+        if (req.action === 'delete') {
+          setDaftar1GuruList((prev) =>
+            prev.filter((item) => item.id !== req.recordId)
+          );
+        } else if (req.afterData) {
+          const nextItem = {
+            ...(req.afterData as unknown as Daftar1GuruItem),
+            id: req.recordId,
+            namaSekolah: canonicalizeSchoolName(req.schoolName),
+          };
+          setDaftar1GuruList((prev) => {
+            const exists = prev.some((item) => item.id === nextItem.id);
+            const next = exists
+              ? prev.map((item) => (item.id === nextItem.id ? nextItem : item))
+              : [...prev, nextItem];
+            return sortDaftar1ItemsBySchool(next);
+          });
+        }
+      } else if (req.entityType === 'daftar1_tendik') {
+        if (req.action === 'delete') {
+          setDaftar1List((prev) =>
+            prev.filter((item) => item.id !== req.recordId)
+          );
+        } else if (req.afterData) {
+          const nextItem = {
+            ...(req.afterData as unknown as Daftar1Item),
+            id: req.recordId,
+            namaSekolah: canonicalizeSchoolName(req.schoolName),
+          };
+          setDaftar1List((prev) => {
+            const exists = prev.some((item) => item.id === nextItem.id);
+            const next = exists
+              ? prev.map((item) => (item.id === nextItem.id ? nextItem : item))
+              : [...prev, nextItem];
+            return sortDaftar1ItemsBySchool(next);
+          });
+        }
+      }
+    },
+    [syncUnifiedSchoolMaster]
+  );
+
   const handleApproveSchoolChangeRequest = useCallback(
     async (req: SchoolChangeRequestRow, note: string) => {
       try {
@@ -3259,68 +4014,7 @@ export default function App() {
           prev.map((item) => (item.id === reviewed.id ? reviewed : item))
         );
 
-        if (req.entityType === 'profil_sekolah') {
-          if (req.action === 'delete') {
-            setProfilSekolahList((prev) =>
-              prev.filter((item) => item.id !== req.recordId)
-            );
-          } else if (req.afterData) {
-            const nextItem = {
-              ...(req.afterData as unknown as ProfilSekolahItem),
-              id: req.recordId,
-              namaSekolah: canonicalizeSchoolName(req.schoolName),
-            };
-            setProfilSekolahList((prev) => {
-              const exists = prev.some((item) => item.id === nextItem.id);
-              const next = exists
-                ? prev.map((item) => (item.id === nextItem.id ? nextItem : item))
-                : [...prev, nextItem];
-              return sortByCanonicalSchool(next, (item) => item.namaSekolah);
-            });
-            syncUnifiedSchoolMaster({
-              namaSekolah: nextItem.namaSekolah,
-              nominal: findMasterKoranNominal(nextItem.namaSekolah) ?? 185000,
-              status: nextItem.status,
-              npsn: nextItem.npsn,
-            });
-          }
-        } else if (req.entityType === 'profil_guru') {
-          if (req.action === 'delete') {
-            setProfilGuruList((prev) =>
-              prev.filter((item) => item.id !== req.recordId)
-            );
-          } else if (req.afterData) {
-            const nextItem = {
-              ...(req.afterData as unknown as ProfilGuruItem),
-              id: req.recordId,
-              asalSekolah: canonicalizeSchoolName(req.schoolName),
-            };
-            setProfilGuruList((prev) => {
-              const exists = prev.some((item) => item.id === nextItem.id);
-              return exists
-                ? prev.map((item) => (item.id === nextItem.id ? nextItem : item))
-                : [nextItem, ...prev];
-            });
-          }
-        } else if (req.entityType === 'profil_tendik') {
-          if (req.action === 'delete') {
-            setProfilTendikList((prev) =>
-              prev.filter((item) => item.id !== req.recordId)
-            );
-          } else if (req.afterData) {
-            const nextItem = {
-              ...(req.afterData as unknown as ProfilTendikItem),
-              id: req.recordId,
-              asalSekolah: canonicalizeSchoolName(req.schoolName),
-            };
-            setProfilTendikList((prev) => {
-              const exists = prev.some((item) => item.id === nextItem.id);
-              return exists
-                ? prev.map((item) => (item.id === nextItem.id ? nextItem : item))
-                : [nextItem, ...prev];
-            });
-          }
-        }
+        applyApprovedSchoolChangeToAdminState(req);
 
         appendActivityLog(
           'kepegawaian',
@@ -3340,7 +4034,7 @@ export default function App() {
         );
       }
     },
-    [syncUnifiedSchoolMaster, appendActivityLog, pushToast]
+    [applyApprovedSchoolChangeToAdminState, appendActivityLog, pushToast]
   );
 
   const handleRejectSchoolChangeRequest = useCallback(
@@ -3365,6 +4059,64 @@ export default function App() {
       }
     },
     [appendActivityLog, pushToast]
+  );
+
+  const handleBulkReviewSchoolChangeRequests = useCallback(
+    async (
+      reqs: SchoolChangeRequestRow[],
+      decision: 'approved' | 'rejected',
+      note: string
+    ) => {
+      const pendingTargets = reqs.filter((r) => r.status === 'pending');
+      if (pendingTargets.length === 0) {
+        pushToast('Tidak ada pengajuan berstatus menunggu untuk diproses.', 'error');
+        return;
+      }
+
+      const { updated, failures } = await reviewSchoolChangeRequestsBatch(
+        pendingTargets.map((r) => r.id),
+        decision,
+        note
+      );
+
+      if (updated.length > 0) {
+        const updatedMap = new Map(updated.map((u) => [u.id, u]));
+        setSchoolChangeRequests((prev) =>
+          prev.map((item) => updatedMap.get(item.id) ?? item)
+        );
+
+        if (decision === 'approved') {
+          const reqById = new Map(pendingTargets.map((r) => [r.id, r]));
+          for (const u of updated) {
+            const orig = reqById.get(u.id);
+            if (orig) {
+              applyApprovedSchoolChangeToAdminState(orig);
+            }
+          }
+        }
+
+        appendActivityLog(
+          'kepegawaian',
+          decision === 'approved'
+            ? `Persetujuan Massal (${updated.length} pengajuan)`
+            : `Penolakan Massal (${updated.length} pengajuan)`,
+          `${updated.length} pengajuan diproses sekaligus`,
+          { dataType: 'Persetujuan Data' }
+        );
+      }
+
+      if (failures.length > 0) {
+        pushToast(
+          `${updated.length} pengajuan ${decision === 'approved' ? 'disetujui' : 'ditolak'}, namun ${failures.length} gagal: ${failures[0].message}`,
+          'error'
+        );
+      } else {
+        pushToast(
+          `${updated.length} pengajuan berhasil ${decision === 'approved' ? 'disetujui & diterapkan' : 'ditolak'} sekaligus.`
+        );
+      }
+    },
+    [applyApprovedSchoolChangeToAdminState, appendActivityLog, pushToast]
   );
 
   const handleCancelSchoolChangeRequest = useCallback(
@@ -5205,20 +5957,39 @@ export default function App() {
     };
 
     return (
-      <div className="min-h-screen w-full flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden">
-        <BambooBackdrop forceDark target="login" />
+      <div className="min-h-screen w-full flex flex-col items-center justify-between p-4 sm:p-6 relative overflow-hidden">
+        <BambooBackdrop target="login" />
         <ToastRegion toasts={toasts} />
+        <div className="w-full flex items-center justify-end relative z-10 shrink-0 min-h-[36px]">
+          <button
+            type="button"
+            onClick={() => handleThemeChange(theme === 'dark' ? 'light' : 'dark')}
+            className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5"
+          >
+            {theme === 'dark' ? (
+              <>
+                <Sun className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+                <span>Mode Terang</span>
+              </>
+            ) : (
+              <>
+                <Moon className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
+                <span>Mode Gelap</span>
+              </>
+            )}
+          </button>
+        </div>
         <form
           onSubmit={handleFinishPasswordRecovery}
-          className="relative z-10 w-full max-w-md rounded-2xl p-6 sm:p-8 shadow-2xl border border-[#263042] bg-[#121721]/95 backdrop-blur-md space-y-4"
+          className="relative z-10 my-auto w-full max-w-md glass-panel rounded-2xl p-6 sm:p-8 shadow-2xl space-y-4"
         >
           <div className="space-y-1">
-            <h1 className="font-display font-bold text-lg text-white">
+            <h1 className="font-display font-bold text-lg text-slate-900 dark:text-white">
               Buat Password Baru Akun Cloud
             </h1>
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               Masukkan password baru untuk akun{' '}
-              <span className="font-mono font-semibold text-[#FB923C]">
+              <span className="font-mono font-semibold text-[#C2410C] dark:text-[#FB923C]">
                 {currentAccount.email || currentAccount.username}
               </span>
               .
@@ -5227,7 +5998,7 @@ export default function App() {
           {recoveryError && (
             <div
               role="alert"
-              className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/35 text-xs text-rose-200"
+              className="p-3 rounded-xl bg-rose-500/12 border border-rose-500/35 text-xs text-rose-800 dark:text-rose-200"
             >
               {recoveryError}
             </div>
@@ -5235,7 +6006,7 @@ export default function App() {
           <div className="space-y-1.5">
             <label
               htmlFor="recovery-password"
-              className="block text-xs font-semibold text-slate-200"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
             >
               Password Baru
             </label>
@@ -5247,13 +6018,13 @@ export default function App() {
               value={recoveryPassword}
               onChange={(e) => setRecoveryPassword(e.target.value)}
               placeholder="Minimal 6 karakter"
-              className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none"
+              className="w-full min-h-[42px] px-3.5 py-2 rounded-xl glass-input text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
             />
           </div>
           <div className="space-y-1.5">
             <label
               htmlFor="recovery-confirm"
-              className="block text-xs font-semibold text-slate-200"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
             >
               Konfirmasi Password Baru
             </label>
@@ -5265,7 +6036,7 @@ export default function App() {
               value={recoveryConfirm}
               onChange={(e) => setRecoveryConfirm(e.target.value)}
               placeholder="Ulangi password baru"
-              className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none"
+              className="w-full min-h-[42px] px-3.5 py-2 rounded-xl glass-input text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
             />
           </div>
           <div className="flex items-center gap-2.5 pt-1">
@@ -5279,12 +6050,13 @@ export default function App() {
             <button
               type="button"
               onClick={handleLogout}
-              className="min-h-[42px] px-4 py-2 glass-btn-secondary text-white rounded-xl text-xs font-semibold"
+              className="min-h-[42px] px-4 py-2 glass-btn-secondary text-slate-800 dark:text-white rounded-xl text-xs font-semibold"
             >
               Batal
             </button>
           </div>
         </form>
+        <div className="h-4 shrink-0" aria-hidden="true" />
       </div>
     );
   }
@@ -5294,6 +6066,10 @@ export default function App() {
       <>
         <ToastRegion toasts={toasts} />
         <LoginScreen
+          theme={theme}
+          onToggleTheme={() =>
+            handleThemeChange(theme === 'dark' ? 'light' : 'dark')
+          }
           authLoading={authLoading || cloudAccessLoading}
           externalError={loginExternalError}
           onLoginSuccess={handleLoginSuccess}
@@ -5305,23 +6081,42 @@ export default function App() {
 
   if (isCloudUnassigned) {
     return (
-      <div className="min-h-screen w-full flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden">
-        <BambooBackdrop forceDark target="login" />
+      <div className="min-h-screen w-full flex flex-col items-center justify-between p-4 sm:p-6 relative overflow-hidden">
+        <BambooBackdrop target="login" />
         <ToastRegion toasts={toasts} />
-        <div className="relative z-10 w-full max-w-md rounded-2xl p-6 sm:p-8 shadow-2xl border border-[#263042] bg-[#121721]/95 backdrop-blur-md text-center space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-amber-400 flex items-center justify-center mx-auto">
+        <div className="w-full flex items-center justify-end relative z-10 shrink-0 min-h-[36px]">
+          <button
+            type="button"
+            onClick={() => handleThemeChange(theme === 'dark' ? 'light' : 'dark')}
+            className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5"
+          >
+            {theme === 'dark' ? (
+              <>
+                <Sun className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+                <span>Mode Terang</span>
+              </>
+            ) : (
+              <>
+                <Moon className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
+                <span>Mode Gelap</span>
+              </>
+            )}
+          </button>
+        </div>
+        <div className="relative z-10 my-auto w-full max-w-md glass-panel rounded-2xl p-6 sm:p-8 shadow-2xl text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
             <AlertTriangle className="w-7 h-7" aria-hidden="true" />
           </div>
           <div className="space-y-1.5">
-            <h1 className="font-display font-bold text-lg text-white">
+            <h1 className="font-display font-bold text-lg text-slate-900 dark:text-white">
               Akun Belum Terdaftar ke Sekolah
             </h1>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Email <span className="font-mono font-semibold text-[#FB923C]">{cloudAccess?.email || cloudUserEmail}</span>{' '}
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Email <span className="font-mono font-semibold text-[#C2410C] dark:text-[#FB923C]">{cloudAccess?.email || cloudUserEmail}</span>{' '}
               berhasil masuk ke autentikasi Cloud, namun belum didaftarkan atau sedang
               dinonaktifkan di salah satu dari 29 sekolah oleh Admin Utama.
             </p>
-            <p className="text-[11px] text-slate-400 leading-relaxed">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
               Hubungi Admin Utama Kecamatan Selaawi agar email Anda ditambahkan di menu{' '}
               <strong>Pengaturan → Akses Cloud 29 Sekolah</strong>.
             </p>
@@ -5359,12 +6154,13 @@ export default function App() {
             <button
               type="button"
               onClick={handleLogout}
-              className="w-full min-h-[42px] px-4 py-2 glass-btn-secondary text-white rounded-xl text-xs font-semibold"
+              className="w-full min-h-[42px] px-4 py-2 glass-btn-secondary text-slate-800 dark:text-white rounded-xl text-xs font-semibold"
             >
               Keluar / Ganti Akun
             </button>
           </div>
         </div>
+        <div className="h-4 shrink-0" aria-hidden="true" />
       </div>
     );
   }
@@ -5462,10 +6258,10 @@ export default function App() {
           {!isCloudSchoolOperator && backupEvaluation.shouldShowBanner && (
             <section
               aria-label="Pengingat Cadangan Data"
-              className={`no-print rounded-2xl px-4 sm:px-5 py-3.5 border-[1.5px] flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+              className={`no-print rounded-2xl px-4 sm:px-5 py-3.5 border-[1.5px] backdrop-blur-lg flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
                 backupEvaluation.storage.isCritical
-                  ? 'border-[#E05A2B] bg-[#FFF1F2] dark:bg-[#261314]'
-                  : 'border-[#F59E0B]/70 bg-[#FFFBEB] dark:bg-[#1E1911]'
+                  ? 'border-[#E05A2B]/70 bg-[#FFF1F2]/75 dark:bg-[#261314]/68'
+                  : 'border-[#F59E0B]/60 bg-[#FFFBEB]/75 dark:bg-[#1E1911]/68'
               }`}
             >
               <div className="flex items-start gap-3 min-w-0">
@@ -5570,11 +6366,17 @@ export default function App() {
             />
           )}
 
-          {activeView === 'administrasi' && !isCloudSchoolOperator && (
+          {activeView === 'administrasi' && (
             <AdministrasiView
               activeTab={administrasiTab}
               onTabChange={setAdministrasiTab}
               isAdmin={workspaceRole === 'admin'}
+              isCloudSchoolOperator={isCloudSchoolOperator}
+              pendingApprovalCount={pendingApprovalCount}
+              onOpenApprovalStatus={() => {
+                setActiveView('kepegawaian');
+                setKepegawaianTab('persetujuan-data');
+              }}
               assignedSchool={assignedSchool}
               schools={scopedSchools}
               profilSekolahList={scopedProfilSekolahList}
@@ -5627,8 +6429,14 @@ export default function App() {
               }}
               onApproveSchoolChangeRequest={handleApproveSchoolChangeRequest}
               onRejectSchoolChangeRequest={handleRejectSchoolChangeRequest}
+              onBulkReviewSchoolChangeRequests={handleBulkReviewSchoolChangeRequests}
               onCancelSchoolChangeRequest={handleCancelSchoolChangeRequest}
               onPublishAllToCloud={handlePublishKepegawaianToCloud}
+              onOpenDaftar1={(cat) => {
+                setActiveView('administrasi');
+                setAdministrasiTab('daftar-1');
+                if (cat) setDaftar1Category(cat);
+              }}
               onNotify={pushToast}
             />
           )}

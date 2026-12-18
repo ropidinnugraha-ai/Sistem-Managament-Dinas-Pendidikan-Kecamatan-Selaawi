@@ -1173,14 +1173,14 @@ export function SettingsView({
                 {showSampleOverlay && activeBg.imageDataUrl && (
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
                     {bgTarget === 'login' ? (
-                      <div className="w-44 rounded-2xl bg-[#121721]/90 backdrop-blur-md border border-[#E05A2B]/60 p-3 shadow-lg text-center space-y-2">
+                      <div className="w-44 rounded-2xl bg-[#121721]/62 backdrop-blur-xl border border-white/15 p-3 shadow-lg text-center space-y-2">
                         <div className="w-7 h-7 rounded-lg bg-[#EA580C] mx-auto" />
                         <div className="h-2 w-24 rounded-full bg-white/80 mx-auto" />
                         <div className="h-5 rounded-lg bg-white/10 border border-white/10" />
                         <div className="h-5 rounded-lg bg-[#EA580C]/90" />
                       </div>
                     ) : (
-                      <div className="w-64 rounded-2xl bg-white/85 dark:bg-[#141923]/90 backdrop-blur-md border border-slate-300 dark:border-[#2A3346] p-3 shadow-lg space-y-2">
+                      <div className="w-64 rounded-2xl bg-white/62 dark:bg-[#121721]/56 backdrop-blur-xl border border-slate-300/75 dark:border-white/15 p-3 shadow-lg space-y-2">
                         <div className="flex items-center justify-between">
                           <div className="h-2.5 w-24 rounded-full bg-[#EA580C]/80 dark:bg-[#FB923C]/85" />
                           <div className="h-2.5 w-10 rounded-full bg-slate-400/50" />

@@ -219,8 +219,15 @@ export function translateSupabaseAuthError(err: unknown): string {
   if (lower.includes('unable to validate email address') || lower.includes('invalid email')) {
     return 'Format alamat email tidak valid.';
   }
-  if (lower.includes('rate limit') || lower.includes('too many requests')) {
-    return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
+  if (
+    lower.includes('email rate limit') ||
+    lower.includes('over_email_send_rate_limit') ||
+    code === 'over_email_send_rate_limit'
+  ) {
+    return 'Batas pengiriman email gratis Supabase tercapai (sekitar 2 email/jam). Tunggu 15–60 menit, nonaktifkan "Confirm Email" di Auth → Providers → Email untuk uji internal, atau pasang Custom SMTP agar pengiriman untuk 29 sekolah lancar.';
+  }
+  if (lower.includes('rate limit') || lower.includes('too many requests') || code === '429') {
+    return 'Terlalu banyak percobaan pengiriman dalam waktu singkat. Tunggu beberapa menit lalu coba lagi.';
   }
   if (lower.includes('invalid path specified in request url')) {
     return 'Format VITE_SUPABASE_URL di Vercel belum tepat (ada path tambahan atau bukan Project URL). Pastikan nilainya hanya https://kodeproyek.supabase.co lalu Redeploy.';

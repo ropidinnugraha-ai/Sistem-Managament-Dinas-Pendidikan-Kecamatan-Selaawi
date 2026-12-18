@@ -112,6 +112,7 @@ export function TopBar({
     ? NAV_ITEMS.filter(
         (item) =>
           item.id === 'dashboard' ||
+          item.id === 'administrasi' ||
           item.id === 'kepegawaian' ||
           item.id === 'pengaturan'
       )
@@ -278,7 +279,7 @@ export function TopBar({
       {/* Baris 2 (Desktop >= lg): Tata Letak Menu Utama di Atas */}
       <div
         ref={navRef}
-        className="hidden lg:block border-t border-slate-200 dark:border-[#263042] bg-slate-50/70 dark:bg-[#0B0E14]/90"
+        className="hidden lg:block border-t border-slate-200/70 dark:border-white/10 bg-white/35 dark:bg-[#0B0E14]/35 backdrop-blur-md"
       >
         <nav
           aria-label="Menu Utama Atas"

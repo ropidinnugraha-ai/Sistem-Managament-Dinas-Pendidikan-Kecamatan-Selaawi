@@ -500,13 +500,141 @@ create policy "cloud_profil_tendik_write_admin"
   with check (public.is_cloud_admin());
 
 -- ============================================================================
+-- 3B. Data Daftar 1 Terverifikasi per Sekolah (Siswa, Guru, Tendik)
+-- ============================================================================
+create table if not exists public.cloud_daftar1_siswa (
+  id text primary key,
+  school_key text not null,
+  nama_sekolah text not null,
+  payload jsonb not null,
+  updated_by uuid references auth.users (id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_cloud_daftar1_siswa_school_key
+  on public.cloud_daftar1_siswa (school_key);
+
+create table if not exists public.cloud_daftar1_guru (
+  id text primary key,
+  school_key text not null,
+  nama_sekolah text not null,
+  payload jsonb not null,
+  updated_by uuid references auth.users (id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_cloud_daftar1_guru_school_key
+  on public.cloud_daftar1_guru (school_key);
+
+create table if not exists public.cloud_daftar1_tendik (
+  id text primary key,
+  school_key text not null,
+  nama_sekolah text not null,
+  payload jsonb not null,
+  updated_by uuid references auth.users (id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_cloud_daftar1_tendik_school_key
+  on public.cloud_daftar1_tendik (school_key);
+
+drop trigger if exists trg_cloud_daftar1_siswa_updated_at on public.cloud_daftar1_siswa;
+create trigger trg_cloud_daftar1_siswa_updated_at
+  before update on public.cloud_daftar1_siswa
+  for each row
+  execute function public.set_generic_updated_at();
+
+drop trigger if exists trg_cloud_daftar1_guru_updated_at on public.cloud_daftar1_guru;
+create trigger trg_cloud_daftar1_guru_updated_at
+  before update on public.cloud_daftar1_guru
+  for each row
+  execute function public.set_generic_updated_at();
+
+drop trigger if exists trg_cloud_daftar1_tendik_updated_at on public.cloud_daftar1_tendik;
+create trigger trg_cloud_daftar1_tendik_updated_at
+  before update on public.cloud_daftar1_tendik
+  for each row
+  execute function public.set_generic_updated_at();
+
+grant select, insert, update, delete on table public.cloud_daftar1_siswa to authenticated;
+grant select, insert, update, delete on table public.cloud_daftar1_guru to authenticated;
+grant select, insert, update, delete on table public.cloud_daftar1_tendik to authenticated;
+
+alter table public.cloud_daftar1_siswa enable row level security;
+alter table public.cloud_daftar1_guru enable row level security;
+alter table public.cloud_daftar1_tendik enable row level security;
+
+drop policy if exists "cloud_daftar1_siswa_select" on public.cloud_daftar1_siswa;
+create policy "cloud_daftar1_siswa_select"
+  on public.cloud_daftar1_siswa
+  for select
+  to authenticated
+  using (
+    public.is_cloud_admin()
+    or (public.is_active_school_operator() and school_key = public.current_user_school_key())
+  );
+
+drop policy if exists "cloud_daftar1_siswa_write_admin" on public.cloud_daftar1_siswa;
+create policy "cloud_daftar1_siswa_write_admin"
+  on public.cloud_daftar1_siswa
+  for all
+  to authenticated
+  using (public.is_cloud_admin())
+  with check (public.is_cloud_admin());
+
+drop policy if exists "cloud_daftar1_guru_select" on public.cloud_daftar1_guru;
+create policy "cloud_daftar1_guru_select"
+  on public.cloud_daftar1_guru
+  for select
+  to authenticated
+  using (
+    public.is_cloud_admin()
+    or (public.is_active_school_operator() and school_key = public.current_user_school_key())
+  );
+
+drop policy if exists "cloud_daftar1_guru_write_admin" on public.cloud_daftar1_guru;
+create policy "cloud_daftar1_guru_write_admin"
+  on public.cloud_daftar1_guru
+  for all
+  to authenticated
+  using (public.is_cloud_admin())
+  with check (public.is_cloud_admin());
+
+drop policy if exists "cloud_daftar1_tendik_select" on public.cloud_daftar1_tendik;
+create policy "cloud_daftar1_tendik_select"
+  on public.cloud_daftar1_tendik
+  for select
+  to authenticated
+  using (
+    public.is_cloud_admin()
+    or (public.is_active_school_operator() and school_key = public.current_user_school_key())
+  );
+
+drop policy if exists "cloud_daftar1_tendik_write_admin" on public.cloud_daftar1_tendik;
+create policy "cloud_daftar1_tendik_write_admin"
+  on public.cloud_daftar1_tendik
+  for all
+  to authenticated
+  using (public.is_cloud_admin())
+  with check (public.is_cloud_admin());
+
+-- ============================================================================
 -- 4. Antrian Pengajuan Perubahan Data (Tambah / Edit / Hapus -> Persetujuan Admin)
 -- ============================================================================
 create table if not exists public.school_change_requests (
   id uuid primary key default gen_random_uuid(),
   school_key text not null,
   school_name text not null,
-  entity_type text not null check (entity_type in ('profil_sekolah', 'profil_guru', 'profil_tendik')),
+  entity_type text not null check (
+    entity_type in (
+      'profil_sekolah',
+      'profil_guru',
+      'profil_tendik',
+      'daftar1_siswa',
+      'daftar1_guru',
+      'daftar1_tendik'
+    )
+  ),
   action text not null check (action in ('create', 'update', 'delete')),
   record_id text not null,
   target_label text not null default '',
@@ -521,6 +649,20 @@ create table if not exists public.school_change_requests (
   created_at timestamptz not null default now(),
   reviewed_at timestamptz
 );
+
+alter table public.school_change_requests
+  drop constraint if exists school_change_requests_entity_type_check;
+alter table public.school_change_requests
+  add constraint school_change_requests_entity_type_check check (
+    entity_type in (
+      'profil_sekolah',
+      'profil_guru',
+      'profil_tendik',
+      'daftar1_siswa',
+      'daftar1_guru',
+      'daftar1_tendik'
+    )
+  );
 
 create index if not exists idx_school_change_requests_status_created
   on public.school_change_requests (status, created_at desc);
@@ -591,6 +733,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+#variable_conflict use_column
 declare
   v_uid uuid := auth.uid();
   v_email text := lower(trim(coalesce(auth.jwt() ->> 'email', '')));
@@ -690,6 +833,69 @@ begin
           payload = excluded.payload,
           updated_by = v_uid,
           updated_at = now();
+      elsif v_req.entity_type = 'daftar1_siswa' then
+        if exists (
+          select 1 from public.cloud_daftar1_siswa
+          where id = v_req.record_id and school_key <> v_req.school_key
+        ) then
+          raise exception 'ID Daftar 1 Siswa sudah terdaftar milik sekolah lain.';
+        end if;
+        v_payload := jsonb_set(v_payload, '{namaSekolah}', to_jsonb(v_req.school_name), true);
+        insert into public.cloud_daftar1_siswa (
+          id, school_key, nama_sekolah, payload, updated_by, updated_at
+        )
+        values (
+          v_req.record_id, v_req.school_key, v_req.school_name, v_payload, v_uid, now()
+        )
+        on conflict (id) do update
+        set
+          school_key = excluded.school_key,
+          nama_sekolah = excluded.nama_sekolah,
+          payload = excluded.payload,
+          updated_by = v_uid,
+          updated_at = now();
+      elsif v_req.entity_type = 'daftar1_guru' then
+        if exists (
+          select 1 from public.cloud_daftar1_guru
+          where id = v_req.record_id and school_key <> v_req.school_key
+        ) then
+          raise exception 'ID Daftar 1 Guru sudah terdaftar milik sekolah lain.';
+        end if;
+        v_payload := jsonb_set(v_payload, '{namaSekolah}', to_jsonb(v_req.school_name), true);
+        insert into public.cloud_daftar1_guru (
+          id, school_key, nama_sekolah, payload, updated_by, updated_at
+        )
+        values (
+          v_req.record_id, v_req.school_key, v_req.school_name, v_payload, v_uid, now()
+        )
+        on conflict (id) do update
+        set
+          school_key = excluded.school_key,
+          nama_sekolah = excluded.nama_sekolah,
+          payload = excluded.payload,
+          updated_by = v_uid,
+          updated_at = now();
+      elsif v_req.entity_type = 'daftar1_tendik' then
+        if exists (
+          select 1 from public.cloud_daftar1_tendik
+          where id = v_req.record_id and school_key <> v_req.school_key
+        ) then
+          raise exception 'ID Daftar 1 Tendik sudah terdaftar milik sekolah lain.';
+        end if;
+        v_payload := jsonb_set(v_payload, '{namaSekolah}', to_jsonb(v_req.school_name), true);
+        insert into public.cloud_daftar1_tendik (
+          id, school_key, nama_sekolah, payload, updated_by, updated_at
+        )
+        values (
+          v_req.record_id, v_req.school_key, v_req.school_name, v_payload, v_uid, now()
+        )
+        on conflict (id) do update
+        set
+          school_key = excluded.school_key,
+          nama_sekolah = excluded.nama_sekolah,
+          payload = excluded.payload,
+          updated_by = v_uid,
+          updated_at = now();
       end if;
     elsif v_req.action = 'delete' then
       if v_req.entity_type = 'profil_sekolah' then
@@ -700,6 +906,15 @@ begin
         where id = v_req.record_id and school_key = v_req.school_key;
       elsif v_req.entity_type = 'profil_tendik' then
         delete from public.cloud_profil_tendik
+        where id = v_req.record_id and school_key = v_req.school_key;
+      elsif v_req.entity_type = 'daftar1_siswa' then
+        delete from public.cloud_daftar1_siswa
+        where id = v_req.record_id and school_key = v_req.school_key;
+      elsif v_req.entity_type = 'daftar1_guru' then
+        delete from public.cloud_daftar1_guru
+        where id = v_req.record_id and school_key = v_req.school_key;
+      elsif v_req.entity_type = 'daftar1_tendik' then
+        delete from public.cloud_daftar1_tendik
         where id = v_req.record_id and school_key = v_req.school_key;
       end if;
     end if;
@@ -746,6 +961,9 @@ declare
     'cloud_profil_sekolah',
     'cloud_profil_guru',
     'cloud_profil_tendik',
+    'cloud_daftar1_siswa',
+    'cloud_daftar1_guru',
+    'cloud_daftar1_tendik',
     'school_change_requests'
   ];
 begin

@@ -155,8 +155,8 @@ export function KeuanganView({
   return (
     <div className="space-y-6">
       {/* Header Keuangan */}
-      <div className="glass-panel rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 no-print">
-        <div>
+      <div className="glass-panel rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3 no-print">
+        <div className="min-w-0">
           <h2 className="font-display font-bold text-base sm:text-lg text-black dark:text-white">
             Pengelolaan Keuangan
           </h2>
@@ -168,13 +168,13 @@ export function KeuanganView({
         </div>
 
         {onTabChange && (
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl shrink-0">
             {tabOptions.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onTabChange(item.id)}
-                className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors ${
+                className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors whitespace-nowrap ${
                   effectiveTab === item.id
                     ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'

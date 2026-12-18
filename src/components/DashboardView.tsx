@@ -674,6 +674,8 @@ export function DashboardView({
       });
     }
 
+    } // end !isCloudSchoolOperator
+
     // 5. Administrasi Daftar 1 (Siswa, Guru, Tendik) sesuai tanggalInput
     for (const row of daftar1SiswaList) {
       if (!row.tanggalInput || !/^\d{4}-\d{2}-\d{2}$/.test(row.tanggalInput)) continue;
@@ -727,9 +729,13 @@ export function DashboardView({
     }
 
     // 6. Log aktivitas Keuangan/Administrasi tambahan (misal edit master, salin bulan, impor massal)
-    } // end !isCloudSchoolOperator
     for (const log of activityLogs) {
-      if (isCloudSchoolOperator && log.module !== 'kepegawaian' && log.module !== 'agenda') {
+      if (
+        isCloudSchoolOperator &&
+        log.module !== 'kepegawaian' &&
+        log.module !== 'agenda' &&
+        log.module !== 'daftar-1'
+      ) {
         continue;
       }
       if (log.module !== 'keuangan' && log.module !== 'surat' && log.module !== 'daftar-1') {
@@ -1099,6 +1105,8 @@ export function DashboardView({
       });
     }
 
+    } // end !isCloudSchoolOperator
+
     // 5. Administrasi Daftar 1 (Siswa, Guru, Tendik)
     for (const row of daftar1SiswaList) {
       const inputDate = row.tanggalInput || todayIso;
@@ -1144,7 +1152,6 @@ export function DashboardView({
         detail: `${row.namaSekolah} · ${row.bulan} ${row.tahun} · ${sub.totalTendik} tendik`,
       });
     }
-    } // end !isCloudSchoolOperator
 
     // 6. Agenda Kerja
     for (const ag of agendaList) {
@@ -1221,7 +1228,7 @@ export function DashboardView({
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             {isCloudSchoolOperator
-              ? 'Kelola data Profil Sekolah, Guru, dan Tendik sekolah Anda dengan persetujuan Admin Utama.'
+              ? 'Kelola data Profil Sekolah, Guru, Tendik, dan Laporan Daftar 1 sekolah Anda dengan persetujuan Admin Utama.'
               : 'Pantau administrasi, kepegawaian, dan keuangan dalam satu tampilan.'}
           </p>
         </div>
@@ -1267,6 +1274,63 @@ export function DashboardView({
         </div>
       )}
 
+      {isCloudSchoolOperator &&
+        profilSekolahList.length === 0 &&
+        profilGuruList.length === 0 &&
+        profilTendikList.length === 0 &&
+        daftar1Recap.totalEntri === 0 && (
+          <section className="glass-panel rounded-2xl p-5 sm:p-6 border border-[#EA580C]/30 bg-gradient-to-br from-[#EA580C]/10 via-transparent to-sky-500/5 no-print">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-1.5 max-w-2xl">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#C2410C] dark:text-[#FB923C]">
+                  Selamat Datang di Portal Sekolah
+                </p>
+                <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">
+                  Mulai Lengkapi Data {assignedSchool || 'Sekolah Anda'}
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Belum ada data kepegawaian maupun laporan Daftar 1 yang tercatat untuk sekolah ini.
+                  Silakan lengkapi Profil Sekolah, Data Guru, Data Tendik, atau Laporan Daftar 1 — setiap pengisian akan diteruskan ke Admin Utama untuk disetujui.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onOpenKepegawaian?.('profil-sekolah')}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-2 glass-btn-primary text-white rounded-xl text-xs font-semibold"
+                >
+                  <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Isi Profil Sekolah</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenKepegawaian?.('profil-guru')}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-2 glass-btn-secondary text-slate-900 dark:text-white rounded-xl text-xs font-semibold"
+                >
+                  <GraduationCap className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                  <span>Input Guru</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenKepegawaian?.('profil-tendik')}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-2 glass-btn-secondary text-slate-900 dark:text-white rounded-xl text-xs font-semibold"
+                >
+                  <UserCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <span>Input Tendik</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenAdministrasi('daftar-1')}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-2 glass-btn-secondary text-slate-900 dark:text-white rounded-xl text-xs font-semibold"
+                >
+                  <ListChecks className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" aria-hidden="true" />
+                  <span>Isi Daftar 1</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
       {/* Bagian 1: Rekap Data Utama */}
       <section aria-label="Rekap Data Utama" className="space-y-3">
         {collapsedSections.ringkasan ? (
@@ -1308,7 +1372,7 @@ export function DashboardView({
               </button>
             </div>
             {isCloudSchoolOperator ? (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
                 <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3">
@@ -1415,6 +1479,42 @@ export function DashboardView({
                       className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
                     >
                       <span>Kelola Data Tendik</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </article>
+
+                <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          Administrasi · Daftar 1 Sekolah
+                        </p>
+                        <div className="mt-1 flex items-baseline gap-2">
+                          <span className="font-mono font-bold text-2xl sm:text-3xl text-black dark:text-white tabular-nums">
+                            {daftar1Recap.totalSiswa}
+                          </span>
+                          <span className="text-xs text-slate-600 dark:text-slate-300">
+                            siswa · {daftar1Recap.totalRombel} rombel
+                          </span>
+                        </div>
+                      </div>
+                      <span className="w-9 h-9 rounded-xl glass-inset flex items-center justify-center shrink-0">
+                        <ListChecks className="w-4 h-4 text-violet-600 dark:text-violet-400" aria-hidden="true" />
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      Laporan bulanan: {daftar1Recap.siswaSekolah} Siswa · {daftar1Recap.guruSekolah} Guru · {daftar1Recap.tendikSekolah} Tendik
+                    </p>
+                  </div>
+                  <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => onOpenAdministrasi('daftar-1')}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
+                    >
+                      <span>Kelola Daftar 1</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>

@@ -16,10 +16,13 @@ import {
   Lock,
   LogIn,
   Mail,
+  Moon,
   Shield,
+  Sun,
   User,
   UserPlus,
 } from 'lucide-react';
+import type { ThemeMode } from '../types/finance';
 import {
   authenticateWithCredentials,
   hasPendingDefaultCredentials,
@@ -35,6 +38,8 @@ import {
 import { BambooBackdrop } from './BambooBackdrop';
 
 interface LoginScreenProps {
+  theme?: ThemeMode;
+  onToggleTheme?: () => void;
   authLoading?: boolean;
   externalError?: string | null;
   onLoginSuccess: (account: LocalAuthAccount) => void;
@@ -42,6 +47,8 @@ interface LoginScreenProps {
 }
 
 export function LoginScreen({
+  theme = 'dark',
+  onToggleTheme,
   authLoading = false,
   externalError = null,
   onLoginSuccess,
@@ -243,22 +250,44 @@ export function LoginScreen({
 
   return (
     <div className="min-h-screen w-full flex flex-col items-center justify-between p-4 sm:p-6 relative overflow-hidden">
-      <BambooBackdrop forceDark target="login" />
+      <BambooBackdrop target="login" />
 
-      <div className="w-full h-1 shrink-0 pointer-events-none" aria-hidden="true" />
+      <div className="w-full flex items-center justify-end relative z-10 shrink-0 min-h-[36px]">
+        {onToggleTheme && (
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
+            title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
+            className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5"
+          >
+            {theme === 'dark' ? (
+              <>
+                <Sun className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+                <span>Mode Terang</span>
+              </>
+            ) : (
+              <>
+                <Moon className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
+                <span>Mode Gelap</span>
+              </>
+            )}
+          </button>
+        )}
+      </div>
 
-      <div className="w-full max-w-md my-auto relative z-10 rounded-2xl p-6 sm:p-8 shadow-2xl border border-[#263042] bg-[#121721]/95 backdrop-blur-md">
+      <div className="w-full max-w-md my-auto relative z-10 glass-panel rounded-2xl p-6 sm:p-8 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.22)] dark:shadow-[0_24px_56px_-14px_rgba(0,0,0,0.75)]">
         <div className="text-center mb-5">
           <div className="w-14 h-14 rounded-2xl bg-[#EA580C] border border-[#FB923C]/30 shadow-md flex items-center justify-center mx-auto mb-4 overflow-hidden">
             {renderAppIcon()}
           </div>
-          <p className="text-xs font-medium text-[#FB923C]">
+          <p className="text-xs font-semibold text-[#C2410C] dark:text-[#FB923C]">
             Portal Administrasi · Disdik Kecamatan Selaawi
           </p>
-          <h1 className="font-display font-bold text-lg sm:text-xl text-[#F8FAFC] tracking-tight leading-snug mt-1">
+          <h1 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-[#F8FAFC] tracking-tight leading-snug mt-1">
             {customTitle}
           </h1>
-          <p className="text-xs text-slate-400 mt-1.5">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5">
             {authChannel === 'cloud' && supabaseAvailable
               ? 'Masuk dengan akun Cloud Supabase agar data tersinkron otomatis antar perangkat.'
               : 'Masuk menggunakan username dan password untuk mengelola administrasi, kepegawaian, dan keuangan.'}
@@ -266,14 +295,14 @@ export function LoginScreen({
         </div>
 
         {supabaseAvailable && !authLoading && (
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#0B0E14] border border-[#263042] mb-5">
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl glass-inset mb-5">
             <button
               type="button"
               onClick={() => handleChannelSwitch('cloud')}
               className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
                 authChannel === 'cloud'
                   ? 'bg-[#EA580C] text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <Cloud className="w-3.5 h-3.5" aria-hidden="true" />
@@ -284,8 +313,8 @@ export function LoginScreen({
               onClick={() => handleChannelSwitch('local')}
               className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
                 authChannel === 'local'
-                  ? 'bg-[#1E293B] text-white border border-slate-700'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'glass-tab-active text-[#C2410C] dark:text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <HardDrive className="w-3.5 h-3.5" aria-hidden="true" />
@@ -296,8 +325,8 @@ export function LoginScreen({
 
         {authLoading ? (
           <div className="py-6 flex flex-col items-center justify-center gap-3 text-center">
-            <Loader2 className="w-7 h-7 text-[#FB923C] animate-spin" aria-hidden="true" />
-            <p className="text-xs sm:text-sm font-medium text-slate-200">
+            <Loader2 className="w-7 h-7 text-[#EA580C] dark:text-[#FB923C] animate-spin" aria-hidden="true" />
+            <p className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">
               Menyiapkan sistem autentikasi...
             </p>
           </div>
@@ -306,10 +335,10 @@ export function LoginScreen({
             {(authError || externalError) && (
               <div
                 role="alert"
-                className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/35 text-xs text-rose-200 flex items-start gap-2.5"
+                className="p-3.5 rounded-xl bg-rose-500/12 border border-rose-500/35 text-xs text-rose-800 dark:text-rose-200 flex items-start gap-2.5"
               >
                 <AlertCircle
-                  className="w-4 h-4 text-rose-400 shrink-0 mt-0.5"
+                  className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
                 <span className="leading-relaxed">{authError || externalError}</span>
@@ -319,10 +348,10 @@ export function LoginScreen({
             {authInfo && (
               <div
                 role="status"
-                className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/35 text-xs text-emerald-200 flex items-start gap-2.5"
+                className="p-3.5 rounded-xl bg-emerald-500/12 border border-emerald-500/35 text-xs text-emerald-800 dark:text-emerald-200 flex items-start gap-2.5"
               >
                 <CheckCircle2
-                  className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"
+                  className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
                 <span className="leading-relaxed">{authInfo}</span>
@@ -335,7 +364,7 @@ export function LoginScreen({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="login-fullname"
-                      className="block text-xs font-semibold text-slate-200"
+                      className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
                     >
                       Nama Lengkap / Jabatan
                     </label>
@@ -350,7 +379,7 @@ export function LoginScreen({
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Contoh: Ropidin Nugraha, S.Pd"
-                        className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors"
+                        className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl glass-input text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -359,7 +388,7 @@ export function LoginScreen({
                 <div className="space-y-1.5">
                   <label
                     htmlFor="login-email"
-                    className="block text-xs font-semibold text-slate-200"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
                   >
                     Email Akun Cloud
                   </label>
@@ -383,7 +412,7 @@ export function LoginScreen({
                         if (authError) setAuthError(null);
                       }}
                       placeholder="nama@email.com"
-                      className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors"
+                      className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl glass-input text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -392,7 +421,7 @@ export function LoginScreen({
               <div className="space-y-1.5">
                 <label
                   htmlFor="login-username"
-                  className="block text-xs font-semibold text-slate-200"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
                 >
                   Username
                 </label>
@@ -416,7 +445,7 @@ export function LoginScreen({
                       if (authError) setAuthError(null);
                     }}
                     placeholder="Masukkan username atau NPSN sekolah"
-                    className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors"
+                    className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl glass-input text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
                   />
                 </div>
               </div>
@@ -426,7 +455,7 @@ export function LoginScreen({
             <div className="space-y-1.5">
               <label
                 htmlFor="login-password"
-                className="block text-xs font-semibold text-slate-200"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
               >
                 Password
               </label>
@@ -454,13 +483,13 @@ export function LoginScreen({
                       ? 'Minimal 6 karakter'
                       : 'Masukkan password'
                   }
-                  className="w-full min-h-[44px] pl-10 pr-11 py-2.5 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] pl-10 pr-11 py-2.5 rounded-xl glass-input text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
-                  className="w-10 h-10 absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-lg text-slate-400 hover:text-white transition-colors"
+                  className="w-10 h-10 absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -476,7 +505,7 @@ export function LoginScreen({
               <div className="space-y-1.5">
                 <label
                   htmlFor="login-confirm-password"
-                  className="block text-xs font-semibold text-slate-200"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
                 >
                   Konfirmasi Password
                 </label>
@@ -496,7 +525,7 @@ export function LoginScreen({
                       if (authError) setAuthError(null);
                     }}
                     placeholder="Ulangi password"
-                    className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl bg-[#0B0E14]/90 border border-[#263042] focus:border-[#FB923C] text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors"
+                    className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl glass-input text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
                   />
                 </div>
               </div>
@@ -534,7 +563,7 @@ export function LoginScreen({
                   onClick={() =>
                     handleCloudActionSwitch(cloudAction === 'signin' ? 'signup' : 'signin')
                   }
-                  className="text-slate-400 hover:text-[#FB923C] transition-colors"
+                  className="text-slate-600 dark:text-slate-300 hover:text-[#C2410C] dark:hover:text-[#FB923C] transition-colors font-medium"
                 >
                   {cloudAction === 'signin'
                     ? 'Belum punya akun cloud? Daftar Baru'
@@ -544,7 +573,7 @@ export function LoginScreen({
                   <button
                     type="button"
                     onClick={() => handleCloudActionSwitch('forgot')}
-                    className="text-slate-400 hover:text-[#FB923C] transition-colors"
+                    className="text-slate-600 dark:text-slate-300 hover:text-[#C2410C] dark:hover:text-[#FB923C] transition-colors font-medium"
                   >
                     Lupa Password?
                   </button>
@@ -553,30 +582,30 @@ export function LoginScreen({
             )}
 
             {showDefaultHintBox && (
-              <div className="pt-3 border-t border-[#263042] flex items-start gap-2.5 text-[11px] text-slate-400 leading-relaxed">
+              <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex items-start gap-2.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
                 <KeyRound
-                  className="w-4 h-4 text-[#FB923C] shrink-0 mt-0.5"
+                  className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C] shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
                 <div className="space-y-1">
-                  <p className="text-slate-300 font-medium">
+                  <p className="text-slate-800 dark:text-slate-200 font-medium">
                     Kredensial login awal (wajib diganti saat login pertama):
                   </p>
-                  <p className="font-mono text-[11px] text-slate-400">
+                  <p className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
                     {defaultHints.adminDefaultActive && (
                       <span>
-                        Admin: <span className="text-white">admin</span> /{' '}
-                        <span className="text-white">admin</span>
+                        Admin: <span className="font-semibold text-slate-900 dark:text-white">admin</span> /{' '}
+                        <span className="font-semibold text-slate-900 dark:text-white">admin</span>
                       </span>
                     )}
                     {defaultHints.adminDefaultActive &&
                       defaultHints.userDefaultActive && (
-                        <span className="mx-1.5 text-slate-600">·</span>
+                        <span className="mx-1.5 text-slate-400 dark:text-slate-500">·</span>
                       )}
                     {defaultHints.userDefaultActive && (
                       <span>
-                        Sekolah: <span className="text-white">NPSN</span> /{' '}
-                        <span className="text-white">user</span>
+                        Sekolah: <span className="font-semibold text-slate-900 dark:text-white">NPSN</span> /{' '}
+                        <span className="font-semibold text-slate-900 dark:text-white">user</span>
                       </span>
                     )}
                   </p>
@@ -588,7 +617,7 @@ export function LoginScreen({
       </div>
 
       <footer className="relative z-10 pt-3 pb-1 text-center">
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-600 dark:text-slate-400">
           © 2026 Anamsel Creative Studio. All rights reserved.
         </p>
       </footer>

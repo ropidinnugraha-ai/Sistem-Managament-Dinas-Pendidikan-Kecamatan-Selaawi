@@ -1,4 +1,7 @@
 import type {
+  Daftar1GuruItem,
+  Daftar1Item,
+  Daftar1SiswaItem,
   ProfilGuruItem,
   ProfilSekolahItem,
   ProfilTendikItem,
@@ -44,7 +47,10 @@ export interface CloudSchoolAccountRow {
 export type ApprovalEntityType =
   | 'profil_sekolah'
   | 'profil_guru'
-  | 'profil_tendik';
+  | 'profil_tendik'
+  | 'daftar1_siswa'
+  | 'daftar1_guru'
+  | 'daftar1_tendik';
 
 export type ApprovalActionType = 'create' | 'update' | 'delete';
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
@@ -112,9 +118,14 @@ function mapCloudSchoolAccountRow(row: Record<string, unknown>): CloudSchoolAcco
 }
 
 function mapChangeRequestRow(row: Record<string, unknown>): SchoolChangeRequestRow {
-  const entityType =
-    row.entity_type === 'profil_guru' || row.entity_type === 'profil_tendik'
-      ? row.entity_type
+  const rawEntity = String(row.entity_type ?? '');
+  const entityType: ApprovalEntityType =
+    rawEntity === 'profil_guru' ||
+    rawEntity === 'profil_tendik' ||
+    rawEntity === 'daftar1_siswa' ||
+    rawEntity === 'daftar1_guru' ||
+    rawEntity === 'daftar1_tendik'
+      ? rawEntity
       : 'profil_sekolah';
   const action =
     row.action === 'update' || row.action === 'delete' ? row.action : 'create';
@@ -410,8 +421,107 @@ export async function fetchCloudKepegawaianData(): Promise<{
   };
 }
 
+type CloudMirrorTableName =
+  | 'cloud_profil_sekolah'
+  | 'cloud_profil_guru'
+  | 'cloud_profil_tendik'
+  | 'cloud_daftar1_siswa'
+  | 'cloud_daftar1_guru'
+  | 'cloud_daftar1_tendik';
+
+export async function fetchCloudDaftar1Data(): Promise<{
+  daftar1Siswa: Daftar1SiswaItem[];
+  daftar1Guru: Daftar1GuruItem[];
+  daftar1Tendik: Daftar1Item[];
+  schemaMissing?: boolean;
+}> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    return {
+      daftar1Siswa: [],
+      daftar1Guru: [],
+      daftar1Tendik: [],
+    };
+  }
+
+  const [sRes, gRes, tRes] = await Promise.all([
+    client.from('cloud_daftar1_siswa').select('id, school_key, nama_sekolah, payload'),
+    client.from('cloud_daftar1_guru').select('id, school_key, nama_sekolah, payload'),
+    client.from('cloud_daftar1_tendik').select('id, school_key, nama_sekolah, payload'),
+  ]);
+
+  const anyMissing =
+    (sRes.error && isSchemaFunctionOrTableMissing(sRes.error)) ||
+    (gRes.error && isSchemaFunctionOrTableMissing(gRes.error)) ||
+    (tRes.error && isSchemaFunctionOrTableMissing(tRes.error));
+
+  if (anyMissing) {
+    return {
+      daftar1Siswa: [],
+      daftar1Guru: [],
+      daftar1Tendik: [],
+      schemaMissing: true,
+    };
+  }
+
+  if (sRes.error) throw new Error(translateSupabaseAuthError(sRes.error));
+  if (gRes.error) throw new Error(translateSupabaseAuthError(gRes.error));
+  if (tRes.error) throw new Error(translateSupabaseAuthError(tRes.error));
+
+  const daftar1Siswa = sortByCanonicalSchool(
+    (sRes.data ?? []).map((row) => {
+      const payload = (row.payload ?? {}) as Partial<Daftar1SiswaItem>;
+      const nama = canonicalizeSchoolName(
+        payload.namaSekolah || String(row.nama_sekolah ?? '')
+      );
+      return {
+        ...payload,
+        id: String(row.id),
+        namaSekolah: nama,
+      } as Daftar1SiswaItem;
+    }),
+    (item) => item.namaSekolah
+  );
+
+  const daftar1Guru = sortByCanonicalSchool(
+    (gRes.data ?? []).map((row) => {
+      const payload = (row.payload ?? {}) as Partial<Daftar1GuruItem>;
+      const nama = canonicalizeSchoolName(
+        payload.namaSekolah || String(row.nama_sekolah ?? '')
+      );
+      return {
+        ...payload,
+        id: String(row.id),
+        namaSekolah: nama,
+      } as Daftar1GuruItem;
+    }),
+    (item) => item.namaSekolah
+  );
+
+  const daftar1Tendik = sortByCanonicalSchool(
+    (tRes.data ?? []).map((row) => {
+      const payload = (row.payload ?? {}) as Partial<Daftar1Item>;
+      const nama = canonicalizeSchoolName(
+        payload.namaSekolah || String(row.nama_sekolah ?? '')
+      );
+      return {
+        ...payload,
+        id: String(row.id),
+        namaSekolah: nama,
+      } as Daftar1Item;
+    }),
+    (item) => item.namaSekolah
+  );
+
+  return {
+    daftar1Siswa,
+    daftar1Guru,
+    daftar1Tendik,
+  };
+}
+
 async function syncCloudTableMirror(
-  table: 'cloud_profil_sekolah' | 'cloud_profil_guru' | 'cloud_profil_tendik',
+  table: CloudMirrorTableName,
   rows: Array<Record<string, unknown>>
 ): Promise<void> {
   const client = getSupabaseClient();
@@ -513,6 +623,62 @@ export async function syncAdminKepegawaianToCloud(params: {
     sekolahCount: skRows.length,
     guruCount: grRows.length,
     tendikCount: tdRows.length,
+  };
+}
+
+export async function syncAdminDaftar1ToCloud(params: {
+  daftar1Siswa: Daftar1SiswaItem[];
+  daftar1Guru: Daftar1GuruItem[];
+  daftar1Tendik: Daftar1Item[];
+}): Promise<{ siswaCount: number; guruCount: number; tendikCount: number }> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    throw new Error('Konfigurasi Supabase belum tersedia.');
+  }
+
+  const { data: sessionData } = await client.auth.getSession();
+  const uid = sessionData.session?.user?.id ?? null;
+  if (!uid) {
+    throw new Error('Sesi login Cloud Admin belum aktif.');
+  }
+
+  const buildRows = <T extends { id: string; namaSekolah: string }>(items: T[]) =>
+    items.map((item) => {
+      const cleanName = canonicalizeSchoolName(item.namaSekolah);
+      return {
+        id: item.id,
+        school_key: normalizeSchoolKey(cleanName),
+        nama_sekolah: cleanName,
+        payload: { ...item, namaSekolah: cleanName },
+        updated_by: uid,
+      };
+    });
+
+  const siswaRows = buildRows(params.daftar1Siswa);
+  const guruRows = buildRows(params.daftar1Guru);
+  const tendikRows = buildRows(params.daftar1Tendik);
+
+  try {
+    await Promise.all([
+      syncCloudTableMirror('cloud_daftar1_siswa', siswaRows),
+      syncCloudTableMirror('cloud_daftar1_guru', guruRows),
+      syncCloudTableMirror('cloud_daftar1_tendik', tendikRows),
+    ]);
+  } catch (err) {
+    if (isSchemaFunctionOrTableMissing(err)) {
+      return {
+        siswaCount: 0,
+        guruCount: 0,
+        tendikCount: 0,
+      };
+    }
+    throw err;
+  }
+
+  return {
+    siswaCount: siswaRows.length,
+    guruCount: guruRows.length,
+    tendikCount: tendikRows.length,
   };
 }
 
@@ -637,6 +803,34 @@ export async function reviewSchoolChangeRequest(
   return mapChangeRequestRow(row);
 }
 
+export async function reviewSchoolChangeRequestsBatch(
+  requestIds: string[],
+  decision: 'approved' | 'rejected',
+  reviewNote = ''
+): Promise<{
+  updated: SchoolChangeRequestRow[];
+  failures: Array<{ id: string; message: string }>;
+}> {
+  const uniqueIds = Array.from(new Set(requestIds.filter(Boolean)));
+  const updated: SchoolChangeRequestRow[] = [];
+  const failures: Array<{ id: string; message: string }> = [];
+
+  for (const id of uniqueIds) {
+    try {
+      const row = await reviewSchoolChangeRequest(id, decision, reviewNote);
+      updated.push(row);
+    } catch (err) {
+      failures.push({
+        id,
+        message:
+          err instanceof Error ? err.message : 'Gagal memproses pengajuan.',
+      });
+    }
+  }
+
+  return { updated, failures };
+}
+
 export function subscribeCloudKepegawaianRealtime(
   channelSuffix: string,
   onChange: () => void
@@ -659,6 +853,37 @@ export function subscribeCloudKepegawaianRealtime(
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'cloud_profil_tendik' },
+      () => onChange()
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
+}
+
+export function subscribeCloudDaftar1Realtime(
+  channelSuffix: string,
+  onChange: () => void
+): () => void {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) return () => undefined;
+
+  const channel = client
+    .channel(`cloud-daftar1-${channelSuffix}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'cloud_daftar1_siswa' },
+      () => onChange()
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'cloud_daftar1_guru' },
+      () => onChange()
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'cloud_daftar1_tendik' },
       () => onChange()
     )
     .subscribe();

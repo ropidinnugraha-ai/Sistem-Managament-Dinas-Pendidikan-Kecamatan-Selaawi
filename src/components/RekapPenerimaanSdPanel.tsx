@@ -828,35 +828,35 @@ export function RekapPenerimaanSdPanel({
 
       <TopScrollArea className="max-h-[65vh] overflow-y-auto" hasVerticalScroll>
         <table className="w-full text-left border-collapse text-[11px]">
-          <thead className="sticky top-0 z-30 bg-[#F1F5F9] dark:bg-[#171E2C]">
-            <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[10px] uppercase tracking-wider text-slate-700 dark:text-slate-200 bg-[#F1F5F9] dark:bg-[#171E2C]">
-              <th className="py-2 px-1 font-semibold text-center w-[30px] min-w-[30px] max-w-[30px] sticky top-0 left-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-40">
+          <thead className="sticky top-0 z-30 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
+            <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[10px] uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              <th className="py-2 px-1 font-semibold text-center w-[30px] min-w-[30px] max-w-[30px] sticky top-0 left-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-40">
                 No
               </th>
-              <th className="py-2 px-1.5 font-semibold w-[136px] min-w-[136px] max-w-[136px] sticky top-0 left-[30px] bg-[#F1F5F9] dark:bg-[#171E2C] z-40">
+              <th className="py-2 px-1.5 font-semibold w-[136px] min-w-[136px] max-w-[136px] sticky top-0 left-[30px] bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-40">
                 Nama Sekolah
               </th>
-              <th className="py-2 px-1.5 font-semibold text-right w-[72px] min-w-[72px] max-w-[72px] sticky top-0 left-[166px] bg-[#F1F5F9] dark:bg-[#171E2C] z-40 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+              <th className="py-2 px-1.5 font-semibold text-right w-[72px] min-w-[72px] max-w-[72px] sticky top-0 left-[166px] bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-40 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                 Besaran
               </th>
               {(filterBulan === 'semua' ? MONTH_KEYS : [filterBulan]).map((key) => (
                 <th
                   key={key}
-                  className="py-2 px-1 font-semibold text-right w-[63px] min-w-[63px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30"
+                  className="py-2 px-1 font-semibold text-right w-[63px] min-w-[63px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30"
                 >
                   {filterBulan === 'semua' ? MONTH_LABELS[key] : MONTH_FULL_LABELS[key]}
                 </th>
               ))}
-              <th className="py-2 px-1.5 font-semibold text-right w-[82px] min-w-[82px] sticky top-0 bg-emerald-50 dark:bg-[#132821] text-emerald-800 dark:text-emerald-300 z-30">
+              <th className="py-2 px-1.5 font-semibold text-right w-[82px] min-w-[82px] sticky top-0 bg-emerald-50/90 dark:bg-[#132821]/88 backdrop-blur-md text-emerald-800 dark:text-emerald-300 z-30">
                 {filterBulan === 'semua' ? 'Jumlah' : `Total ${state.tahun}`}
               </th>
-              <th className="py-2 px-1.5 font-semibold text-center w-[108px] min-w-[108px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
+              <th className="py-2 px-1.5 font-semibold text-center w-[108px] min-w-[108px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
                 Status
               </th>
-              <th className="py-2 px-1.5 font-semibold w-[76px] min-w-[76px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
+              <th className="py-2 px-1.5 font-semibold w-[76px] min-w-[76px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
                 Keterangan
               </th>
-              <th className="py-2 px-1.5 font-semibold text-right w-[44px] min-w-[44px] sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30 no-print">
+              <th className="py-2 px-1.5 font-semibold text-right w-[44px] min-w-[44px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 no-print">
                 Aksi
               </th>
             </tr>
@@ -882,8 +882,8 @@ export function RekapPenerimaanSdPanel({
                 const isSelected = selectedRowId === row.id;
                 const rowArrears = arrearsSummary.byRowId[row.id];
                 const stickyBg = isSelected
-                  ? 'bg-slate-200 dark:bg-[#232D3F]'
-                  : 'bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232]';
+                  ? 'bg-slate-200/90 dark:bg-[#232D3F]/90 backdrop-blur-sm'
+                  : 'bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95';
                 const rowCellBg = isSelected
                   ? 'bg-slate-200/85 dark:bg-[#232D3F]/90'
                   : '';
@@ -1040,11 +1040,11 @@ export function RekapPenerimaanSdPanel({
               })
             )}
           </tbody>
-          <tfoot className="sticky bottom-0 z-30 bg-[#F1F5F9] dark:bg-[#171E2C] border-t-2 border-[#CBD5E1] dark:border-[#2A3346] font-bold text-[11px]">
+          <tfoot className="sticky bottom-0 z-30 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-t-2 border-[#CBD5E1] dark:border-[#2A3346] font-bold text-[11px]">
             <tr>
               <td
                 colSpan={3}
-                className="py-2.5 px-2 text-[#0F172A] dark:text-white sticky left-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-40 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)]"
+                className="py-2.5 px-2 text-[#0F172A] dark:text-white sticky left-0 bg-[#F1F5F9]/92 dark:bg-[#171E2C]/92 backdrop-blur-md z-40 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)]"
               >
                 {filterBulan === 'semua'
                   ? `TOTAL PENERIMAAN (${state.tahun})`
@@ -1053,20 +1053,20 @@ export function RekapPenerimaanSdPanel({
               {(filterBulan === 'semua' ? MONTH_KEYS : [filterBulan]).map((key) => (
                 <td
                   key={key}
-                  className="py-2.5 px-1 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-300 whitespace-nowrap bg-[#F1F5F9] dark:bg-[#171E2C]"
+                  className="py-2.5 px-1 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-300 whitespace-nowrap bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88"
                 >
                   {formatRibuan(totals.perMonth[key])}
                 </td>
               ))}
-              <td className="py-2.5 px-1.5 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-[#132821] whitespace-nowrap">
+              <td className="py-2.5 px-1.5 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-300 bg-emerald-50/90 dark:bg-[#132821]/88 whitespace-nowrap">
                 {formatRibuan(totals.grandTotal)}
               </td>
-              <td className="py-2.5 px-1.5 text-center font-mono tabular-nums text-rose-700 dark:text-rose-300 whitespace-nowrap bg-[#F1F5F9] dark:bg-[#171E2C]">
+              <td className="py-2.5 px-1.5 text-center font-mono tabular-nums text-rose-700 dark:text-rose-300 whitespace-nowrap bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88">
                 {arrearsSummary.totalTunggakan > 0
                   ? `-${formatRibuan(arrearsSummary.totalTunggakan)}`
                   : 'Lunas'}
               </td>
-              <td colSpan={2} className="py-2.5 px-1.5 text-[10px] font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap bg-[#F1F5F9] dark:bg-[#171E2C]">
+              <td colSpan={2} className="py-2.5 px-1.5 text-[10px] font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88">
                 =SUM(Penerimaan)
               </td>
             </tr>

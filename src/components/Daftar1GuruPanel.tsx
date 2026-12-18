@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
@@ -6,6 +6,8 @@ import {
   FileSpreadsheet,
   FileText,
   ListChecks,
+  Maximize2,
+  Minimize2,
   Pencil,
   Plus,
   Printer,
@@ -1390,6 +1392,16 @@ export function Daftar1GuruTable({
 }: Daftar1GuruTableProps) {
   const [tableSearch, setTableSearch] = useState('');
   const [tableViewMode, setTableViewMode] = useState<GuruTableViewMode>('lengkap');
+  const [isTableExpanded, setIsTableExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!isTableExpanded) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsTableExpanded(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isTableExpanded]);
 
   const yearOptions = useMemo(
     () => getDaftar1YearOptions(items.map((item) => item.tahun), tahunLabel),
@@ -1472,8 +1484,19 @@ export function Daftar1GuruTable({
   );
 
   return (
-    <section className="glass-panel rounded-2xl overflow-hidden print-surface">
-      <div className="px-6 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
+    <div
+      className={
+        isTableExpanded
+          ? 'fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm p-3 sm:p-6 flex flex-col'
+          : ''
+      }
+    >
+    <section
+      className={`glass-panel rounded-2xl overflow-hidden print-surface ${
+        isTableExpanded ? 'flex-1 min-h-0 flex flex-col shadow-2xl' : ''
+      }`}
+    >
+      <div className="px-6 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3 shrink-0">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <h3 className="font-display font-bold text-sm sm:text-base text-black dark:text-white uppercase">
@@ -1564,6 +1587,24 @@ export function Daftar1GuruTable({
               />
               <span>Cetak</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setIsTableExpanded((prev) => !prev)}
+              title={isTableExpanded ? 'Keluar layar penuh (Esc)' : 'Perluas tabel ke layar penuh'}
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
+            >
+              {isTableExpanded ? (
+                <>
+                  <Minimize2 className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                  <span>Tutup Penuh</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                  <span>Layar Penuh</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
 
@@ -1613,46 +1654,50 @@ export function Daftar1GuruTable({
         <>
           {tableViewMode === 'ringkas' ? (
             <TopScrollArea
-              className="max-h-[65vh] overflow-y-auto print:max-h-none print:overflow-visible"
+              className={
+                isTableExpanded
+                  ? 'flex-1 min-h-0 overflow-y-auto print:max-h-none print:overflow-visible'
+                  : 'max-h-[65vh] overflow-y-auto print:max-h-none print:overflow-visible'
+              }
               hasVerticalScroll
             >
               <table className="w-full text-left border-collapse min-w-[780px] text-[10.5px] sm:text-[11px]">
-                <thead className="sticky top-0 z-30 bg-[#F1F5F9] dark:bg-[#171E2C]">
-                  <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9.5px] uppercase tracking-wider font-semibold text-slate-700 dark:text-slate-200 bg-[#F1F5F9] dark:bg-[#171E2C]">
-                    <th className="py-2 px-1.5 text-center w-[30px] min-w-[30px] max-w-[30px] sticky top-0 left-0 z-40 bg-[#F1F5F9] dark:bg-[#171E2C]">
+                <thead className="sticky top-0 z-30 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
+                  <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9.5px] uppercase tracking-wider font-semibold text-slate-700 dark:text-slate-200 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
+                    <th className="py-2 px-1.5 text-center w-[30px] min-w-[30px] max-w-[30px] sticky top-0 left-0 z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
                       NO
                     </th>
-                    <th className="py-2 px-1.5 w-[136px] min-w-[136px] max-w-[136px] sticky top-0 left-[30px] z-40 bg-[#F1F5F9] dark:bg-[#171E2C]">
+                    <th className="py-2 px-1.5 w-[136px] min-w-[136px] max-w-[136px] sticky top-0 left-[30px] z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
                       NAMA SEKOLAH
                     </th>
-                    <th className="py-2 px-1 text-center w-[46px] min-w-[46px] max-w-[46px] sticky top-0 left-[166px] z-40 bg-[#F1F5F9] dark:bg-[#171E2C]">
+                    <th className="py-2 px-1 text-center w-[46px] min-w-[46px] max-w-[46px] sticky top-0 left-[166px] z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
                       STATUS
                     </th>
-                    <th className="py-2 px-1.5 text-center w-[66px] min-w-[66px] max-w-[66px] sticky top-0 left-[212px] z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+                    <th className="py-2 px-1.5 text-center w-[66px] min-w-[66px] max-w-[66px] sticky top-0 left-[212px] z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                       NPSN
                     </th>
-                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
+                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
                       ASN (L/P)
                     </th>
-                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
+                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
                       NON ASN (L/P)
                     </th>
-                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
+                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
                       AGAMA (L/P)
                     </th>
-                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
+                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
                       PTK (L/P)
                     </th>
-                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
+                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
                       PDD (ASN/Non)
                     </th>
-                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
+                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
                       SERTIFIKASI (ASN/Non)
                     </th>
-                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9] dark:bg-[#171E2C] z-30">
+                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
                       TOTAL
                     </th>
-                    <th className="py-2 px-1.5 text-center w-[72px] min-w-[72px] sticky top-0 right-0 z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
+                    <th className="py-2 px-1.5 text-center w-[72px] min-w-[72px] sticky top-0 right-0 z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
                       AKSI
                     </th>
                   </tr>
@@ -1665,10 +1710,10 @@ export function Daftar1GuruTable({
                         key={item.id}
                         className="group hover:bg-[#F8FAFC] dark:hover:bg-[#1B2232]/80 transition-colors"
                       >
-                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300 w-[30px] min-w-[30px] max-w-[30px] sticky left-0 z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232]">
+                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300 w-[30px] min-w-[30px] max-w-[30px] sticky left-0 z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95">
                           {idx + 1}
                         </td>
-                        <td className="py-2 px-1.5 font-medium text-black dark:text-white leading-snug break-words w-[136px] min-w-[136px] max-w-[136px] sticky left-[30px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232]">
+                        <td className="py-2 px-1.5 font-medium text-black dark:text-white leading-snug break-words w-[136px] min-w-[136px] max-w-[136px] sticky left-[30px] z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95">
                           <div>{item.namaSekolah}</div>
                           {(item.bulan || item.tahun) && (
                             <span className="text-[9.5px] font-normal text-slate-500 dark:text-slate-400">
@@ -1676,10 +1721,10 @@ export function Daftar1GuruTable({
                             </span>
                           )}
                         </td>
-                        <td className="py-2 px-1 text-center font-semibold w-[46px] min-w-[46px] max-w-[46px] sticky left-[166px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232]">
+                        <td className="py-2 px-1 text-center font-semibold w-[46px] min-w-[46px] max-w-[46px] sticky left-[166px] z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95">
                           {item.statusSekolah}
                         </td>
-                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[66px] min-w-[66px] max-w-[66px] sticky left-[212px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[66px] min-w-[66px] max-w-[66px] sticky left-[212px] z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                           {item.npsn || '—'}
                         </td>
                         <td className="py-2 px-1.5 text-center font-mono tabular-nums whitespace-nowrap">
@@ -1713,7 +1758,7 @@ export function Daftar1GuruTable({
                         <td className="py-2 px-1.5 text-center font-mono font-bold text-[#C2410C] dark:text-[#FB923C] tabular-nums">
                           {sub.totalGuru}
                         </td>
-                        <td className="py-1.5 px-1.5 text-center whitespace-nowrap w-[72px] min-w-[72px] sticky right-0 z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
+                        <td className="py-1.5 px-1.5 text-center whitespace-nowrap w-[72px] min-w-[72px] sticky right-0 z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
                           <div className="inline-flex items-center gap-0.5">
                             <button
                               type="button"
@@ -1748,11 +1793,11 @@ export function Daftar1GuruTable({
                     );
                   })}
                 </tbody>
-                <tfoot className="sticky bottom-0 z-30 bg-[#F1F5F9] dark:bg-[#171E2C]">
-                  <tr className="bg-[#F1F5F9] dark:bg-[#171E2C] border-t-2 border-[#CBD5E1] dark:border-[#2A3346] text-[10.5px] font-bold text-black dark:text-white">
+                <tfoot className="sticky bottom-0 z-30 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
+                  <tr className="bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-t-2 border-[#CBD5E1] dark:border-[#2A3346] text-[10.5px] font-bold text-black dark:text-white">
                     <td
                       colSpan={4}
-                      className="py-2 px-2.5 sticky left-0 z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
+                      className="py-2 px-2.5 sticky left-0 z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
                     >
                       J U M L A H ({filteredRows.length} sekolah)
                     </td>
@@ -1787,42 +1832,46 @@ export function Daftar1GuruTable({
                     <td className="py-2 px-1.5 text-center font-mono text-[#C2410C] dark:text-[#FB923C] tabular-nums">
                       {totalGuruSemua}
                     </td>
-                    <td className="sticky right-0 z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print" />
+                    <td className="sticky right-0 z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print" />
                   </tr>
                 </tfoot>
               </table>
             </TopScrollArea>
           ) : (
             <TopScrollArea
-              className="max-h-[65vh] overflow-y-auto print:max-h-none print:overflow-visible"
+              className={
+                isTableExpanded
+                  ? 'flex-1 min-h-0 overflow-y-auto print:max-h-none print:overflow-visible'
+                  : 'max-h-[65vh] overflow-y-auto print:max-h-none print:overflow-visible'
+              }
               hasVerticalScroll
             >
               <table className="w-full text-left border-collapse text-[10px]">
-                <thead className="sticky top-0 z-30 bg-[#F1F5F9] dark:bg-[#171E2C] text-slate-800 dark:text-slate-200 font-semibold">
+                <thead className="sticky top-0 z-30 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md text-slate-800 dark:text-slate-200 font-semibold">
                   {/* Row 1 Header: Fixed Identity + TENAGA PENDIDIK blocks */}
                   <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9.5px]">
                     <th
                       rowSpan={5}
-                      className="py-1.5 px-1 text-center w-[28px] min-w-[28px] max-w-[28px] sticky left-0 z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
+                      className="py-1.5 px-1 text-center w-[28px] min-w-[28px] max-w-[28px] sticky left-0 z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
                     >
                       NO
                     </th>
                     <th
                       rowSpan={5}
-                      className="py-1.5 px-1.5 w-[132px] min-w-[132px] max-w-[132px] sticky left-[28px] z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
+                      className="py-1.5 px-1.5 w-[132px] min-w-[132px] max-w-[132px] sticky left-[28px] z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
                     >
                       NAMA SEKOLAH
                     </th>
                     <th
                       colSpan={2}
                       rowSpan={2}
-                      className="py-1 px-1 text-center w-[44px] min-w-[44px] max-w-[44px] sticky left-[160px] z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
+                      className="py-1 px-1 text-center w-[44px] min-w-[44px] max-w-[44px] sticky left-[160px] z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
                     >
                       STATUS
                     </th>
                     <th
                       rowSpan={5}
-                      className="py-1.5 px-1 text-center w-[62px] min-w-[62px] max-w-[62px] sticky left-[204px] z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
+                      className="py-1.5 px-1 text-center w-[62px] min-w-[62px] max-w-[62px] sticky left-[204px] z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
                     >
                       NPSN
                     </th>
@@ -1847,7 +1896,7 @@ export function Daftar1GuruTable({
 
                     <th
                       rowSpan={5}
-                      className="py-1.5 px-1.5 text-center w-[68px] min-w-[68px] sticky right-0 z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print"
+                      className="py-1.5 px-1.5 text-center w-[68px] min-w-[68px] sticky right-0 z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print"
                     >
                       AKSI
                     </th>
@@ -1929,13 +1978,13 @@ export function Daftar1GuruTable({
                   <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9px]">
                     <th
                       rowSpan={3}
-                      className="py-1 px-1 text-center w-[22px] min-w-[22px] max-w-[22px] sticky left-[160px] z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
+                      className="py-1 px-1 text-center w-[22px] min-w-[22px] max-w-[22px] sticky left-[160px] z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
                     >
                       N
                     </th>
                     <th
                       rowSpan={3}
-                      className="py-1 px-1 text-center w-[22px] min-w-[22px] max-w-[22px] sticky left-[182px] z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
+                      className="py-1 px-1 text-center w-[22px] min-w-[22px] max-w-[22px] sticky left-[182px] z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
                     >
                       S
                     </th>
@@ -2081,10 +2130,10 @@ export function Daftar1GuruTable({
                         key={item.id}
                         className="group hover:bg-[#F8FAFC] dark:hover:bg-[#1B2232]/80 transition-colors"
                       >
-                        <td className="py-1.5 px-1 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300 w-[28px] min-w-[28px] max-w-[28px] sticky left-0 z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
+                        <td className="py-1.5 px-1 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300 w-[28px] min-w-[28px] max-w-[28px] sticky left-0 z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
                           {idx + 1}
                         </td>
-                        <td className="py-1.5 px-1.5 font-medium text-black dark:text-white leading-tight break-words w-[132px] min-w-[132px] max-w-[132px] sticky left-[28px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
+                        <td className="py-1.5 px-1.5 font-medium text-black dark:text-white leading-tight break-words w-[132px] min-w-[132px] max-w-[132px] sticky left-[28px] z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
                           <span>{item.namaSekolah}</span>
                           {(item.bulan || item.tahun) && (
                             <span className="ml-1 text-[9px] font-normal text-slate-500 dark:text-slate-400">
@@ -2092,13 +2141,13 @@ export function Daftar1GuruTable({
                             </span>
                           )}
                         </td>
-                        <td className="py-1.5 px-1 text-center font-mono w-[22px] min-w-[22px] max-w-[22px] sticky left-[160px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
+                        <td className="py-1.5 px-1 text-center font-mono w-[22px] min-w-[22px] max-w-[22px] sticky left-[160px] z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
                           {item.statusSekolah === 'N' ? 'v' : '-'}
                         </td>
-                        <td className="py-1.5 px-1 text-center font-mono w-[22px] min-w-[22px] max-w-[22px] sticky left-[182px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
+                        <td className="py-1.5 px-1 text-center font-mono w-[22px] min-w-[22px] max-w-[22px] sticky left-[182px] z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
                           {item.statusSekolah === 'S' ? 'v' : '-'}
                         </td>
-                        <td className="py-1.5 px-1 text-center font-mono tabular-nums whitespace-nowrap w-[62px] min-w-[62px] max-w-[62px] sticky left-[204px] z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+                        <td className="py-1.5 px-1 text-center font-mono tabular-nums whitespace-nowrap w-[62px] min-w-[62px] max-w-[62px] sticky left-[204px] z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                           {item.npsn || '—'}
                         </td>
 
@@ -2225,7 +2274,7 @@ export function Daftar1GuruTable({
                           </>
                         )}
 
-                        <td className="py-1.5 px-1 text-center whitespace-nowrap w-[68px] min-w-[68px] sticky right-0 z-20 bg-[#FFFFFF] dark:bg-[#131823] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#1B2232] border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
+                        <td className="py-1.5 px-1 text-center whitespace-nowrap w-[68px] min-w-[68px] sticky right-0 z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
                           <div className="inline-flex items-center gap-0.5">
                             <button
                               type="button"
@@ -2261,11 +2310,11 @@ export function Daftar1GuruTable({
                   })}
                 </tbody>
 
-                <tfoot className="sticky bottom-0 z-30 bg-[#F1F5F9] dark:bg-[#171E2C]">
-                  <tr className="bg-[#F1F5F9] dark:bg-[#171E2C] border-t-2 border-[#CBD5E1] dark:border-[#2A3346] font-bold text-black dark:text-white">
+                <tfoot className="sticky bottom-0 z-30 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
+                  <tr className="bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-t-2 border-[#CBD5E1] dark:border-[#2A3346] font-bold text-black dark:text-white">
                     <td
                       colSpan={5}
-                      className="py-2 px-3 text-center tracking-widest sticky left-0 z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
+                      className="py-2 px-3 text-center tracking-widest sticky left-0 z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
                     >
                       J U M L A H
                     </td>
@@ -2321,7 +2370,7 @@ export function Daftar1GuruTable({
                           {val}
                         </td>
                       ))}
-                    <td className="sticky right-0 z-40 bg-[#F1F5F9] dark:bg-[#171E2C] border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print" />
+                    <td className="sticky right-0 z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-l border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print" />
                   </tr>
                 </tfoot>
               </table>
@@ -2402,6 +2451,7 @@ export function Daftar1GuruTable({
         </div>
       )}
     </section>
+    </div>
   );
 }
 

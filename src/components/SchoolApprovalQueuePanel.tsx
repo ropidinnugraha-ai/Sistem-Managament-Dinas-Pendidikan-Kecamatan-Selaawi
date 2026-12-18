@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   CloudUpload,
+  Download,
   Loader2,
   RefreshCw,
   Search,
@@ -33,6 +34,11 @@ interface SchoolApprovalQueuePanelProps {
   onRefresh: () => void;
   onApprove?: (req: SchoolChangeRequestRow, note: string) => Promise<void>;
   onReject?: (req: SchoolChangeRequestRow, note: string) => Promise<void>;
+  onBulkReview?: (
+    reqs: SchoolChangeRequestRow[],
+    decision: 'approved' | 'rejected',
+    note: string
+  ) => Promise<void>;
   onCancelPending?: (req: SchoolChangeRequestRow) => Promise<void>;
   onPublishAllToCloud?: () => Promise<void>;
 }
@@ -41,6 +47,23 @@ const FIELD_LABELS: Record<string, string> = {
   namaSekolah: 'Nama Sekolah',
   npsn: 'NPSN',
   status: 'Status',
+  statusSekolah: 'Status Sekolah (N/S)',
+  noIzinOperasional: 'No. Izin Operasional',
+  thPendirian: 'Tahun Pendirian',
+  bulan: 'Bulan Laporan',
+  tahun: 'Tahun Laporan',
+  tanggalInput: 'Tanggal Input',
+  kelasJenisKelamin: 'Rincian Kelas (L/P)',
+  usia: 'Kelompok Usia (L/P)',
+  rombel: 'Jumlah Rombel',
+  abk: 'Peserta Didik ABK',
+  lulusanThSebelumnya: 'Lulusan Th. Sebelumnya',
+  melanjutkan: 'Melanjutkan',
+  keluar: 'Mutasi / Keluar',
+  statusAsn: 'Status ASN',
+  statusNonAsn: 'Status Non-ASN',
+  pendidikan: 'Pendidikan Terakhir',
+  sertifikasi: 'Sertifikasi Guru',
   namaKepalaSekolah: 'Nama Kepala Sekolah',
   nipKepalaSekolah: 'NIP Kepala Sekolah',
   statusKepalaSekolah: 'Status Kepala Sekolah',
@@ -76,10 +99,52 @@ const FIELD_LABELS: Record<string, string> = {
 
 const IGNORED_DIFF_KEYS = new Set(['id']);
 
-function formatFieldValue(val: unknown): string {
+function summarizeNestedDiffValue(val: unknown): string {
   if (val === null || val === undefined || val === '') return '—';
   if (typeof val === 'boolean') return val ? 'Ya' : 'Tidak';
-  return String(val);
+  if (typeof val !== 'object') return String(val);
+
+  const obj = val as Record<string, unknown>;
+  if (typeof obj.l === 'number' && typeof obj.p === 'number') {
+    return `${obj.l} L / ${obj.p} P`;
+  }
+
+  const parts: string[] = [];
+  for (const [k, sub] of Object.entries(obj)) {
+    if (typeof sub === 'number') {
+      if (sub > 0) parts.push(`${k}: ${sub}`);
+    } else if (sub && typeof sub === 'object') {
+      const rec = sub as Record<string, unknown>;
+      if (typeof rec.l === 'number' && typeof rec.p === 'number') {
+        if (rec.l > 0 || rec.p > 0) {
+          parts.push(`${k}: ${rec.l}L/${rec.p}P`);
+        }
+      } else if (
+        rec.asn &&
+        rec.nonAsn &&
+        typeof rec.asn === 'object' &&
+        typeof rec.nonAsn === 'object'
+      ) {
+        const a = rec.asn as Record<string, number>;
+        const n = rec.nonAsn as Record<string, number>;
+        const totalAsn = (a.l ?? 0) + (a.p ?? 0);
+        const totalNon = (n.l ?? 0) + (n.p ?? 0);
+        if (totalAsn > 0 || totalNon > 0) {
+          parts.push(`${k}: ASN ${totalAsn}, Non-ASN ${totalNon}`);
+        }
+      }
+    }
+  }
+  return parts.length > 0 ? parts.join(' · ') : 'Semua 0';
+}
+
+function formatFieldValue(val: unknown): string {
+  return summarizeNestedDiffValue(val);
+}
+
+function escapeCsvCell(value: string): string {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 function getEntityLabel(entity: ApprovalEntityType): string {
@@ -90,6 +155,12 @@ function getEntityLabel(entity: ApprovalEntityType): string {
       return 'Profil Guru';
     case 'profil_tendik':
       return 'Profil Tendik';
+    case 'daftar1_siswa':
+      return 'Daftar 1 Siswa';
+    case 'daftar1_guru':
+      return 'Daftar 1 Guru';
+    case 'daftar1_tendik':
+      return 'Daftar 1 Tendik';
   }
 }
 
@@ -199,6 +270,7 @@ export function SchoolApprovalQueuePanel({
   onRefresh,
   onApprove,
   onReject,
+  onBulkReview,
   onCancelPending,
   onPublishAllToCloud,
 }: SchoolApprovalQueuePanelProps) {
@@ -210,6 +282,10 @@ export function SchoolApprovalQueuePanel({
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [publishingCloud, setPublishingCloud] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkNote, setBulkNote] = useState('');
+  const [bulkProcessing, setBulkProcessing] = useState(false);
+  const [confirmBulkDecision, setConfirmBulkDecision] = useState<'approved' | 'rejected' | null>(null);
 
   const counts = useMemo(() => {
     let pending = 0;
@@ -254,6 +330,88 @@ export function SchoolApprovalQueuePanel({
     });
   }, [requests, statusFilter, isAdmin, schoolFilter, searchQuery]);
 
+  const visiblePendingRequests = useMemo(
+    () => filteredRequests.filter((r) => r.status === 'pending'),
+    [filteredRequests]
+  );
+
+  const selectedPendingRequests = useMemo(() => {
+    const idSet = new Set(selectedIds);
+    return visiblePendingRequests.filter((r) => idSet.has(r.id));
+  }, [visiblePendingRequests, selectedIds]);
+
+  const allVisiblePendingSelected =
+    visiblePendingRequests.length > 0 &&
+    selectedPendingRequests.length === visiblePendingRequests.length;
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAllPending = () => {
+    if (allVisiblePendingSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(visiblePendingRequests.map((r) => r.id));
+    }
+  };
+
+  const handleExecuteBulkReview = async (decision: 'approved' | 'rejected') => {
+    if (!onBulkReview || selectedPendingRequests.length === 0) return;
+    setBulkProcessing(true);
+    try {
+      await onBulkReview(selectedPendingRequests, decision, bulkNote.trim());
+      setSelectedIds([]);
+      setBulkNote('');
+      setConfirmBulkDecision(null);
+    } finally {
+      setBulkProcessing(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const headers = [
+      'Waktu Pengajuan',
+      'Sekolah',
+      'Jenis Data',
+      'Aksi',
+      'Sasaran',
+      'Email Pengaju',
+      'Status',
+      'Peninjau',
+      'Waktu Tinjau',
+      'Catatan Admin',
+    ];
+    const rows = filteredRequests.map((req) =>
+      [
+        escapeCsvCell(new Date(req.createdAt).toLocaleString('id-ID')),
+        escapeCsvCell(req.schoolName),
+        escapeCsvCell(getEntityLabel(req.entityType)),
+        escapeCsvCell(getActionMeta(req.action).label),
+        escapeCsvCell(req.targetLabel || '-'),
+        escapeCsvCell(req.requestedByEmail || '-'),
+        escapeCsvCell(getStatusMeta(req.status).label),
+        escapeCsvCell(req.reviewedByEmail || '-'),
+        escapeCsvCell(
+          req.reviewedAt ? new Date(req.reviewedAt).toLocaleString('id-ID') : '-'
+        ),
+        escapeCsvCell(req.reviewNote || '-'),
+      ].join(',')
+    );
+    const csvContent = `\uFEFF${[headers.map(escapeCsvCell).join(','), ...rows].join('\r\n')}`;
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'riwayat-persetujuan-29-sekolah.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   const handleDecision = async (
     req: SchoolChangeRequestRow,
     decision: 'approved' | 'rejected'
@@ -266,6 +424,7 @@ export function SchoolApprovalQueuePanel({
       } else if (decision === 'rejected' && onReject) {
         await onReject(req, note);
       }
+      setSelectedIds((prev) => prev.filter((id) => id !== req.id));
       setNoteDrafts((prev) => {
         const next = { ...prev };
         delete next[req.id];
@@ -364,8 +523,8 @@ export function SchoolApprovalQueuePanel({
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
               {isAdmin
-                ? 'Setiap tambah, edit, atau hapus Profil Sekolah, Guru, dan Tendik dari sekolah masuk ke sini sebelum diterapkan ke data resmi.'
-                : 'Setiap pengajuan tambah, edit, atau hapus data sekolah Anda akan tampil di data resmi setelah disetujui Admin Utama.'}
+                ? 'Setiap tambah, edit, atau hapus Profil Sekolah, Guru, Tendik, maupun Daftar 1 dari sekolah masuk ke sini sebelum diterapkan ke data resmi.'
+                : 'Setiap pengajuan tambah, edit, atau hapus Profil Sekolah, Guru, Tendik, maupun Daftar 1 Anda akan tampil di data resmi setelah disetujui Admin Utama.'}
             </p>
           </div>
 
@@ -391,6 +550,15 @@ export function SchoolApprovalQueuePanel({
             )}
             <button
               type="button"
+              onClick={handleExportCsv}
+              disabled={filteredRequests.length === 0}
+              className="min-h-[38px] px-3.5 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Download className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+              <span>Ekspor CSV</span>
+            </button>
+            <button
+              type="button"
               onClick={onRefresh}
               disabled={loading || syncingCloud}
               className="min-h-[38px] px-3.5 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5 disabled:opacity-60"
@@ -405,7 +573,7 @@ export function SchoolApprovalQueuePanel({
         </div>
 
         {/* Baris Filter */}
-        <div className="px-5 py-3 border-b border-slate-200 dark:border-[#263042] flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 dark:bg-[#0D1118]/40">
+        <div className="px-5 py-3 border-b border-slate-200/75 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 bg-slate-100/45 dark:bg-[#0D1118]/35 backdrop-blur-sm">
           <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl">
             {(
               [
@@ -463,6 +631,94 @@ export function SchoolApprovalQueuePanel({
           </div>
         </div>
 
+        {/* Bilah Persetujuan Massal (Khusus Admin jika ada antrian menunggu) */}
+        {isAdmin && onBulkReview && visiblePendingRequests.length > 0 && (
+          <div className="px-5 py-3 border-b border-slate-200/75 dark:border-white/10 bg-[#EA580C]/8 dark:bg-[#EA580C]/12 backdrop-blur-sm space-y-2.5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-black dark:text-white cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={allVisiblePendingSelected}
+                  onChange={toggleSelectAllPending}
+                  className="w-4 h-4 rounded accent-[#EA580C]"
+                />
+                <span>
+                  Pilih Semua Menunggu ({visiblePendingRequests.length})
+                  {selectedPendingRequests.length > 0 &&
+                    ` · ${selectedPendingRequests.length} terpilih`}
+                </span>
+              </label>
+
+              {selectedPendingRequests.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={bulkNote}
+                    onChange={(e) => setBulkNote(e.target.value)}
+                    placeholder="Catatan massal (opsional)..."
+                    className="min-h-[34px] px-3 py-1 text-xs glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 w-full sm:w-56 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={bulkProcessing}
+                    onClick={() => setConfirmBulkDecision('approved')}
+                    className="min-h-[34px] px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
+                  >
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Setujui Terpilih ({selectedPendingRequests.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkProcessing}
+                    onClick={() => setConfirmBulkDecision('rejected')}
+                    className="min-h-[34px] px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Tolak Terpilih ({selectedPendingRequests.length})</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {confirmBulkDecision && selectedPendingRequests.length > 0 && (
+              <div className="p-3 rounded-xl glass-inset flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <p className="font-medium text-black dark:text-white">
+                  Konfirmasi proses massal:{' '}
+                  <strong>
+                    {confirmBulkDecision === 'approved' ? 'Setujui & Terapkan' : 'Tolak'}
+                  </strong>{' '}
+                  {selectedPendingRequests.length} pengajuan sekaligus?
+                </p>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={bulkProcessing}
+                    onClick={() => void handleExecuteBulkReview(confirmBulkDecision)}
+                    className={`min-h-[32px] px-3 py-1 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 ${
+                      confirmBulkDecision === 'approved'
+                        ? 'bg-emerald-600 hover:bg-emerald-700'
+                        : 'bg-rose-600 hover:bg-rose-700'
+                    }`}
+                  >
+                    {bulkProcessing && (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                    )}
+                    <span>Ya, Proses Sekarang</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkProcessing}
+                    onClick={() => setConfirmBulkDecision(null)}
+                    className="min-h-[32px] px-3 py-1 rounded-lg glass-btn-secondary text-xs font-semibold text-black dark:text-white"
+                  >
+                    Batal
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Daftar Pengajuan */}
         <div className="p-5 space-y-4">
           {loading && requests.length === 0 ? (
@@ -481,8 +737,8 @@ export function SchoolApprovalQueuePanel({
               </p>
               <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">
                 {isAdmin
-                  ? 'Saat operator dari salah satu 29 sekolah menambah, mengubah, atau menghapus data sekolah/guru/tendik, pengajuan akan muncul di sini untuk Anda setujui.'
-                  : 'Saat Anda menambah, mengedit, atau menghapus Profil Sekolah, Guru, atau Tendik, pengajuannya akan tercatat di sini beserta status persetujuan Admin.'}
+                  ? 'Saat operator dari salah satu 29 sekolah menambah, mengubah, atau menghapus data sekolah/guru/tendik/Daftar 1, pengajuan akan muncul di sini untuk Anda setujui.'
+                  : 'Saat Anda menambah, mengedit, atau menghapus Profil Sekolah, Guru, Tendik, atau Daftar 1, pengajuannya akan tercatat di sini beserta status persetujuan Admin.'}
               </p>
             </div>
           ) : (
@@ -495,11 +751,20 @@ export function SchoolApprovalQueuePanel({
               return (
                 <article
                   key={req.id}
-                  className="rounded-2xl border border-slate-200 dark:border-[#2A3346] bg-white/75 dark:bg-[#111722]/90 overflow-hidden shadow-xs"
+                  className="rounded-2xl border border-slate-200/75 dark:border-white/12 bg-white/55 dark:bg-[#111722]/55 backdrop-blur-md overflow-hidden shadow-xs"
                 >
                   {/* Header Card */}
-                  <div className="px-4 py-3 border-b border-slate-200 dark:border-[#263042] flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/70 dark:bg-[#151D2B]">
+                  <div className="px-4 py-3 border-b border-slate-200/80 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-100/60 dark:bg-[#151D2B]/65 backdrop-blur-sm">
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      {isAdmin && req.status === 'pending' && onBulkReview && (
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(req.id)}
+                          onChange={() => toggleSelectOne(req.id)}
+                          aria-label={`Pilih pengajuan ${req.schoolName} ${req.targetLabel}`}
+                          className="w-4 h-4 rounded accent-[#EA580C] cursor-pointer shrink-0"
+                        />
+                      )}
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#EA580C]/15 text-[#C2410C] dark:text-[#FB923C] border border-[#EA580C]/25">
                         <Building2 className="w-3 h-3" aria-hidden="true" />
                         <span>{req.schoolName}</span>
@@ -553,7 +818,7 @@ export function SchoolApprovalQueuePanel({
                     {diffEntries.length > 0 && (
                       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-[#263042]">
                         <table className="w-full text-left border-collapse text-xs">
-                          <thead className="bg-slate-100/80 dark:bg-[#171E2C] text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                          <thead className="bg-slate-100/65 dark:bg-[#171E2C]/65 backdrop-blur-sm text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
                             <tr>
                               <th className="py-2 px-3 font-semibold w-[180px]">
                                 Kolom Data
