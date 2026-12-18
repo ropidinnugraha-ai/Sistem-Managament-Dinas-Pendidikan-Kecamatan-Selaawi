@@ -171,6 +171,19 @@ import {
   subscribeCloudBackupRealtime,
   subscribeSupabaseAuthChange,
 } from './utils/supabaseSync';
+import {
+  cancelPendingSchoolChangeRequest,
+  fetchCloudKepegawaianData,
+  fetchSchoolChangeRequests,
+  resolveCloudAccountAccess,
+  reviewSchoolChangeRequest,
+  submitSchoolChangeRequest,
+  subscribeCloudKepegawaianRealtime,
+  subscribeSchoolChangeRequestsRealtime,
+  syncAdminKepegawaianToCloud,
+  type CloudAccountResolution,
+  type SchoolChangeRequestRow,
+} from './utils/supabaseMultiSchool';
 
 
 type ConfirmState =
@@ -251,7 +264,8 @@ export default function App() {
     if (
       tab === 'profil-guru' ||
       tab === 'profil-tendik' ||
-      tab === 'masa-pensiun'
+      tab === 'masa-pensiun' ||
+      tab === 'persetujuan-data'
     ) {
       return tab;
     }
@@ -301,9 +315,38 @@ export default function App() {
     getLastCloudSyncAt()
   );
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
+  const [cloudAccess, setCloudAccess] = useState<CloudAccountResolution | null>(null);
+  const [cloudAccessLoading, setCloudAccessLoading] = useState<boolean>(false);
+  const [cloudBackupReadyForUser, setCloudBackupReadyForUser] = useState<string | null>(null);
+  const [cloudProfilSekolah, setCloudProfilSekolah] = useState<ProfilSekolahItem[]>([]);
+  const [cloudProfilGuru, setCloudProfilGuru] = useState<ProfilGuruItem[]>([]);
+  const [cloudProfilTendik, setCloudProfilTendik] = useState<ProfilTendikItem[]>([]);
+  const [schoolChangeRequests, setSchoolChangeRequests] = useState<SchoolChangeRequestRow[]>([]);
+  const [cloudRequestsLoading, setCloudRequestsLoading] = useState<boolean>(false);
+
+  const isCloudSession = Boolean(cloudUserId);
+  const isCloudAdmin = Boolean(isCloudSession && cloudAccess?.role === 'admin');
+  const isCloudSchoolOperator = Boolean(
+    isCloudSession && cloudAccess?.role === 'operator'
+  );
+  const isCloudUnassigned = Boolean(
+    isCloudSession && cloudAccess && cloudAccess.role === 'unassigned'
+  );
+  const pendingApprovalCount = useMemo(
+    () => schoolChangeRequests.filter((r) => r.status === 'pending').length,
+    [schoolChangeRequests]
+  );
+
   const cloudHydratedUserRef = useRef<string | null>(null);
+  const cloudKepegawaianBootstrappedRef = useRef<string | null>(null);
   const suppressCloudPushUntilRef = useRef<number>(0);
   const lastCloudStampRef = useRef<string | null>(getLastCloudSyncAt());
+  const profilSekolahListRef = useRef(profilSekolahList);
+  profilSekolahListRef.current = profilSekolahList;
+  const profilGuruListRef = useRef(profilGuruList);
+  profilGuruListRef.current = profilGuruList;
+  const profilTendikListRef = useRef(profilTendikList);
+  profilTendikListRef.current = profilTendikList;
 
   const descriptionInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -332,7 +375,15 @@ export default function App() {
           const { account: cloudAccount } = await getCurrentSupabaseSessionAccount();
           if (!active) return;
           if (cloudAccount) {
-            setCurrentAccount(cloudAccount);
+            const access = await resolveCloudAccountAccess(cloudAccount.email);
+            if (!active) return;
+            setCloudAccess(access);
+            setCurrentAccount({
+              ...cloudAccount,
+              role: access.role === 'admin' ? 'admin' : 'operator',
+              assignedSchool:
+                access.role === 'operator' ? access.assignedSchool : '',
+            });
             setShowFirstLoginCredModal(false);
             setAuthLoading(false);
             return;
@@ -355,6 +406,13 @@ export default function App() {
           if (!active) return;
           if (event === 'SIGNED_OUT') {
             cloudHydratedUserRef.current = null;
+            cloudKepegawaianBootstrappedRef.current = null;
+            setCloudBackupReadyForUser(null);
+            setCloudAccess(null);
+            setCloudProfilSekolah([]);
+            setCloudProfilGuru([]);
+            setCloudProfilTendik([]);
+            setSchoolChangeRequests([]);
             setCurrentAccount((prev) =>
               extractSupabaseUserId(prev) ? null : prev
             );
@@ -362,7 +420,13 @@ export default function App() {
           }
           if (cloudAcc && (event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED')) {
             setCurrentAccount((prev) =>
-              extractSupabaseUserId(prev) ? cloudAcc : prev
+              extractSupabaseUserId(prev)
+                ? {
+                    ...cloudAcc,
+                    role: prev?.role ?? cloudAcc.role,
+                    assignedSchool: prev?.assignedSchool ?? cloudAcc.assignedSchool,
+                  }
+                : prev
             );
           }
         })
@@ -385,6 +449,21 @@ export default function App() {
       setAdministrasiTab('daftar-1');
     }
   }, [workspaceRole, administrasiTab]);
+
+  useEffect(() => {
+    if (
+      isCloudSchoolOperator &&
+      (activeView === 'administrasi' || keuanganTab === 'rekap-pembayaran-koran' || activeView === 'keuangan')
+    ) {
+      setActiveView('dashboard');
+    }
+  }, [isCloudSchoolOperator, activeView, keuanganTab]);
+
+  useEffect(() => {
+    if (!isCloudAdmin && !isCloudSchoolOperator && kepegawaianTab === 'persetujuan-data') {
+      setKepegawaianTab('profil-sekolah');
+    }
+  }, [isCloudAdmin, isCloudSchoolOperator, kepegawaianTab]);
 
   useEffect(() => {
     let active = true;
@@ -596,24 +675,75 @@ export default function App() {
     (account: LocalAuthAccount) => {
       const isCloudAcc = Boolean(extractSupabaseUserId(account));
       if (!isCloudAcc) {
+        setCloudAccess(null);
         setActiveSessionAccount(account.id);
-      } else {
-        setActiveSessionAccount(null);
+        setCurrentAccount(account);
+        setShowFirstLoginCredModal(Boolean(account.mustChangeDefaultCredentials));
+        pushToast(
+          `Selamat datang, ${account.displayName} (@${account.username}).`,
+          'success'
+        );
+        return;
       }
+
+      setActiveSessionAccount(null);
+      setShowFirstLoginCredModal(false);
+      setCloudAccessLoading(true);
+      setCloudBackupReadyForUser(null);
       setCurrentAccount(account);
-      setShowFirstLoginCredModal(!isCloudAcc && Boolean(account.mustChangeDefaultCredentials));
-      pushToast(
-        isCloudAcc
-          ? `Tersambung ke Cloud sebagai ${account.displayName}.`
-          : `Selamat datang, ${account.displayName} (@${account.username}).`,
-        'success'
-      );
+      void resolveCloudAccountAccess(account.email)
+        .then((access) => {
+          setCloudAccess(access);
+          setCurrentAccount({
+            ...account,
+            role: access.role === 'admin' ? 'admin' : 'operator',
+            assignedSchool:
+              access.role === 'operator' ? access.assignedSchool : '',
+          });
+          if (access.role === 'admin') {
+            pushToast(
+              `Tersambung sebagai Admin Utama (${account.email || account.displayName}).`,
+              'success'
+            );
+          } else if (access.role === 'operator') {
+            pushToast(
+              `Tersambung ke Portal ${access.assignedSchool}.`,
+              'success'
+            );
+          } else {
+            pushToast(
+              'Email Anda belum didaftarkan ke sekolah oleh Admin Utama.',
+              'error'
+            );
+          }
+        })
+        .catch((err) => {
+          setCloudAccess(null);
+          setCurrentAccount(null);
+          void signOutSupabase();
+          pushToast(
+            err instanceof Error
+              ? err.message
+              : 'Gagal memverifikasi akses akun Cloud.',
+            'error'
+          );
+        })
+        .finally(() => {
+          setCloudAccessLoading(false);
+        });
     },
     [pushToast]
   );
 
   const handleLogout = useCallback(() => {
     cloudHydratedUserRef.current = null;
+    cloudKepegawaianBootstrappedRef.current = null;
+    setCloudBackupReadyForUser(null);
+    setCloudAccess(null);
+    setCloudProfilSekolah([]);
+    setCloudProfilGuru([]);
+    setCloudProfilTendik([]);
+    setSchoolChangeRequests([]);
     void signOutSupabase();
     setActiveSessionAccount(null);
     setCurrentAccount(null);
@@ -690,26 +820,32 @@ export default function App() {
 
   const scopedProfilSekolahList = useMemo(
     () =>
-      !assignedSchool
-        ? profilSekolahList
-        : profilSekolahList.filter((i) => matchesScopedSchool(i.namaSekolah, assignedSchool)),
-    [assignedSchool, profilSekolahList]
+      isCloudSchoolOperator
+        ? cloudProfilSekolah
+        : !assignedSchool
+          ? profilSekolahList
+          : profilSekolahList.filter((i) => matchesScopedSchool(i.namaSekolah, assignedSchool)),
+    [isCloudSchoolOperator, cloudProfilSekolah, assignedSchool, profilSekolahList]
   );
 
   const scopedProfilGuruList = useMemo(
     () =>
-      !assignedSchool
-        ? profilGuruList
-        : profilGuruList.filter((i) => matchesScopedSchool(i.asalSekolah, assignedSchool)),
-    [assignedSchool, profilGuruList]
+      isCloudSchoolOperator
+        ? cloudProfilGuru
+        : !assignedSchool
+          ? profilGuruList
+          : profilGuruList.filter((i) => matchesScopedSchool(i.asalSekolah, assignedSchool)),
+    [isCloudSchoolOperator, cloudProfilGuru, assignedSchool, profilGuruList]
   );
 
   const scopedProfilTendikList = useMemo(
     () =>
-      !assignedSchool
-        ? profilTendikList
-        : profilTendikList.filter((i) => matchesScopedSchool(i.asalSekolah, assignedSchool)),
-    [assignedSchool, profilTendikList]
+      isCloudSchoolOperator
+        ? cloudProfilTendik
+        : !assignedSchool
+          ? profilTendikList
+          : profilTendikList.filter((i) => matchesScopedSchool(i.asalSekolah, assignedSchool)),
+    [isCloudSchoolOperator, cloudProfilTendik, assignedSchool, profilTendikList]
   );
 
   const scopedAgendaList = useMemo(
@@ -910,9 +1046,9 @@ export default function App() {
   const applyRestoredSnapshotRef = useRef(applyRestoredDatabaseSnapshot);
   applyRestoredSnapshotRef.current = applyRestoredDatabaseSnapshot;
 
-  // Initial Cloud Hydration when logged in via Supabase
+  // Initial Cloud Hydration when logged in via Supabase (Khusus Admin Utama)
   useEffect(() => {
-    if (!dbHydrated || !supabaseConfigured || !cloudUserId) return;
+    if (!dbHydrated || !supabaseConfigured || !cloudUserId || !isCloudAdmin) return;
     if (cloudHydratedUserRef.current === cloudUserId) return;
 
     let active = true;
@@ -983,20 +1119,22 @@ export default function App() {
         const msg =
           err instanceof Error ? err.message : 'Gagal menyinkronkan data dengan Supabase.';
         setCloudSyncError(msg);
-        // Prevent auto-pushing empty local state over cloud when initial fetch fails
       } finally {
-        if (active) setCloudSyncing(false);
+        if (active) {
+          setCloudSyncing(false);
+          setCloudBackupReadyForUser(cloudUserId);
+        }
       }
     })();
 
     return () => {
       active = false;
     };
-  }, [dbHydrated, supabaseConfigured, cloudUserId]);
+  }, [dbHydrated, supabaseConfigured, cloudUserId, isCloudAdmin]);
 
-  // Realtime & Tab-Focus Multi-Device Pull
+  // Realtime & Tab-Focus Multi-Device Pull (Khusus Admin Utama)
   useEffect(() => {
-    if (!dbHydrated || !supabaseConfigured || !cloudUserId) return;
+    if (!dbHydrated || !supabaseConfigured || !cloudUserId || !isCloudAdmin) return;
 
     const localToken = getOrCreateDeviceSyncToken();
 
@@ -1059,11 +1197,11 @@ export default function App() {
       window.removeEventListener('online', handleVisibilityOrOnline);
       document.removeEventListener('visibilitychange', handleVisibilityOrOnline);
     };
-  }, [dbHydrated, supabaseConfigured, cloudUserId, pushToast]);
+  }, [dbHydrated, supabaseConfigured, cloudUserId, isCloudAdmin, pushToast]);
 
-  // Debounced Auto-Push to Supabase when local data changes
+  // Debounced Auto-Push to Supabase when local data changes (Khusus Admin Utama)
   useEffect(() => {
-    if (!dbHydrated || !supabaseConfigured || !cloudUserId) return;
+    if (!dbHydrated || !supabaseConfigured || !cloudUserId || !isCloudAdmin) return;
     if (cloudHydratedUserRef.current !== cloudUserId) return;
     if (Date.now() < suppressCloudPushUntilRef.current) return;
 
@@ -1096,6 +1234,7 @@ export default function App() {
     dbHydrated,
     supabaseConfigured,
     cloudUserId,
+    isCloudAdmin,
     storageTick,
     transactions,
     categories,
@@ -1112,6 +1251,199 @@ export default function App() {
     activityLogs,
     dashboardNotes,
     theme,
+  ]);
+
+  const refreshMultiSchoolData = useCallback(async () => {
+    if (!supabaseConfigured || !cloudUserId || (!isCloudAdmin && !isCloudSchoolOperator)) {
+      return;
+    }
+    if (cloudAccess?.schemaMissing) return;
+
+    setCloudRequestsLoading(true);
+    try {
+      const [reqs, cloudKep] = await Promise.all([
+        fetchSchoolChangeRequests(),
+        fetchCloudKepegawaianData(),
+      ]);
+      setSchoolChangeRequests(reqs);
+
+      if (isCloudSchoolOperator) {
+        setCloudProfilSekolah(cloudKep.profilSekolahList);
+        setCloudProfilGuru(cloudKep.profilGuruList);
+        setCloudProfilTendik(cloudKep.profilTendikList);
+      }
+    } catch {
+      // Ignore transient network failures during background poll
+    } finally {
+      setCloudRequestsLoading(false);
+    }
+  }, [
+    supabaseConfigured,
+    cloudUserId,
+    isCloudAdmin,
+    isCloudSchoolOperator,
+    cloudAccess?.schemaMissing,
+  ]);
+
+  // Initial load & Realtime sync for 29-School Portal + Admin Approval Queue
+  useEffect(() => {
+    if (!dbHydrated || !supabaseConfigured || !cloudUserId) return;
+    if (!isCloudAdmin && !isCloudSchoolOperator) return;
+    if (cloudAccess?.schemaMissing) return;
+    if (isCloudAdmin && cloudBackupReadyForUser !== cloudUserId) return;
+
+    let active = true;
+    void (async () => {
+      setCloudRequestsLoading(true);
+      try {
+        const [reqs, cloudKep] = await Promise.all([
+          fetchSchoolChangeRequests(),
+          fetchCloudKepegawaianData(),
+        ]);
+        if (!active) return;
+        setSchoolChangeRequests(reqs);
+
+        if (isCloudSchoolOperator) {
+          setCloudProfilSekolah(cloudKep.profilSekolahList);
+          setCloudProfilGuru(cloudKep.profilGuruList);
+          setCloudProfilTendik(cloudKep.profilTendikList);
+        } else if (isCloudAdmin) {
+          const curSekolah = profilSekolahListRef.current;
+          const curGuru = profilGuruListRef.current;
+          const curTendik = profilTendikListRef.current;
+          const cloudEmpty =
+            cloudKep.profilSekolahList.length === 0 &&
+            cloudKep.profilGuruList.length === 0 &&
+            cloudKep.profilTendikList.length === 0;
+          const hasLocalData =
+            curSekolah.length > 0 ||
+            curGuru.length > 0 ||
+            curTendik.length > 0;
+          if (cloudEmpty && hasLocalData) {
+            await syncAdminKepegawaianToCloud({
+              profilSekolahList: curSekolah,
+              profilGuruList: curGuru,
+              profilTendikList: curTendik,
+            });
+          } else if (!cloudEmpty && !hasLocalData) {
+            setProfilSekolahList(cloudKep.profilSekolahList);
+            setProfilGuruList(cloudKep.profilGuruList);
+            setProfilTendikList(cloudKep.profilTendikList);
+          }
+          cloudKepegawaianBootstrappedRef.current = cloudUserId;
+        }
+      } catch {
+        // Silently ignore on initial mount
+      } finally {
+        if (active) setCloudRequestsLoading(false);
+      }
+    })();
+
+    const unsubRequests = subscribeSchoolChangeRequestsRealtime(cloudUserId, () => {
+      void fetchSchoolChangeRequests()
+        .then((reqs) => {
+          if (!active) return;
+          setSchoolChangeRequests(reqs);
+        })
+        .catch(() => undefined);
+      if (isCloudSchoolOperator) {
+        void fetchCloudKepegawaianData()
+          .then((cloudKep) => {
+            if (!active) return;
+            setCloudProfilSekolah(cloudKep.profilSekolahList);
+            setCloudProfilGuru(cloudKep.profilGuruList);
+            setCloudProfilTendik(cloudKep.profilTendikList);
+          })
+          .catch(() => undefined);
+      }
+    });
+
+    const unsubKep = subscribeCloudKepegawaianRealtime(cloudUserId, () => {
+      void fetchCloudKepegawaianData()
+        .then((cloudKep) => {
+          if (!active) return;
+          if (isCloudSchoolOperator) {
+            setCloudProfilSekolah(cloudKep.profilSekolahList);
+            setCloudProfilGuru(cloudKep.profilGuruList);
+            setCloudProfilTendik(cloudKep.profilTendikList);
+          }
+        })
+        .catch(() => undefined);
+    });
+
+    return () => {
+      active = false;
+      unsubRequests();
+      unsubKep();
+    };
+  }, [
+    dbHydrated,
+    supabaseConfigured,
+    cloudUserId,
+    isCloudAdmin,
+    isCloudSchoolOperator,
+    cloudAccess?.schemaMissing,
+    cloudBackupReadyForUser,
+  ]);
+
+  // Auto-publish Admin Kepegawaian changes to cloud_profil_* so 29 schools stay in sync
+  useEffect(() => {
+    if (!dbHydrated || !supabaseConfigured || !cloudUserId || !isCloudAdmin) return;
+    if (cloudAccess?.schemaMissing) return;
+    if (cloudKepegawaianBootstrappedRef.current !== cloudUserId) return;
+
+    const timer = window.setTimeout(() => {
+      void syncAdminKepegawaianToCloud({
+        profilSekolahList,
+        profilGuruList,
+        profilTendikList,
+      }).catch(() => undefined);
+    }, 1600);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    dbHydrated,
+    supabaseConfigured,
+    cloudUserId,
+    isCloudAdmin,
+    cloudAccess?.schemaMissing,
+    profilSekolahList,
+    profilGuruList,
+    profilTendikList,
+  ]);
+
+  const handlePublishKepegawaianToCloud = useCallback(async () => {
+    if (!isCloudAdmin) {
+      pushToast('Hanya Admin Utama yang dapat mempublikasikan data ke 29 sekolah.', 'error');
+      return;
+    }
+    try {
+      const res = await syncAdminKepegawaianToCloud({
+        profilSekolahList,
+        profilGuruList,
+        profilTendikList,
+      });
+      cloudKepegawaianBootstrappedRef.current = cloudUserId;
+      pushToast(
+        `Data kepegawaian berhasil dipublikasikan ke 29 sekolah (${res.sekolahCount} sekolah, ${res.guruCount} guru, ${res.tendikCount} tendik).`
+      );
+    } catch (err) {
+      pushToast(
+        err instanceof Error
+          ? err.message
+          : 'Gagal mempublikasikan data kepegawaian ke Cloud.',
+        'error'
+      );
+    }
+  }, [
+    isCloudAdmin,
+    cloudUserId,
+    profilSekolahList,
+    profilGuruList,
+    profilTendikList,
+    pushToast,
   ]);
 
   const handlePushCloudNow = useCallback(async () => {
@@ -1131,6 +1463,13 @@ export default function App() {
       lastCloudStampRef.current = res.syncedAt;
       setLastCloudSyncAtState(res.syncedAt);
       cloudHydratedUserRef.current = cloudUserId;
+      if (isCloudAdmin && !cloudAccess?.schemaMissing) {
+        await syncAdminKepegawaianToCloud({
+          profilSekolahList,
+          profilGuruList,
+          profilTendikList,
+        });
+      }
       pushToast('Seluruh data berhasil disimpan ke Cloud Supabase.');
     } catch (err) {
       const msg =
@@ -1140,7 +1479,15 @@ export default function App() {
     } finally {
       setCloudSyncing(false);
     }
-  }, [cloudUserId, pushToast]);
+  }, [
+    cloudUserId,
+    isCloudAdmin,
+    cloudAccess?.schemaMissing,
+    profilSekolahList,
+    profilGuruList,
+    profilTendikList,
+    pushToast,
+  ]);
 
   const handlePullCloudNow = useCallback(async () => {
     if (!cloudUserId) {
@@ -2383,6 +2730,43 @@ export default function App() {
         ...payload,
         namaSekolah: namaSekolahFinal,
       };
+
+      if (isCloudSchoolOperator && assignedSchool) {
+        const recordId =
+          editId ?? `ps-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        const prevItem = editId
+          ? cloudProfilSekolah.find((item) => item.id === editId) ?? null
+          : null;
+        const afterItem: ProfilSekolahItem = {
+          ...normalizedPayload,
+          id: recordId,
+        };
+        void submitSchoolChangeRequest({
+          schoolName: namaSekolahFinal,
+          entityType: 'profil_sekolah',
+          action: editId ? 'update' : 'create',
+          recordId,
+          targetLabel: namaSekolahFinal,
+          beforeData: prevItem as unknown as Record<string, unknown> | null,
+          afterData: afterItem as unknown as Record<string, unknown>,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(
+              `Pengajuan ${editId ? 'perubahan' : 'penambahan'} Profil Sekolah dikirim ke Admin Utama untuk disetujui.`
+            );
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengirim pengajuan ke Admin Utama.',
+              'error'
+            );
+          });
+        return;
+      }
+
       const previousItem = editId
         ? profilSekolahList.find((item) => item.id === editId)
         : undefined;
@@ -2443,6 +2827,8 @@ export default function App() {
     },
     [
       assignedSchool,
+      isCloudSchoolOperator,
+      cloudProfilSekolah,
       profilSekolahList,
       schools,
       syncUnifiedSchoolMaster,
@@ -2453,6 +2839,35 @@ export default function App() {
 
   const handleDeleteProfilSekolah = useCallback(
     (id: string) => {
+      if (isCloudSchoolOperator && assignedSchool) {
+        const target = cloudProfilSekolah.find((item) => item.id === id);
+        if (!target) return;
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType: 'profil_sekolah',
+          action: 'delete',
+          recordId: id,
+          targetLabel: target.namaSekolah,
+          beforeData: target as unknown as Record<string, unknown>,
+          afterData: null,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(
+              'Pengajuan penghapusan Profil Sekolah dikirim ke Admin Utama untuk konfirmasi.'
+            );
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengirim pengajuan hapus.',
+              'error'
+            );
+          });
+        return;
+      }
+
       const target = profilSekolahList.find((item) => item.id === id);
       setProfilSekolahList((prev) => prev.filter((item) => item.id !== id));
       appendActivityLog(
@@ -2463,7 +2878,14 @@ export default function App() {
       );
       pushToast('Profil sekolah berhasil dihapus.');
     },
-    [profilSekolahList, appendActivityLog, pushToast]
+    [
+      isCloudSchoolOperator,
+      assignedSchool,
+      cloudProfilSekolah,
+      profilSekolahList,
+      appendActivityLog,
+      pushToast,
+    ]
   );
 
   const handleLoadPresetSekolah = useCallback(() => {
@@ -2507,6 +2929,34 @@ export default function App() {
       return;
     }
 
+    if (isCloudSchoolOperator && assignedSchool) {
+      const firstPreset = toAdd[0];
+      void submitSchoolChangeRequest({
+        schoolName: firstPreset.namaSekolah,
+        entityType: 'profil_sekolah',
+        action: 'create',
+        recordId: firstPreset.id,
+        targetLabel: firstPreset.namaSekolah,
+        beforeData: null,
+        afterData: firstPreset as unknown as Record<string, unknown>,
+      })
+        .then((req) => {
+          setSchoolChangeRequests((prev) => [req, ...prev]);
+          pushToast(
+            `Pengajuan profil awal ${firstPreset.namaSekolah} dikirim ke Admin Utama.`
+          );
+        })
+        .catch((err) => {
+          pushToast(
+            err instanceof Error
+              ? err.message
+              : 'Gagal mengajukan profil awal sekolah.',
+            'error'
+          );
+        });
+      return;
+    }
+
     setProfilSekolahList((prev) =>
       sortByCanonicalSchool([...prev, ...toAdd], (item) => item.namaSekolah)
     );
@@ -2517,15 +2967,60 @@ export default function App() {
       { dataType: 'Profil Sekolah' }
     );
     pushToast(`${toAdd.length} sekolah berhasil dimuat ke Profil Sekolah.`);
-  }, [assignedSchool, scopedProfilSekolahList, appendActivityLog, pushToast]);
+  }, [
+    assignedSchool,
+    isCloudSchoolOperator,
+    scopedProfilSekolahList,
+    appendActivityLog,
+    pushToast,
+  ]);
 
   const handleSaveProfilGuru = useCallback(
     (payload: Omit<ProfilGuruItem, 'id'>, editId?: string) => {
       const asalSekolahRaw = assignedSchool ? assignedSchool : payload.asalSekolah ?? '';
+      const cleanSchool = canonicalizeSchoolName(asalSekolahRaw);
       const normalizedPayload: Omit<ProfilGuruItem, 'id'> = {
         ...payload,
-        asalSekolah: canonicalizeSchoolName(asalSekolahRaw) || undefined,
+        asalSekolah: cleanSchool || undefined,
       };
+
+      if (isCloudSchoolOperator && assignedSchool) {
+        const recordId =
+          editId ?? `pg-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        const prevItem = editId
+          ? cloudProfilGuru.find((item) => item.id === editId) ?? null
+          : null;
+        const afterItem: ProfilGuruItem = {
+          ...normalizedPayload,
+          id: recordId,
+          asalSekolah: canonicalizeSchoolName(assignedSchool),
+        };
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType: 'profil_guru',
+          action: editId ? 'update' : 'create',
+          recordId,
+          targetLabel: afterItem.nama,
+          beforeData: prevItem as unknown as Record<string, unknown> | null,
+          afterData: afterItem as unknown as Record<string, unknown>,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(
+              `Pengajuan ${editId ? 'perubahan' : 'penambahan'} data guru "${afterItem.nama}" dikirim ke Admin Utama.`
+            );
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengirim pengajuan data guru.',
+              'error'
+            );
+          });
+        return;
+      }
+
       if (editId) {
         setProfilGuruList((prev) =>
           prev.map((item) =>
@@ -2548,11 +3043,46 @@ export default function App() {
         pushToast('Data guru berhasil ditambahkan.');
       }
     },
-    [assignedSchool, appendActivityLog, pushToast]
+    [
+      assignedSchool,
+      isCloudSchoolOperator,
+      cloudProfilGuru,
+      appendActivityLog,
+      pushToast,
+    ]
   );
 
   const handleDeleteProfilGuru = useCallback(
     (id: string) => {
+      if (isCloudSchoolOperator && assignedSchool) {
+        const target = cloudProfilGuru.find((item) => item.id === id);
+        if (!target) return;
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType: 'profil_guru',
+          action: 'delete',
+          recordId: id,
+          targetLabel: target.nama,
+          beforeData: target as unknown as Record<string, unknown>,
+          afterData: null,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(
+              `Pengajuan hapus guru "${target.nama}" dikirim ke Admin Utama.`
+            );
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengirim pengajuan hapus guru.',
+              'error'
+            );
+          });
+        return;
+      }
+
       const target = profilGuruList.find((item) => item.id === id);
       setProfilGuruList((prev) => prev.filter((item) => item.id !== id));
       appendActivityLog('kepegawaian', 'Hapus Profil Guru', target?.nama ?? id, {
@@ -2560,16 +3090,62 @@ export default function App() {
       });
       pushToast('Data guru berhasil dihapus.');
     },
-    [profilGuruList, appendActivityLog, pushToast]
+    [
+      isCloudSchoolOperator,
+      assignedSchool,
+      cloudProfilGuru,
+      profilGuruList,
+      appendActivityLog,
+      pushToast,
+    ]
   );
 
   const handleSaveProfilTendik = useCallback(
     (payload: Omit<ProfilTendikItem, 'id'>, editId?: string) => {
       const asalSekolahRaw = assignedSchool ? assignedSchool : payload.asalSekolah ?? '';
+      const cleanSchool = canonicalizeSchoolName(asalSekolahRaw);
       const normalizedPayload: Omit<ProfilTendikItem, 'id'> = {
         ...payload,
-        asalSekolah: canonicalizeSchoolName(asalSekolahRaw) || undefined,
+        asalSekolah: cleanSchool || undefined,
       };
+
+      if (isCloudSchoolOperator && assignedSchool) {
+        const recordId =
+          editId ?? `pt-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        const prevItem = editId
+          ? cloudProfilTendik.find((item) => item.id === editId) ?? null
+          : null;
+        const afterItem: ProfilTendikItem = {
+          ...normalizedPayload,
+          id: recordId,
+          asalSekolah: canonicalizeSchoolName(assignedSchool),
+        };
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType: 'profil_tendik',
+          action: editId ? 'update' : 'create',
+          recordId,
+          targetLabel: afterItem.nama,
+          beforeData: prevItem as unknown as Record<string, unknown> | null,
+          afterData: afterItem as unknown as Record<string, unknown>,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(
+              `Pengajuan ${editId ? 'perubahan' : 'penambahan'} data tendik "${afterItem.nama}" dikirim ke Admin Utama.`
+            );
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengirim pengajuan data tendik.',
+              'error'
+            );
+          });
+        return;
+      }
+
       if (editId) {
         setProfilTendikList((prev) =>
           prev.map((item) =>
@@ -2592,11 +3168,46 @@ export default function App() {
         pushToast('Data tendik berhasil ditambahkan.');
       }
     },
-    [assignedSchool, appendActivityLog, pushToast]
+    [
+      assignedSchool,
+      isCloudSchoolOperator,
+      cloudProfilTendik,
+      appendActivityLog,
+      pushToast,
+    ]
   );
 
   const handleDeleteProfilTendik = useCallback(
     (id: string) => {
+      if (isCloudSchoolOperator && assignedSchool) {
+        const target = cloudProfilTendik.find((item) => item.id === id);
+        if (!target) return;
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType: 'profil_tendik',
+          action: 'delete',
+          recordId: id,
+          targetLabel: target.nama,
+          beforeData: target as unknown as Record<string, unknown>,
+          afterData: null,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(
+              `Pengajuan hapus tendik "${target.nama}" dikirim ke Admin Utama.`
+            );
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengirim pengajuan hapus tendik.',
+              'error'
+            );
+          });
+        return;
+      }
+
       const target = profilTendikList.find((item) => item.id === id);
       setProfilTendikList((prev) => prev.filter((item) => item.id !== id));
       appendActivityLog('kepegawaian', 'Hapus Profil Tendik', target?.nama ?? id, {
@@ -2604,7 +3215,146 @@ export default function App() {
       });
       pushToast('Data tendik berhasil dihapus.');
     },
-    [profilTendikList, appendActivityLog, pushToast]
+    [
+      isCloudSchoolOperator,
+      assignedSchool,
+      cloudProfilTendik,
+      profilTendikList,
+      appendActivityLog,
+      pushToast,
+    ]
+  );
+
+  const handleApproveSchoolChangeRequest = useCallback(
+    async (req: SchoolChangeRequestRow, note: string) => {
+      try {
+        const reviewed = await reviewSchoolChangeRequest(req.id, 'approved', note);
+        setSchoolChangeRequests((prev) =>
+          prev.map((item) => (item.id === reviewed.id ? reviewed : item))
+        );
+
+        if (req.entityType === 'profil_sekolah') {
+          if (req.action === 'delete') {
+            setProfilSekolahList((prev) =>
+              prev.filter((item) => item.id !== req.recordId)
+            );
+          } else if (req.afterData) {
+            const nextItem = {
+              ...(req.afterData as unknown as ProfilSekolahItem),
+              id: req.recordId,
+              namaSekolah: canonicalizeSchoolName(req.schoolName),
+            };
+            setProfilSekolahList((prev) => {
+              const exists = prev.some((item) => item.id === nextItem.id);
+              const next = exists
+                ? prev.map((item) => (item.id === nextItem.id ? nextItem : item))
+                : [...prev, nextItem];
+              return sortByCanonicalSchool(next, (item) => item.namaSekolah);
+            });
+            syncUnifiedSchoolMaster({
+              namaSekolah: nextItem.namaSekolah,
+              nominal: findMasterKoranNominal(nextItem.namaSekolah) ?? 185000,
+              status: nextItem.status,
+              npsn: nextItem.npsn,
+            });
+          }
+        } else if (req.entityType === 'profil_guru') {
+          if (req.action === 'delete') {
+            setProfilGuruList((prev) =>
+              prev.filter((item) => item.id !== req.recordId)
+            );
+          } else if (req.afterData) {
+            const nextItem = {
+              ...(req.afterData as unknown as ProfilGuruItem),
+              id: req.recordId,
+              asalSekolah: canonicalizeSchoolName(req.schoolName),
+            };
+            setProfilGuruList((prev) => {
+              const exists = prev.some((item) => item.id === nextItem.id);
+              return exists
+                ? prev.map((item) => (item.id === nextItem.id ? nextItem : item))
+                : [nextItem, ...prev];
+            });
+          }
+        } else if (req.entityType === 'profil_tendik') {
+          if (req.action === 'delete') {
+            setProfilTendikList((prev) =>
+              prev.filter((item) => item.id !== req.recordId)
+            );
+          } else if (req.afterData) {
+            const nextItem = {
+              ...(req.afterData as unknown as ProfilTendikItem),
+              id: req.recordId,
+              asalSekolah: canonicalizeSchoolName(req.schoolName),
+            };
+            setProfilTendikList((prev) => {
+              const exists = prev.some((item) => item.id === nextItem.id);
+              return exists
+                ? prev.map((item) => (item.id === nextItem.id ? nextItem : item))
+                : [nextItem, ...prev];
+            });
+          }
+        }
+
+        appendActivityLog(
+          'kepegawaian',
+          `Setujui Pengajuan (${req.schoolName})`,
+          req.targetLabel || req.schoolName,
+          { dataType: 'Persetujuan Data' }
+        );
+        pushToast(
+          `Pengajuan dari ${req.schoolName} (${req.targetLabel || req.entityType}) disetujui & diterapkan.`
+        );
+      } catch (err) {
+        pushToast(
+          err instanceof Error
+            ? err.message
+            : 'Gagal menyetujui pengajuan sekolah.',
+          'error'
+        );
+      }
+    },
+    [syncUnifiedSchoolMaster, appendActivityLog, pushToast]
+  );
+
+  const handleRejectSchoolChangeRequest = useCallback(
+    async (req: SchoolChangeRequestRow, note: string) => {
+      try {
+        const reviewed = await reviewSchoolChangeRequest(req.id, 'rejected', note);
+        setSchoolChangeRequests((prev) =>
+          prev.map((item) => (item.id === reviewed.id ? reviewed : item))
+        );
+        appendActivityLog(
+          'kepegawaian',
+          `Tolak Pengajuan (${req.schoolName})`,
+          req.targetLabel || req.schoolName,
+          { dataType: 'Persetujuan Data' }
+        );
+        pushToast(`Pengajuan dari ${req.schoolName} ditolak.`);
+      } catch (err) {
+        pushToast(
+          err instanceof Error ? err.message : 'Gagal menolak pengajuan sekolah.',
+          'error'
+        );
+      }
+    },
+    [appendActivityLog, pushToast]
+  );
+
+  const handleCancelSchoolChangeRequest = useCallback(
+    async (req: SchoolChangeRequestRow) => {
+      try {
+        await cancelPendingSchoolChangeRequest(req.id);
+        setSchoolChangeRequests((prev) => prev.filter((item) => item.id !== req.id));
+        pushToast('Pengajuan yang masih menunggu berhasil dibatalkan.');
+      } catch (err) {
+        pushToast(
+          err instanceof Error ? err.message : 'Gagal membatalkan pengajuan.',
+          'error'
+        );
+      }
+    },
+    [pushToast]
   );
 
   const handleImportExcelComplete = useCallback(
@@ -4389,16 +5139,82 @@ export default function App() {
     [pushToast]
   );
 
-  if (authLoading || !currentAccount) {
+  if (authLoading || cloudAccessLoading || !currentAccount) {
     return (
       <>
         <ToastRegion toasts={toasts} />
         <LoginScreen
-          authLoading={authLoading}
+          authLoading={authLoading || cloudAccessLoading}
           onLoginSuccess={handleLoginSuccess}
           onNotify={pushToast}
         />
       </>
+    );
+  }
+
+  if (isCloudUnassigned) {
+    return (
+      <div className="min-h-screen w-full flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+        <BambooBackdrop forceDark target="login" />
+        <ToastRegion toasts={toasts} />
+        <div className="relative z-10 w-full max-w-md rounded-2xl p-6 sm:p-8 shadow-2xl border border-[#263042] bg-[#121721]/95 backdrop-blur-md text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-amber-400 flex items-center justify-center mx-auto">
+            <AlertTriangle className="w-7 h-7" aria-hidden="true" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="font-display font-bold text-lg text-white">
+              Akun Belum Terdaftar ke Sekolah
+            </h1>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Email <span className="font-mono font-semibold text-[#FB923C]">{cloudAccess?.email || cloudUserEmail}</span>{' '}
+              berhasil masuk ke autentikasi Cloud, namun belum didaftarkan atau sedang
+              dinonaktifkan di salah satu dari 29 sekolah oleh Admin Utama.
+            </p>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Hubungi Admin Utama Kecamatan Selaawi agar email Anda ditambahkan di menu{' '}
+              <strong>Pengaturan → Akses Cloud 29 Sekolah</strong>.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                setCloudAccessLoading(true);
+                void resolveCloudAccountAccess(cloudUserEmail ?? undefined)
+                  .then((access) => {
+                    setCloudAccess(access);
+                    setCurrentAccount((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            role: access.role === 'admin' ? 'admin' : 'operator',
+                            assignedSchool:
+                              access.role === 'operator'
+                                ? access.assignedSchool
+                                : '',
+                          }
+                        : prev
+                    );
+                    if (access.role === 'unassigned') {
+                      pushToast('Akun masih belum diaktifkan oleh Admin Utama.', 'error');
+                    }
+                  })
+                  .finally(() => setCloudAccessLoading(false));
+              }}
+              className="w-full min-h-[42px] px-4 py-2 glass-btn-primary text-white rounded-xl text-xs font-semibold"
+            >
+              Periksa Ulang Akses
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full min-h-[42px] px-4 py-2 glass-btn-secondary text-white rounded-xl text-xs font-semibold"
+            >
+              Keluar / Ganti Akun
+            </button>
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -4439,6 +5255,9 @@ export default function App() {
         currentAccount={currentAccount}
         workspaceRole={workspaceRole}
         assignedSchool={assignedSchool}
+        isCloudSchoolOperator={isCloudSchoolOperator}
+        showApprovalTab={isCloudAdmin || isCloudSchoolOperator}
+        pendingApprovalCount={pendingApprovalCount}
         onOpenAccountSettings={() => {
           setActiveView('pengaturan');
           setSettingsTab('pengaturan-umum');
@@ -4477,6 +5296,9 @@ export default function App() {
           currentAccount={currentAccount}
           workspaceRole={workspaceRole}
           assignedSchool={assignedSchool}
+          isCloudSchoolOperator={isCloudSchoolOperator}
+          showApprovalTab={isCloudAdmin || isCloudSchoolOperator}
+          pendingApprovalCount={pendingApprovalCount}
           onOpenAccountSettings={() => {
             setActiveView('pengaturan');
             setSettingsTab('pengaturan-umum');
@@ -4486,7 +5308,7 @@ export default function App() {
         />
 
         <main className="w-full min-w-0 space-y-6 print-container">
-          {backupEvaluation.shouldShowBanner && (
+          {!isCloudSchoolOperator && backupEvaluation.shouldShowBanner && (
             <section
               aria-label="Pengingat Cadangan Data"
               className={`no-print rounded-2xl px-4 sm:px-5 py-3.5 border-[1.5px] flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
@@ -4590,11 +5412,14 @@ export default function App() {
                 setKepegawaianTab(tab);
               }}
               onStartRecording={handleFocusNewForm}
+              isCloudAdmin={isCloudAdmin}
+              isCloudSchoolOperator={isCloudSchoolOperator}
+              pendingApprovalCount={pendingApprovalCount}
               onNotify={pushToast}
             />
           )}
 
-          {activeView === 'administrasi' && (
+          {activeView === 'administrasi' && !isCloudSchoolOperator && (
             <AdministrasiView
               activeTab={administrasiTab}
               onTabChange={setAdministrasiTab}
@@ -4640,11 +5465,24 @@ export default function App() {
               onDeleteProfilGuru={handleDeleteProfilGuru}
               onSaveProfilTendik={handleSaveProfilTendik}
               onDeleteProfilTendik={handleDeleteProfilTendik}
+              isCloudAdmin={isCloudAdmin}
+              isCloudSchoolOperator={isCloudSchoolOperator}
+              cloudApprovalRequests={schoolChangeRequests}
+              cloudApprovalLoading={cloudRequestsLoading}
+              cloudSyncing={cloudSyncing}
+              cloudSchemaMissing={Boolean(cloudAccess?.schemaMissing)}
+              onRefreshCloudApprovals={() => {
+                void refreshMultiSchoolData();
+              }}
+              onApproveSchoolChangeRequest={handleApproveSchoolChangeRequest}
+              onRejectSchoolChangeRequest={handleRejectSchoolChangeRequest}
+              onCancelSchoolChangeRequest={handleCancelSchoolChangeRequest}
+              onPublishAllToCloud={handlePublishKepegawaianToCloud}
               onNotify={pushToast}
             />
           )}
 
-          {activeView === 'keuangan' && (
+          {activeView === 'keuangan' && !isCloudSchoolOperator && (
             <KeuanganView
               activeTab={keuanganTab}
               onTabChange={setKeuanganTab}
@@ -4731,6 +5569,10 @@ export default function App() {
               onTabChange={setSettingsTab}
               workspaceRole={workspaceRole}
               assignedSchool={assignedSchool}
+              isCloudAdmin={isCloudAdmin}
+              isCloudSchoolOperator={isCloudSchoolOperator}
+              cloudSchemaMissing={Boolean(cloudAccess?.schemaMissing)}
+              onPublishKepegawaianToCloud={handlePublishKepegawaianToCloud}
               profilSekolahList={scopedProfilSekolahList}
               totalPersistedRecords={totalPersistedRecords}
               currentAccount={currentAccount}

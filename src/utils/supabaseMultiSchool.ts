@@ -1,0 +1,648 @@
+import type {
+  ProfilGuruItem,
+  ProfilSekolahItem,
+  ProfilTendikItem,
+} from '../types/finance';
+import {
+  canonicalizeSchoolName,
+  normalizeSchoolKey,
+  sortByCanonicalSchool,
+} from './schoolMasterSync';
+import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
+import {
+  extractSupabaseErrorDetails,
+  translateSupabaseAuthError,
+} from './supabaseSync';
+
+export type CloudAccessRole = 'admin' | 'operator' | 'unassigned';
+
+export interface CloudAccountResolution {
+  role: CloudAccessRole;
+  email: string;
+  assignedSchool: string;
+  schoolKey: string;
+  npsn: string;
+  isActive: boolean;
+  schemaMissing?: boolean;
+}
+
+export interface CloudSchoolAccountRow {
+  email: string;
+  userId: string | null;
+  role: 'admin' | 'operator';
+  schoolKey: string;
+  assignedSchool: string;
+  npsn: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ApprovalEntityType =
+  | 'profil_sekolah'
+  | 'profil_guru'
+  | 'profil_tendik';
+
+export type ApprovalActionType = 'create' | 'update' | 'delete';
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
+
+export interface SchoolChangeRequestRow {
+  id: string;
+  schoolKey: string;
+  schoolName: string;
+  entityType: ApprovalEntityType;
+  action: ApprovalActionType;
+  recordId: string;
+  targetLabel: string;
+  beforeData: Record<string, unknown> | null;
+  afterData: Record<string, unknown> | null;
+  status: ApprovalStatus;
+  requestedByUserId: string | null;
+  requestedByEmail: string;
+  reviewedByUserId: string | null;
+  reviewedByEmail: string;
+  reviewNote: string;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
+const PRIMARY_ADMIN_BOOTSTRAP_EMAIL = 'ropidinnugraha@gmail.com';
+
+function isSchemaFunctionOrTableMissing(err: unknown): boolean {
+  const { rawMessage, code } = extractSupabaseErrorDetails(err);
+  const lower = rawMessage.toLowerCase();
+  return (
+    code === 'PGRST202' ||
+    code === 'PGRST205' ||
+    code === '42P01' ||
+    code === '42883' ||
+    lower.includes('could not find the function') ||
+    lower.includes('could not find the table') ||
+    (lower.includes('relation') && lower.includes('does not exist'))
+  );
+}
+
+function mapCloudSchoolAccountRow(row: Record<string, unknown>): CloudSchoolAccountRow {
+  return {
+    email: String(row.email ?? '').trim().toLowerCase(),
+    userId: typeof row.user_id === 'string' && row.user_id ? row.user_id : null,
+    role: row.role === 'admin' ? 'admin' : 'operator',
+    schoolKey: String(row.school_key ?? ''),
+    assignedSchool: String(row.assigned_school ?? ''),
+    npsn: String(row.npsn ?? ''),
+    isActive: row.is_active !== false,
+    createdAt: typeof row.created_at === 'string' ? row.created_at : '',
+    updatedAt: typeof row.updated_at === 'string' ? row.updated_at : '',
+  };
+}
+
+function mapChangeRequestRow(row: Record<string, unknown>): SchoolChangeRequestRow {
+  const entityType =
+    row.entity_type === 'profil_guru' || row.entity_type === 'profil_tendik'
+      ? row.entity_type
+      : 'profil_sekolah';
+  const action =
+    row.action === 'update' || row.action === 'delete' ? row.action : 'create';
+  const status =
+    row.status === 'approved' || row.status === 'rejected' ? row.status : 'pending';
+
+  return {
+    id: String(row.id ?? ''),
+    schoolKey: String(row.school_key ?? ''),
+    schoolName: String(row.school_name ?? ''),
+    entityType,
+    action,
+    recordId: String(row.record_id ?? ''),
+    targetLabel: String(row.target_label ?? ''),
+    beforeData:
+      row.before_data && typeof row.before_data === 'object'
+        ? (row.before_data as Record<string, unknown>)
+        : null,
+    afterData:
+      row.after_data && typeof row.after_data === 'object'
+        ? (row.after_data as Record<string, unknown>)
+        : null,
+    status,
+    requestedByUserId:
+      typeof row.requested_by_user_id === 'string' ? row.requested_by_user_id : null,
+    requestedByEmail: String(row.requested_by_email ?? ''),
+    reviewedByUserId:
+      typeof row.reviewed_by_user_id === 'string' ? row.reviewed_by_user_id : null,
+    reviewedByEmail: String(row.reviewed_by_email ?? ''),
+    reviewNote: String(row.review_note ?? ''),
+    createdAt: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
+    reviewedAt: typeof row.reviewed_at === 'string' ? row.reviewed_at : null,
+  };
+}
+
+export async function resolveCloudAccountAccess(
+  fallbackEmail?: string
+): Promise<CloudAccountResolution> {
+  const client = getSupabaseClient();
+  const cleanFallback = (fallbackEmail ?? '').trim().toLowerCase();
+
+  if (!client || !isSupabaseConfigured()) {
+    return {
+      role: 'unassigned',
+      email: cleanFallback,
+      assignedSchool: '',
+      schoolKey: '',
+      npsn: '',
+      isActive: false,
+    };
+  }
+
+  const { data: sessionData } = await client.auth.getSession();
+  const activeEmail =
+    sessionData.session?.user?.email?.trim().toLowerCase() || cleanFallback;
+
+  const { data, error } = await client.rpc('claim_cloud_school_account');
+  if (error) {
+    if (isSchemaFunctionOrTableMissing(error)) {
+      const isBootstrapAdmin = activeEmail === PRIMARY_ADMIN_BOOTSTRAP_EMAIL;
+      return {
+        role: isBootstrapAdmin ? 'admin' : 'unassigned',
+        email: activeEmail,
+        assignedSchool: isBootstrapAdmin ? 'Admin Utama Kecamatan' : '',
+        schoolKey: '',
+        npsn: '',
+        isActive: isBootstrapAdmin,
+        schemaMissing: true,
+      };
+    }
+    throw new Error(translateSupabaseAuthError(error));
+  }
+
+  const firstRow = Array.isArray(data)
+    ? (data[0] as Record<string, unknown> | undefined)
+    : (data as Record<string, unknown> | null);
+
+  if (!firstRow) {
+    return {
+      role: 'unassigned',
+      email: activeEmail,
+      assignedSchool: '',
+      schoolKey: '',
+      npsn: '',
+      isActive: false,
+    };
+  }
+
+  const rawRole = String(firstRow.role ?? 'unassigned');
+  const role: CloudAccessRole =
+    rawRole === 'admin'
+      ? 'admin'
+      : rawRole === 'operator'
+        ? 'operator'
+        : 'unassigned';
+
+  return {
+    role,
+    email: String(firstRow.email ?? activeEmail).trim().toLowerCase(),
+    assignedSchool: String(firstRow.assigned_school ?? ''),
+    schoolKey: String(firstRow.school_key ?? ''),
+    npsn: String(firstRow.npsn ?? ''),
+    isActive: firstRow.is_active === true,
+  };
+}
+
+export async function listCloudSchoolAccounts(): Promise<CloudSchoolAccountRow[]> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) return [];
+
+  const { data, error } = await client
+    .from('cloud_school_accounts')
+    .select(
+      'email, user_id, role, school_key, assigned_school, npsn, is_active, created_at, updated_at'
+    )
+    .order('role', { ascending: true })
+    .order('assigned_school', { ascending: true });
+
+  if (error) {
+    throw new Error(translateSupabaseAuthError(error));
+  }
+
+  return (data ?? []).map((row) =>
+    mapCloudSchoolAccountRow(row as Record<string, unknown>)
+  );
+}
+
+export async function upsertCloudSchoolAccount(params: {
+  email: string;
+  assignedSchool: string;
+  npsn?: string;
+  isActive?: boolean;
+  role?: 'admin' | 'operator';
+}): Promise<CloudSchoolAccountRow> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    throw new Error('Konfigurasi Supabase belum tersedia.');
+  }
+
+  const cleanEmail = params.email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('Format alamat email sekolah tidak valid.');
+  }
+
+  const role = params.role ?? 'operator';
+  const cleanSchool =
+    role === 'admin'
+      ? params.assignedSchool.trim() || 'Admin Utama Kecamatan'
+      : canonicalizeSchoolName(params.assignedSchool);
+  const schoolKey = role === 'admin' ? '' : normalizeSchoolKey(cleanSchool);
+
+  if (role === 'operator' && !schoolKey) {
+    throw new Error('Nama sekolah wajib dipilih untuk akun operator sekolah.');
+  }
+
+  const { data, error } = await client
+    .from('cloud_school_accounts')
+    .upsert(
+      {
+        email: cleanEmail,
+        role,
+        school_key: schoolKey,
+        assigned_school: cleanSchool,
+        npsn: (params.npsn ?? '').trim(),
+        is_active: params.isActive !== false,
+      },
+      { onConflict: 'email' }
+    )
+    .select(
+      'email, user_id, role, school_key, assigned_school, npsn, is_active, created_at, updated_at'
+    )
+    .single();
+
+  if (error || !data) {
+    throw new Error(translateSupabaseAuthError(error));
+  }
+
+  return mapCloudSchoolAccountRow(data as Record<string, unknown>);
+}
+
+export async function deleteCloudSchoolAccount(email: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    throw new Error('Konfigurasi Supabase belum tersedia.');
+  }
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail) return;
+
+  const { error } = await client
+    .from('cloud_school_accounts')
+    .delete()
+    .eq('email', cleanEmail);
+
+  if (error) {
+    throw new Error(translateSupabaseAuthError(error));
+  }
+}
+
+export async function fetchCloudKepegawaianData(): Promise<{
+  profilSekolahList: ProfilSekolahItem[];
+  profilGuruList: ProfilGuruItem[];
+  profilTendikList: ProfilTendikItem[];
+}> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    return {
+      profilSekolahList: [],
+      profilGuruList: [],
+      profilTendikList: [],
+    };
+  }
+
+  const [skRes, grRes, tdRes] = await Promise.all([
+    client.from('cloud_profil_sekolah').select('id, school_key, nama_sekolah, payload'),
+    client.from('cloud_profil_guru').select('id, school_key, asal_sekolah, payload'),
+    client.from('cloud_profil_tendik').select('id, school_key, asal_sekolah, payload'),
+  ]);
+
+  if (skRes.error) throw new Error(translateSupabaseAuthError(skRes.error));
+  if (grRes.error) throw new Error(translateSupabaseAuthError(grRes.error));
+  if (tdRes.error) throw new Error(translateSupabaseAuthError(tdRes.error));
+
+  const profilSekolahList = sortByCanonicalSchool(
+    (skRes.data ?? []).map((row) => {
+      const payload = (row.payload ?? {}) as Partial<ProfilSekolahItem>;
+      const nama = canonicalizeSchoolName(
+        payload.namaSekolah || String(row.nama_sekolah ?? '')
+      );
+      return {
+        ...payload,
+        id: String(row.id),
+        namaSekolah: nama,
+      } as ProfilSekolahItem;
+    }),
+    (item) => item.namaSekolah
+  );
+
+  const profilGuruList = (grRes.data ?? []).map((row) => {
+    const payload = (row.payload ?? {}) as Partial<ProfilGuruItem>;
+    const asal = canonicalizeSchoolName(
+      payload.asalSekolah || String(row.asal_sekolah ?? '')
+    );
+    return {
+      ...payload,
+      id: String(row.id),
+      asalSekolah: asal || undefined,
+    } as ProfilGuruItem;
+  });
+
+  const profilTendikList = (tdRes.data ?? []).map((row) => {
+    const payload = (row.payload ?? {}) as Partial<ProfilTendikItem>;
+    const asal = canonicalizeSchoolName(
+      payload.asalSekolah || String(row.asal_sekolah ?? '')
+    );
+    return {
+      ...payload,
+      id: String(row.id),
+      asalSekolah: asal || undefined,
+    } as ProfilTendikItem;
+  });
+
+  return {
+    profilSekolahList,
+    profilGuruList,
+    profilTendikList,
+  };
+}
+
+async function syncCloudTableMirror(
+  table: 'cloud_profil_sekolah' | 'cloud_profil_guru' | 'cloud_profil_tendik',
+  rows: Array<Record<string, unknown>>
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) return;
+
+  const { data: existingRows, error: selectErr } = await client
+    .from(table)
+    .select('id');
+  if (selectErr) {
+    throw new Error(translateSupabaseAuthError(selectErr));
+  }
+
+  const keepIds = new Set(rows.map((r) => String(r.id)));
+  const staleIds = (existingRows ?? [])
+    .map((r) => String(r.id))
+    .filter((id) => id && !keepIds.has(id));
+
+  if (staleIds.length > 0) {
+    const CHUNK = 150;
+    for (let i = 0; i < staleIds.length; i += CHUNK) {
+      const batch = staleIds.slice(i, i + CHUNK);
+      const { error: delErr } = await client.from(table).delete().in('id', batch);
+      if (delErr) {
+        throw new Error(translateSupabaseAuthError(delErr));
+      }
+    }
+  }
+
+  if (rows.length > 0) {
+    const CHUNK = 150;
+    for (let i = 0; i < rows.length; i += CHUNK) {
+      const batch = rows.slice(i, i + CHUNK);
+      const { error: upsertErr } = await client
+        .from(table)
+        .upsert(batch, { onConflict: 'id' });
+      if (upsertErr) {
+        throw new Error(translateSupabaseAuthError(upsertErr));
+      }
+    }
+  }
+}
+
+export async function syncAdminKepegawaianToCloud(params: {
+  profilSekolahList: ProfilSekolahItem[];
+  profilGuruList: ProfilGuruItem[];
+  profilTendikList: ProfilTendikItem[];
+}): Promise<{ sekolahCount: number; guruCount: number; tendikCount: number }> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    throw new Error('Konfigurasi Supabase belum tersedia.');
+  }
+
+  const { data: sessionData } = await client.auth.getSession();
+  const uid = sessionData.session?.user?.id ?? null;
+  if (!uid) {
+    throw new Error('Sesi login Cloud Admin belum aktif.');
+  }
+
+  const skRows = params.profilSekolahList.map((item) => {
+    const cleanName = canonicalizeSchoolName(item.namaSekolah);
+    return {
+      id: item.id,
+      school_key: normalizeSchoolKey(cleanName),
+      nama_sekolah: cleanName,
+      payload: { ...item, namaSekolah: cleanName },
+      updated_by: uid,
+    };
+  });
+
+  const grRows = params.profilGuruList.map((item) => {
+    const cleanAsal = canonicalizeSchoolName(item.asalSekolah ?? '');
+    return {
+      id: item.id,
+      school_key: normalizeSchoolKey(cleanAsal),
+      asal_sekolah: cleanAsal,
+      payload: { ...item, asalSekolah: cleanAsal || undefined },
+      updated_by: uid,
+    };
+  });
+
+  const tdRows = params.profilTendikList.map((item) => {
+    const cleanAsal = canonicalizeSchoolName(item.asalSekolah ?? '');
+    return {
+      id: item.id,
+      school_key: normalizeSchoolKey(cleanAsal),
+      asal_sekolah: cleanAsal,
+      payload: { ...item, asalSekolah: cleanAsal || undefined },
+      updated_by: uid,
+    };
+  });
+
+  await Promise.all([
+    syncCloudTableMirror('cloud_profil_sekolah', skRows),
+    syncCloudTableMirror('cloud_profil_guru', grRows),
+    syncCloudTableMirror('cloud_profil_tendik', tdRows),
+  ]);
+
+  return {
+    sekolahCount: skRows.length,
+    guruCount: grRows.length,
+    tendikCount: tdRows.length,
+  };
+}
+
+export async function fetchSchoolChangeRequests(): Promise<SchoolChangeRequestRow[]> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) return [];
+
+  const { data, error } = await client
+    .from('school_change_requests')
+    .select(
+      'id, school_key, school_name, entity_type, action, record_id, target_label, before_data, after_data, status, requested_by_user_id, requested_by_email, reviewed_by_user_id, reviewed_by_email, review_note, created_at, reviewed_at'
+    )
+    .order('created_at', { ascending: false })
+    .limit(500);
+
+  if (error) {
+    throw new Error(translateSupabaseAuthError(error));
+  }
+
+  return (data ?? []).map((row) =>
+    mapChangeRequestRow(row as Record<string, unknown>)
+  );
+}
+
+export async function submitSchoolChangeRequest(params: {
+  schoolName: string;
+  entityType: ApprovalEntityType;
+  action: ApprovalActionType;
+  recordId: string;
+  targetLabel: string;
+  beforeData: Record<string, unknown> | null;
+  afterData: Record<string, unknown> | null;
+}): Promise<SchoolChangeRequestRow> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    throw new Error('Konfigurasi Supabase belum tersedia.');
+  }
+
+  const { data: sessionData } = await client.auth.getSession();
+  const user = sessionData.session?.user;
+  if (!user) {
+    throw new Error('Sesi login Cloud telah berakhir. Silakan login kembali.');
+  }
+
+  const cleanSchoolName = canonicalizeSchoolName(params.schoolName);
+  const schoolKey = normalizeSchoolKey(cleanSchoolName);
+  if (!schoolKey) {
+    throw new Error('Identitas sekolah tidak ditemukan pada akun Anda.');
+  }
+
+  const { data, error } = await client
+    .from('school_change_requests')
+    .insert({
+      school_key: schoolKey,
+      school_name: cleanSchoolName,
+      entity_type: params.entityType,
+      action: params.action,
+      record_id: params.recordId,
+      target_label: params.targetLabel.trim().slice(0, 180),
+      before_data: params.beforeData,
+      after_data: params.afterData,
+      status: 'pending',
+      requested_by_user_id: user.id,
+      requested_by_email: (user.email ?? '').trim().toLowerCase(),
+    })
+    .select(
+      'id, school_key, school_name, entity_type, action, record_id, target_label, before_data, after_data, status, requested_by_user_id, requested_by_email, reviewed_by_user_id, reviewed_by_email, review_note, created_at, reviewed_at'
+    )
+    .single();
+
+  if (error || !data) {
+    throw new Error(translateSupabaseAuthError(error));
+  }
+
+  return mapChangeRequestRow(data as Record<string, unknown>);
+}
+
+export async function cancelPendingSchoolChangeRequest(requestId: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    throw new Error('Konfigurasi Supabase belum tersedia.');
+  }
+  const { error } = await client
+    .from('school_change_requests')
+    .delete()
+    .eq('id', requestId)
+    .eq('status', 'pending');
+
+  if (error) {
+    throw new Error(translateSupabaseAuthError(error));
+  }
+}
+
+export async function reviewSchoolChangeRequest(
+  requestId: string,
+  decision: 'approved' | 'rejected',
+  reviewNote = ''
+): Promise<SchoolChangeRequestRow> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    throw new Error('Konfigurasi Supabase belum tersedia.');
+  }
+
+  const { data, error } = await client.rpc('review_school_change_request', {
+    p_request_id: requestId,
+    p_decision: decision,
+    p_review_note: reviewNote.trim(),
+  });
+
+  if (error || !data) {
+    throw new Error(translateSupabaseAuthError(error));
+  }
+
+  const row = Array.isArray(data)
+    ? (data[0] as Record<string, unknown> | undefined)
+    : (data as Record<string, unknown>);
+
+  if (!row) {
+    throw new Error('Hasil peninjauan tidak ditemukan.');
+  }
+
+  return mapChangeRequestRow(row);
+}
+
+export function subscribeCloudKepegawaianRealtime(
+  channelSuffix: string,
+  onChange: () => void
+): () => void {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) return () => undefined;
+
+  const channel = client
+    .channel(`cloud-kepegawaian-${channelSuffix}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'cloud_profil_sekolah' },
+      () => onChange()
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'cloud_profil_guru' },
+      () => onChange()
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'cloud_profil_tendik' },
+      () => onChange()
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
+}
+
+export function subscribeSchoolChangeRequestsRealtime(
+  channelSuffix: string,
+  onChange: () => void
+): () => void {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) return () => undefined;
+
+  const channel = client
+    .channel(`school-requests-${channelSuffix}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'school_change_requests' },
+      () => onChange()
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
+}

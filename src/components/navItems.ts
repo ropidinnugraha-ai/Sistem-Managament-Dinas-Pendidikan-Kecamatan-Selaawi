@@ -2,6 +2,7 @@ import {
   BookOpen,
   Building2,
   CalendarClock,
+  ClipboardCheck,
   ClipboardList,
   FileSpreadsheet,
   GraduationCap,
@@ -103,6 +104,11 @@ export const KEPEGAWAIAN_SUBMENUS: SubMenuItemConfig<KepegawaianTab>[] = [
     id: 'masa-pensiun',
     label: 'Masa Kerja & Pensiun',
     icon: CalendarClock,
+  },
+  {
+    id: 'persetujuan-data',
+    label: 'Persetujuan Data',
+    icon: ClipboardCheck,
   },
 ];
 

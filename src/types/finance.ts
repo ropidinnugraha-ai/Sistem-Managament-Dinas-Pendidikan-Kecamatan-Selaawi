@@ -13,7 +13,8 @@ export type KepegawaianTab =
   | 'profil-sekolah'
   | 'profil-guru'
   | 'profil-tendik'
-  | 'masa-pensiun';
+  | 'masa-pensiun'
+  | 'persetujuan-data';
 
 export type KeuanganTab =
   | 'rekap-keseluruhan'

@@ -60,6 +60,7 @@ import type {
 import type { GuideTargetRoute } from '../utils/userGuideRegistry';
 import type { LocalAuthAccount } from '../utils/authStorage';
 import { AccountCredentialsSection } from './AccountCredentialsSection';
+import { CloudSchoolAccessSection } from './CloudSchoolAccessSection';
 import { DatabaseStorageSection } from './DatabaseStorageSection';
 import { ExcelImportSection } from './ExcelImportSection';
 import { SETTINGS_SUBMENUS } from './navItems';
@@ -115,6 +116,10 @@ interface SettingsViewProps {
   onNavigateGuideRoute?: (route: GuideTargetRoute) => void;
   workspaceRole?: WorkspaceAccessRole;
   assignedSchool?: string | null;
+  isCloudAdmin?: boolean;
+  isCloudSchoolOperator?: boolean;
+  cloudSchemaMissing?: boolean;
+  onPublishKepegawaianToCloud?: () => Promise<void>;
   profilSekolahList?: ProfilSekolahItem[];
   totalPersistedRecords?: number;
   currentAccount?: LocalAuthAccount | null;
@@ -165,6 +170,10 @@ export function SettingsView({
   onNavigateGuideRoute,
   workspaceRole = 'operator',
   assignedSchool = null,
+  isCloudAdmin = false,
+  isCloudSchoolOperator = false,
+  cloudSchemaMissing = false,
+  onPublishKepegawaianToCloud,
   profilSekolahList = [],
   totalPersistedRecords = 0,
   currentAccount = null,
@@ -516,32 +525,44 @@ export function SettingsView({
             />
           )}
 
-          {/* Database Penyimpanan Internal Laptop & Cloud */}
-          <DatabaseStorageSection
-            transactionCount={transactionCount}
-            schoolCount={schoolCount}
-            mediaCount={mediaCount}
-            totalRecordCount={totalPersistedRecords}
-            boundFileName={boundFileName}
-            lastFileSyncAt={lastFileSyncAt}
-            lastManualBackupAt={lastManualBackupAt}
-            backupReminderInterval={backupReminderInterval}
-            onChangeBackupReminderInterval={onChangeBackupReminderInterval}
-            storageUsage={storageUsage}
-            onBindLocalFile={onBindLocalFile}
-            onOpenLocalFile={onOpenLocalFile}
-            onSyncNow={onSyncNow}
-            onUnbindLocalFile={onUnbindLocalFile}
-            onExportBackup={onExportBackup}
-            onRestoreBackup={onRestoreBackup}
-            supabaseConfigured={supabaseConfigured}
-            cloudUserEmail={cloudUserEmail}
-            cloudSyncing={cloudSyncing}
-            lastCloudSyncAt={lastCloudSyncAt}
-            cloudSyncError={cloudSyncError}
-            onPushCloudNow={onPushCloudNow}
-            onPullCloudNow={onPullCloudNow}
-          />
+          {/* Database Penyimpanan Internal Laptop & Cloud (disembunyikan untuk Operator Portal Sekolah) */}
+          {!isCloudSchoolOperator && (
+            <DatabaseStorageSection
+              transactionCount={transactionCount}
+              schoolCount={schoolCount}
+              mediaCount={mediaCount}
+              totalRecordCount={totalPersistedRecords}
+              boundFileName={boundFileName}
+              lastFileSyncAt={lastFileSyncAt}
+              lastManualBackupAt={lastManualBackupAt}
+              backupReminderInterval={backupReminderInterval}
+              onChangeBackupReminderInterval={onChangeBackupReminderInterval}
+              storageUsage={storageUsage}
+              onBindLocalFile={onBindLocalFile}
+              onOpenLocalFile={onOpenLocalFile}
+              onSyncNow={onSyncNow}
+              onUnbindLocalFile={onUnbindLocalFile}
+              onExportBackup={onExportBackup}
+              onRestoreBackup={onRestoreBackup}
+              supabaseConfigured={supabaseConfigured}
+              cloudUserEmail={cloudUserEmail}
+              cloudSyncing={cloudSyncing}
+              lastCloudSyncAt={lastCloudSyncAt}
+              cloudSyncError={cloudSyncError}
+              onPushCloudNow={onPushCloudNow}
+              onPullCloudNow={onPullCloudNow}
+            />
+          )}
+
+          {/* Manajemen Akses Email 29 Sekolah & Portal Persetujuan (Khusus Admin Cloud) */}
+          {supabaseConfigured && isCloudAdmin && (
+            <CloudSchoolAccessSection
+              currentAdminEmail={cloudUserEmail}
+              schemaMissing={cloudSchemaMissing}
+              onPublishKepegawaianToCloud={onPublishKepegawaianToCloud}
+              onNotify={onNotify}
+            />
+          )}
 
           {/* Panel Preferensi Kustomisasi */}
           <div className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#263042] transition-colors">

@@ -164,7 +164,11 @@ export function AccountCredentialsSection({
           <span className="mx-1.5" aria-hidden="true">·</span>
           <span className="font-semibold text-[#C2410C] dark:text-[#FB923C]">
             {isSupabaseUser
-              ? 'Cloud Multi-Perangkat'
+              ? isAdmin
+                ? 'Admin Utama · Cloud'
+                : currentAccount.assignedSchool
+                  ? `Portal Sekolah · ${currentAccount.assignedSchool}`
+                  : 'Cloud Multi-Perangkat'
               : isAdmin
                 ? 'Administrator'
                 : currentAccount.assignedSchool

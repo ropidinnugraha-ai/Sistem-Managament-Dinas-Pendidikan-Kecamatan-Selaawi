@@ -167,7 +167,7 @@ export function mapSupabaseUserToAccount(user: User): LocalAuthAccount {
   };
 }
 
-function extractSupabaseErrorDetails(err: unknown): {
+export function extractSupabaseErrorDetails(err: unknown): {
   rawMessage: string;
   code: string;
 } {
@@ -200,7 +200,7 @@ function extractSupabaseErrorDetails(err: unknown): {
   return { rawMessage: String(err ?? ''), code: '' };
 }
 
-function translateSupabaseAuthError(err: unknown): string {
+export function translateSupabaseAuthError(err: unknown): string {
   const { rawMessage: raw, code } = extractSupabaseErrorDetails(err);
   const lower = raw.toLowerCase();
 
@@ -228,23 +228,25 @@ function translateSupabaseAuthError(err: unknown): string {
   if (
     code === 'PGRST205' ||
     code === '42P01' ||
+    code === 'PGRST202' ||
     lower.includes('could not find the table') ||
+    lower.includes('could not find the function') ||
     (lower.includes('relation') && lower.includes('does not exist'))
   ) {
-    return 'Tabel app_user_backups belum ada di Supabase. Buka SQL Editor di dashboard Supabase lalu jalankan script supabase_schema.sql.';
+    return 'Tabel atau fungsi Supabase belum tersedia. Buka SQL Editor di dashboard Supabase lalu jalankan ulang seluruh script supabase_schema.sql.';
   }
   if (
     code === 'PGRST204' ||
     (lower.includes('could not find the') && lower.includes('column'))
   ) {
-    return 'Struktur kolom tabel app_user_backups belum lengkap. Jalankan ulang seluruh script supabase_schema.sql di SQL Editor Supabase.';
+    return 'Struktur kolom tabel Supabase belum lengkap. Jalankan ulang seluruh script supabase_schema.sql di SQL Editor Supabase.';
   }
   if (
     code === '42501' ||
     lower.includes('row-level security') ||
     lower.includes('permission denied')
   ) {
-    return `Izin akses database ditolak Supabase (${raw || code}). Pastikan Anda sudah menjalankan script SQL terbaru di SQL Editor Supabase lalu login ulang.`;
+    return `Izin akses database ditolak Supabase (${raw || code}). Jalankan ulang script supabase_schema.sql terbaru di SQL Editor Supabase lalu login ulang.`;
   }
   if (code === 'PGRST301' || lower.includes('jwt expired')) {
     return 'Sesi login Cloud telah berakhir. Silakan keluar lalu masuk kembali.';

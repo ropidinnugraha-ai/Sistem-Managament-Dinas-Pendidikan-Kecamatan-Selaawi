@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  Building2,
   Calendar as CalendarIcon,
   CalendarClock,
   Check,
@@ -9,8 +10,10 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  ClipboardCheck,
   ClipboardList,
   Clock,
+  GraduationCap,
   IdCard,
   ListChecks,
   Mail,
@@ -20,6 +23,7 @@ import {
   Search,
   StickyNote,
   Trash2,
+  UserCheck,
   Wallet,
   X,
 } from 'lucide-react';
@@ -96,6 +100,9 @@ interface DashboardViewProps {
   onOpenAdministrasi: (tab: AdministrasiTab) => void;
   onOpenKepegawaian?: (tab: KepegawaianTab) => void;
   onStartRecording: () => void;
+  isCloudAdmin?: boolean;
+  isCloudSchoolOperator?: boolean;
+  pendingApprovalCount?: number;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
 }
 
@@ -345,6 +352,9 @@ export function DashboardView({
   onOpenAdministrasi,
   onOpenKepegawaian,
   onStartRecording,
+  isCloudAdmin = false,
+  isCloudSchoolOperator = false,
+  pendingApprovalCount = 0,
   onNotify,
 }: DashboardViewProps) {
   const todayIso = getTodayIso();
@@ -570,6 +580,7 @@ export function DashboardView({
     const seenIds = new Set<string>();
     const coveredFingerprints = new Set<string>();
 
+    if (!isCloudSchoolOperator) {
     // 1. Rekap Pemasukan & Penerimaan SD (semua tahun buku)
     for (const state of allRekapStates) {
       for (const item of state.rincianPemasukan) {
@@ -716,7 +727,11 @@ export function DashboardView({
     }
 
     // 6. Log aktivitas Keuangan/Administrasi tambahan (misal edit master, salin bulan, impor massal)
+    } // end !isCloudSchoolOperator
     for (const log of activityLogs) {
+      if (isCloudSchoolOperator && log.module !== 'kepegawaian' && log.module !== 'agenda') {
+        continue;
+      }
       if (log.module !== 'keuangan' && log.module !== 'surat' && log.module !== 'daftar-1') {
         continue;
       }
@@ -765,6 +780,8 @@ export function DashboardView({
 
     return records;
   }, [
+    isCloudSchoolOperator,
+    assignedSchool,
     allRekapStates,
     transactions,
     suratList,
@@ -963,7 +980,11 @@ export function DashboardView({
       );
     };
 
-    const merged: ActivityLogItem[] = activityLogs.map((log) => {
+    const visibleActivitySource = isCloudSchoolOperator
+      ? activityLogs.filter((l) => l.module === 'kepegawaian' || l.module === 'agenda')
+      : activityLogs;
+
+    const merged: ActivityLogItem[] = visibleActivitySource.map((log) => {
       const meta = resolveActivityDisplayMeta(log);
       return {
         ...log,
@@ -974,6 +995,7 @@ export function DashboardView({
 
     const seenDerivedIds = new Set<string>();
 
+    if (!isCloudSchoolOperator) {
     // 1. Rekap Pemasukan & Penerimaan SD (semua tahun buku)
     for (const state of allRekapStates) {
       for (const item of state.rincianPemasukan) {
@@ -1122,6 +1144,7 @@ export function DashboardView({
         detail: `${row.namaSekolah} · ${row.bulan} ${row.tahun} · ${sub.totalTendik} tendik`,
       });
     }
+    } // end !isCloudSchoolOperator
 
     // 6. Agenda Kerja
     for (const ag of agendaList) {
@@ -1144,6 +1167,8 @@ export function DashboardView({
       return dateB.localeCompare(dateA) || b.timestamp.localeCompare(a.timestamp);
     });
   }, [
+    isCloudSchoolOperator,
+    assignedSchool,
     activityLogs,
     allRekapStates,
     transactions,
@@ -1190,10 +1215,14 @@ export function DashboardView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white tracking-tight">
-            Ringkasan Kerja
+            {isCloudSchoolOperator
+              ? `Portal Data ${assignedSchool || 'Sekolah'}`
+              : 'Ringkasan Kerja'}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Pantau administrasi, kepegawaian, dan keuangan dalam satu tampilan.
+            {isCloudSchoolOperator
+              ? 'Kelola data Profil Sekolah, Guru, dan Tendik sekolah Anda dengan persetujuan Admin Utama.'
+              : 'Pantau administrasi, kepegawaian, dan keuangan dalam satu tampilan.'}
           </p>
         </div>
 
@@ -1217,16 +1246,39 @@ export function DashboardView({
         </button>
       </div>
 
-      {/* Bagian 1: Rekap Data Surat, Daftar 1 & Keuangan */}
+      {(isCloudAdmin || isCloudSchoolOperator) && pendingApprovalCount > 0 && onOpenKepegawaian && (
+        <div className="rounded-2xl border border-[#EA580C]/40 bg-[#EA580C]/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs no-print">
+          <div className="flex items-center gap-2 text-[#9A3412] dark:text-[#FDBA74] font-medium">
+            <ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>
+              {isCloudAdmin
+                ? `Ada ${pendingApprovalCount} pengajuan perubahan data dari sekolah yang menunggu persetujuan Anda.`
+                : `Anda memiliki ${pendingApprovalCount} pengajuan perubahan data yang sedang menunggu konfirmasi Admin Utama.`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenKepegawaian('persetujuan-data')}
+            className="min-h-[34px] px-3.5 py-1.5 glass-btn-primary text-white rounded-xl text-xs font-semibold shrink-0 self-start sm:self-center inline-flex items-center gap-1.5"
+          >
+            <span>{isCloudAdmin ? 'Tinjau Persetujuan' : 'Lihat Status Pengajuan'}</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* Bagian 1: Rekap Data Utama */}
       <section aria-label="Rekap Data Utama" className="space-y-3">
         {collapsedSections.ringkasan ? (
           <div className="glass-panel rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="font-display font-bold text-sm text-slate-900 dark:text-white">
-                Rekap Data Utama
+                {isCloudSchoolOperator ? 'Rekap Data Sekolah' : 'Rekap Data Utama'}
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                Surat {suratRecap.total} · Siswa {daftar1Recap.totalSiswa} · Penerimaan {formatRupiah(keuanganRecap.totalPenerimaan)}
+                {isCloudSchoolOperator
+                  ? `Profil Sekolah ${profilSekolahList.length} · Guru ${profilGuruList.length} · Tendik ${profilTendikList.length}`
+                  : `Surat ${suratRecap.total} · Siswa ${daftar1Recap.totalSiswa} · Penerimaan ${formatRupiah(keuanganRecap.totalPenerimaan)}`}
               </span>
             </div>
             <button
@@ -1243,7 +1295,7 @@ export function DashboardView({
           <>
             <div className="flex items-center justify-between gap-2 px-0.5">
               <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                Rekap Data Utama
+                {isCloudSchoolOperator ? 'Rekap Data Kepegawaian Sekolah' : 'Rekap Data Utama'}
               </span>
               <button
                 type="button"
@@ -1255,6 +1307,120 @@ export function DashboardView({
                 <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
+            {isCloudSchoolOperator ? (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          Kepegawaian · Profil Sekolah
+                        </p>
+                        <p className="font-display font-bold text-lg text-black dark:text-white mt-1">
+                          {profilSekolahList[0]?.namaSekolah || assignedSchool || 'Sekolah'}
+                        </p>
+                      </div>
+                      <span className="w-9 h-9 rounded-xl glass-inset flex items-center justify-center shrink-0">
+                        <Building2 className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      {profilSekolahList[0]
+                        ? `NPSN: ${profilSekolahList[0].npsn || '—'} · Kepsek: ${profilSekolahList[0].namaKepalaSekolah || 'Belum diisi'}`
+                        : 'Profil sekolah belum tersedia. Ajukan pengisian profil sekolah melalui menu Kepegawaian.'}
+                    </p>
+                  </div>
+                  <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => onOpenKepegawaian?.('profil-sekolah')}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
+                    >
+                      <span>Kelola Profil Sekolah</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </article>
+
+                <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          Kepegawaian · Profil Guru
+                        </p>
+                        <div className="mt-1 flex items-baseline gap-2">
+                          <span className="font-mono font-bold text-2xl sm:text-3xl text-black dark:text-white tabular-nums">
+                            {profilGuruList.length}
+                          </span>
+                          <span className="text-xs text-slate-600 dark:text-slate-300">guru terdata</span>
+                        </div>
+                      </div>
+                      <span className="w-9 h-9 rounded-xl glass-inset flex items-center justify-center shrink-0">
+                        <GraduationCap className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      {profilGuruList.filter((g) => g.status === 'ASN').length} ASN ·{' '}
+                      {profilGuruList.filter((g) => g.status !== 'ASN').length} Non ASN
+                    </p>
+                  </div>
+                  <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => onOpenKepegawaian?.('profil-guru')}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
+                    >
+                      <span>Kelola Data Guru</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </article>
+
+                <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          Kepegawaian · Tendik &amp; Persetujuan
+                        </p>
+                        <div className="mt-1 flex items-baseline gap-2">
+                          <span className="font-mono font-bold text-2xl sm:text-3xl text-black dark:text-white tabular-nums">
+                            {profilTendikList.length}
+                          </span>
+                          <span className="text-xs text-slate-600 dark:text-slate-300">tendik terdata</span>
+                        </div>
+                      </div>
+                      <span className="w-9 h-9 rounded-xl glass-inset flex items-center justify-center shrink-0">
+                        <UserCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      {pendingApprovalCount > 0
+                        ? `${pendingApprovalCount} pengajuan sedang menunggu konfirmasi Admin.`
+                        : 'Seluruh perubahan data sudah tersinkron dengan Admin.'}
+                    </p>
+                  </div>
+                  <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onOpenKepegawaian?.('persetujuan-data')}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#EA580C]"
+                    >
+                      <span>Status Pengajuan</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenKepegawaian?.('profil-tendik')}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
+                    >
+                      <span>Kelola Data Tendik</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </article>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {/* Rekap Surat */}
         <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
@@ -1638,6 +1804,7 @@ export function DashboardView({
           </div>
         </article>
             </div>
+            )}
           </>
         )}
       </section>

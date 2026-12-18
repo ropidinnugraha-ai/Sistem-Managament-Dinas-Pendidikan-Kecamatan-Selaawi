@@ -46,12 +46,14 @@ import {
   normalizeSchoolKey,
   sortByCanonicalSchool,
 } from '../utils/schoolMasterSync';
+import type { SchoolChangeRequestRow } from '../utils/supabaseMultiSchool';
 import {
   KepegawaianDetailModal,
   type KepegawaianDetailTarget,
 } from './KepegawaianDetailModal';
 import { MasaKerjaPensiunPanel } from './MasaKerjaPensiunPanel';
 import { KEPEGAWAIAN_SUBMENUS } from './navItems';
+import { SchoolApprovalQueuePanel } from './SchoolApprovalQueuePanel';
 import { TopScrollArea } from './TopScrollArea';
 
 interface KepegawaianViewProps {
@@ -73,6 +75,17 @@ interface KepegawaianViewProps {
   onDeleteProfilGuru: (id: string) => void;
   onSaveProfilTendik: (payload: Omit<ProfilTendikItem, 'id'>, editId?: string) => void;
   onDeleteProfilTendik: (id: string) => void;
+  isCloudAdmin?: boolean;
+  isCloudSchoolOperator?: boolean;
+  cloudApprovalRequests?: SchoolChangeRequestRow[];
+  cloudApprovalLoading?: boolean;
+  cloudSyncing?: boolean;
+  cloudSchemaMissing?: boolean;
+  onRefreshCloudApprovals?: () => void;
+  onApproveSchoolChangeRequest?: (req: SchoolChangeRequestRow, note: string) => Promise<void>;
+  onRejectSchoolChangeRequest?: (req: SchoolChangeRequestRow, note: string) => Promise<void>;
+  onCancelSchoolChangeRequest?: (req: SchoolChangeRequestRow) => Promise<void>;
+  onPublishAllToCloud?: () => Promise<void>;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
 }
 
@@ -545,8 +558,35 @@ export function KepegawaianView({
   onDeleteProfilGuru,
   onSaveProfilTendik,
   onDeleteProfilTendik,
+  isCloudAdmin = false,
+  isCloudSchoolOperator = false,
+  cloudApprovalRequests = [],
+  cloudApprovalLoading = false,
+  cloudSyncing = false,
+  cloudSchemaMissing = false,
+  onRefreshCloudApprovals,
+  onApproveSchoolChangeRequest,
+  onRejectSchoolChangeRequest,
+  onCancelSchoolChangeRequest,
+  onPublishAllToCloud,
   onNotify,
 }: KepegawaianViewProps) {
+  const showApprovalTab = isCloudAdmin || isCloudSchoolOperator;
+  const pendingApprovalCount = useMemo(
+    () => cloudApprovalRequests.filter((r) => r.status === 'pending').length,
+    [cloudApprovalRequests]
+  );
+  const visibleSubmenus = useMemo(
+    () =>
+      KEPEGAWAIAN_SUBMENUS.filter(
+        (item) => showApprovalTab || item.id !== 'persetujuan-data'
+      ).map((item) =>
+        item.id === 'persetujuan-data' && isCloudSchoolOperator
+          ? { ...item, label: 'Status Pengajuan' }
+          : item
+      ),
+    [showApprovalTab, isCloudSchoolOperator]
+  );
   // --- Detail Modal State ---
   const [detailTarget, setDetailTarget] = useState<KepegawaianDetailTarget | null>(null);
 
@@ -1289,23 +1329,81 @@ export function KepegawaianView({
 
         {onTabChange && (
           <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl">
-            {KEPEGAWAIAN_SUBMENUS.map((item) => (
+            {visibleSubmenus.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onTabChange(item.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
                   activeTab === item.id
                     ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
-                {item.label}
+                <span>{item.label}</span>
+                {item.id === 'persetujuan-data' && pendingApprovalCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#EA580C] text-white tabular-nums">
+                    {pendingApprovalCount}
+                  </span>
+                )}
               </button>
             ))}
           </div>
         )}
       </div>
+
+      {isCloudSchoolOperator && activeTab !== 'persetujuan-data' && (
+        <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs no-print">
+          <p className="text-amber-900 dark:text-amber-200 leading-relaxed">
+            <strong>Portal {assignedSchool}</strong>: Anda hanya melihat data resmi{' '}
+            {assignedSchool}. Setiap input, perubahan, atau penghapusan data akan dikirim
+            ke <strong>Admin Utama</strong> untuk dikonfirmasi terlebih dahulu.
+          </p>
+          {onTabChange && (
+            <button
+              type="button"
+              onClick={() => onTabChange('persetujuan-data')}
+              className="min-h-[34px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white shrink-0 self-start sm:self-center"
+            >
+              Status Pengajuan ({pendingApprovalCount} menunggu)
+            </button>
+          )}
+        </div>
+      )}
+
+      {isCloudAdmin && pendingApprovalCount > 0 && activeTab !== 'persetujuan-data' && (
+        <div className="rounded-2xl border border-[#EA580C]/40 bg-[#EA580C]/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs no-print">
+          <p className="text-[#9A3412] dark:text-[#FDBA74] font-medium">
+            Terdapat <strong>{pendingApprovalCount} pengajuan perubahan data</strong> dari
+            sekolah yang menunggu konfirmasi Anda sebelum diterapkan ke data resmi.
+          </p>
+          {onTabChange && (
+            <button
+              type="button"
+              onClick={() => onTabChange('persetujuan-data')}
+              className="min-h-[34px] px-3.5 py-1.5 glass-btn-primary text-white rounded-xl text-xs font-semibold shrink-0 self-start sm:self-center"
+            >
+              Tinjau Persetujuan
+            </button>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'persetujuan-data' && showApprovalTab && (
+        <SchoolApprovalQueuePanel
+          isAdmin={isCloudAdmin}
+          assignedSchool={assignedSchool}
+          requests={cloudApprovalRequests}
+          loading={cloudApprovalLoading}
+          syncingCloud={cloudSyncing}
+          schemaMissing={cloudSchemaMissing}
+          onRefresh={() => onRefreshCloudApprovals?.()}
+          onApprove={onApproveSchoolChangeRequest}
+          onReject={onRejectSchoolChangeRequest}
+          onCancelPending={onCancelSchoolChangeRequest}
+          onPublishAllToCloud={onPublishAllToCloud}
+        />
+      )}
 
       {/* TAB 1: PROFIL SEKOLAH */}
       {activeTab === 'profil-sekolah' && (

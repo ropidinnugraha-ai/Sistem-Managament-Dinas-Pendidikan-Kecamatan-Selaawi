@@ -36,6 +36,9 @@ interface LeftSidebarProps {
   currentAccount?: LocalAuthAccount | null;
   workspaceRole?: 'admin' | 'operator' | 'unauthorized';
   assignedSchool?: string | null;
+  isCloudSchoolOperator?: boolean;
+  showApprovalTab?: boolean;
+  pendingApprovalCount?: number;
 }
 
 /**
@@ -61,10 +64,30 @@ export function LeftSidebar({
   currentAccount = null,
   workspaceRole,
   assignedSchool = null,
+  isCloudSchoolOperator = false,
+  showApprovalTab = false,
+  pendingApprovalCount = 0,
 }: LeftSidebarProps) {
   const isAdmin = currentAccount
     ? currentAccount.role === 'admin'
     : workspaceRole === 'admin';
+
+  const visibleNavItems = isCloudSchoolOperator
+    ? NAV_ITEMS.filter(
+        (item) =>
+          item.id === 'dashboard' ||
+          item.id === 'kepegawaian' ||
+          item.id === 'pengaturan'
+      )
+    : NAV_ITEMS;
+
+  const visibleKepegawaianSubmenus = KEPEGAWAIAN_SUBMENUS.filter(
+    (sub) => showApprovalTab || sub.id !== 'persetujuan-data'
+  ).map((sub) =>
+    sub.id === 'persetujuan-data' && !isAdmin
+      ? { ...sub, label: 'Status Pengajuan' }
+      : sub
+  );
 
   const [adminExpanded, setAdminExpanded] = useState(true);
   const [kepegawaianExpanded, setKepegawaianExpanded] = useState(true);
@@ -118,7 +141,7 @@ export function LeftSidebar({
           </div>
 
           <nav aria-label="Menu navigasi seluler" className="space-y-1">
-            {NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               const isActive = activeView === item.id;
               const Icon = item.icon;
               const hasSubmenu =
@@ -207,6 +230,13 @@ export function LeftSidebar({
                         }`}
                       >
                         {item.label}
+                        {item.id === 'kepegawaian' &&
+                          showApprovalTab &&
+                          pendingApprovalCount > 0 && (
+                            <span className="ml-2 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#EA580C] text-white tabular-nums">
+                              {pendingApprovalCount}
+                            </span>
+                          )}
                       </span>
                       <span className="block text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                         {item.subtitle}
@@ -254,10 +284,11 @@ export function LeftSidebar({
 
                   {item.id === 'kepegawaian' && isExpanded && (
                     <div className="ml-4 pl-3 border-l border-slate-200 dark:border-[#263042] space-y-1">
-                      {KEPEGAWAIAN_SUBMENUS.map((sub) => {
+                      {visibleKepegawaianSubmenus.map((sub) => {
                         const subActive =
                           activeView === 'kepegawaian' && kepegawaianTab === sub.id;
                         const SubIcon = sub.icon;
+                        const isReqTab = sub.id === 'persetujuan-data';
                         return (
                           <button
                             key={sub.id}
@@ -266,14 +297,21 @@ export function LeftSidebar({
                               onSelectKepegawaianTab(sub.id);
                               onCloseMobile();
                             }}
-                            className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all ${
+                            className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 text-xs transition-all ${
                               subActive
                                 ? 'bg-[#EA580C]/15 text-[#C2410C] dark:text-[#FB923C] font-semibold'
                                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#171D29]'
                             }`}
                           >
-                            <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                            <span className="truncate">{sub.label}</span>
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate">{sub.label}</span>
+                            </span>
+                            {isReqTab && pendingApprovalCount > 0 && (
+                              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#EA580C] text-white tabular-nums">
+                                {pendingApprovalCount}
+                              </span>
+                            )}
                           </button>
                         );
                       })}

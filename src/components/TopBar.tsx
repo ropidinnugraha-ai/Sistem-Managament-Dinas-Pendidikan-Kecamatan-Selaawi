@@ -51,6 +51,9 @@ interface TopBarProps {
   currentAccount?: LocalAuthAccount | null;
   workspaceRole?: 'admin' | 'operator' | 'unauthorized';
   assignedSchool?: string | null;
+  isCloudSchoolOperator?: boolean;
+  showApprovalTab?: boolean;
+  pendingApprovalCount?: number;
 }
 
 function formatRealtimeDayAndTime(date: Date, format: '24h' | '12h'): string {
@@ -97,10 +100,30 @@ export function TopBar({
   currentAccount = null,
   workspaceRole,
   assignedSchool = null,
+  isCloudSchoolOperator = false,
+  showApprovalTab = false,
+  pendingApprovalCount = 0,
 }: TopBarProps) {
   const isAdmin = currentAccount
     ? currentAccount.role === 'admin'
     : workspaceRole === 'admin';
+
+  const visibleNavItems = isCloudSchoolOperator
+    ? NAV_ITEMS.filter(
+        (item) =>
+          item.id === 'dashboard' ||
+          item.id === 'kepegawaian' ||
+          item.id === 'pengaturan'
+      )
+    : NAV_ITEMS;
+
+  const visibleKepegawaianSubmenus = KEPEGAWAIAN_SUBMENUS.filter(
+    (sub) => showApprovalTab || sub.id !== 'persetujuan-data'
+  ).map((sub) =>
+    sub.id === 'persetujuan-data' && !isAdmin
+      ? { ...sub, label: 'Status Pengajuan' }
+      : sub
+  );
 
   const [now, setNow] = useState<Date>(() => new Date());
   const [customTitle, setCustomTitle] = useState(() => loadCustomTitle());
@@ -181,7 +204,7 @@ export function TopBar({
       return ADMINISTRASI_SUBMENUS.find((s) => s.id === effectiveAdminTab)?.label ?? null;
     }
     if (id === 'kepegawaian' && activeView === 'kepegawaian') {
-      return KEPEGAWAIAN_SUBMENUS.find((s) => s.id === kepegawaianTab)?.label ?? null;
+      return visibleKepegawaianSubmenus.find((s) => s.id === kepegawaianTab)?.label ?? null;
     }
     if (id === 'keuangan' && activeView === 'keuangan') {
       return KEUANGAN_SUBMENUS.find((s) => s.id === keuanganTab)?.label ?? null;
@@ -262,7 +285,7 @@ export function TopBar({
           className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-1.5 flex-wrap">
-            {NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeView === item.id;
               const hasSubmenu =
@@ -272,6 +295,10 @@ export function TopBar({
                 item.id === 'pengaturan';
               const isDropdownOpen = openDropdown === item.id;
               const activeSubLabel = getActiveSubLabel(item.id);
+              const showBadge =
+                item.id === 'kepegawaian' &&
+                showApprovalTab &&
+                pendingApprovalCount > 0;
 
               return (
                 <div
@@ -312,6 +339,11 @@ export function TopBar({
                       aria-hidden="true"
                     />
                     <span>{item.label}</span>
+                    {showBadge && (
+                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#EA580C] text-white tabular-nums">
+                        {pendingApprovalCount}
+                      </span>
+                    )}
                     {activeSubLabel && (
                       <span className="text-[11px] font-medium text-[#C2410C]/85 dark:text-[#FB923C]/90">
                         · {activeSubLabel}
@@ -358,10 +390,11 @@ export function TopBar({
                           })}
 
                         {item.id === 'kepegawaian' &&
-                          KEPEGAWAIAN_SUBMENUS.map((sub) => {
+                          visibleKepegawaianSubmenus.map((sub) => {
                             const SubIcon = sub.icon;
                             const subActive =
                               activeView === 'kepegawaian' && kepegawaianTab === sub.id;
+                            const isReqTab = sub.id === 'persetujuan-data';
                             return (
                               <button
                                 key={sub.id}
@@ -370,14 +403,27 @@ export function TopBar({
                                   onSelectKepegawaianTab(sub.id);
                                   setOpenDropdown(null);
                                 }}
-                                className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 text-xs font-medium transition-all ${
+                                className={`w-full text-left px-3 py-2 rounded-lg flex items-center justify-between gap-2 text-xs font-medium transition-all ${
                                   subActive
                                     ? 'bg-[#EA580C] text-white font-semibold'
                                     : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E2636]'
                                 }`}
                               >
-                                <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                <span>{sub.label}</span>
+                                <span className="flex items-center gap-2.5 min-w-0">
+                                  <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  <span className="truncate">{sub.label}</span>
+                                </span>
+                                {isReqTab && pendingApprovalCount > 0 && (
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums ${
+                                      subActive
+                                        ? 'bg-white/20 text-white'
+                                        : 'bg-[#EA580C] text-white'
+                                    }`}
+                                  >
+                                    {pendingApprovalCount}
+                                  </span>
+                                )}
                               </button>
                             );
                           })}
