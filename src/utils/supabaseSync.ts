@@ -167,8 +167,41 @@ export function mapSupabaseUserToAccount(user: User): LocalAuthAccount {
   };
 }
 
+function extractSupabaseErrorDetails(err: unknown): {
+  rawMessage: string;
+  code: string;
+} {
+  if (err instanceof Error) {
+    return { rawMessage: err.message, code: '' };
+  }
+  if (err && typeof err === 'object') {
+    const obj = err as Record<string, unknown>;
+    const parts = [
+      obj.message,
+      obj.error_description,
+      obj.details,
+      obj.hint,
+    ].filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+    const code =
+      typeof obj.code === 'string'
+        ? obj.code
+        : typeof obj.status === 'number'
+          ? String(obj.status)
+          : '';
+    if (parts.length > 0) {
+      return { rawMessage: parts.join(' — '), code };
+    }
+    try {
+      return { rawMessage: JSON.stringify(obj), code };
+    } catch {
+      return { rawMessage: 'Terjadi kesalahan pada koneksi Supabase.', code };
+    }
+  }
+  return { rawMessage: String(err ?? ''), code: '' };
+}
+
 function translateSupabaseAuthError(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err ?? '');
+  const { rawMessage: raw, code } = extractSupabaseErrorDetails(err);
   const lower = raw.toLowerCase();
 
   if (lower.includes('invalid login credentials')) {
@@ -192,11 +225,32 @@ function translateSupabaseAuthError(err: unknown): string {
   if (lower.includes('invalid path specified in request url')) {
     return 'Format VITE_SUPABASE_URL di Vercel belum tepat (ada path tambahan atau bukan Project URL). Pastikan nilainya hanya https://kodeproyek.supabase.co lalu Redeploy.';
   }
+  if (
+    code === 'PGRST205' ||
+    code === '42P01' ||
+    lower.includes('could not find the table') ||
+    (lower.includes('relation') && lower.includes('does not exist'))
+  ) {
+    return 'Tabel app_user_backups belum ada di Supabase. Buka SQL Editor di dashboard Supabase lalu jalankan script supabase_schema.sql.';
+  }
+  if (
+    code === 'PGRST204' ||
+    (lower.includes('could not find the') && lower.includes('column'))
+  ) {
+    return 'Struktur kolom tabel app_user_backups belum lengkap. Jalankan ulang seluruh script supabase_schema.sql di SQL Editor Supabase.';
+  }
+  if (
+    code === '42501' ||
+    lower.includes('row-level security') ||
+    lower.includes('permission denied')
+  ) {
+    return 'Izin akses database ditolak oleh kebijakan RLS Supabase. Jalankan ulang script supabase_schema.sql di SQL Editor Supabase.';
+  }
+  if (code === 'PGRST301' || lower.includes('jwt expired')) {
+    return 'Sesi login Cloud telah berakhir. Silakan keluar lalu masuk kembali.';
+  }
   if (lower.includes('network') || lower.includes('failed to fetch')) {
     return 'Gagal terhubung ke server Supabase. Periksa koneksi internet Anda.';
-  }
-  if (lower.includes('relation') && lower.includes('does not exist')) {
-    return 'Tabel database cloud belum dibuat. Jalankan script supabase_schema.sql di SQL Editor Supabase.';
   }
   return raw || 'Terjadi kesalahan pada koneksi Supabase.';
 }
