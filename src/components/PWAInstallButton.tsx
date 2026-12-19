@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { MonitorDown, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
@@ -9,17 +9,6 @@ interface PWAInstallButtonProps {
 export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
   const { isInstallable, isInstalled, platform, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
-
-  useEffect(() => {
-    if (!showGuide) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setShowGuide(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showGuide]);
 
   // Sembunyikan tombol jika sudah berjalan sebagai aplikasi WebApp terpasang (standalone)
   if (isInstalled) {

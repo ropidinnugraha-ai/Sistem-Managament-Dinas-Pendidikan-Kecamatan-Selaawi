@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Calendar, Pencil, X } from 'lucide-react';
 import type {
@@ -109,15 +108,6 @@ export function Daftar1DetailModal({
   onClose,
   onEdit,
 }: Daftar1DetailModalProps) {
-  useEffect(() => {
-    if (!detail) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [detail, onClose]);
-
   if (!detail || typeof document === 'undefined') return null;
 
   const titleLabel =
@@ -137,9 +127,6 @@ export function Daftar1DetailModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="daftar1-detail-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
     >
       <div className="w-full max-w-4xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-[#263042] shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col">

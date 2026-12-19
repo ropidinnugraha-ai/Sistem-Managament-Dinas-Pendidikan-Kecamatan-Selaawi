@@ -255,6 +255,9 @@ export function translateSupabaseAuthError(err: unknown): string {
   ) {
     return `Izin akses database ditolak Supabase (${raw || code}). Jalankan ulang script supabase_schema.sql terbaru di SQL Editor Supabase lalu login ulang.`;
   }
+  if (lower.includes('school_change_requests_entity_type_check')) {
+    return 'Skema tabel antrian pengajuan di Supabase masih versi lama sehingga belum menerima pengajuan Daftar 1 (Siswa/Guru/Tendik). Buka SQL Editor di Dashboard Supabase lalu jalankan ulang seluruh script supabase_schema.sql.';
+  }
   if (code === 'PGRST301' || lower.includes('jwt expired')) {
     return 'Sesi login Cloud telah berakhir. Silakan keluar lalu masuk kembali.';
   }

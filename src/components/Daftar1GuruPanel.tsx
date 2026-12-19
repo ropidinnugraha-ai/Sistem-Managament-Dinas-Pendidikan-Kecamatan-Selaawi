@@ -923,7 +923,7 @@ export function Daftar1GuruForm({
     <form onSubmit={handleSubmit} className="space-y-5">
       {/* Baris Identitas Sekolah */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-        <div className="lg:col-span-4">
+        <div className="lg:col-span-8">
           <label
             htmlFor={`${idPrefix}-preset-select`}
             className="block text-xs font-semibold text-black dark:text-white mb-1"
@@ -932,6 +932,7 @@ export function Daftar1GuruForm({
           </label>
           <select
             id={`${idPrefix}-preset-select`}
+            required
             disabled={Boolean(assignedSchool)}
             value={
               assignedSchool
@@ -954,52 +955,34 @@ export function Daftar1GuruForm({
           </select>
         </div>
 
-        <div className="lg:col-span-4">
-          <label
-            htmlFor={`${idPrefix}-sekolah`}
-            className="block text-xs font-semibold text-black dark:text-white mb-1"
-          >
-            NAMA SEKOLAH
-          </label>
-          <input
-            id={`${idPrefix}-sekolah`}
-            type="text"
-            required
-            readOnly={Boolean(assignedSchool)}
-            maxLength={100}
-            placeholder="Contoh: SDN 1 Selaawi"
-            value={assignedSchool ?? formData.namaSekolah}
-            onChange={(e) => {
-              if (assignedSchool) return;
-              onChangeFormData((prev) => ({ ...prev, namaSekolah: e.target.value }));
-            }}
-            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35 read-only:opacity-80"
-          />
-        </div>
-
         <div className="lg:col-span-2">
           <span className="block text-xs font-semibold text-black dark:text-white mb-1">
-            STATUS (N / S)
+            STATUS (N / S) <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">(Tersinkron)</span>
           </span>
-          <div className="grid grid-cols-2 gap-1 p-1 glass-inset rounded-xl min-h-[40px]">
+          <div
+            title="Tersinkron otomatis dari Data Profil Sekolah"
+            className="grid grid-cols-2 gap-1 p-1 glass-inset rounded-xl min-h-[40px] opacity-80 cursor-not-allowed bg-slate-100/70 dark:bg-slate-800/50"
+          >
             <button
               type="button"
-              onClick={() => onChangeFormData((prev) => ({ ...prev, statusSekolah: 'N' }))}
-              className={`rounded-lg text-xs font-semibold transition-all ${
+              disabled
+              aria-disabled="true"
+              className={`rounded-lg text-xs font-semibold transition-all cursor-not-allowed ${
                 formData.statusSekolah === 'N'
                   ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
-                  : 'text-slate-700 dark:text-slate-300'
+                  : 'text-slate-500 dark:text-slate-400'
               }`}
             >
               N
             </button>
             <button
               type="button"
-              onClick={() => onChangeFormData((prev) => ({ ...prev, statusSekolah: 'S' }))}
-              className={`rounded-lg text-xs font-semibold transition-all ${
+              disabled
+              aria-disabled="true"
+              className={`rounded-lg text-xs font-semibold transition-all cursor-not-allowed ${
                 formData.statusSekolah === 'S'
                   ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
-                  : 'text-slate-700 dark:text-slate-300'
+                  : 'text-slate-500 dark:text-slate-400'
               }`}
             >
               S
@@ -1012,18 +995,18 @@ export function Daftar1GuruForm({
             htmlFor={`${idPrefix}-npsn`}
             className="block text-xs font-semibold text-black dark:text-white mb-1"
           >
-            NPSN
+            NPSN <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">(Tersinkron)</span>
           </label>
           <input
             id={`${idPrefix}-npsn`}
             type="text"
             maxLength={20}
+            readOnly
+            tabIndex={-1}
+            title="Tersinkron otomatis dari Data Profil Sekolah"
             placeholder="20226702"
             value={formData.npsn}
-            onChange={(e) =>
-              onChangeFormData((prev) => ({ ...prev, npsn: e.target.value }))
-            }
-            className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
+            className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-slate-700 dark:text-slate-300 bg-slate-100/80 dark:bg-slate-800/50 cursor-not-allowed opacity-85 focus:outline-none"
           />
         </div>
 

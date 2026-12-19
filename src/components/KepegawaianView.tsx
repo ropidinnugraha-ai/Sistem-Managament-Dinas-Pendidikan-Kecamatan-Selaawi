@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Building2,
+  Calendar,
   Check,
   Download,
   Eye,
@@ -38,6 +39,7 @@ import {
   formatDurationYM,
   formatTanggalIndo,
   parseAsnNipInfo,
+  parseBirthDateFromTtl,
   suggestDefaultBup,
 } from '../utils/asnCalculations';
 import { DAFTAR1_SCHOOL_PRESETS } from '../utils/daftar1Template';
@@ -59,6 +61,62 @@ import { MasaKerjaPensiunPanel } from './MasaKerjaPensiunPanel';
 import { KEPEGAWAIAN_SUBMENUS } from './navItems';
 import { SchoolApprovalQueuePanel } from './SchoolApprovalQueuePanel';
 import { TopScrollArea } from './TopScrollArea';
+
+function sanitizeNipInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed === '-') return '-';
+  return raw.replace(/[^\d]/g, '').slice(0, 18);
+}
+
+function validateNipField(raw: string, label: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === '-') return null;
+  if (!/^\d{18}$/.test(trimmed)) {
+    return `${label} harus berupa angka sebanyak 18 digit, atau kosongkan / isi simbol "-".`;
+  }
+  return null;
+}
+
+function splitTempatTanggalLahir(
+  ttlRaw: string,
+  isoFallback?: string
+): { tempat: string; tanggalIso: string } {
+  const raw = (ttlRaw || '').trim();
+  const parsedIso = (isoFallback || '').trim() || parseBirthDateFromTtl(raw);
+  if (!raw) {
+    return { tempat: '', tanggalIso: parsedIso };
+  }
+  const commaIdx = raw.indexOf(',');
+  if (commaIdx !== -1) {
+    return {
+      tempat: raw.slice(0, commaIdx).trim(),
+      tanggalIso: parsedIso,
+    };
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw) || /^\d{1,2}[-/]\d{1,2}[-/]\d{4}$/.test(raw)) {
+    return { tempat: '', tanggalIso: parsedIso };
+  }
+  return { tempat: raw, tanggalIso: parsedIso };
+}
+
+function formatTempatTanggalLahir(tempat: string, tanggalIso: string): string {
+  const cleanTempat = tempat.trim();
+  const cleanDate = tanggalIso.trim();
+  const formattedDate = cleanDate ? formatTanggalIndo(cleanDate) : '';
+  if (cleanTempat && formattedDate) return `${cleanTempat}, ${formattedDate}`;
+  return cleanTempat || formattedDate;
+}
+
+function openDatePickerById(inputId: string) {
+  const el = document.getElementById(inputId) as HTMLInputElement | null;
+  if (!el) return;
+  el.focus();
+  try {
+    el.showPicker?.();
+  } catch {
+    // Fallback gracefully if browser disallows programmatic showPicker
+  }
+}
 
 interface KepegawaianViewProps {
   activeTab: KepegawaianTab;
@@ -643,7 +701,7 @@ export function KepegawaianView({
   const [grNama, setGrNama] = useState('');
   const [grNip, setGrNip] = useState('');
   const [grAsalSekolah, setGrAsalSekolah] = useState('');
-  const [grTtl, setGrTtl] = useState('');
+  const [grTempatLahir, setGrTempatLahir] = useState('');
   const [grStatus, setGrStatus] = useState<KepegawaianStatus>('ASN');
   const [grAgama, setGrAgama] = useState('Islam');
   const [grJenisPtk, setGrJenisPtk] = useState('Guru Kelas');
@@ -673,7 +731,7 @@ export function KepegawaianView({
   const [tdNama, setTdNama] = useState('');
   const [tdNip, setTdNip] = useState('');
   const [tdAsalSekolah, setTdAsalSekolah] = useState('');
-  const [tdTtl, setTdTtl] = useState('');
+  const [tdTempatLahir, setTdTempatLahir] = useState('');
   const [tdStatus, setTdStatus] = useState<KepegawaianStatus>('Non ASN');
   const [tdAgama, setTdAgama] = useState('Islam');
   const [tdJenisPtk, setTdJenisPtk] = useState('Tenaga Administrasi');
@@ -791,7 +849,49 @@ export function KepegawaianView({
     event.preventDefault();
     const namaSekolahFinal = canonicalizeSchoolName(assignedSchool ?? skNama);
     if (!namaSekolahFinal) {
-      onNotify('Nama sekolah tidak boleh kosong.', 'error');
+      onNotify('Nama sekolah wajib diisi.', 'error');
+      return;
+    }
+    if (!skNpsn.trim()) {
+      onNotify('NPSN wajib diisi.', 'error');
+      return;
+    }
+    if (!skKepsek.trim()) {
+      onNotify('Nama Kepala Sekolah wajib diisi.', 'error');
+      return;
+    }
+    const nipKepsekErr = validateNipField(skNipKepsek, 'NIP Kepala Sekolah');
+    if (nipKepsekErr) {
+      onNotify(nipKepsekErr, 'error');
+      return;
+    }
+    if (!skStatusKepsek.trim()) {
+      onNotify('Status Kepala Sekolah wajib dipilih.', 'error');
+      return;
+    }
+    if (!skGolonganJabatan.trim()) {
+      onNotify('Golongan/Jabatan wajib dipilih.', 'error');
+      return;
+    }
+    if (!skGugus.trim()) {
+      onNotify('Gugus wajib diisi.', 'error');
+      return;
+    }
+    if (!skNamaPengawas.trim()) {
+      onNotify('Nama Pengawas wajib diisi.', 'error');
+      return;
+    }
+    const nipPengawasErr = validateNipField(skNipPengawas, 'NIP Pengawas');
+    if (nipPengawasErr) {
+      onNotify(nipPengawasErr, 'error');
+      return;
+    }
+    if (!skAlamat.trim()) {
+      onNotify('Alamat sekolah wajib diisi.', 'error');
+      return;
+    }
+    if (!skNominalKoran.trim()) {
+      onNotify('Besaran Koran / Bulan wajib diisi (isi 0 jika belum ada).', 'error');
       return;
     }
     const parsedNominal = Number(skNominalKoran.replace(/[^\d]/g, '')) || 0;
@@ -934,7 +1034,7 @@ export function KepegawaianView({
     setGrNama('');
     setGrNip('');
     setGrAsalSekolah(assignedSchool ?? '');
-    setGrTtl('');
+    setGrTempatLahir('');
     setGrStatus('ASN');
     setGrAgama('Islam');
     setGrJenisPtk('Guru Kelas');
@@ -965,21 +1065,44 @@ export function KepegawaianView({
   const handleGuruSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!grNama.trim()) {
-      onNotify('Nama guru tidak boleh kosong.', 'error');
+      onNotify('Nama guru wajib diisi.', 'error');
       return;
     }
+    const nipErr = validateNipField(grNip, 'NIP');
+    if (nipErr) {
+      onNotify(nipErr, 'error');
+      return;
+    }
+    const asalFinal = canonicalizeSchoolName(assignedSchool ?? grAsalSekolah);
+    if (!asalFinal) {
+      onNotify('Asal Sekolah / Unit Kerja wajib diisi.', 'error');
+      return;
+    }
+    if (!grTempatLahir.trim()) {
+      onNotify('Tempat lahir wajib diisi.', 'error');
+      return;
+    }
+    if (!grTglLahir.trim()) {
+      onNotify('Tanggal lahir wajib dipilih melalui kalender.', 'error');
+      return;
+    }
+    if (!grSertifikasi.trim()) {
+      onNotify('Tahun sertifikasi wajib diisi (isi "Belum" atau "-" jika belum).', 'error');
+      return;
+    }
+    const combinedTtl = formatTempatTanggalLahir(grTempatLahir, grTglLahir);
     onSaveProfilGuru(
       {
         nama: grNama.trim(),
         nip: grNip.trim(),
-        asalSekolah: canonicalizeSchoolName(assignedSchool ?? grAsalSekolah) || undefined,
-        tempatTanggalLahir: grTtl.trim(),
+        asalSekolah: asalFinal || undefined,
+        tempatTanggalLahir: combinedTtl,
         status: grStatus,
         agama: grAgama,
         jenisPtk: grJenisPtk,
         pendidikanTerakhir: grPendidikan,
         tahunSertifikasi: grSertifikasi.trim(),
-        tanggalLahir: grStatus === 'ASN' && grTglLahir ? grTglLahir : undefined,
+        tanggalLahir: grTglLahir.trim() || undefined,
         bup: grStatus === 'ASN' ? grBup : undefined,
         tmtCpns: grStatus === 'ASN' && grTmtCpns ? grTmtCpns : undefined,
         tmtPns: grStatus === 'ASN' && grTmtPns ? grTmtPns : undefined,
@@ -996,17 +1119,18 @@ export function KepegawaianView({
   };
 
   const handleEditGuru = (item: ProfilGuruItem) => {
+    const ttlParts = splitTempatTanggalLahir(item.tempatTanggalLahir, item.tanggalLahir);
     setEditingGuruId(item.id);
     setGrNama(item.nama);
-    setGrNip(item.nip);
+    setGrNip(sanitizeNipInput(item.nip));
     setGrAsalSekolah(assignedSchool ?? item.asalSekolah ?? '');
-    setGrTtl(item.tempatTanggalLahir);
+    setGrTempatLahir(ttlParts.tempat);
     setGrStatus(item.status);
     setGrAgama(item.agama);
     setGrJenisPtk(item.jenisPtk);
     setGrPendidikan(item.pendidikanTerakhir);
     setGrSertifikasi(item.tahunSertifikasi);
-    setGrTglLahir(item.tanggalLahir ?? '');
+    setGrTglLahir(ttlParts.tanggalIso);
     setGrBup(item.bup ?? 60);
     setGrTmtCpns(item.tmtCpns ?? '');
     setGrTmtPns(item.tmtPns ?? '');
@@ -1140,7 +1264,7 @@ export function KepegawaianView({
     setTdNama('');
     setTdNip('');
     setTdAsalSekolah(assignedSchool ?? '');
-    setTdTtl('');
+    setTdTempatLahir('');
     setTdStatus('Non ASN');
     setTdAgama('Islam');
     setTdJenisPtk('Tenaga Administrasi');
@@ -1170,20 +1294,39 @@ export function KepegawaianView({
   const handleTendikSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!tdNama.trim()) {
-      onNotify('Nama tendik tidak boleh kosong.', 'error');
+      onNotify('Nama tendik wajib diisi.', 'error');
       return;
     }
+    const nipErr = validateNipField(tdNip, 'NIP');
+    if (nipErr) {
+      onNotify(nipErr, 'error');
+      return;
+    }
+    const asalFinal = canonicalizeSchoolName(assignedSchool ?? tdAsalSekolah);
+    if (!asalFinal) {
+      onNotify('Asal Sekolah / Unit Kerja wajib diisi.', 'error');
+      return;
+    }
+    if (!tdTempatLahir.trim()) {
+      onNotify('Tempat lahir wajib diisi.', 'error');
+      return;
+    }
+    if (!tdTglLahir.trim()) {
+      onNotify('Tanggal lahir wajib dipilih melalui kalender.', 'error');
+      return;
+    }
+    const combinedTtl = formatTempatTanggalLahir(tdTempatLahir, tdTglLahir);
     onSaveProfilTendik(
       {
         nama: tdNama.trim(),
         nip: tdNip.trim(),
-        asalSekolah: canonicalizeSchoolName(assignedSchool ?? tdAsalSekolah) || undefined,
-        tempatTanggalLahir: tdTtl.trim(),
+        asalSekolah: asalFinal || undefined,
+        tempatTanggalLahir: combinedTtl,
         status: tdStatus,
         agama: tdAgama,
         jenisPtk: tdJenisPtk,
         pendidikanTerakhir: tdPendidikan,
-        tanggalLahir: tdStatus === 'ASN' && tdTglLahir ? tdTglLahir : undefined,
+        tanggalLahir: tdTglLahir.trim() || undefined,
         bup: tdStatus === 'ASN' ? tdBup : undefined,
         tmtCpns: tdStatus === 'ASN' && tdTmtCpns ? tdTmtCpns : undefined,
         tmtPns: tdStatus === 'ASN' && tdTmtPns ? tdTmtPns : undefined,
@@ -1200,16 +1343,17 @@ export function KepegawaianView({
   };
 
   const handleEditTendik = (item: ProfilTendikItem) => {
+    const ttlParts = splitTempatTanggalLahir(item.tempatTanggalLahir, item.tanggalLahir);
     setEditingTendikId(item.id);
     setTdNama(item.nama);
-    setTdNip(item.nip);
+    setTdNip(sanitizeNipInput(item.nip));
     setTdAsalSekolah(assignedSchool ?? item.asalSekolah ?? '');
-    setTdTtl(item.tempatTanggalLahir);
+    setTdTempatLahir(ttlParts.tempat);
     setTdStatus(item.status);
     setTdAgama(item.agama);
     setTdJenisPtk(item.jenisPtk);
     setTdPendidikan(item.pendidikanTerakhir);
-    setTdTglLahir(item.tanggalLahir ?? '');
+    setTdTglLahir(ttlParts.tanggalIso);
     setTdBup(item.bup ?? suggestDefaultBup(item.jenisPtk));
     setTdTmtCpns(item.tmtCpns ?? '');
     setTdTmtPns(item.tmtPns ?? '');
@@ -1223,17 +1367,14 @@ export function KepegawaianView({
   };
 
   useEffect(() => {
-    if (!sekolahModalOpen && !guruModalOpen && !tendikModalOpen && !isSekolahTableExpanded) return;
+    if (!isSekolahTableExpanded) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (sekolahModalOpen) closeSekolahModal();
-      if (guruModalOpen) closeGuruModal();
-      if (tendikModalOpen) closeTendikModal();
       if (isSekolahTableExpanded && !sekolahModalOpen) setIsSekolahTableExpanded(false);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [sekolahModalOpen, guruModalOpen, tendikModalOpen, isSekolahTableExpanded]);
+  }, [sekolahModalOpen, isSekolahTableExpanded]);
 
   const availableTendikSekolah = useMemo(() => {
     const byKey = new Map<string, string>();
@@ -2656,9 +2797,6 @@ export function KepegawaianView({
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-sekolah-title"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) closeSekolahModal();
-            }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4 overflow-y-auto"
           >
             <div className="w-full max-w-3xl glass-panel rounded-2xl p-6 my-auto shadow-2xl max-h-[90vh] overflow-y-auto">
@@ -2720,11 +2858,12 @@ export function KepegawaianView({
                     htmlFor="sk-npsn"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    NPSN
+                    NPSN <span className="text-rose-500">*</span>
                   </label>
                   <input
                     id="sk-npsn"
                     type="text"
+                    required
                     value={skNpsn}
                     onChange={(e) => setSkNpsn(e.target.value)}
                     placeholder="Contoh: 20226702"
@@ -2755,11 +2894,12 @@ export function KepegawaianView({
                     htmlFor="sk-kepsek"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Nama Kepala Sekolah
+                    Nama Kepala Sekolah <span className="text-rose-500">*</span>
                   </label>
                   <input
                     id="sk-kepsek"
                     type="text"
+                    required
                     value={skKepsek}
                     onChange={(e) => setSkKepsek(e.target.value)}
                     placeholder="Nama lengkap & gelar"
@@ -2772,14 +2912,19 @@ export function KepegawaianView({
                     htmlFor="sk-nip-kepsek"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    NIP Kepala Sekolah
+                    NIP Kepala Sekolah{' '}
+                    <span className="font-normal text-slate-500 dark:text-slate-400">
+                      (18 digit angka / kosong / -)
+                    </span>
                   </label>
                   <input
                     id="sk-nip-kepsek"
                     type="text"
+                    inputMode="numeric"
+                    maxLength={18}
                     value={skNipKepsek}
-                    onChange={(e) => setSkNipKepsek(e.target.value)}
-                    placeholder="Contoh: 19750101..."
+                    onChange={(e) => setSkNipKepsek(sanitizeNipInput(e.target.value))}
+                    placeholder="18 digit angka atau isi -"
                     className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
                   />
                 </div>
@@ -2839,11 +2984,12 @@ export function KepegawaianView({
                     htmlFor="sk-gugus"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Gugus
+                    Gugus <span className="text-rose-500">*</span>
                   </label>
                   <input
                     id="sk-gugus"
                     type="text"
+                    required
                     value={skGugus}
                     onChange={(e) => setSkGugus(e.target.value)}
                     placeholder="Gugus I"
@@ -2856,11 +3002,12 @@ export function KepegawaianView({
                     htmlFor="sk-pengawas"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Nama Pengawas
+                    Nama Pengawas <span className="text-rose-500">*</span>
                   </label>
                   <input
                     id="sk-pengawas"
                     type="text"
+                    required
                     value={skNamaPengawas}
                     onChange={(e) => setSkNamaPengawas(e.target.value)}
                     placeholder="Nama pengawas pembina"
@@ -2873,14 +3020,19 @@ export function KepegawaianView({
                     htmlFor="sk-nip-pengawas"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    NIP Pengawas
+                    NIP Pengawas{' '}
+                    <span className="font-normal text-slate-500 dark:text-slate-400">
+                      (18 digit / -)
+                    </span>
                   </label>
                   <input
                     id="sk-nip-pengawas"
                     type="text"
+                    inputMode="numeric"
+                    maxLength={18}
                     value={skNipPengawas}
-                    onChange={(e) => setSkNipPengawas(e.target.value)}
-                    placeholder="Contoh: 19680515..."
+                    onChange={(e) => setSkNipPengawas(sanitizeNipInput(e.target.value))}
+                    placeholder="18 digit angka atau isi -"
                     className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
                   />
                 </div>
@@ -2890,11 +3042,12 @@ export function KepegawaianView({
                     htmlFor="sk-alamat"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Alamat
+                    Alamat <span className="text-rose-500">*</span>
                   </label>
                   <input
                     id="sk-alamat"
                     type="text"
+                    required
                     value={skAlamat}
                     onChange={(e) => setSkAlamat(e.target.value)}
                     placeholder="Alamat lengkap sekolah"
@@ -2907,18 +3060,19 @@ export function KepegawaianView({
                     htmlFor="sk-nominal-koran"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Besaran Koran / Bulan (Rp)
+                    Besaran Koran / Bulan (Rp) <span className="text-rose-500">*</span>
                   </label>
                   <input
                     id="sk-nominal-koran"
                     type="text"
                     inputMode="numeric"
+                    required
                     value={skNominalKoran}
                     onChange={(e) => {
                       const digits = e.target.value.replace(/[^\d]/g, '');
                       setSkNominalKoran(digits ? formatRibuan(Number(digits)) : '');
                     }}
-                    placeholder="Contoh: 185.000"
+                    placeholder="Contoh: 185.000 (atau 0)"
                     className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
                   />
                 </div>
@@ -3000,9 +3154,6 @@ export function KepegawaianView({
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-guru-title"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) closeGuruModal();
-            }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4 overflow-y-auto"
           >
             <div className="w-full max-w-3xl glass-panel rounded-2xl p-6 my-auto shadow-2xl max-h-[90vh] overflow-y-auto">
@@ -3034,7 +3185,7 @@ export function KepegawaianView({
                     htmlFor="gr-nama"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Nama
+                    Nama <span className="text-rose-500">*</span>
                   </label>
                   <input
                     id="gr-nama"
@@ -3051,16 +3202,34 @@ export function KepegawaianView({
                 <div className="md:col-span-4">
                   <label
                     htmlFor="gr-nip"
-                    className="block text-xs font-semibold text-black dark:text-white mb-1.5"
+                    className="flex items-center justify-between text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    NIP
+                    <span>
+                      NIP{' '}
+                      <span className="font-normal text-slate-500 dark:text-slate-400">
+                        (kosong / -)
+                      </span>
+                    </span>
+                    {/^\d+$/.test(grNip) && (
+                      <span
+                        className={`font-mono text-[10px] ${
+                          grNip.length === 18
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-[#7F0D20] dark:text-[#F4A6B4]'
+                        }`}
+                      >
+                        {grNip.length}/18
+                      </span>
+                    )}
                   </label>
                   <input
                     id="gr-nip"
                     type="text"
+                    inputMode="numeric"
+                    maxLength={18}
                     value={grNip}
-                    onChange={(e) => setGrNip(e.target.value)}
-                    placeholder="NIP / NUPTK (jika ada)"
+                    onChange={(e) => setGrNip(sanitizeNipInput(e.target.value))}
+                    placeholder="18 digit angka atau isi -"
                     className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
                   />
                 </div>
@@ -3070,11 +3239,12 @@ export function KepegawaianView({
                     htmlFor="gr-asal-sekolah"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Asal Sekolah / Unit Kerja
+                    Asal Sekolah / Unit Kerja <span className="text-rose-500">*</span>
                   </label>
                   <input
                     id="gr-asal-sekolah"
                     type="text"
+                    required
                     list={assignedSchool ? undefined : 'kepegawaian-school-presets'}
                     readOnly={Boolean(assignedSchool)}
                     value={assignedSchool ?? grAsalSekolah}
@@ -3088,21 +3258,50 @@ export function KepegawaianView({
                   />
                 </div>
 
-                <div className="md:col-span-4">
+                <div className="md:col-span-3">
                   <label
-                    htmlFor="gr-ttl"
+                    htmlFor="gr-tempat-lahir"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Tempat Tanggal Lahir
+                    Tempat Lahir <span className="text-rose-500">*</span>
                   </label>
                   <input
-                    id="gr-ttl"
+                    id="gr-tempat-lahir"
                     type="text"
-                    value={grTtl}
-                    onChange={(e) => setGrTtl(e.target.value)}
-                    placeholder="Contoh: Garut, 14 Mei 1985"
+                    required
+                    value={grTempatLahir}
+                    onChange={(e) => setGrTempatLahir(e.target.value)}
+                    placeholder="Contoh: Garut"
                     className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
                   />
+                </div>
+
+                <div className="md:col-span-3">
+                  <label
+                    htmlFor="gr-tanggal-lahir"
+                    className="block text-xs font-semibold text-black dark:text-white mb-1.5"
+                  >
+                    Tanggal Lahir <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="gr-tanggal-lahir"
+                      type="date"
+                      required
+                      value={grTglLahir}
+                      onChange={(e) => setGrTglLahir(e.target.value)}
+                      onClick={() => openDatePickerById('gr-tanggal-lahir')}
+                      className="w-full min-h-[40px] pl-3 pr-9 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35 cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => openDatePickerById('gr-tanggal-lahir')}
+                      aria-label="Buka kalender tanggal lahir guru"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-[#7F0D20] dark:text-slate-400 dark:hover:text-[#F4A6B4] cursor-pointer"
+                    >
+                      <Calendar className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="md:col-span-2">
@@ -3110,10 +3309,11 @@ export function KepegawaianView({
                     htmlFor="gr-status"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Status
+                    Status <span className="text-rose-500">*</span>
                   </label>
                   <select
                     id="gr-status"
+                    required
                     value={grStatus}
                     onChange={(e) => setGrStatus(e.target.value as KepegawaianStatus)}
                     className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
@@ -3128,10 +3328,11 @@ export function KepegawaianView({
                     htmlFor="gr-agama"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Agama
+                    Agama <span className="text-rose-500">*</span>
                   </label>
                   <select
                     id="gr-agama"
+                    required
                     value={grAgama}
                     onChange={(e) => setGrAgama(e.target.value)}
                     className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
@@ -3144,15 +3345,16 @@ export function KepegawaianView({
                   </select>
                 </div>
 
-                <div className="md:col-span-4">
+                <div className="md:col-span-2">
                   <label
                     htmlFor="gr-ptk"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Jenis PTK
+                    Jenis PTK <span className="text-rose-500">*</span>
                   </label>
                   <select
                     id="gr-ptk"
+                    required
                     value={grJenisPtk}
                     onChange={(e) => setGrJenisPtk(e.target.value)}
                     className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
@@ -3191,11 +3393,12 @@ export function KepegawaianView({
                     htmlFor="gr-sertifikasi"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Tahun Sertifikasi
+                    Tahun Sertifikasi <span className="text-rose-500">*</span>
                   </label>
                   <input
                     id="gr-sertifikasi"
                     type="text"
+                    required
                     value={grSertifikasi}
                     onChange={(e) => setGrSertifikasi(e.target.value)}
                     placeholder="Contoh: 2019 / Belum"
@@ -3208,7 +3411,7 @@ export function KepegawaianView({
                     idPrefix="gr"
                     title="Data SK &amp; Masa Kerja ASN Guru"
                     nipValue={grNip}
-                    ttlText={grTtl}
+                    ttlText={formatTempatTanggalLahir(grTempatLahir, grTglLahir)}
                     showGolonganSelect
                     golonganValue={grGolongan}
                     onGolonganChange={setGrGolongan}
@@ -3273,9 +3476,6 @@ export function KepegawaianView({
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-tendik-title"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) closeTendikModal();
-            }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4 overflow-y-auto"
           >
             <div className="w-full max-w-3xl glass-panel rounded-2xl p-6 my-auto shadow-2xl max-h-[90vh] overflow-y-auto">
@@ -3307,7 +3507,7 @@ export function KepegawaianView({
                     htmlFor="td-nama"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Nama
+                    Nama <span className="text-rose-500">*</span>
                   </label>
                   <input
                     id="td-nama"
@@ -3324,16 +3524,34 @@ export function KepegawaianView({
                 <div className="md:col-span-4">
                   <label
                     htmlFor="td-nip"
-                    className="block text-xs font-semibold text-black dark:text-white mb-1.5"
+                    className="flex items-center justify-between text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    NIP
+                    <span>
+                      NIP{' '}
+                      <span className="font-normal text-slate-500 dark:text-slate-400">
+                        (kosong / -)
+                      </span>
+                    </span>
+                    {/^\d+$/.test(tdNip) && (
+                      <span
+                        className={`font-mono text-[10px] ${
+                          tdNip.length === 18
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-[#7F0D20] dark:text-[#F4A6B4]'
+                        }`}
+                      >
+                        {tdNip.length}/18
+                      </span>
+                    )}
                   </label>
                   <input
                     id="td-nip"
                     type="text"
+                    inputMode="numeric"
+                    maxLength={18}
                     value={tdNip}
-                    onChange={(e) => setTdNip(e.target.value)}
-                    placeholder="NIP / NUPTK (jika ada)"
+                    onChange={(e) => setTdNip(sanitizeNipInput(e.target.value))}
+                    placeholder="18 digit angka atau isi -"
                     className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
                   />
                 </div>
@@ -3343,11 +3561,12 @@ export function KepegawaianView({
                     htmlFor="td-asal-sekolah"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Asal Sekolah / Unit Kerja
+                    Asal Sekolah / Unit Kerja <span className="text-rose-500">*</span>
                   </label>
                   <input
                     id="td-asal-sekolah"
                     type="text"
+                    required
                     list={assignedSchool ? undefined : 'kepegawaian-school-presets'}
                     readOnly={Boolean(assignedSchool)}
                     value={assignedSchool ?? tdAsalSekolah}
@@ -3361,21 +3580,50 @@ export function KepegawaianView({
                   />
                 </div>
 
-                <div className="md:col-span-4">
+                <div className="md:col-span-3">
                   <label
-                    htmlFor="td-ttl"
+                    htmlFor="td-tempat-lahir"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Tempat Tanggal Lahir
+                    Tempat Lahir <span className="text-rose-500">*</span>
                   </label>
                   <input
-                    id="td-ttl"
+                    id="td-tempat-lahir"
                     type="text"
-                    value={tdTtl}
-                    onChange={(e) => setTdTtl(e.target.value)}
-                    placeholder="Contoh: Garut, 08 Juni 1990"
+                    required
+                    value={tdTempatLahir}
+                    onChange={(e) => setTdTempatLahir(e.target.value)}
+                    placeholder="Contoh: Garut"
                     className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
                   />
+                </div>
+
+                <div className="md:col-span-3">
+                  <label
+                    htmlFor="td-tanggal-lahir"
+                    className="block text-xs font-semibold text-black dark:text-white mb-1.5"
+                  >
+                    Tanggal Lahir <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="td-tanggal-lahir"
+                      type="date"
+                      required
+                      value={tdTglLahir}
+                      onChange={(e) => setTdTglLahir(e.target.value)}
+                      onClick={() => openDatePickerById('td-tanggal-lahir')}
+                      className="w-full min-h-[40px] pl-3 pr-9 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35 cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => openDatePickerById('td-tanggal-lahir')}
+                      aria-label="Buka kalender tanggal lahir tendik"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-[#7F0D20] dark:text-slate-400 dark:hover:text-[#F4A6B4] cursor-pointer"
+                    >
+                      <Calendar className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="md:col-span-2">
@@ -3383,10 +3631,11 @@ export function KepegawaianView({
                     htmlFor="td-status"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Status
+                    Status <span className="text-rose-500">*</span>
                   </label>
                   <select
                     id="td-status"
+                    required
                     value={tdStatus}
                     onChange={(e) => setTdStatus(e.target.value as KepegawaianStatus)}
                     className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
@@ -3401,10 +3650,11 @@ export function KepegawaianView({
                     htmlFor="td-agama"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Agama
+                    Agama <span className="text-rose-500">*</span>
                   </label>
                   <select
                     id="td-agama"
+                    required
                     value={tdAgama}
                     onChange={(e) => setTdAgama(e.target.value)}
                     className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
@@ -3422,10 +3672,11 @@ export function KepegawaianView({
                     htmlFor="td-ptk"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Jenis PTK
+                    Jenis PTK <span className="text-rose-500">*</span>
                   </label>
                   <select
                     id="td-ptk"
+                    required
                     value={tdJenisPtk}
                     onChange={(e) => setTdJenisPtk(e.target.value)}
                     className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
@@ -3438,15 +3689,16 @@ export function KepegawaianView({
                   </select>
                 </div>
 
-                <div className="md:col-span-2">
+                <div className="md:col-span-4">
                   <label
                     htmlFor="td-pendidikan"
                     className="block text-xs font-semibold text-black dark:text-white mb-1.5"
                   >
-                    Pendidikan Terakhir
+                    Pendidikan Terakhir <span className="text-rose-500">*</span>
                   </label>
                   <select
                     id="td-pendidikan"
+                    required
                     value={tdPendidikan}
                     onChange={(e) => setTdPendidikan(e.target.value)}
                     className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
@@ -3464,7 +3716,7 @@ export function KepegawaianView({
                     idPrefix="td"
                     title="Data SK &amp; Masa Kerja ASN Tendik"
                     nipValue={tdNip}
-                    ttlText={tdTtl}
+                    ttlText={formatTempatTanggalLahir(tdTempatLahir, tdTglLahir)}
                     showGolonganSelect
                     golonganValue={tdGolongan}
                     onGolonganChange={setTdGolongan}

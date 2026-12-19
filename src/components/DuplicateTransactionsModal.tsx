@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, CheckCircle2, Copy, Trash2, X } from 'lucide-react';
 import { formatRupiah } from '../utils/formatters';
@@ -52,15 +52,6 @@ export function DuplicateTransactionsModal({
   onDeleteAllExactDuplicates,
 }: DuplicateTransactionsModalProps) {
   const [activeTab, setActiveTab] = useState<'exact' | 'same-month'>('exact');
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onClose]);
 
   const pemasukanDupGroups = useMemo(
     () =>
@@ -236,9 +227,6 @@ export function DuplicateTransactionsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="duplicate-tx-modal-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
     >
       <div className="w-full max-w-2xl glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#263042] overflow-hidden max-h-[88vh] flex flex-col">
         <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] flex items-center justify-between gap-3">

@@ -71,15 +71,6 @@ export function Daftar1EditModal({
     }
   }, [target]);
 
-  useEffect(() => {
-    if (!target) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [target, onClose]);
-
   if (!target || typeof document === 'undefined') return null;
 
   const categoryLabel =
@@ -96,9 +87,6 @@ export function Daftar1EditModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="daftar1-edit-modal-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#06080C]/75 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
     >
       <div className="w-full max-w-5xl rounded-2xl bg-white dark:bg-[#141923] border border-slate-200 dark:border-[#2A3346] shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col">

@@ -40,7 +40,9 @@ export function UserProfileControl({
   onLogout,
   onNotify,
 }: UserProfileControlProps) {
-  const [userProfile, setUserProfile] = useState<UserProfile>(() => loadUserProfile());
+  const [userProfile, setUserProfile] = useState<UserProfile>(() =>
+    loadUserProfile(currentAccount)
+  );
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const profileFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -53,14 +55,15 @@ export function UserProfileControl({
   const [editFoto, setEditFoto] = useState(userProfile.foto);
 
   useEffect(() => {
-    const sync = () => setUserProfile(loadUserProfile());
+    const sync = () => setUserProfile(loadUserProfile(currentAccount));
+    sync();
     window.addEventListener('user-profile-updated', sync);
     window.addEventListener('storage', sync);
     return () => {
       window.removeEventListener('user-profile-updated', sync);
       window.removeEventListener('storage', sync);
     };
-  }, []);
+  }, [currentAccount]);
 
   const activeProfilePhoto =
     userProfile.foto || (currentAccount ? DEFAULT_PROFILE_PHOTO_URL : '');
@@ -68,7 +71,7 @@ export function UserProfileControl({
   const isEditDefaultLogoPhoto = editFoto === DEFAULT_PROFILE_PHOTO_URL;
 
   const handleOpenProfileModal = () => {
-    const latest = loadUserProfile();
+    const latest = loadUserProfile(currentAccount);
     setEditNama(latest.nama);
     setEditNip(latest.nip);
     setEditHp(latest.hp);
@@ -110,7 +113,7 @@ export function UserProfileControl({
       foto: editFoto,
     };
 
-    saveUserProfile(updated);
+    saveUserProfile(updated, currentAccount);
     setUserProfile(updated);
     setShowProfileModal(false);
     onNotify?.('Profil pengguna berhasil diperbarui!', 'success');

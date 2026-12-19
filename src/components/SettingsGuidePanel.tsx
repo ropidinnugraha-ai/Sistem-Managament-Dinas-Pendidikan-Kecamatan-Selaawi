@@ -326,41 +326,41 @@ export function SettingsGuidePanel({
 
         {/* Pencarian & Tab Seksi */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 no-print">
-          <div className="inline-flex items-center p-1 glass-inset rounded-xl self-start">
+          <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 glass-inset rounded-xl w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setActiveTab('panduan')}
-              className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
+              className={`px-1.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10.5px] sm:text-xs leading-tight font-semibold transition-colors inline-flex flex-col sm:flex-row items-center justify-center text-center gap-1 sm:gap-1.5 sm:whitespace-nowrap ${
                 activeTab === 'panduan'
                   ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
-              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+              <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Panduan Menu</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('pembaruan')}
-              className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
+              className={`px-1.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10.5px] sm:text-xs leading-tight font-semibold transition-colors inline-flex flex-col sm:flex-row items-center justify-center text-center gap-1 sm:gap-1.5 sm:whitespace-nowrap ${
                 activeTab === 'pembaruan'
                   ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
-              <History className="w-3.5 h-3.5" aria-hidden="true" />
+              <History className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Pembaruan Fitur ({syncState.changelog.length})</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('faq')}
-              className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
+              className={`px-1.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10.5px] sm:text-xs leading-tight font-semibold transition-colors inline-flex flex-col sm:flex-row items-center justify-center text-center gap-1 sm:gap-1.5 sm:whitespace-nowrap ${
                 activeTab === 'faq'
                   ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
-              <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+              <HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Tanya Jawab ({GUIDE_FAQS.length})</span>
             </button>
           </div>
@@ -569,7 +569,7 @@ export function SettingsGuidePanel({
                   </span>
                   <span>{faq.question}</span>
                 </p>
-                <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed pl-6">
+                <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed pl-0 sm:pl-6">
                   {faq.answer}
                 </p>
               </div>

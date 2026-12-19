@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Calculator,
@@ -105,15 +105,6 @@ export function MasaKerjaPensiunPanel({
   const [simMkgBln, setSimMkgBln] = useState('');
   const [simPmkTh, setSimPmkTh] = useState('');
   const [simPmkBln, setSimPmkBln] = useState('');
-
-  useEffect(() => {
-    if (!simOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSimOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [simOpen]);
 
   const allRecords = useMemo(
     () =>
@@ -795,9 +786,6 @@ export function MasaKerjaPensiunPanel({
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-sim-asn-title"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setSimOpen(false);
-            }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
           >
             <div className="w-full max-w-3xl glass-panel rounded-2xl p-5 sm:p-6 my-auto shadow-2xl">

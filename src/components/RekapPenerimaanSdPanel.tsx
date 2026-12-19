@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
@@ -139,23 +139,6 @@ export function RekapPenerimaanSdPanel({
 
   // Modal Deteksi & Hapus Transaksi Double
   const [duplicateModalOpen, setDuplicateModalOpen] = useState(false);
-
-  useEffect(() => {
-    if (!editingRowId && !payModalOpen && !detailModal) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (detailModal) {
-          setDetailModal(null);
-        } else if (payModalOpen) {
-          setPayModalOpen(false);
-        } else if (editingRowId) {
-          setEditingRowId(null);
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [editingRowId, payModalOpen, detailModal]);
 
   const arrearsSummary = useMemo(
     () => computeRekapArrearsSummary(state.penerimaanSd, state.tahun, filterBulan),
@@ -1084,9 +1067,6 @@ export function RekapPenerimaanSdPanel({
             role="dialog"
             aria-modal="true"
             aria-labelledby="edit-sd-modal-title"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setEditingRowId(null);
-            }}
           >
             <div className="w-full max-w-2xl glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#263042] overflow-hidden max-h-[90vh] flex flex-col">
               <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] flex items-center justify-between gap-3">
@@ -1237,9 +1217,6 @@ export function RekapPenerimaanSdPanel({
             role="dialog"
             aria-modal="true"
             aria-labelledby="catat-terima-sd-title"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setPayModalOpen(false);
-            }}
           >
             <div className="w-full max-w-xl glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#263042] overflow-hidden max-h-[90vh] flex flex-col">
               <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] flex items-center justify-between gap-3">
@@ -1449,9 +1426,6 @@ export function RekapPenerimaanSdPanel({
             role="dialog"
             aria-modal="true"
             aria-labelledby="detail-tx-sd-title"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setDetailModal(null);
-            }}
           >
             <div className="w-full max-w-lg glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#263042] overflow-hidden max-h-[88vh] flex flex-col">
               <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] flex items-center justify-between gap-3">

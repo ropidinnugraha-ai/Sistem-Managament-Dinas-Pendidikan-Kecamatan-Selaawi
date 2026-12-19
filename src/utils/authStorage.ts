@@ -350,7 +350,7 @@ export function syncSchoolAccountsWithProfilSekolah(
 
         if (cur.mustChangeDefaultCredentials && cur.defaultCredentialTag === 'user') {
           const oldUsernameNorm = normalizeUsername(cur.username);
-          const expectedDisplayName = `Operator ${entry.namaSekolah}`;
+          const expectedDisplayName = entry.npsn.trim() || npsnUsername;
           if (
             oldUsernameNorm !== npsnUsername &&
             !next.some(
@@ -396,7 +396,7 @@ export function syncSchoolAccountsWithProfilSekolah(
           return {
             id: `acc-school-${slug || npsnUsername}`,
             username: npsnUsername,
-            displayName: `Operator ${namaSekolah}`,
+            displayName: npsnUsername,
             role: 'operator' as const,
             assignedSchool: namaSekolah,
             passwordHash: hash,
@@ -709,7 +709,7 @@ export function updateManagedAccountScope(
       cleanSchool &&
       (!current.displayName.trim() || current.displayName.startsWith('Operator '))
     ) {
-      nextDisplayName = `Operator ${cleanSchool}`;
+      nextDisplayName = syncedNpsnUsername.trim() || cleanNpsn;
     }
   }
 
@@ -823,9 +823,64 @@ export function saveAuthConfig(config: AuthConfig): void {
   }
 }
 
-export function loadUserProfile(): UserProfile {
+function getUserProfileStorageKey(account?: LocalAuthAccount | null): string {
+  if (account && account.role === 'operator') {
+    return `${USER_PROFILE_STORAGE_KEY}_acc_${account.id}`;
+  }
+  return USER_PROFILE_STORAGE_KEY;
+}
+
+export function loadUserProfile(account?: LocalAuthAccount | null): UserProfile {
+  const isSchoolOperator = account?.role === 'operator';
+  const storageKey = getUserProfileStorageKey(account);
+
+  if (isSchoolOperator && account) {
+    const defaultSchoolName = account.displayName.trim() || account.username.trim();
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) {
+        return {
+          nama: defaultSchoolName,
+          nip: '',
+          hp: '',
+          email: account.email || '',
+          alamat: '',
+          foto: DEFAULT_PROFILE_PHOTO_URL,
+        };
+      }
+      const parsed = JSON.parse(raw);
+      const storedFoto =
+        typeof parsed.foto === 'string' && parsed.foto.trim()
+          ? parsed.foto
+          : DEFAULT_PROFILE_PHOTO_URL;
+      return {
+        nama:
+          typeof parsed.nama === 'string' && parsed.nama.trim()
+            ? parsed.nama.trim()
+            : defaultSchoolName,
+        nip: typeof parsed.nip === 'string' ? parsed.nip : '',
+        hp: typeof parsed.hp === 'string' ? parsed.hp : '',
+        email:
+          typeof parsed.email === 'string'
+            ? parsed.email
+            : account.email || '',
+        alamat: typeof parsed.alamat === 'string' ? parsed.alamat : '',
+        foto: storedFoto,
+      };
+    } catch {
+      return {
+        nama: defaultSchoolName,
+        nip: '',
+        hp: '',
+        email: account.email || '',
+        alamat: '',
+        foto: DEFAULT_PROFILE_PHOTO_URL,
+      };
+    }
+  }
+
   try {
-    const raw = localStorage.getItem(USER_PROFILE_STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     const auth = loadAuthConfig();
     if (!raw) {
       const defaultProf: UserProfile = {
@@ -836,7 +891,7 @@ export function loadUserProfile(): UserProfile {
         alamat: 'Kecamatan Selaawi, Kabupaten Garut, Jawa Barat',
         foto: DEFAULT_PROFILE_PHOTO_URL,
       };
-      saveUserProfile(defaultProf);
+      saveUserProfile(defaultProf, account);
       return defaultProf;
     }
     const parsed = JSON.parse(raw);
@@ -873,15 +928,21 @@ export function loadUserProfile(): UserProfile {
   }
 }
 
-export function saveUserProfile(profile: UserProfile): void {
+export function saveUserProfile(
+  profile: UserProfile,
+  account?: LocalAuthAccount | null
+): void {
   try {
-    localStorage.setItem(USER_PROFILE_STORAGE_KEY, JSON.stringify(profile));
-    const auth = loadAuthConfig();
-    saveAuthConfig({
-      ...auth,
-      hp: profile.hp,
-      email: profile.email,
-    });
+    const storageKey = getUserProfileStorageKey(account);
+    localStorage.setItem(storageKey, JSON.stringify(profile));
+    if (!account || account.role !== 'operator') {
+      const auth = loadAuthConfig();
+      saveAuthConfig({
+        ...auth,
+        hp: profile.hp,
+        email: profile.email,
+      });
+    }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('user-profile-updated'));
     }
