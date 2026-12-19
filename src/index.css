@@ -113,6 +113,17 @@
   transform: translateZ(0);
 }
 
+/* Complete background scroll isolation whenever a modal dialog is open */
+html[data-modal-open='true'],
+body[data-modal-open='true'] {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+[role='dialog'][aria-modal='true'] {
+  overscroll-behavior: contain;
+}
+
 /* Frosted Glassmorphism UI System — Light & Dark Mode */
 .glass-bar {
   background: rgba(255, 255, 255, 0.66);

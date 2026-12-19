@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MonitorDown, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
@@ -53,13 +54,15 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
         <span className={compact ? 'hidden sm:inline' : ''}>Pasang WebApp</span>
       </button>
 
-      {showGuide && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="pwa-install-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06080C]/75 backdrop-blur-sm p-4"
-        >
+      {showGuide &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pwa-install-title"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#06080C]/75 backdrop-blur-sm p-4"
+          >
           <div className="w-full max-w-md glass-panel rounded-2xl p-6 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -141,9 +144,10 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
             >
               Mengerti
             </button>
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   );
 }

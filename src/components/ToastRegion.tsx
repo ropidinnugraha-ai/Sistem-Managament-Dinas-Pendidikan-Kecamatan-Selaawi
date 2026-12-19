@@ -17,7 +17,7 @@ export function ToastRegion({ toasts }: ToastRegionProps) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-24 right-4 md:bottom-5 md:right-5 z-50 flex flex-col gap-2 pointer-events-none no-print"
+      className="fixed bottom-24 right-4 md:bottom-5 md:right-5 z-[150] flex flex-col gap-2 pointer-events-none no-print"
     >
       {toasts.map((toast) => {
         const isError = toast.variant === 'error';
