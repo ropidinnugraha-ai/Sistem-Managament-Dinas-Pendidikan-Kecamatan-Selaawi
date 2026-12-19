@@ -48,11 +48,11 @@
 /* Top-mounted table horizontal scrollbar — Obsidian & Ember */
 .top-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(234, 88, 12, 0.65) rgba(100, 116, 139, 0.14);
+  scrollbar-color: rgba(127, 13, 32, 0.65) rgba(100, 116, 139, 0.14);
 }
 
 .dark .top-scrollbar {
-  scrollbar-color: rgba(249, 115, 22, 0.6) rgba(255, 255, 255, 0.06);
+  scrollbar-color: rgba(168, 24, 50, 0.6) rgba(255, 255, 255, 0.06);
 }
 
 .top-scrollbar::-webkit-scrollbar {
@@ -69,20 +69,20 @@
 }
 
 .top-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(234, 88, 12, 0.72);
+  background: rgba(127, 13, 32, 0.72);
   border-radius: 9999px;
 }
 
 .top-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(194, 65, 12, 0.9);
+  background: rgba(94, 7, 23, 0.9);
 }
 
 .dark .top-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(249, 115, 22, 0.68);
+  background: rgba(168, 24, 50, 0.68);
 }
 
 .dark .top-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(251, 146, 60, 0.9);
+  background: rgba(212, 150, 66, 0.9);
 }
 
 .no-native-scrollbar {
@@ -189,9 +189,9 @@
 
 .glass-input:focus {
   background: rgba(255, 255, 255, 0.9);
-  border-color: #EA580C;
+  border-color: #7F0D20;
   outline: none;
-  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14);
+  box-shadow: 0 0 0 3px rgba(127, 13, 32, 0.14);
 }
 
 .dark .glass-input {
@@ -203,8 +203,8 @@
 
 .dark .glass-input:focus {
   background: rgba(16, 21, 31, 0.78);
-  border-color: #F97316;
-  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.2);
+  border-color: #A81832;
+  box-shadow: 0 0 0 3px rgba(168, 24, 50, 0.2);
 }
 
 .glass-input option,
@@ -220,14 +220,14 @@
 }
 
 .glass-btn-primary {
-  background: #EA580C;
-  border: 1px solid #C2410C;
-  box-shadow: 0 1px 2px rgba(194, 65, 12, 0.25);
+  background: #7F0D20;
+  border: 1px solid #5E0717;
+  box-shadow: 0 1px 2px rgba(94, 7, 23, 0.25);
   transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .glass-btn-primary:hover {
-  background: #C2410C;
+  background: #5E0717;
 }
 
 .glass-btn-secondary {
@@ -252,21 +252,21 @@
 
 .dark .glass-btn-secondary:hover {
   background: rgba(30, 38, 54, 0.76);
-  border-color: rgba(249, 115, 22, 0.45);
+  border-color: rgba(168, 24, 50, 0.45);
 }
 
 .glass-tab-active {
-  background: rgba(255, 247, 237, 0.82);
+  background: rgba(253, 242, 244, 0.82);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(234, 88, 12, 0.38);
+  border: 1px solid rgba(127, 13, 32, 0.38);
 }
 
 .dark .glass-tab-active {
-  background: rgba(234, 88, 12, 0.2);
+  background: rgba(127, 13, 32, 0.34);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(249, 115, 22, 0.48);
+  border: 1px solid rgba(168, 24, 50, 0.55);
 }
 
 /* Simple hairline section divider */
@@ -277,6 +277,190 @@
 
 .dark .bamboo-node-divider {
   background: #263042;
+}
+
+/* Smooth UI Motion System (GPU-composited transform & opacity) */
+:root {
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes simaViewEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.994);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes simaPopoverUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes simaPopoverDown {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.95);
+  }
+}
+
+@keyframes simaDropdownIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes simaBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes simaBackdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes simaDrawerIn {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes simaDrawerOut {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+@keyframes simaModalIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes simaToastIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-view-enter {
+  animation: simaViewEnter 340ms var(--ease-smooth) both;
+  will-change: transform, opacity;
+}
+
+.animate-popover-up {
+  animation: simaPopoverUp 290ms var(--ease-spring) both;
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+}
+
+.animate-popover-down {
+  animation: simaPopoverDown 190ms var(--ease-smooth) both;
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+}
+
+.animate-dropdown-in {
+  animation: simaDropdownIn 220ms var(--ease-smooth) both;
+  transform-origin: top left;
+  will-change: transform, opacity;
+}
+
+.animate-backdrop-in {
+  animation: simaBackdropIn 240ms var(--ease-smooth) both;
+}
+
+.animate-backdrop-out {
+  animation: simaBackdropOut 200ms var(--ease-smooth) both;
+}
+
+.animate-drawer-in {
+  animation: simaDrawerIn 320ms var(--ease-spring) both;
+  will-change: transform;
+}
+
+.animate-drawer-out {
+  animation: simaDrawerOut 230ms var(--ease-smooth) both;
+  will-change: transform;
+}
+
+.animate-modal-in {
+  animation: simaModalIn 260ms var(--ease-spring) both;
+  will-change: transform, opacity;
+}
+
+.animate-toast-in {
+  animation: simaToastIn 280ms var(--ease-spring) both;
+  will-change: transform, opacity;
+}
+
+.accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 280ms var(--ease-smooth),
+    opacity 220ms var(--ease-smooth);
+}
+
+.accordion-panel[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.accordion-panel > div {
+  overflow: hidden;
+}
+
+.dock-pill-slider {
+  transition:
+    transform 360ms var(--ease-spring),
+    opacity 200ms var(--ease-smooth);
+  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {

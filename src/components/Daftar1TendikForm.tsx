@@ -339,7 +339,7 @@ export function Daftar1TendikForm({
                   )?.namaSekolah ?? ''
             }
             onChange={(e) => handleSelectSchoolPreset(e.target.value)}
-            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 disabled:opacity-80"
+            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35 disabled:opacity-80"
           >
             {!assignedSchool && <option value="">-- Pilih dari 29 Sekolah --</option>}
             {schoolOptions.map((opt) => (
@@ -369,7 +369,7 @@ export function Daftar1TendikForm({
               if (assignedSchool) return;
               onChangeFormData((prev) => ({ ...prev, namaSekolah: e.target.value }));
             }}
-            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35 read-only:opacity-80"
+            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35 read-only:opacity-80"
           />
         </div>
 
@@ -383,7 +383,7 @@ export function Daftar1TendikForm({
               onClick={() => onChangeFormData((prev) => ({ ...prev, statusSekolah: 'N' }))}
               className={`rounded-lg text-xs font-semibold transition-all ${
                 formData.statusSekolah === 'N'
-                  ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
+                  ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
                   : 'text-slate-700 dark:text-slate-300'
               }`}
             >
@@ -394,7 +394,7 @@ export function Daftar1TendikForm({
               onClick={() => onChangeFormData((prev) => ({ ...prev, statusSekolah: 'S' }))}
               className={`rounded-lg text-xs font-semibold transition-all ${
                 formData.statusSekolah === 'S'
-                  ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
+                  ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
                   : 'text-slate-700 dark:text-slate-300'
               }`}
             >
@@ -419,7 +419,7 @@ export function Daftar1TendikForm({
             onChange={(e) =>
               onChangeFormData((prev) => ({ ...prev, npsn: e.target.value }))
             }
-            className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
+            className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
           />
         </div>
 
@@ -436,7 +436,7 @@ export function Daftar1TendikForm({
             onChange={(e) =>
               onChangeFormData((prev) => ({ ...prev, bulan: e.target.value }))
             }
-            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
+            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
           >
             {SISWA_BULAN_OPTIONS.map((b) => (
               <option key={b} value={b}>
@@ -462,7 +462,7 @@ export function Daftar1TendikForm({
             onChange={(e) =>
               onChangeFormData((prev) => ({ ...prev, tahun: e.target.value }))
             }
-            className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
+            className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
           />
         </div>
 
@@ -480,7 +480,7 @@ export function Daftar1TendikForm({
             onChange={(e) =>
               onChangeFormData((prev) => ({ ...prev, tanggalInput: e.target.value }))
             }
-            className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
+            className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
           />
         </div>
       </div>
@@ -521,7 +521,7 @@ export function Daftar1TendikForm({
                 onClick={() => setFormTab(tab.id)}
                 className={`min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                   formTab === tab.id
-                    ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C] font-semibold'
+                    ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4] font-semibold'
                     : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -532,7 +532,7 @@ export function Daftar1TendikForm({
 
           <div className="text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums">
             Total Tendik Sekolah Ini:{' '}
-            <span className="font-mono font-bold text-[#C2410C] dark:text-[#FB923C]">
+            <span className="font-mono font-bold text-[#5E0717] dark:text-[#F4A6B4]">
               {currentSubtotals.totalTendik}
             </span>
           </div>
@@ -542,7 +542,7 @@ export function Daftar1TendikForm({
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wide text-[#C2410C] dark:text-[#FB923C]">
+                <h4 className="text-xs font-bold uppercase tracking-wide text-[#5E0717] dark:text-[#F4A6B4]">
                   STATUS — ASN
                 </h4>
                 <span className="text-xs font-mono font-semibold text-black dark:text-white tabular-nums">
@@ -568,7 +568,7 @@ export function Daftar1TendikForm({
 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wide text-[#C2410C] dark:text-[#FB923C]">
+                <h4 className="text-xs font-bold uppercase tracking-wide text-[#5E0717] dark:text-[#F4A6B4]">
                   STATUS — NON ASN
                 </h4>
                 <span className="text-xs font-mono font-semibold text-black dark:text-white tabular-nums">
@@ -598,7 +598,7 @@ export function Daftar1TendikForm({
         {formTab === 'agama' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold uppercase tracking-wide text-[#C2410C] dark:text-[#FB923C]">
+              <h4 className="text-xs font-bold uppercase tracking-wide text-[#5E0717] dark:text-[#F4A6B4]">
                 TENAGA KEPENDIDIKAN — AGAMA
               </h4>
               <span className="text-xs font-mono font-semibold text-black dark:text-white tabular-nums">
@@ -627,7 +627,7 @@ export function Daftar1TendikForm({
         {formTab === 'jenis-ptk' && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-xs font-bold uppercase tracking-wide text-[#C2410C] dark:text-[#FB923C]">
+              <h4 className="text-xs font-bold uppercase tracking-wide text-[#5E0717] dark:text-[#F4A6B4]">
                 TENAGA KEPENDIDIKAN — JENIS PTK
               </h4>
               <span className="text-xs font-mono font-semibold text-black dark:text-white tabular-nums">
@@ -661,7 +661,7 @@ export function Daftar1TendikForm({
         {formTab === 'pendidikan' && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-xs font-bold uppercase tracking-wide text-[#C2410C] dark:text-[#FB923C]">
+              <h4 className="text-xs font-bold uppercase tracking-wide text-[#5E0717] dark:text-[#F4A6B4]">
                 TENAGA KEPENDIDIKAN — PENDIDIKAN TERAKHIR
               </h4>
               <span className="text-xs font-mono font-semibold text-black dark:text-white tabular-nums">

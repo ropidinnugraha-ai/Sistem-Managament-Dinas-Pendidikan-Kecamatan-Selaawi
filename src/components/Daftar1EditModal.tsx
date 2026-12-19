@@ -104,7 +104,7 @@ export function Daftar1EditModal({
       <div className="w-full max-w-5xl rounded-2xl bg-white dark:bg-[#141923] border border-slate-200 dark:border-[#2A3346] shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col">
         <div className="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-[#2A3346] flex items-start justify-between gap-4 shrink-0">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#C2410C] dark:text-[#FB923C]">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#5E0717] dark:text-[#F4A6B4]">
               {categoryLabel}
             </p>
             <h3

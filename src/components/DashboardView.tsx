@@ -230,9 +230,9 @@ function resolveActivityDisplayMeta(log: ActivityLogItem): {
 function getDataTypeTextClass(module: ActivityModule): string {
   switch (module) {
     case 'keuangan':
-      return 'text-[#C2410C] dark:text-[#FB923C]';
+      return 'text-[#5E0717] dark:text-[#F4A6B4]';
     case 'surat':
-      return 'text-amber-700 dark:text-[#FBBF24]';
+      return 'text-amber-700 dark:text-[#E5B46B]';
     case 'daftar-1':
       return 'text-violet-700 dark:text-[#A78BFA]';
     case 'kepegawaian':
@@ -1202,15 +1202,15 @@ export function DashboardView({
   const renderActivityIcon = (module: ActivityModule) => {
     switch (module) {
       case 'keuangan':
-        return <Wallet className="w-3.5 h-3.5 text-[#FB923C]" aria-hidden="true" />;
+        return <Wallet className="w-3.5 h-3.5 text-[#F4A6B4]" aria-hidden="true" />;
       case 'surat':
-        return <Mail className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />;
+        return <Mail className="w-3.5 h-3.5 text-[#E5B46B]" aria-hidden="true" />;
       case 'daftar-1':
         return <ListChecks className="w-3.5 h-3.5 text-[#A78BFA]" aria-hidden="true" />;
       case 'kepegawaian':
         return <IdCard className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />;
       case 'agenda':
-        return <CalendarIcon className="w-3.5 h-3.5 text-[#F59E0B]" aria-hidden="true" />;
+        return <CalendarIcon className="w-3.5 h-3.5 text-[#D49642]" aria-hidden="true" />;
       default:
         return <ClipboardList className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />;
     }
@@ -1241,7 +1241,7 @@ export function DashboardView({
         >
           {allSectionsCollapsed ? (
             <>
-              <ChevronDown className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
               <span>Bentangkan Semua</span>
             </>
           ) : (
@@ -1254,8 +1254,8 @@ export function DashboardView({
       </div>
 
       {(isCloudAdmin || isCloudSchoolOperator) && pendingApprovalCount > 0 && onOpenKepegawaian && (
-        <div className="rounded-2xl border border-[#EA580C]/40 bg-[#EA580C]/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs no-print">
-          <div className="flex items-center gap-2 text-[#9A3412] dark:text-[#FDBA74] font-medium">
+        <div className="rounded-2xl border border-[#7F0D20]/40 bg-[#7F0D20]/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs no-print">
+          <div className="flex items-center gap-2 text-[#520614] dark:text-[#E898A8] font-medium">
             <ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>
               {isCloudAdmin
@@ -1279,10 +1279,10 @@ export function DashboardView({
         profilGuruList.length === 0 &&
         profilTendikList.length === 0 &&
         daftar1Recap.totalEntri === 0 && (
-          <section className="glass-panel rounded-2xl p-5 sm:p-6 border border-[#EA580C]/30 bg-gradient-to-br from-[#EA580C]/10 via-transparent to-sky-500/5 no-print">
+          <section className="glass-panel rounded-2xl p-3.5 sm:p-6 border border-[#7F0D20]/30 bg-gradient-to-br from-[#7F0D20]/10 via-transparent to-sky-500/5 no-print">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1.5 max-w-2xl">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#C2410C] dark:text-[#FB923C]">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#5E0717] dark:text-[#F4A6B4]">
                   Selamat Datang di Portal Sekolah
                 </p>
                 <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">
@@ -1372,8 +1372,8 @@ export function DashboardView({
               </button>
             </div>
             {isCloudSchoolOperator ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
-                <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
+                <article className="glass-panel rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -1385,7 +1385,7 @@ export function DashboardView({
                         </p>
                       </div>
                       <span className="w-9 h-9 rounded-xl glass-inset flex items-center justify-center shrink-0">
-                        <Building2 className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                        <Building2 className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
                       </span>
                     </div>
                     <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -1398,7 +1398,7 @@ export function DashboardView({
                     <button
                       type="button"
                       onClick={() => onOpenKepegawaian?.('profil-sekolah')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] hover:underline"
                     >
                       <span>Kelola Profil Sekolah</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1406,15 +1406,15 @@ export function DashboardView({
                   </div>
                 </article>
 
-                <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
-                  <div className="space-y-3">
+                <article className="glass-panel rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
+                  <div className="space-y-2.5 sm:space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                           Kepegawaian · Profil Guru
                         </p>
                         <div className="mt-1 flex items-baseline gap-2">
-                          <span className="font-mono font-bold text-2xl sm:text-3xl text-black dark:text-white tabular-nums">
+                          <span className="font-mono font-bold text-xl sm:text-3xl text-black dark:text-white tabular-nums">
                             {profilGuruList.length}
                           </span>
                           <span className="text-xs text-slate-600 dark:text-slate-300">guru terdata</span>
@@ -1433,7 +1433,7 @@ export function DashboardView({
                     <button
                       type="button"
                       onClick={() => onOpenKepegawaian?.('profil-guru')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] hover:underline"
                     >
                       <span>Kelola Data Guru</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1441,15 +1441,15 @@ export function DashboardView({
                   </div>
                 </article>
 
-                <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
-                  <div className="space-y-3">
+                <article className="glass-panel rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
+                  <div className="space-y-2.5 sm:space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                           Kepegawaian · Tendik &amp; Persetujuan
                         </p>
                         <div className="mt-1 flex items-baseline gap-2">
-                          <span className="font-mono font-bold text-2xl sm:text-3xl text-black dark:text-white tabular-nums">
+                          <span className="font-mono font-bold text-xl sm:text-3xl text-black dark:text-white tabular-nums">
                             {profilTendikList.length}
                           </span>
                           <span className="text-xs text-slate-600 dark:text-slate-300">tendik terdata</span>
@@ -1469,14 +1469,14 @@ export function DashboardView({
                     <button
                       type="button"
                       onClick={() => onOpenKepegawaian?.('persetujuan-data')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#EA580C]"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#7F0D20]"
                     >
                       <span>Status Pengajuan</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onOpenKepegawaian?.('profil-tendik')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] hover:underline"
                     >
                       <span>Kelola Data Tendik</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1484,15 +1484,15 @@ export function DashboardView({
                   </div>
                 </article>
 
-                <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
-                  <div className="space-y-3">
+                <article className="glass-panel rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
+                  <div className="space-y-2.5 sm:space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                           Administrasi · Daftar 1 Sekolah
                         </p>
                         <div className="mt-1 flex items-baseline gap-2">
-                          <span className="font-mono font-bold text-2xl sm:text-3xl text-black dark:text-white tabular-nums">
+                          <span className="font-mono font-bold text-xl sm:text-3xl text-black dark:text-white tabular-nums">
                             {daftar1Recap.totalSiswa}
                           </span>
                           <span className="text-xs text-slate-600 dark:text-slate-300">
@@ -1512,7 +1512,7 @@ export function DashboardView({
                     <button
                       type="button"
                       onClick={() => onOpenAdministrasi('daftar-1')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] hover:underline"
                     >
                       <span>Kelola Daftar 1</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1521,17 +1521,17 @@ export function DashboardView({
                 </article>
               </div>
             ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-5">
         {/* Rekap Surat */}
-        <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-3">
+        <article className="glass-panel rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
+          <div className="space-y-2.5 sm:space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                   Administrasi · Surat
                 </p>
                 <div className="mt-1 flex items-baseline gap-2">
-                  <span className="font-mono font-bold text-2xl sm:text-3xl text-black dark:text-white tabular-nums">
+                  <span className="font-mono font-bold text-xl sm:text-3xl text-black dark:text-white tabular-nums">
                     {suratRecap.total}
                   </span>
                   <span className="text-xs text-slate-600 dark:text-slate-300">
@@ -1540,7 +1540,7 @@ export function DashboardView({
                 </div>
               </div>
               <span className="w-9 h-9 rounded-xl glass-inset flex items-center justify-center shrink-0">
-                <Mail className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                <Mail className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
               </span>
             </div>
 
@@ -1573,7 +1573,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onOpenAdministrasi('surat')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] hover:underline"
             >
               <span>Kelola Surat</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1582,7 +1582,7 @@ export function DashboardView({
         </article>
 
         {/* Rekap Daftar 1 */}
-        <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+        <article className="glass-panel rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -1626,7 +1626,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onOpenAdministrasi('daftar-1')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline shrink-0"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] hover:underline shrink-0"
             >
               <span>Buka Daftar 1</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1635,7 +1635,7 @@ export function DashboardView({
         </article>
 
         {/* Rekap Keuangan (Tersinkron dengan Rekap Keseluruhan + Pie Chart) */}
-        <article className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+        <article className="glass-panel rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -1649,16 +1649,16 @@ export function DashboardView({
                 </p>
               </div>
               <span className="w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0">
-                <Wallet className="w-4 h-4 text-[#F59E0B] dark:text-[#FBBF24]" aria-hidden="true" />
+                <Wallet className="w-4 h-4 text-[#D49642] dark:text-[#E5B46B]" aria-hidden="true" />
               </span>
             </div>
 
             {/* Pie Chart + Legenda */}
-            <div className="flex items-center gap-3.5 pt-1">
-              <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
+            <div className="flex items-center gap-3 sm:gap-3.5 pt-1">
+              <div className="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 flex items-center justify-center">
                 <svg
                   viewBox="0 0 100 100"
-                  className="w-24 h-24 overflow-visible drop-shadow-xs"
+                  className="w-20 h-20 sm:w-24 sm:h-24 overflow-visible drop-shadow-xs"
                   role="img"
                   aria-label={`Pie chart perbandingan Total Penerimaan ${keuanganRecap.penerimaanShare.toFixed(1)}% dan Total Pembayaran ${keuanganRecap.pembayaranShare.toFixed(1)}%`}
                 >
@@ -1728,7 +1728,7 @@ export function DashboardView({
                           -Math.PI / 2 + keuanganRecap.penerimaanAngle,
                           Math.PI * 1.5
                         )}
-                        className="fill-[#E05A2B] dark:fill-[#F97316] stroke-white/80 dark:stroke-[#141923] stroke-[1.5] cursor-pointer transition-all duration-200"
+                        className="fill-[#96142B] dark:fill-[#A81832] stroke-white/80 dark:stroke-[#141923] stroke-[1.5] cursor-pointer transition-all duration-200"
                         style={{
                           transform: hoveredPieSlice === 'pembayaran' ? 'scale(1.05)' : 'scale(1)',
                           transformOrigin: '50px 50px',
@@ -1837,7 +1837,7 @@ export function DashboardView({
                     <p
                       className={`font-mono font-bold text-xs sm:text-[13px] tabular-nums truncate mt-0.5 ${
                         keuanganRecap.saldoRincianHarian >= 0
-                          ? 'text-[#C2410C] dark:text-[#FB923C]'
+                          ? 'text-[#5E0717] dark:text-[#F4A6B4]'
                           : 'text-rose-700 dark:text-rose-400'
                       }`}
                     >
@@ -1888,7 +1888,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={onStartRecording}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F172A] dark:text-slate-200 hover:text-[#EA580C] dark:hover:text-[#FB923C]"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F172A] dark:text-slate-200 hover:text-[#7F0D20] dark:hover:text-[#F4A6B4]"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Catat Kas</span>
@@ -1896,7 +1896,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onOpenKeuangan('rekap-keseluruhan')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] hover:underline"
             >
               <span>Rekap Keuangan</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1912,17 +1912,17 @@ export function DashboardView({
       {/* Pengingat Pensiun ASN */}
       <section
         aria-label="Pengingat Pensiun ASN"
-        className={`glass-panel rounded-2xl p-5 ${
+        className={`glass-panel rounded-2xl p-3.5 sm:p-5 ${
           collapsedSections.pensiun ? '' : 'space-y-4'
         } ${
           asnRetirementSummary.sudahBupCount > 0 || asnRetirementSummary.segeraCount > 0
-            ? 'dark:border-[#EA580C]/55'
+            ? 'dark:border-[#7F0D20]/55'
             : ''
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
-            <div className="p-2 rounded-xl bg-[#EA580C]/10 text-[#C2410C] dark:text-[#FB923C] shrink-0">
+            <div className="p-2 rounded-xl bg-[#7F0D20]/10 text-[#5E0717] dark:text-[#F4A6B4] shrink-0">
               <CalendarClock className="w-4 h-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
@@ -1945,7 +1945,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => onOpenKepegawaian('masa-pensiun')}
-                className="min-h-[32px] px-3 py-1.5 glass-btn-secondary rounded-lg text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] inline-flex items-center gap-1.5"
+                className="min-h-[32px] px-3 py-1.5 glass-btn-secondary rounded-lg text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] inline-flex items-center gap-1.5"
               >
                 <span>Kelola Masa Pensiun</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2052,7 +2052,7 @@ export function DashboardView({
         <div className="px-5 py-3.5 border-b border-slate-200 dark:border-[#263042] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0">
-              <CalendarIcon className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+              <CalendarIcon className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <h2 className="font-display font-bold text-base text-black dark:text-white">
@@ -2084,7 +2084,7 @@ export function DashboardView({
         {!collapsedSections.kalender && (
         <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-[#263042]">
           {/* Kalender */}
-          <div className="lg:col-span-5 p-5 space-y-4">
+          <div className="lg:col-span-5 p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
             <div className="flex items-center justify-between gap-2">
                 <div>
                   <h3 className="font-display font-bold text-sm sm:text-base text-black dark:text-white">
@@ -2165,11 +2165,11 @@ export function DashboardView({
                       title={tooltipText}
                       className={`h-9 rounded-lg flex flex-col items-center justify-center transition-colors relative tabular-nums ${
                         isSelected
-                          ? 'bg-[#EA580C] text-white font-semibold shadow-sm'
+                          ? 'bg-[#7F0D20] text-white font-semibold shadow-sm'
                           : isToday && isCutiBersama
                             ? 'ring-1 ring-violet-500/70 dark:ring-violet-400/70 bg-violet-500/12 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 font-semibold hover:bg-violet-500/20'
                             : isToday
-                              ? 'ring-1 ring-[#EA580C]/70 dark:ring-[#F97316]/75 text-[#C2410C] dark:text-[#FB923C] font-semibold hover:bg-slate-100 dark:hover:bg-white/10'
+                              ? 'ring-1 ring-[#7F0D20]/70 dark:ring-[#A81832]/75 text-[#5E0717] dark:text-[#F4A6B4] font-semibold hover:bg-slate-100 dark:hover:bg-white/10'
                               : isHoliday || isSunday
                                 ? 'text-rose-700 dark:text-rose-400 font-semibold hover:bg-slate-100 dark:hover:bg-white/10'
                                 : isCutiBersama
@@ -2234,7 +2234,7 @@ export function DashboardView({
             </div>
 
             {/* Agenda & Keterangan (3 Kategori: Hari Libur Nasional, Agenda yang dibuat, Catatan Keuangan) */}
-            <div className="lg:col-span-7 p-5 flex flex-col gap-4">
+            <div className="lg:col-span-7 p-3.5 sm:p-5 flex flex-col gap-3.5 sm:gap-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="font-display font-bold text-base text-black dark:text-white">
@@ -2421,7 +2421,7 @@ export function DashboardView({
                               className={`mt-0.5 w-4.5 h-4.5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
                                 item.selesai
                                   ? 'bg-emerald-600 border-emerald-600 text-white'
-                                  : 'border-slate-400/70 dark:border-slate-500 hover:border-[#EA580C]'
+                                  : 'border-slate-400/70 dark:border-slate-500 hover:border-[#7F0D20]'
                               }`}
                             >
                               {item.selesai && <Check className="w-3 h-3" aria-hidden="true" />}
@@ -2471,7 +2471,7 @@ export function DashboardView({
                 {/* 3. Catatan Keuangan & Administrasi */}
                 <div className="p-3.5 rounded-xl glass-inset space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#C2410C] dark:text-[#FB923C]">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5E0717] dark:text-[#F4A6B4]">
                       3. Catatan Keuangan & Administrasi ({selectedDateRecords.length})
                     </p>
                   </div>
@@ -2491,7 +2491,7 @@ export function DashboardView({
                             key={rec.id}
                             type="button"
                             onClick={rec.onNavigate}
-                            className="w-full py-2 first:pt-0 last:pb-0 text-left flex items-start justify-between gap-2.5 text-slate-700 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-[#FB923C] transition-colors"
+                            className="w-full py-2 first:pt-0 last:pb-0 text-left flex items-start justify-between gap-2.5 text-slate-700 dark:text-slate-300 hover:text-[#7F0D20] dark:hover:text-[#F4A6B4] transition-colors"
                           >
                             <div className="min-w-0 flex-1">
                               <p className="truncate font-medium">

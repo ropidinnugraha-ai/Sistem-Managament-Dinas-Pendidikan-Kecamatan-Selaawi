@@ -217,12 +217,34 @@ export function LoginScreen({
     }
   };
 
+  const isDefaultLogo = customIcon === '/sima-selaawi-logo.png';
+  const isImageIcon =
+    customIcon.startsWith('data:image/') ||
+    customIcon.startsWith('http') ||
+    customIcon.startsWith('/');
+
   const renderAppIcon = () => {
-    if (customIcon.startsWith('data:image/') || customIcon.startsWith('http')) {
+    if (isDefaultLogo) {
+      return (
+        <>
+          <img
+            src="/sima-selaawi-logo.png"
+            alt="Logo SiMa Selaawi — Sistem Informasi Manajemen Sekolah Selaawi"
+            className="w-full h-full object-contain dark:hidden"
+          />
+          <img
+            src="/sima-selaawi-logo-dark.png"
+            alt="Logo SiMa Selaawi — Sistem Informasi Manajemen Sekolah Selaawi"
+            className="w-full h-full object-contain hidden dark:block"
+          />
+        </>
+      );
+    }
+    if (isImageIcon) {
       return (
         <img
           src={customIcon}
-          alt="Icon Aplikasi"
+          alt="Logo Aplikasi"
           className="w-full h-full object-cover rounded-2xl"
         />
       );
@@ -268,7 +290,7 @@ export function LoginScreen({
               </>
             ) : (
               <>
-                <Moon className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
+                <Moon className="w-3.5 h-3.5 text-[#5E0717]" aria-hidden="true" />
                 <span>Mode Gelap</span>
               </>
             )}
@@ -277,16 +299,31 @@ export function LoginScreen({
       </div>
 
       <div className="w-full max-w-md my-auto relative z-10 glass-panel rounded-2xl p-6 sm:p-8 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.22)] dark:shadow-[0_24px_56px_-14px_rgba(0,0,0,0.75)]">
-        <div className="text-center mb-5">
-          <div className="w-14 h-14 rounded-2xl bg-[#EA580C] border border-[#FB923C]/30 shadow-md flex items-center justify-center mx-auto mb-4 overflow-hidden">
+        <div className="text-center mb-4">
+          <div
+            className={
+              isDefaultLogo
+                ? 'w-full max-w-[196px] sm:max-w-[224px] aspect-[3/2] flex items-center justify-center mx-auto mb-2 select-none'
+                : `w-14 h-14 rounded-2xl shadow-md flex items-center justify-center mx-auto mb-3 overflow-hidden ${
+                    isImageIcon
+                      ? 'bg-transparent border border-slate-300/60 dark:border-white/20 p-0.5'
+                      : 'bg-[#7F0D20] border border-[#F4A6B4]/30'
+                  }`
+            }
+          >
             {renderAppIcon()}
           </div>
-          <p className="text-xs font-semibold text-[#C2410C] dark:text-[#FB923C]">
-            Portal Administrasi · Disdik Kecamatan Selaawi
-          </p>
-          <h1 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-[#F8FAFC] tracking-tight leading-snug mt-1">
-            {customTitle}
-          </h1>
+          {!isDefaultLogo && (
+            <>
+              <p className="text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4]">
+                Sistem Informasi Manajemen Sekolah · Selaawi
+              </p>
+              <h1 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-[#F8FAFC] tracking-tight leading-snug mt-1">
+                {customTitle}
+              </h1>
+            </>
+          )}
+          {isDefaultLogo && <h1 className="sr-only">{customTitle}</h1>}
           <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5">
             {authChannel === 'cloud' && supabaseAvailable
               ? 'Masuk dengan akun Cloud Supabase agar data tersinkron otomatis antar perangkat.'
@@ -301,7 +338,7 @@ export function LoginScreen({
               onClick={() => handleChannelSwitch('cloud')}
               className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
                 authChannel === 'cloud'
-                  ? 'bg-[#EA580C] text-white shadow-xs'
+                  ? 'bg-[#7F0D20] text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -313,7 +350,7 @@ export function LoginScreen({
               onClick={() => handleChannelSwitch('local')}
               className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
                 authChannel === 'local'
-                  ? 'glass-tab-active text-[#C2410C] dark:text-white'
+                  ? 'glass-tab-active text-[#5E0717] dark:text-white'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -325,7 +362,7 @@ export function LoginScreen({
 
         {authLoading ? (
           <div className="py-6 flex flex-col items-center justify-center gap-3 text-center">
-            <Loader2 className="w-7 h-7 text-[#EA580C] dark:text-[#FB923C] animate-spin" aria-hidden="true" />
+            <Loader2 className="w-7 h-7 text-[#7F0D20] dark:text-[#F4A6B4] animate-spin" aria-hidden="true" />
             <p className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">
               Menyiapkan sistem autentikasi...
             </p>
@@ -563,7 +600,7 @@ export function LoginScreen({
                   onClick={() =>
                     handleCloudActionSwitch(cloudAction === 'signin' ? 'signup' : 'signin')
                   }
-                  className="text-slate-600 dark:text-slate-300 hover:text-[#C2410C] dark:hover:text-[#FB923C] transition-colors font-medium"
+                  className="text-slate-600 dark:text-slate-300 hover:text-[#5E0717] dark:hover:text-[#F4A6B4] transition-colors font-medium"
                 >
                   {cloudAction === 'signin'
                     ? 'Belum punya akun cloud? Daftar Baru'
@@ -573,7 +610,7 @@ export function LoginScreen({
                   <button
                     type="button"
                     onClick={() => handleCloudActionSwitch('forgot')}
-                    className="text-slate-600 dark:text-slate-300 hover:text-[#C2410C] dark:hover:text-[#FB923C] transition-colors font-medium"
+                    className="text-slate-600 dark:text-slate-300 hover:text-[#5E0717] dark:hover:text-[#F4A6B4] transition-colors font-medium"
                   >
                     Lupa Password?
                   </button>
@@ -584,7 +621,7 @@ export function LoginScreen({
             {showDefaultHintBox && (
               <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex items-start gap-2.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
                 <KeyRound
-                  className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C] shrink-0 mt-0.5"
+                  className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4] shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
                 <div className="space-y-1">

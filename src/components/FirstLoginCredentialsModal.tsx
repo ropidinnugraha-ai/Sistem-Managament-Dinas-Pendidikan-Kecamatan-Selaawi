@@ -88,7 +88,7 @@ export function FirstLoginCredentialsModal({
     >
       <div className="relative glass-panel rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl my-8">
         <div className="flex items-start gap-3 pb-4 border-b border-slate-200 dark:border-[#263042]">
-          <div className="w-10 h-10 rounded-xl bg-[#EA580C] text-white flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#7F0D20] text-white flex items-center justify-center shrink-0">
             <KeyRound className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -100,7 +100,7 @@ export function FirstLoginCredentialsModal({
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
               Login pertama menggunakan akun bawaan{' '}
-              <span className="font-mono font-semibold text-[#C2410C] dark:text-[#FB923C]">
+              <span className="font-mono font-semibold text-[#5E0717] dark:text-[#F4A6B4]">
                 @{account.username}
               </span>{' '}
               ({account.role === 'admin' ? 'Administrator' : 'Pengguna / Operator'}).

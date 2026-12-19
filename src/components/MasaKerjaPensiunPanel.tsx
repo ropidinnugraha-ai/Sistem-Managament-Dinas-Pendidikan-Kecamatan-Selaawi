@@ -395,7 +395,7 @@ export function MasaKerjaPensiunPanel({
             htmlFor="asn-ref-date"
             className="text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
           >
-            <CalendarClock className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+            <CalendarClock className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
             <span>Hitung Per Tanggal:</span>
           </label>
           <input
@@ -420,51 +420,51 @@ export function MasaKerjaPensiunPanel({
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 no-print">
-        <div className="glass-panel rounded-2xl px-4 py-3.5">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 no-print">
+        <div className="glass-panel rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3.5">
+          <p className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
             Total ASN Terdata
           </p>
-          <p className="font-mono tabular-nums text-2xl font-bold text-black dark:text-white mt-1">
+          <p className="font-mono tabular-nums text-lg sm:text-2xl font-bold text-black dark:text-white mt-0.5 sm:mt-1">
             {summaryStats.total}
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
             Kepsek, Pengawas, Guru &amp; Tendik
           </p>
         </div>
 
-        <div className="glass-panel rounded-2xl px-4 py-3.5">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+        <div className="glass-panel rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3.5">
+          <p className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
             Pensiun ≤ 12 Bulan
           </p>
-          <p className="font-mono tabular-nums text-2xl font-bold text-amber-700 dark:text-amber-300 mt-1">
+          <p className="font-mono tabular-nums text-lg sm:text-2xl font-bold text-amber-700 dark:text-amber-300 mt-0.5 sm:mt-1">
             {summaryStats.segera1Th}
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
             Perlu persiapan berkas BUP
           </p>
         </div>
 
-        <div className="glass-panel rounded-2xl px-4 py-3.5">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+        <div className="glass-panel rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3.5">
+          <p className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
             Akan Pensiun 1–3 Tahun
           </p>
-          <p className="font-mono tabular-nums text-2xl font-bold text-blue-700 dark:text-blue-300 mt-1">
+          <p className="font-mono tabular-nums text-lg sm:text-2xl font-bold text-blue-700 dark:text-blue-300 mt-0.5 sm:mt-1">
             {summaryStats.menengah3Th}
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
             Proyeksi jangka menengah
           </p>
         </div>
 
-        <div className="glass-panel rounded-2xl px-4 py-3.5">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+        <div className="glass-panel rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3.5">
+          <p className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
             Sudah Memasuki BUP
           </p>
-          <p className="font-mono tabular-nums text-2xl font-bold text-rose-700 dark:text-rose-300 mt-1">
+          <p className="font-mono tabular-nums text-lg sm:text-2xl font-bold text-rose-700 dark:text-rose-300 mt-0.5 sm:mt-1">
             {summaryStats.sudahBup}
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
             Data SK lengkap: {summaryStats.lengkapSk} ASN
           </p>
         </div>
@@ -472,7 +472,7 @@ export function MasaKerjaPensiunPanel({
 
       {/* Main Data Table Card */}
       <section className="glass-panel rounded-2xl overflow-hidden print-surface">
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
+        <div className="px-3 sm:px-6 py-3 sm:py-4 border-b border-slate-200 dark:border-[#263042] space-y-2.5 sm:space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="font-display font-bold text-base text-black dark:text-white">
@@ -506,7 +506,7 @@ export function MasaKerjaPensiunPanel({
                 className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40 whitespace-nowrap"
               >
                 <FileSpreadsheet
-                  className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]"
+                  className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]"
                   aria-hidden="true"
                 />
                 <span>Excel</span>
@@ -532,7 +532,7 @@ export function MasaKerjaPensiunPanel({
                 className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl disabled:opacity-40 whitespace-nowrap"
               >
                 <Printer
-                  className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]"
+                  className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]"
                   aria-hidden="true"
                 />
                 <span>Cetak</span>
@@ -551,7 +551,7 @@ export function MasaKerjaPensiunPanel({
                   onClick={() => setCategoryFilter(cat)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                     categoryFilter === cat
-                      ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
+                      ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
                       : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                   }`}
                 >
@@ -588,20 +588,24 @@ export function MasaKerjaPensiunPanel({
         </div>
 
         {filteredRecords.length > 0 ? (
+          <>
+          <div className="md:hidden px-3 py-1.5 text-[10px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100/70 dark:bg-white/5 border-b border-slate-200/70 dark:border-white/10">
+            Geser tabel ke samping untuk melihat rincian masa kerja &amp; pensiun →
+          </div>
           <TopScrollArea
             className="max-h-[65vh] overflow-y-auto print:max-h-none print:overflow-visible"
             hasVerticalScroll
           >
-            <table className="w-full min-w-[1260px] table-fixed text-left border-collapse text-[10.5px] sm:text-[11px]">
+            <table className="w-full min-w-[1080px] sm:min-w-[1260px] table-fixed text-left border-collapse text-[10px] sm:text-[11px]">
               <thead className="sticky top-0 z-30 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
                 <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9.5px] uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                  <th className="py-2 px-1.5 font-semibold text-center w-[30px] sticky top-0 left-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-40">
+                  <th className="py-2 px-1.5 font-semibold text-center w-[30px] sticky top-0 md:left-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 md:z-40">
                     No
                   </th>
-                  <th className="py-2 px-1.5 font-semibold w-[166px] sticky top-0 left-[30px] bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-40">
+                  <th className="py-2 px-1.5 font-semibold w-[166px] sticky top-0 md:left-[30px] bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 md:z-40">
                     Nama &amp; Unit
                   </th>
-                  <th className="py-2 px-1.5 font-semibold w-[118px] sticky top-0 left-[196px] bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-40 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+                  <th className="py-2 px-1.5 font-semibold w-[118px] sticky top-0 md:left-[196px] bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 md:z-40 md:border-r md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                     NIP
                   </th>
                   <th className="py-2 px-1.5 font-semibold w-[108px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
@@ -628,7 +632,7 @@ export function MasaKerjaPensiunPanel({
                   <th className="py-2 px-1.5 font-semibold w-[106px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 leading-tight">
                     Masa Kerja Pensiun
                   </th>
-                  <th className="py-2 px-1.5 font-semibold text-right w-[68px] sticky top-0 right-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-40 border-l border-[#CBD5E1] dark:border-[#2A3346] no-print">
+                  <th className="py-2 px-1.5 font-semibold text-right w-[68px] sticky top-0 md:right-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 md:z-40 md:border-l md:border-[#CBD5E1] md:dark:border-[#2A3346] no-print">
                     Aksi
                   </th>
                 </tr>
@@ -639,10 +643,10 @@ export function MasaKerjaPensiunPanel({
                     key={rec.uid}
                     className="group hover:bg-[#F8FAFC] dark:hover:bg-[#1B2232] transition-colors"
                   >
-                    <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] sticky left-0 z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95">
+                    <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] md:sticky md:left-0 md:z-20 md:bg-[#FFFFFF]/90 md:dark:bg-[#131823]/90 md:backdrop-blur-sm md:group-hover:bg-[#F8FAFC]/95 md:dark:group-hover:bg-[#1B2232]/95">
                       {idx + 1}
                     </td>
-                    <td className="py-2 px-1.5 w-[166px] sticky left-[30px] z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95">
+                    <td className="py-2 px-1.5 w-[166px] md:sticky md:left-[30px] md:z-20 md:bg-[#FFFFFF]/90 md:dark:bg-[#131823]/90 md:backdrop-blur-sm md:group-hover:bg-[#F8FAFC]/95 md:dark:group-hover:bg-[#1B2232]/95">
                       <div className="font-semibold text-black dark:text-white leading-snug break-words">
                         {rec.nama}
                       </div>
@@ -650,7 +654,7 @@ export function MasaKerjaPensiunPanel({
                         {rec.category} · {rec.unitKerja}
                       </div>
                     </td>
-                    <td className="py-2 px-1.5 font-mono text-[10px] tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[118px] sticky left-[196px] z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+                    <td className="py-2 px-1.5 font-mono text-[10px] tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[118px] md:sticky md:left-[196px] md:z-20 md:bg-[#FFFFFF]/90 md:dark:bg-[#131823]/90 md:backdrop-blur-sm md:group-hover:bg-[#F8FAFC]/95 md:dark:group-hover:bg-[#1B2232]/95 md:border-r md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                       {rec.nip || '—'}
                     </td>
 
@@ -727,7 +731,7 @@ export function MasaKerjaPensiunPanel({
                     </td>
 
                     <td className="py-2 px-1.5 w-[106px]">
-                      <div className="font-mono tabular-nums font-semibold text-[#C2410C] dark:text-[#FB923C] whitespace-nowrap">
+                      <div className="font-mono tabular-nums font-semibold text-[#5E0717] dark:text-[#F4A6B4] whitespace-nowrap">
                         {formatDurationYM(rec.calc.masaKerjaPensiun)}
                       </div>
                       {rec.calc.proyeksiMkgPensiun && (
@@ -737,13 +741,13 @@ export function MasaKerjaPensiunPanel({
                       )}
                     </td>
 
-                    <td className="py-2 px-1.5 text-right whitespace-nowrap w-[68px] sticky right-0 z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-l border-[#CBD5E1] dark:border-[#2A3346] no-print">
+                    <td className="py-2 px-1.5 text-right whitespace-nowrap w-[68px] md:sticky md:right-0 md:z-20 md:bg-[#FFFFFF]/90 md:dark:bg-[#131823]/90 md:backdrop-blur-sm md:group-hover:bg-[#F8FAFC]/95 md:dark:group-hover:bg-[#1B2232]/95 md:border-l md:border-[#CBD5E1] md:dark:border-[#2A3346] no-print">
                       <button
                         type="button"
                         onClick={() => handleOpenDetail(rec)}
                         aria-label={`Lihat rincian masa kerja ${rec.nama}`}
                         title="Lihat Rincian"
-                        className="p-1 text-slate-600 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-[#FB923C] rounded-lg"
+                        className="p-1 text-slate-600 dark:text-slate-300 hover:text-[#7F0D20] dark:hover:text-[#F4A6B4] rounded-lg"
                       >
                         <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -753,7 +757,7 @@ export function MasaKerjaPensiunPanel({
                           onClick={() => handleOpenEdit(rec)}
                           aria-label={`Edit data SK ${rec.nama}`}
                           title="Lengkapi / Edit Data SK"
-                          className="p-1 text-slate-600 dark:text-slate-300 hover:text-[#EA580C] dark:hover:text-[#FB923C] rounded-lg ml-0.5"
+                          className="p-1 text-slate-600 dark:text-slate-300 hover:text-[#7F0D20] dark:hover:text-[#F4A6B4] rounded-lg ml-0.5"
                         >
                           <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
@@ -764,6 +768,7 @@ export function MasaKerjaPensiunPanel({
               </tbody>
             </table>
           </TopScrollArea>
+          </>
         ) : (
           <div className="py-12 px-6 text-center text-xs sm:text-sm text-slate-600 dark:text-slate-400">
             {allRecords.length > 0
@@ -772,7 +777,7 @@ export function MasaKerjaPensiunPanel({
           </div>
         )}
 
-        <div className="px-6 py-3 border-t border-slate-200 dark:border-[#263042] text-[11px] text-slate-600 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2">
+        <div className="px-3 sm:px-6 py-2.5 sm:py-3 border-t border-slate-200 dark:border-[#263042] text-[10px] sm:text-[11px] text-slate-600 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2">
           <span>
             Rumus TMT Pensiun BKN: tanggal 1 bulan berikutnya setelah mencapai Batas Usia Pensiun (BUP).
           </span>
@@ -839,7 +844,7 @@ export function MasaKerjaPensiunPanel({
                     <button
                       type="button"
                       onClick={handleAutoFillSimFromNip}
-                      className="min-h-[40px] px-3 py-2 glass-btn-secondary rounded-xl text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                      className="min-h-[40px] px-3 py-2 glass-btn-secondary rounded-xl text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                     >
                       <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Baca NIP</span>
@@ -1100,7 +1105,7 @@ export function MasaKerjaPensiunPanel({
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       Masa Kerja Pensiun (Total sampai BUP)
                     </p>
-                    <p className="font-mono tabular-nums text-sm font-bold text-[#C2410C] dark:text-[#FB923C] mt-0.5">
+                    <p className="font-mono tabular-nums text-sm font-bold text-[#5E0717] dark:text-[#F4A6B4] mt-0.5">
                       {formatDurationYM(simCalc.masaKerjaPensiun)}
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">

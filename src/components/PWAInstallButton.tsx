@@ -50,7 +50,7 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
         }}
         title={titleText}
         aria-label="Pasang Aplikasi WebApp"
-        className={`inline-flex items-center gap-1.5 glass-btn-secondary rounded-xl font-semibold text-[#C2410C] dark:text-[#FB923C] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C] ${
+        className={`inline-flex items-center gap-1.5 glass-btn-secondary rounded-xl font-semibold text-[#5E0717] dark:text-[#F4A6B4] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7F0D20] ${
           compact
             ? 'min-h-[36px] px-2.5 sm:px-3 py-1.5 text-xs'
             : 'min-h-[40px] px-4 py-2 text-xs sm:text-sm'
@@ -148,7 +148,7 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
             <button
               type="button"
               onClick={() => setShowGuide(false)}
-              className="w-full min-h-[40px] px-4 py-2 glass-btn-primary text-white text-sm font-semibold rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]"
+              className="w-full min-h-[40px] px-4 py-2 glass-btn-primary text-white text-sm font-semibold rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7F0D20]"
             >
               Mengerti
             </button>

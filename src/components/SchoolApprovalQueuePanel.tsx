@@ -554,7 +554,7 @@ export function SchoolApprovalQueuePanel({
               disabled={filteredRequests.length === 0}
               className="min-h-[38px] px-3.5 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5 disabled:opacity-50"
             >
-              <Download className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+              <Download className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
               <span>Ekspor CSV</span>
             </button>
             <button
@@ -564,7 +564,7 @@ export function SchoolApprovalQueuePanel({
               className="min-h-[38px] px-3.5 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5 disabled:opacity-60"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C] ${loading ? 'animate-spin' : ''}`}
+                className={`w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4] ${loading ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
               <span>Muat Ulang</span>
@@ -589,7 +589,7 @@ export function SchoolApprovalQueuePanel({
                 onClick={() => setStatusFilter(tab.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   statusFilter === tab.id
-                    ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
+                    ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -633,14 +633,14 @@ export function SchoolApprovalQueuePanel({
 
         {/* Bilah Persetujuan Massal (Khusus Admin jika ada antrian menunggu) */}
         {isAdmin && onBulkReview && visiblePendingRequests.length > 0 && (
-          <div className="px-5 py-3 border-b border-slate-200/75 dark:border-white/10 bg-[#EA580C]/8 dark:bg-[#EA580C]/12 backdrop-blur-sm space-y-2.5">
+          <div className="px-5 py-3 border-b border-slate-200/75 dark:border-white/10 bg-[#7F0D20]/8 dark:bg-[#7F0D20]/12 backdrop-blur-sm space-y-2.5">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
               <label className="inline-flex items-center gap-2 text-xs font-semibold text-black dark:text-white cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={allVisiblePendingSelected}
                   onChange={toggleSelectAllPending}
-                  className="w-4 h-4 rounded accent-[#EA580C]"
+                  className="w-4 h-4 rounded accent-[#7F0D20]"
                 />
                 <span>
                   Pilih Semua Menunggu ({visiblePendingRequests.length})
@@ -723,7 +723,7 @@ export function SchoolApprovalQueuePanel({
         <div className="p-5 space-y-4">
           {loading && requests.length === 0 ? (
             <div className="py-10 flex flex-col items-center justify-center gap-2.5 text-slate-600 dark:text-slate-400 text-xs">
-              <Loader2 className="w-6 h-6 animate-spin text-[#EA580C]" aria-hidden="true" />
+              <Loader2 className="w-6 h-6 animate-spin text-[#7F0D20]" aria-hidden="true" />
               <span>Memuat antrian pengajuan...</span>
             </div>
           ) : filteredRequests.length === 0 ? (
@@ -762,10 +762,10 @@ export function SchoolApprovalQueuePanel({
                           checked={selectedIds.includes(req.id)}
                           onChange={() => toggleSelectOne(req.id)}
                           aria-label={`Pilih pengajuan ${req.schoolName} ${req.targetLabel}`}
-                          className="w-4 h-4 rounded accent-[#EA580C] cursor-pointer shrink-0"
+                          className="w-4 h-4 rounded accent-[#7F0D20] cursor-pointer shrink-0"
                         />
                       )}
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#EA580C]/15 text-[#C2410C] dark:text-[#FB923C] border border-[#EA580C]/25">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#7F0D20]/15 text-[#5E0717] dark:text-[#F4A6B4] border border-[#7F0D20]/25">
                         <Building2 className="w-3 h-3" aria-hidden="true" />
                         <span>{req.schoolName}</span>
                       </span>
@@ -863,7 +863,7 @@ export function SchoolApprovalQueuePanel({
                                     <span className="inline-flex items-center gap-1.5">
                                       {req.action === 'update' && (
                                         <ArrowRight
-                                          className="w-3 h-3 text-[#EA580C] shrink-0"
+                                          className="w-3 h-3 text-[#7F0D20] shrink-0"
                                           aria-hidden="true"
                                         />
                                       )}

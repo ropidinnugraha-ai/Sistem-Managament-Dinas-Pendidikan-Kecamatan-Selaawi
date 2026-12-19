@@ -159,9 +159,9 @@ export function DatabaseStorageSection({
         <div>
           <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
             {isCloudConnected ? (
-              <Cloud className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+              <Cloud className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
             ) : (
-              <HardDrive className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+              <HardDrive className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
             )}
             <span>Database &amp; Sinkronisasi Multi-Perangkat</span>
           </h3>
@@ -188,7 +188,7 @@ export function DatabaseStorageSection({
       <div className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-medium text-black dark:text-white flex items-center gap-1.5">
-            <Cloud className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C] shrink-0" aria-hidden="true" />
+            <Cloud className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4] shrink-0" aria-hidden="true" />
             <span>Sinkronisasi Cloud Supabase (2+ Perangkat)</span>
           </p>
 
@@ -208,7 +208,7 @@ export function DatabaseStorageSection({
                 {cloudSyncing ? (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="text-[#C2410C] dark:text-[#FB923C] font-medium">
+                    <span className="text-[#5E0717] dark:text-[#F4A6B4] font-medium">
                       Menyinkronkan...
                     </span>
                   </>
@@ -274,7 +274,7 @@ export function DatabaseStorageSection({
                 className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-secondary text-black dark:text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-60"
               >
                 <CloudDownload
-                  className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]"
+                  className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]"
                   aria-hidden="true"
                 />
                 <span>
@@ -363,7 +363,7 @@ export function DatabaseStorageSection({
                   disabled={!directFileSupported || busyAction !== null}
                   className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-secondary text-black dark:text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-45"
                 >
-                  <Upload className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                  <Upload className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
                   <span>{busyAction === 'open' ? 'Membuka...' : 'Buka File Database'}</span>
                 </button>
               )}
@@ -397,7 +397,7 @@ export function DatabaseStorageSection({
             onClick={onExportBackup}
             className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-secondary text-black dark:text-white text-xs font-semibold rounded-xl transition-all"
           >
-            <Download className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+            <Download className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
             <span>Ekspor (.json)</span>
           </button>
 
@@ -417,7 +417,7 @@ export function DatabaseStorageSection({
             disabled={busyAction === 'restore'}
             className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-secondary text-black dark:text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-60"
           >
-            <Upload className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+            <Upload className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
             <span>{busyAction === 'restore' ? 'Memulihkan...' : 'Pulihkan (.json)'}</span>
           </button>
         </div>
@@ -444,7 +444,7 @@ export function DatabaseStorageSection({
                   Number(e.target.value) as BackupReminderIntervalDays
                 )
               }
-              className="min-h-[38px] px-3 py-1.5 text-xs font-semibold glass-input rounded-xl text-black dark:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/35"
+              className="min-h-[38px] px-3 py-1.5 text-xs font-semibold glass-input rounded-xl text-black dark:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
             >
               <option value={0}>Nonaktif</option>
               <option value={3}>Setiap 3 Hari</option>

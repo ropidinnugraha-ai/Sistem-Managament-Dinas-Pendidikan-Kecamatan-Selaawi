@@ -5973,7 +5973,7 @@ export default function App() {
               </>
             ) : (
               <>
-                <Moon className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
+                <Moon className="w-3.5 h-3.5 text-[#5E0717]" aria-hidden="true" />
                 <span>Mode Gelap</span>
               </>
             )}
@@ -5989,7 +5989,7 @@ export default function App() {
             </h1>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               Masukkan password baru untuk akun{' '}
-              <span className="font-mono font-semibold text-[#C2410C] dark:text-[#FB923C]">
+              <span className="font-mono font-semibold text-[#5E0717] dark:text-[#F4A6B4]">
                 {currentAccount.email || currentAccount.username}
               </span>
               .
@@ -6097,7 +6097,7 @@ export default function App() {
               </>
             ) : (
               <>
-                <Moon className="w-3.5 h-3.5 text-[#C2410C]" aria-hidden="true" />
+                <Moon className="w-3.5 h-3.5 text-[#5E0717]" aria-hidden="true" />
                 <span>Mode Gelap</span>
               </>
             )}
@@ -6112,7 +6112,7 @@ export default function App() {
               Akun Belum Terdaftar ke Sekolah
             </h1>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Email <span className="font-mono font-semibold text-[#C2410C] dark:text-[#FB923C]">{cloudAccess?.email || cloudUserEmail}</span>{' '}
+              Email <span className="font-mono font-semibold text-[#5E0717] dark:text-[#F4A6B4]">{cloudAccess?.email || cloudUserEmail}</span>{' '}
               berhasil masuk ke autentikasi Cloud, namun belum didaftarkan atau sedang
               dinonaktifkan di salah satu dari 29 sekolah oleh Admin Utama.
             </p>
@@ -6213,7 +6213,7 @@ export default function App() {
         onNotify={pushToast}
       />
 
-      <div className="relative flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print-container">
+      <div className="relative flex-1 w-full max-w-[1400px] mx-auto px-2.5 sm:px-6 lg:px-8 pt-3.5 pb-24 sm:pt-8 md:pb-8 print-container">
         {/* Drawer Navigasi Seluler (< lg) */}
         <LeftSidebar
           activeView={activeView}
@@ -6254,22 +6254,22 @@ export default function App() {
           onNotify={pushToast}
         />
 
-        <main className="w-full min-w-0 space-y-6 print-container">
+        <main className="w-full min-w-0 space-y-4 sm:space-y-6 print-container">
           {!isCloudSchoolOperator && backupEvaluation.shouldShowBanner && (
             <section
               aria-label="Pengingat Cadangan Data"
               className={`no-print rounded-2xl px-4 sm:px-5 py-3.5 border-[1.5px] backdrop-blur-lg flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
                 backupEvaluation.storage.isCritical
-                  ? 'border-[#E05A2B]/70 bg-[#FFF1F2]/75 dark:bg-[#261314]/68'
-                  : 'border-[#F59E0B]/60 bg-[#FFFBEB]/75 dark:bg-[#1E1911]/68'
+                  ? 'border-[#96142B]/70 bg-[#FFF1F2]/75 dark:bg-[#261314]/68'
+                  : 'border-[#D49642]/60 bg-[#FFFBEB]/75 dark:bg-[#1E1911]/68'
               }`}
             >
               <div className="flex items-start gap-3 min-w-0">
                 <div
                   className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
                     backupEvaluation.storage.isCritical
-                      ? 'bg-rose-100 dark:bg-[#E05A2B]/20 text-rose-700 dark:text-[#FB923C]'
-                      : 'bg-amber-100 dark:bg-[#F59E0B]/20 text-amber-700 dark:text-[#FBBF24]'
+                      ? 'bg-rose-100 dark:bg-[#96142B]/20 text-rose-700 dark:text-[#F4A6B4]'
+                      : 'bg-amber-100 dark:bg-[#D49642]/20 text-amber-700 dark:text-[#E5B46B]'
                   }`}
                 >
                   {backupEvaluation.storage.isCritical ? (
@@ -6323,6 +6323,20 @@ export default function App() {
             </section>
           )}
 
+          <div
+            key={`${activeView}-${
+              activeView === 'administrasi'
+                ? administrasiTab
+                : activeView === 'kepegawaian'
+                  ? kepegawaianTab
+                  : activeView === 'keuangan'
+                    ? keuanganTab
+                    : activeView === 'pengaturan'
+                      ? settingsTab
+                      : 'home'
+            }`}
+            className="animate-view-enter"
+          >
           {activeView === 'dashboard' && (
             <DashboardView
               assignedSchool={assignedSchool}
@@ -6561,6 +6575,7 @@ export default function App() {
               onNotify={pushToast}
             />
           )}
+          </div>
         </main>
       </div>
 

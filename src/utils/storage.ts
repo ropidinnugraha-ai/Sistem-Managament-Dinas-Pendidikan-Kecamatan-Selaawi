@@ -36,15 +36,18 @@ import { sortMediaItems } from './rekapKoranStorage';
 
 export const STORAGE_KEY = 'catatan_keuangan_v2';
 export const THEME_STORAGE_KEY = 'catatan_keuangan_theme_v2';
-export const CUSTOM_TITLE_STORAGE_KEY = 'catatan_keuangan_custom_title_v1';
+export const CUSTOM_TITLE_STORAGE_KEY = 'catatan_keuangan_custom_title_v2';
 export const CLOCK_FORMAT_STORAGE_KEY = 'catatan_keuangan_clock_format_v1';
-export const CUSTOM_ICON_STORAGE_KEY = 'catatan_keuangan_custom_icon_v1';
+export const CUSTOM_ICON_STORAGE_KEY = 'catatan_keuangan_custom_icon_v2';
+
+export const DEFAULT_APP_TITLE = 'SiMa Selaawi';
+export const DEFAULT_APP_ICON = '/sima-selaawi-logo.png';
 
 export function loadCustomTitle(): string {
   try {
-    return localStorage.getItem(CUSTOM_TITLE_STORAGE_KEY) || 'Sistem Management Dinas Pendidikan Kecamatan Selaawi';
+    return localStorage.getItem(CUSTOM_TITLE_STORAGE_KEY) || DEFAULT_APP_TITLE;
   } catch {
-    return 'Sistem Management Dinas Pendidikan Kecamatan Selaawi';
+    return DEFAULT_APP_TITLE;
   }
 }
 
@@ -77,9 +80,9 @@ export function saveClockFormat(format: '24h' | '12h'): void {
 
 export function loadCustomIcon(): string {
   try {
-    return localStorage.getItem(CUSTOM_ICON_STORAGE_KEY) || 'building';
+    return localStorage.getItem(CUSTOM_ICON_STORAGE_KEY) || DEFAULT_APP_ICON;
   } catch {
-    return 'building';
+    return DEFAULT_APP_ICON;
   }
 }
 

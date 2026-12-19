@@ -51,6 +51,7 @@ import {
   type BackgroundTarget,
 } from '../utils/backgroundStorage';
 import {
+  DEFAULT_APP_ICON,
   loadClockFormat,
   loadCustomIcon,
   loadCustomTitle,
@@ -597,7 +598,7 @@ export function SettingsView({
                 onClick={() => handleSelectTab(sub.id)}
                 className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   isActive
-                    ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
+                    ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -644,7 +645,7 @@ export function SettingsView({
                     onClick={() => handleSelectCategory(cat.id)}
                     className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
                       isSelected
-                        ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
+                        ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
                         : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                     }`}
                   >
@@ -719,7 +720,7 @@ export function SettingsView({
               <div className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#263042] transition-colors">
                 <div className="px-6 py-4">
                   <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
-                    <Sliders className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                    <Sliders className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
                     <span>Preferensi Antarmuka &amp; Aplikasi</span>
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
@@ -767,9 +768,9 @@ export function SettingsView({
                           : 'Geser untuk mengaktifkan Mode Gelap'
                       }
                       onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
-                      className={`relative inline-flex h-7 w-13 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0D1017] ${
+                      className={`relative inline-flex h-7 w-13 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A81832] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0D1017] ${
                         theme === 'dark'
-                          ? 'bg-[#EA580C]'
+                          ? 'bg-[#7F0D20]'
                           : 'bg-slate-300 dark:bg-slate-600'
                       }`}
                     >
@@ -780,7 +781,7 @@ export function SettingsView({
                         }`}
                       >
                         {theme === 'dark' ? (
-                          <Moon className="w-3 h-3 text-[#EA580C]" />
+                          <Moon className="w-3 h-3 text-[#7F0D20]" />
                         ) : (
                           <Sun className="w-3 h-3 text-amber-500" />
                         )}
@@ -792,7 +793,7 @@ export function SettingsView({
                       onClick={() => onThemeChange('dark')}
                       className={`inline-flex items-center gap-1.5 px-1.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                         theme === 'dark'
-                          ? 'text-[#EA580C] dark:text-[#FB923C] font-semibold'
+                          ? 'text-[#7F0D20] dark:text-[#F4A6B4] font-semibold'
                           : 'text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white'
                       }`}
                     >
@@ -809,7 +810,7 @@ export function SettingsView({
                 >
                   <div className="min-w-0">
                     <h4 className="text-sm font-semibold text-black dark:text-white flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                      <Clock className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
                       <span>Format Jam Realtime</span>
                     </h4>
                     <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
@@ -823,7 +824,7 @@ export function SettingsView({
                       onClick={() => handleClockChange('24h')}
                       className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                         clockFormat === '24h'
-                          ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
+                          ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
                           : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                       }`}
                     >
@@ -834,7 +835,7 @@ export function SettingsView({
                       onClick={() => handleClockChange('12h')}
                       className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                         clockFormat === '12h'
-                          ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
+                          ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
                           : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                       }`}
                     >
@@ -871,7 +872,7 @@ export function SettingsView({
               <div className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#263042] transition-colors">
                 <div className="px-6 py-4">
                   <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                    <Building2 className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
                     <span>Identitas Instansi &amp; Logo</span>
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
@@ -884,7 +885,7 @@ export function SettingsView({
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h4 className="text-sm font-semibold text-black dark:text-white flex items-center gap-2">
-                        <Edit3 className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                        <Edit3 className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
                         <span>Nama Headbar &amp; Halaman Utama</span>
                       </h4>
                       <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
@@ -899,7 +900,7 @@ export function SettingsView({
               required
               value={titleInput}
               onChange={(e) => setTitleInput(e.target.value)}
-              placeholder="Contoh: Sistem Management Dinas Pendidikan Kecamatan Selaawi"
+              placeholder="Contoh: SiMa Selaawi"
               className="flex-1 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm glass-input rounded-xl text-black dark:text-white placeholder:text-slate-400 focus:outline-none"
             />
             <button
@@ -943,26 +944,51 @@ export function SettingsView({
             </button>
           </div>
 
-          {/* Jika icon saat ini berupa foto kustom hasil upload */}
-          {selectedIcon && (selectedIcon.startsWith('data:image/') || selectedIcon.startsWith('http')) && (
-            <div className="p-3.5 rounded-2xl bg-[#EA580C]/10 border border-[#EA580C]/35 flex items-center justify-between gap-3">
+          {/* Jika icon saat ini berupa gambar (logo resmi SiMa Selaawi atau foto kustom upload) */}
+          {selectedIcon && (selectedIcon.startsWith('data:image/') || selectedIcon.startsWith('http') || selectedIcon.startsWith('/')) && (
+            <div className="p-3.5 rounded-2xl bg-[#7F0D20]/10 border border-[#7F0D20]/35 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-xl overflow-hidden glass-inset border border-[#EA580C]/45 shadow-xs shrink-0">
-                  <img
-                    src={selectedIcon}
-                    alt="Foto Kustom Terpilih"
-                    className="w-full h-full object-cover"
-                  />
+                <div
+                  className={
+                    selectedIcon === DEFAULT_APP_ICON
+                      ? 'h-11 sm:h-12 aspect-[3/2] flex items-center justify-center shrink-0'
+                      : 'w-12 h-12 rounded-xl overflow-hidden bg-transparent border border-[#7F0D20]/45 p-0.5 shadow-xs shrink-0'
+                  }
+                >
+                  {selectedIcon === DEFAULT_APP_ICON ? (
+                    <>
+                      <img
+                        src="/sima-selaawi-logo.png"
+                        alt="Logo SiMa Selaawi"
+                        className="w-full h-full object-contain dark:hidden"
+                      />
+                      <img
+                        src="/sima-selaawi-logo-dark.png"
+                        alt="Logo SiMa Selaawi"
+                        className="w-full h-full object-contain hidden dark:block"
+                      />
+                    </>
+                  ) : (
+                    <img
+                      src={selectedIcon}
+                      alt="Foto Kustom Terpilih"
+                      className="w-full h-full object-contain rounded-lg"
+                    />
+                  )}
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-                    <p className="text-xs sm:text-sm font-semibold text-[#C2410C] dark:text-[#FB923C]">
-                      Foto Kustom Aktif
+                    <p className="text-xs sm:text-sm font-semibold text-[#5E0717] dark:text-[#F4A6B4]">
+                      {selectedIcon === DEFAULT_APP_ICON
+                        ? 'Logo Resmi SiMa Selaawi Aktif'
+                        : 'Foto Kustom Aktif'}
                     </p>
                   </div>
                   <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                    Foto dari penyimpanan lokal sedang diterapkan pada Headbar dan Layar Login
+                    {selectedIcon === DEFAULT_APP_ICON
+                      ? 'Logo resmi digunakan pada Headbar, Layar Login, dan ikon aplikasi terpasang (Windows/Android)'
+                      : 'Foto dari penyimpanan lokal sedang diterapkan pada Headbar dan Layar Login'}
                   </p>
                 </div>
               </div>
@@ -975,15 +1001,17 @@ export function SettingsView({
                 >
                   Ganti Foto
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleIconChange('building')}
-                  className="p-2 rounded-lg text-rose-600 hover:bg-rose-500/10 dark:text-rose-400 transition-colors"
-                  title="Kembalikan ke ikon bawaan"
-                  aria-label="Kembalikan ke ikon bawaan"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                {selectedIcon !== DEFAULT_APP_ICON && (
+                  <button
+                    type="button"
+                    onClick={() => handleIconChange(DEFAULT_APP_ICON)}
+                    className="p-2 rounded-lg text-rose-600 hover:bg-rose-500/10 dark:text-rose-400 transition-colors"
+                    title="Kembalikan ke logo SiMa Selaawi"
+                    aria-label="Kembalikan ke logo SiMa Selaawi"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -992,7 +1020,32 @@ export function SettingsView({
             <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2.5">
               Atau pilih ikon bawaan:
             </p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-7 gap-2.5">
+              <button
+                type="button"
+                onClick={() => handleIconChange(DEFAULT_APP_ICON)}
+                className={`p-3 rounded-xl border text-left transition-all flex flex-col items-center justify-center gap-2 ${
+                  selectedIcon === DEFAULT_APP_ICON
+                    ? 'bg-[#7F0D20]/15 border-[#7F0D20] text-[#5E0717] dark:text-[#F4A6B4] font-semibold shadow-xs'
+                    : 'border-slate-200 dark:border-slate-700/70 hover:bg-slate-100 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                <span className="h-7 sm:h-8 aspect-[3/2] flex items-center justify-center overflow-hidden">
+                  <img
+                    src="/sima-selaawi-logo.png"
+                    alt="Logo SiMa Selaawi"
+                    className="w-full h-full object-contain dark:hidden"
+                  />
+                  <img
+                    src="/sima-selaawi-logo-dark.png"
+                    alt="Logo SiMa Selaawi"
+                    className="w-full h-full object-contain hidden dark:block"
+                  />
+                </span>
+                <span className="text-[11px] text-center truncate w-full">
+                  SiMa Selaawi
+                </span>
+              </button>
               {ICON_OPTIONS.map((opt) => {
                 const isSelected = selectedIcon === opt.id;
                 return (
@@ -1002,7 +1055,7 @@ export function SettingsView({
                     onClick={() => handleIconChange(opt.id)}
                     className={`p-3 rounded-xl border text-left transition-all flex flex-col items-center justify-center gap-2 ${
                       isSelected
-                        ? 'bg-[#EA580C]/15 border-[#EA580C] text-[#C2410C] dark:text-[#FB923C] font-semibold shadow-xs'
+                        ? 'bg-[#7F0D20]/15 border-[#7F0D20] text-[#5E0717] dark:text-[#F4A6B4] font-semibold shadow-xs'
                         : 'border-slate-200 dark:border-slate-700/70 hover:bg-slate-100 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300'
                     }`}
                   >
@@ -1040,7 +1093,7 @@ export function SettingsView({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
-                <Wallpaper className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                <Wallpaper className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
                 <span>Background Halaman &amp; Layar Login</span>
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
@@ -1055,7 +1108,7 @@ export function SettingsView({
                 onClick={() => setBgTarget('page')}
                 className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors ${
                   bgTarget === 'page'
-                    ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
+                    ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -1066,7 +1119,7 @@ export function SettingsView({
                 onClick={() => setBgTarget('login')}
                 className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors ${
                   bgTarget === 'login'
-                    ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
+                    ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -1088,7 +1141,7 @@ export function SettingsView({
             <div className="lg:col-span-7 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5">
-                  <Move className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                  <Move className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
                   <span>
                     Pratinjau {bgTarget === 'page' ? 'Halaman Utama' : 'Layar Login'}
                     {activeBg.imageDataUrl ? ' (Klik & geser foto untuk memposisikan)' : ''}
@@ -1124,7 +1177,7 @@ export function SettingsView({
                 {/* Aura lembut dasar */}
                 <div
                   className={`pointer-events-none absolute -top-12 -left-10 w-48 h-48 rounded-full blur-2xl ${
-                    isLoginPreviewDark ? 'bg-[#E05A2B]/20' : 'bg-[#FDBA74]/40'
+                    isLoginPreviewDark ? 'bg-[#96142B]/20' : 'bg-[#E898A8]/40'
                   }`}
                 />
                 <div
@@ -1149,7 +1202,7 @@ export function SettingsView({
                   />
                 ) : (
                   <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
-                    <div className="w-11 h-11 rounded-2xl glass-inset flex items-center justify-center mb-2.5 text-[#EA580C] dark:text-[#FB923C]">
+                    <div className="w-11 h-11 rounded-2xl glass-inset flex items-center justify-center mb-2.5 text-[#7F0D20] dark:text-[#F4A6B4]">
                       <Wallpaper className="w-5 h-5" />
                     </div>
                     <p
@@ -1174,20 +1227,20 @@ export function SettingsView({
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
                     {bgTarget === 'login' ? (
                       <div className="w-44 rounded-2xl bg-[#121721]/62 backdrop-blur-xl border border-white/15 p-3 shadow-lg text-center space-y-2">
-                        <div className="w-7 h-7 rounded-lg bg-[#EA580C] mx-auto" />
+                        <div className="w-7 h-7 rounded-lg bg-[#7F0D20] mx-auto" />
                         <div className="h-2 w-24 rounded-full bg-white/80 mx-auto" />
                         <div className="h-5 rounded-lg bg-white/10 border border-white/10" />
-                        <div className="h-5 rounded-lg bg-[#EA580C]/90" />
+                        <div className="h-5 rounded-lg bg-[#7F0D20]/90" />
                       </div>
                     ) : (
                       <div className="w-64 rounded-2xl bg-white/62 dark:bg-[#121721]/56 backdrop-blur-xl border border-slate-300/75 dark:border-white/15 p-3 shadow-lg space-y-2">
                         <div className="flex items-center justify-between">
-                          <div className="h-2.5 w-24 rounded-full bg-[#EA580C]/80 dark:bg-[#FB923C]/85" />
+                          <div className="h-2.5 w-24 rounded-full bg-[#7F0D20]/80 dark:bg-[#F4A6B4]/85" />
                           <div className="h-2.5 w-10 rounded-full bg-slate-400/50" />
                         </div>
                         <div className="grid grid-cols-3 gap-1.5">
-                          <div className="h-8 rounded-lg bg-[#EA580C]/15 border border-[#EA580C]/30" />
-                          <div className="h-8 rounded-lg bg-[#F59E0B]/15 border border-[#F59E0B]/30" />
+                          <div className="h-8 rounded-lg bg-[#7F0D20]/15 border border-[#7F0D20]/30" />
+                          <div className="h-8 rounded-lg bg-[#D49642]/15 border border-[#D49642]/30" />
                           <div className="h-8 rounded-lg bg-[#8B5CF6]/15 border border-[#8B5CF6]/30" />
                         </div>
                       </div>
@@ -1244,14 +1297,14 @@ export function SettingsView({
             <div className="lg:col-span-5 glass-inset rounded-2xl p-4 space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5">
-                  <Sliders className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                  <Sliders className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
                   <span>Penyesuaian Foto</span>
                 </span>
                 {activeBg.imageDataUrl && (
                   <button
                     type="button"
                     onClick={handleResetBgPosition}
-                    className="text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline inline-flex items-center gap-1"
+                    className="text-[11px] font-semibold text-[#5E0717] dark:text-[#F4A6B4] hover:underline inline-flex items-center gap-1"
                   >
                     <RotateCcw className="w-3 h-3" aria-hidden="true" />
                     <span>Pusatkan</span>
@@ -1280,7 +1333,7 @@ export function SettingsView({
                         onClick={() => updateActiveBgLayer({ fitMode: id as BackgroundFitMode }, true)}
                         className={`px-3 py-2 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-45 ${
                           selected
-                            ? 'bg-[#EA580C]/15 border-[#EA580C] text-[#C2410C] dark:text-[#FB923C]'
+                            ? 'bg-[#7F0D20]/15 border-[#7F0D20] text-[#5E0717] dark:text-[#F4A6B4]'
                             : 'border-slate-200 dark:border-slate-700/70 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5'
                         }`}
                       >
@@ -1301,7 +1354,7 @@ export function SettingsView({
                   >
                     Ukuran / Zoom Foto
                   </label>
-                  <span className="font-semibold tabular-nums text-[#C2410C] dark:text-[#FB923C]">
+                  <span className="font-semibold tabular-nums text-[#5E0717] dark:text-[#F4A6B4]">
                     {activeBg.zoom}%
                   </span>
                 </div>
@@ -1332,7 +1385,7 @@ export function SettingsView({
                     onChange={(e) =>
                       updateActiveBgLayer({ zoom: Number(e.target.value) }, false)
                     }
-                    className="flex-1 accent-[#EA580C] cursor-pointer disabled:opacity-45"
+                    className="flex-1 accent-[#7F0D20] cursor-pointer disabled:opacity-45"
                   />
                   <button
                     type="button"
@@ -1361,7 +1414,7 @@ export function SettingsView({
                   >
                     Transparansi Foto
                   </label>
-                  <span className="font-semibold tabular-nums text-[#C2410C] dark:text-[#FB923C]">
+                  <span className="font-semibold tabular-nums text-[#5E0717] dark:text-[#F4A6B4]">
                     {activeBg.opacity}%
                   </span>
                 </div>
@@ -1376,7 +1429,7 @@ export function SettingsView({
                   onChange={(e) =>
                     updateActiveBgLayer({ opacity: Number(e.target.value) }, false)
                   }
-                  className="w-full accent-[#EA580C] cursor-pointer disabled:opacity-45"
+                  className="w-full accent-[#7F0D20] cursor-pointer disabled:opacity-45"
                 />
               </div>
 
@@ -1405,7 +1458,7 @@ export function SettingsView({
                     onChange={(e) =>
                       updateActiveBgLayer({ offsetX: Number(e.target.value) }, false)
                     }
-                    className="w-full accent-[#EA580C] cursor-pointer disabled:opacity-45"
+                    className="w-full accent-[#7F0D20] cursor-pointer disabled:opacity-45"
                   />
                 </div>
 
@@ -1432,7 +1485,7 @@ export function SettingsView({
                     onChange={(e) =>
                       updateActiveBgLayer({ offsetY: Number(e.target.value) }, false)
                     }
-                    className="w-full accent-[#EA580C] cursor-pointer disabled:opacity-45"
+                    className="w-full accent-[#7F0D20] cursor-pointer disabled:opacity-45"
                   />
                 </div>
               </div>

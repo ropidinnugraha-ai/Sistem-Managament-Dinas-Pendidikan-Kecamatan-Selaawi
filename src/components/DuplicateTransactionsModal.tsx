@@ -275,7 +275,7 @@ export function DuplicateTransactionsModal({
               onClick={() => setActiveTab('exact')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
                 activeTab === 'exact'
-                  ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
+                  ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -289,7 +289,7 @@ export function DuplicateTransactionsModal({
               onClick={() => setActiveTab('same-month')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
                 activeTab === 'same-month'
-                  ? 'glass-tab-active text-[#C2410C] dark:text-[#FB923C]'
+                  ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >

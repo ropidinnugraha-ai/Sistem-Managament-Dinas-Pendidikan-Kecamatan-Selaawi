@@ -36,9 +36,9 @@ export function ConfirmDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-md"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-md"
     >
-      <div className="glass-panel rounded-2xl max-w-sm w-full p-6">
+      <div className="animate-modal-in glass-panel rounded-2xl max-w-sm w-full p-6">
         <div className="w-10 h-10 rounded-xl bg-rose-500/12 dark:bg-rose-500/18 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-4">
           <AlertTriangle className="w-5 h-5" aria-hidden="true" />
         </div>

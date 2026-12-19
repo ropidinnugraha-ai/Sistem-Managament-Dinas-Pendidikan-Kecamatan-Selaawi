@@ -57,13 +57,13 @@ export function BambooBackdrop({
       {/* Subtle atmospheric ambient tints for glass blur depth */}
       {forceDark ? (
         <>
-          <div className="absolute -top-40 left-1/4 -translate-x-1/2 w-[680px] h-[380px] rounded-full bg-[#EA580C]/[0.14] blur-[140px]" />
-          <div className="absolute -bottom-36 right-[-6%] w-[560px] h-[420px] rounded-full bg-[#38BDF8]/[0.09] blur-[150px]" />
+          <div className="absolute -top-40 left-1/4 -translate-x-1/2 w-[680px] h-[380px] rounded-full bg-[#7F0D20]/[0.14] blur-[140px]" />
+          <div className="absolute -bottom-36 right-[-6%] w-[560px] h-[420px] rounded-full bg-[#D49642]/[0.10] blur-[150px]" />
         </>
       ) : (
         <>
-          <div className="absolute -top-40 left-1/4 -translate-x-1/2 w-[680px] h-[380px] rounded-full bg-[#FDBA74]/[0.28] dark:bg-[#EA580C]/[0.14] blur-[140px]" />
-          <div className="absolute -bottom-36 right-[-6%] w-[560px] h-[420px] rounded-full bg-[#93C5FD]/[0.26] dark:bg-[#38BDF8]/[0.09] blur-[150px]" />
+          <div className="absolute -top-40 left-1/4 -translate-x-1/2 w-[680px] h-[380px] rounded-full bg-[#E898A8]/[0.24] dark:bg-[#7F0D20]/[0.22] blur-[140px]" />
+          <div className="absolute -bottom-36 right-[-6%] w-[560px] h-[420px] rounded-full bg-[#E5B46B]/[0.22] dark:bg-[#D49642]/[0.10] blur-[150px]" />
         </>
       )}
 

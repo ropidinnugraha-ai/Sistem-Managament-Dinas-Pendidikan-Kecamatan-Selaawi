@@ -155,9 +155,9 @@ export function AccountCredentialsSection({
       <div className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {isSupabaseUser ? (
-            <Cloud className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+            <Cloud className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
           ) : (
-            <KeyRound className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+            <KeyRound className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
           )}
           <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white">
             {isSupabaseUser ? 'Akun Cloud & Password Login' : 'Akun Login, Username & Password'}
@@ -166,7 +166,7 @@ export function AccountCredentialsSection({
         <p className="text-xs font-mono text-slate-600 dark:text-slate-400">
           <span>{isSupabaseUser ? currentAccount.email || currentAccount.username : `@${currentAccount.username}`}</span>
           <span className="mx-1.5" aria-hidden="true">·</span>
-          <span className="font-semibold text-[#C2410C] dark:text-[#FB923C]">
+          <span className="font-semibold text-[#5E0717] dark:text-[#F4A6B4]">
             {isSupabaseUser
               ? isAdmin
                 ? 'Admin Utama · Cloud'

@@ -133,7 +133,7 @@ export function UserProfileControl({
             className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg overflow-hidden flex items-center justify-center shrink-0 border ${
               isDefaultLogoPhoto
                 ? 'bg-white border-slate-200 dark:border-slate-600'
-                : 'bg-[#EA580C] text-white border-[#C2410C]/40'
+                : 'bg-[#7F0D20] text-white border-[#5E0717]/40'
             }`}
           >
             {activeProfilePhoto ? (
@@ -149,7 +149,7 @@ export function UserProfileControl({
             )}
           </div>
           <div className={`min-w-0 ${compact ? 'hidden sm:block max-w-[190px]' : 'flex-1'}`}>
-            <span className="block text-xs font-semibold text-slate-900 dark:text-[#F1F5F9] truncate group-hover:text-[#EA580C] dark:group-hover:text-[#FB923C] transition-colors leading-tight">
+            <span className="block text-xs font-semibold text-slate-900 dark:text-[#F1F5F9] truncate group-hover:text-[#7F0D20] dark:group-hover:text-[#F4A6B4] transition-colors leading-tight">
               {currentAccount?.displayName || userProfile.nama}
             </span>
             <span className="block font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 leading-tight tabular-nums">
@@ -192,7 +192,7 @@ export function UserProfileControl({
             <div className="relative glass-panel rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl my-8">
               <div className="flex items-center justify-between pb-3.5 border-b border-slate-200 dark:border-[#263042]">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-[#EA580C] text-white flex items-center justify-center">
+                  <div className="w-9 h-9 rounded-xl bg-[#7F0D20] text-white flex items-center justify-center">
                     <User className="w-4 h-4" />
                   </div>
                   <div>
@@ -227,7 +227,7 @@ export function UserProfileControl({
                     className={`w-20 h-20 rounded-2xl overflow-hidden shadow-sm border border-slate-200 dark:border-[#263042] flex items-center justify-center ${
                       isEditDefaultLogoPhoto
                         ? 'bg-white'
-                        : 'glass-inset bg-[#EA580C] text-white'
+                        : 'glass-inset bg-[#7F0D20] text-white'
                     }`}
                   >
                     {editFoto ? (
@@ -245,7 +245,7 @@ export function UserProfileControl({
                   <button
                     type="button"
                     onClick={() => profileFileInputRef.current?.click()}
-                    className="absolute -bottom-1 -right-1 w-7 h-7 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white shadow-md flex items-center justify-center transition-transform hover:scale-110 cursor-pointer"
+                    className="absolute -bottom-1 -right-1 w-7 h-7 rounded-lg bg-[#7F0D20] hover:bg-[#5E0717] text-white shadow-md flex items-center justify-center transition-transform hover:scale-110 cursor-pointer"
                     title="Upload / Ganti Foto Profil"
                     aria-label="Upload / Ganti Foto Profil"
                   >
@@ -376,7 +376,7 @@ export function UserProfileControl({
                         }}
                         className="px-3 py-2 rounded-xl text-xs font-semibold glass-btn-secondary text-black dark:text-white inline-flex items-center gap-1.5"
                       >
-                        <KeyRound className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" />
+                        <KeyRound className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" />
                         <span>Ubah Username/Password</span>
                       </button>
                     )}
