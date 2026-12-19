@@ -98,10 +98,6 @@ export function LeftSidebar({
     pengaturan: 'Setelan',
   };
 
-  const [mobileSubmenuOpen, setMobileSubmenuOpen] = useState<ActiveView | null>(null);
-  const [renderedSubmenu, setRenderedSubmenu] = useState<ActiveView | null>(null);
-  const [submenuClosing, setSubmenuClosing] = useState(false);
-
   const [drawerMounted, setDrawerMounted] = useState(mobileOpen);
   const [drawerClosing, setDrawerClosing] = useState(false);
 
@@ -109,22 +105,6 @@ export function LeftSidebar({
   const [kepegawaianExpanded, setKepegawaianExpanded] = useState(false);
   const [keuanganExpanded, setKeuanganExpanded] = useState(false);
   const [settingsExpanded, setSettingsExpanded] = useState(false);
-
-  useEffect(() => {
-    if (mobileSubmenuOpen) {
-      setRenderedSubmenu(mobileSubmenuOpen);
-      setSubmenuClosing(false);
-      return;
-    }
-    if (renderedSubmenu) {
-      setSubmenuClosing(true);
-      const timer = window.setTimeout(() => {
-        setRenderedSubmenu(null);
-        setSubmenuClosing(false);
-      }, 190);
-      return () => window.clearTimeout(timer);
-    }
-  }, [mobileSubmenuOpen, renderedSubmenu]);
 
   useEffect(() => {
     if (mobileOpen) {
@@ -147,179 +127,22 @@ export function LeftSidebar({
   }, [mobileOpen, drawerMounted]);
 
   useEffect(() => {
-    if (!mobileOpen && !mobileSubmenuOpen) return;
+    if (!mobileOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (mobileSubmenuOpen) setMobileSubmenuOpen(null);
-        if (mobileOpen) onCloseMobile();
+        onCloseMobile();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [mobileOpen, mobileSubmenuOpen, onCloseMobile]);
-
-  const handleMobileDockTap = (itemId: ActiveView) => {
-    if (itemId === 'dashboard') {
-      setMobileSubmenuOpen(null);
-      onNavigate('dashboard');
-      return;
-    }
-    if (activeView !== itemId) {
-      onNavigate(itemId);
-    }
-    setMobileSubmenuOpen((prev) => (prev === itemId ? null : itemId));
-  };
+  }, [mobileOpen, onCloseMobile]);
 
   const activeDockIndex = visibleNavItems.findIndex((item) => item.id === activeView);
-
-  const activeMobileSubmenuConfig = (() => {
-    if (renderedSubmenu === 'administrasi') {
-      return {
-        title: 'Administrasi',
-        items: ADMINISTRASI_SUBMENUS.filter(
-          (sub) => isAdmin || sub.id !== 'surat'
-        ).map((sub) => ({
-          id: sub.id,
-          label: sub.label,
-          icon: sub.icon,
-          active: activeView === 'administrasi' && administrasiTab === sub.id,
-          badge: 0,
-          onSelect: () => {
-            onSelectAdministrasiTab(sub.id);
-            setMobileSubmenuOpen(null);
-          },
-        })),
-      };
-    }
-    if (renderedSubmenu === 'kepegawaian') {
-      return {
-        title: 'Kepegawaian',
-        items: visibleKepegawaianSubmenus.map((sub) => ({
-          id: sub.id,
-          label: sub.label,
-          icon: sub.icon,
-          active: activeView === 'kepegawaian' && kepegawaianTab === sub.id,
-          badge: sub.id === 'persetujuan-data' ? pendingApprovalCount : 0,
-          onSelect: () => {
-            onSelectKepegawaianTab(sub.id);
-            setMobileSubmenuOpen(null);
-          },
-        })),
-      };
-    }
-    if (renderedSubmenu === 'keuangan') {
-      return {
-        title: 'Keuangan',
-        items: KEUANGAN_SUBMENUS.filter(
-          (sub) => !assignedSchool || sub.id !== 'rekap-pembayaran-koran'
-        ).map((sub) => ({
-          id: sub.id,
-          label: sub.label,
-          icon: sub.icon,
-          active: activeView === 'keuangan' && keuanganTab === sub.id,
-          badge: 0,
-          onSelect: () => {
-            onSelectKeuanganTab(sub.id);
-            setMobileSubmenuOpen(null);
-          },
-        })),
-      };
-    }
-    if (renderedSubmenu === 'pengaturan') {
-      return {
-        title: 'Pengaturan',
-        items: SETTINGS_SUBMENUS.map((sub) => ({
-          id: sub.id,
-          label: sub.label,
-          icon: sub.icon,
-          active: activeView === 'pengaturan' && settingsTab === sub.id,
-          badge: 0,
-          onSelect: () => {
-            if (onSelectSettingsTab) {
-              onSelectSettingsTab(sub.id);
-            } else {
-              onNavigate('pengaturan');
-            }
-            setMobileSubmenuOpen(null);
-          },
-        })),
-      };
-    }
-    return null;
-  })();
 
   return (
     <>
       {/* Navigasi Bawah Mengambang Khusus Mobile / HP (< md) */}
       <div className="md:hidden no-print">
-        {activeMobileSubmenuConfig && (
-          <>
-            <div
-              aria-hidden="true"
-              onClick={() => setMobileSubmenuOpen(null)}
-              className={`fixed inset-0 z-40 bg-slate-950/18 dark:bg-slate-950/45 backdrop-blur-[1.5px] ${
-                submenuClosing ? 'animate-backdrop-out' : 'animate-backdrop-in'
-              }`}
-            />
-            <div
-              key={renderedSubmenu}
-              role="menu"
-              aria-label={`Submenu ${activeMobileSubmenuConfig.title}`}
-              className={`fixed bottom-[calc(max(0.625rem,env(safe-area-inset-bottom))+4rem)] left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-[340px] rounded-[1.5rem] p-1.5 bg-white/88 dark:bg-[#141925]/92 backdrop-blur-2xl backdrop-saturate-[180%] border border-white/90 dark:border-white/15 shadow-[0_14px_34px_rgba(15,23,42,0.16),inset_0_1px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_18px_40px_rgba(0,0,0,0.65),inset_0_1px_0.5px_rgba(255,255,255,0.12)] ${
-                submenuClosing ? 'animate-popover-down' : 'animate-popover-up'
-              }`}
-            >
-              <div className="flex items-center justify-between px-3 py-1.5 mb-1 border-b border-slate-200/70 dark:border-white/10">
-                <span className="text-[11px] font-bold tracking-wide text-[#7A091B] dark:text-rose-200">
-                  {activeMobileSubmenuConfig.title}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setMobileSubmenuOpen(null)}
-                  aria-label="Tutup submenu"
-                  className="w-6 h-6 inline-flex items-center justify-center rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/10"
-                >
-                  <X className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </div>
-              <div className="space-y-0.5 max-h-[45vh] overflow-y-auto">
-                {activeMobileSubmenuConfig.items.map((sub) => {
-                  const SubIcon = sub.icon;
-                  return (
-                    <button
-                      key={sub.id}
-                      type="button"
-                      role="menuitem"
-                      onClick={sub.onSelect}
-                      className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-2xl text-xs transition-all active:scale-[0.98] ${
-                        sub.active
-                          ? 'bg-gradient-to-b from-[#9B1026] via-[#7A091B] to-[#560412] text-white font-semibold shadow-[0_4px_12px_rgba(110,8,24,0.35),inset_0_1px_1px_rgba(255,255,255,0.28)]'
-                          : 'text-[#1E293B] dark:text-slate-200 font-medium hover:bg-slate-100/80 dark:hover:bg-white/8'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <SubIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{sub.label}</span>
-                      </span>
-                      {sub.badge > 0 && (
-                        <span
-                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums ${
-                            sub.active
-                              ? 'bg-white text-[#7A091B]'
-                              : 'bg-[#7A091B] text-white'
-                          }`}
-                        >
-                          {sub.badge}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </>
-        )}
-
         <aside
           aria-label="Menu Navigasi Seluler"
           className="fixed bottom-[max(0.625rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-[356px]"
@@ -345,7 +168,6 @@ export function LeftSidebar({
 
             {visibleNavItems.map((item) => {
               const isActive = activeView === item.id;
-              const isMenuOpen = mobileSubmenuOpen === item.id;
               const Icon = item.icon;
               const showBadge =
                 item.id === 'kepegawaian' &&
@@ -356,10 +178,9 @@ export function LeftSidebar({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => handleMobileDockTap(item.id)}
+                  onClick={() => onNavigate(item.id)}
                   aria-label={item.label}
                   aria-current={isActive ? 'page' : undefined}
-                  aria-expanded={item.id === 'dashboard' ? undefined : isMenuOpen}
                   className={`relative z-10 flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 px-1 transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.93] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9B1026] ${
                     isActive
                       ? 'text-white'
