@@ -1705,7 +1705,7 @@ export function KepegawaianView({
                         <th className="py-2 px-1.5 font-semibold text-center w-[30px] sticky top-0 md:left-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 md:z-40">
                           No
                         </th>
-                        <th className="py-2 px-1.5 font-semibold w-[134px] sticky top-0 md:left-[30px] bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 md:z-40">
+                        <th className="py-2 px-1.5 font-semibold w-[134px] sticky top-0 left-0 md:left-[30px] bg-[#F1F5F9]/95 dark:bg-[#171E2C]/95 md:bg-[#F1F5F9]/88 md:dark:bg-[#171E2C]/88 backdrop-blur-md z-40 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
                           Nama Sekolah
                         </th>
                         <th className="py-2 px-1.5 font-semibold w-[68px] sticky top-0 md:left-[164px] bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 md:z-40">
@@ -1752,7 +1752,7 @@ export function KepegawaianView({
                         <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] md:sticky md:left-0 md:z-20 md:bg-[#FFFFFF]/90 md:dark:bg-[#131823]/90 md:backdrop-blur-sm md:group-hover:bg-[#F8FAFC]/95 md:dark:group-hover:bg-[#1B2232]/95">
                           {idx + 1}
                         </td>
-                        <td className="py-2 px-1.5 font-semibold text-black dark:text-white leading-snug break-words w-[134px] md:sticky md:left-[30px] md:z-20 md:bg-[#FFFFFF]/90 md:dark:bg-[#131823]/90 md:backdrop-blur-sm md:group-hover:bg-[#F8FAFC]/95 md:dark:group-hover:bg-[#1B2232]/95">
+                        <td className="py-2 px-1.5 font-semibold text-black dark:text-white leading-snug break-words w-[134px] sticky left-0 z-20 md:left-[30px] bg-[#FFFFFF]/95 dark:bg-[#131823]/95 md:bg-[#FFFFFF]/90 md:dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
                           {item.namaSekolah}
                         </td>
                         <td className="py-2 px-1.5 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[68px] md:sticky md:left-[164px] md:z-20 md:bg-[#FFFFFF]/90 md:dark:bg-[#131823]/90 md:backdrop-blur-sm md:group-hover:bg-[#F8FAFC]/95 md:dark:group-hover:bg-[#1B2232]/95">

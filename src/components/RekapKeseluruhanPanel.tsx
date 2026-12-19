@@ -4,6 +4,8 @@ import {
   Calendar,
   CalendarDays,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   FileSpreadsheet,
   Pencil,
@@ -124,6 +126,8 @@ export function RekapKeseluruhanPanel({
   const [searchOut, setSearchOut] = useState('');
   const [filterOutTahun, setFilterOutTahun] = useState<'semua' | number>('semua');
   const [filterOutBulan, setFilterOutBulan] = useState<'semua' | MonthKey>('semua');
+  const [ringkasInMobile, setRingkasInMobile] = useState(false);
+  const [ringkasOutMobile, setRingkasOutMobile] = useState(false);
 
   // Form tambah / edit Rincian Pemasukan
   const [addingIn, setAddingIn] = useState(false);
@@ -236,6 +240,38 @@ export function RekapKeseluruhanPanel({
     () => filteredOut.reduce((sum, item) => sum + (Number(item.pengeluaran) || 0), 0),
     [filteredOut]
   );
+
+  const groupedInSummary = useMemo(() => {
+    const map = new Map<string, { category: string; count: number; total: number }>();
+    for (const item of filteredIn) {
+      const key = (item.category || 'Lainnya').trim() || 'Lainnya';
+      const existing = map.get(key);
+      const val = Number(item.pemasukan) || 0;
+      if (existing) {
+        existing.count += 1;
+        existing.total += val;
+      } else {
+        map.set(key, { category: key, count: 1, total: val });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.total - a.total);
+  }, [filteredIn]);
+
+  const groupedOutSummary = useMemo(() => {
+    const map = new Map<string, { category: string; count: number; total: number }>();
+    for (const item of filteredOut) {
+      const key = (item.category || 'Lainnya').trim() || 'Lainnya';
+      const existing = map.get(key);
+      const val = Number(item.pengeluaran) || 0;
+      if (existing) {
+        existing.count += 1;
+        existing.total += val;
+      } else {
+        map.set(key, { category: key, count: 1, total: val });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.total - a.total);
+  }, [filteredOut]);
 
   const resetInForm = () => {
     setAddingIn(false);
@@ -1254,9 +1290,9 @@ export function RekapKeseluruhanPanel({
       <div className={`grid grid-cols-1 ${isScoped ? '' : 'xl:grid-cols-2'} gap-3.5 sm:gap-5 items-start`}>
         {/* TOP FULL-WIDTH TABLE: RINCIAN PEMASUKAN */}
         <section className="glass-panel rounded-2xl overflow-hidden w-full">
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
+          <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <h4 className="font-display font-bold text-sm sm:text-base text-black dark:text-white">
                   RINCIAN PEMASUKAN
                 </h4>
@@ -1267,10 +1303,32 @@ export function RekapKeseluruhanPanel({
                   </span>
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setRingkasInMobile((prev) => !prev)}
+                aria-expanded={!ringkasInMobile}
+                className={`md:hidden min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 active:scale-95 transition-all border ${
+                  ringkasInMobile
+                    ? 'bg-[#7F0D20] text-white border-[#7F0D20] shadow-sm'
+                    : 'glass-btn-secondary text-[#5E0717] dark:text-[#F4A6B4] border-transparent'
+                }`}
+              >
+                {ringkasInMobile ? (
+                  <>
+                    <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Perluas</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Ringkas</span>
+                  </>
+                )}
+              </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="relative flex-1 min-w-[140px] sm:min-w-[200px]">
+              <div className={`relative flex-1 min-w-[140px] sm:min-w-[200px] ${ringkasInMobile ? 'hidden md:block' : ''}`}>
                 <Search
                   className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
@@ -1336,6 +1394,52 @@ export function RekapKeseluruhanPanel({
             </div>
           </div>
 
+          {ringkasInMobile && (
+            <div className="md:hidden animate-view-enter px-4 py-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/55 border border-emerald-200/70 dark:border-emerald-500/30 px-3 py-2.5">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-800/80 dark:text-emerald-300/80">
+                    Ringkasan Pemasukan
+                  </p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
+                    {groupedInSummary.length} kategori · {filteredIn.length} transaksi
+                  </p>
+                </div>
+                <p className="font-mono font-bold text-sm tabular-nums text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
+                  {formatRupiah(filteredInSubtotal)}
+                </p>
+              </div>
+
+              {groupedInSummary.length === 0 ? (
+                <p className="py-3 text-center text-xs text-slate-500 dark:text-slate-400">
+                  Tidak ada catatan pemasukan untuk filter yang dipilih.
+                </p>
+              ) : (
+                <ul className="max-h-[220px] overflow-y-auto divide-y divide-slate-200/80 dark:divide-[#263042] rounded-xl border border-slate-200/70 dark:border-[#263042] bg-white/55 dark:bg-white/[0.02]">
+                  {groupedInSummary.map((row) => (
+                    <li
+                      key={row.category}
+                      className="flex items-center justify-between gap-2.5 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium text-black dark:text-white truncate">
+                          {row.category}
+                        </p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                          {row.count} transaksi
+                        </p>
+                      </div>
+                      <span className="font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0">
+                        {formatRupiah(row.total)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          <div className={ringkasInMobile ? 'hidden md:block' : ''}>
           <TopScrollArea className="max-h-[540px] overflow-y-auto" hasVerticalScroll>
             <table className="w-full text-left border-collapse text-xs">
               <thead className="sticky top-0 z-10 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
@@ -1428,14 +1532,15 @@ export function RekapKeseluruhanPanel({
               </tfoot>
             </table>
           </TopScrollArea>
+          </div>
         </section>
 
         {/* BOTTOM FULL-WIDTH TABLE: RINCIAN PENGELUARAN */}
         {!isScoped && (
         <section className="glass-panel rounded-2xl overflow-hidden w-full">
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
+          <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <h4 className="font-display font-bold text-sm sm:text-base text-black dark:text-white">
                   RINCIAN PENGELUARAN
                 </h4>
@@ -1446,10 +1551,32 @@ export function RekapKeseluruhanPanel({
                   </span>
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setRingkasOutMobile((prev) => !prev)}
+                aria-expanded={!ringkasOutMobile}
+                className={`md:hidden min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 active:scale-95 transition-all border ${
+                  ringkasOutMobile
+                    ? 'bg-[#7F0D20] text-white border-[#7F0D20] shadow-sm'
+                    : 'glass-btn-secondary text-[#5E0717] dark:text-[#F4A6B4] border-transparent'
+                }`}
+              >
+                {ringkasOutMobile ? (
+                  <>
+                    <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Perluas</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Ringkas</span>
+                  </>
+                )}
+              </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="relative flex-1 min-w-[140px] sm:min-w-[200px]">
+              <div className={`relative flex-1 min-w-[140px] sm:min-w-[200px] ${ringkasOutMobile ? 'hidden md:block' : ''}`}>
                 <Search
                   className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
@@ -1515,6 +1642,52 @@ export function RekapKeseluruhanPanel({
             </div>
           </div>
 
+          {ringkasOutMobile && (
+            <div className="md:hidden animate-view-enter px-4 py-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-rose-50/90 dark:bg-rose-950/55 border border-rose-200/70 dark:border-rose-500/30 px-3 py-2.5">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-rose-800/80 dark:text-rose-300/80">
+                    Ringkasan Pengeluaran
+                  </p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
+                    {groupedOutSummary.length} kategori · {filteredOut.length} transaksi
+                  </p>
+                </div>
+                <p className="font-mono font-bold text-sm tabular-nums text-rose-700 dark:text-rose-300 whitespace-nowrap">
+                  {formatRupiah(filteredOutSubtotal)}
+                </p>
+              </div>
+
+              {groupedOutSummary.length === 0 ? (
+                <p className="py-3 text-center text-xs text-slate-500 dark:text-slate-400">
+                  Tidak ada catatan pengeluaran untuk filter yang dipilih.
+                </p>
+              ) : (
+                <ul className="max-h-[220px] overflow-y-auto divide-y divide-slate-200/80 dark:divide-[#263042] rounded-xl border border-slate-200/70 dark:border-[#263042] bg-white/55 dark:bg-white/[0.02]">
+                  {groupedOutSummary.map((row) => (
+                    <li
+                      key={row.category}
+                      className="flex items-center justify-between gap-2.5 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium text-black dark:text-white truncate">
+                          {row.category}
+                        </p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                          {row.count} transaksi
+                        </p>
+                      </div>
+                      <span className="font-mono font-semibold tabular-nums text-rose-700 dark:text-rose-300 whitespace-nowrap shrink-0">
+                        {formatRupiah(row.total)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          <div className={ringkasOutMobile ? 'hidden md:block' : ''}>
           <TopScrollArea className="max-h-[540px] overflow-y-auto" hasVerticalScroll>
             <table className="w-full text-left border-collapse text-xs">
               <thead className="sticky top-0 z-10 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
@@ -1607,6 +1780,7 @@ export function RekapKeseluruhanPanel({
               </tfoot>
             </table>
           </TopScrollArea>
+          </div>
         </section>
         )}
       </div>

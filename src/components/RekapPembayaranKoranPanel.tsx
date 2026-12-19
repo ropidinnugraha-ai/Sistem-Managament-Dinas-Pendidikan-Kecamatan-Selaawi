@@ -841,7 +841,7 @@ export function RekapPembayaranKoranPanel({
               <th className="py-2 px-1 font-semibold text-center w-[30px] sticky top-0 md:left-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 md:z-40">
                 No
               </th>
-              <th className="py-2 px-1.5 font-semibold w-[132px] sticky top-0 md:left-[30px] bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 md:z-40">
+              <th className="py-2 px-1.5 font-semibold w-[132px] sticky top-0 left-0 md:left-[30px] bg-[#F1F5F9]/95 dark:bg-[#171E2C]/95 md:bg-[#F1F5F9]/88 md:dark:bg-[#171E2C]/88 backdrop-blur-md z-40 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
                 Nama Media / Koran
               </th>
               <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 md:left-[162px] bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 md:z-40">
@@ -918,7 +918,7 @@ export function RekapPembayaranKoranPanel({
                     </td>
                     <td
                       title={`${row.namaMedia} — Klik untuk menyorot baris`}
-                      className={`py-1.5 px-1.5 font-semibold text-[#0F172A] dark:text-[#F1F5F9] w-[132px] md:sticky md:left-[30px] md:z-20 ${stickyBg}`}
+                      className={`py-1.5 px-1.5 font-semibold text-[#0F172A] dark:text-[#F1F5F9] w-[132px] sticky left-0 z-20 md:left-[30px] border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none ${stickyBg}`}
                     >
                       <button
                         type="button"

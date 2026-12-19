@@ -1640,7 +1640,7 @@ export function Daftar1SiswaTable({
                     <th className="py-2 px-1.5 text-center w-[30px] min-w-[30px] max-w-[30px] sticky top-0 md:left-0 z-30 md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
                       NO
                     </th>
-                    <th className="py-2 px-1.5 w-[136px] min-w-[136px] max-w-[136px] sticky top-0 md:left-[30px] z-30 md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
+                    <th className="py-2 px-1.5 w-[136px] min-w-[136px] max-w-[136px] sticky top-0 left-0 md:left-[30px] z-40 bg-[#F1F5F9]/95 dark:bg-[#171E2C]/95 md:bg-[#F1F5F9]/88 md:dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
                       NAMA SEKOLAH
                     </th>
                     <th className="py-2 px-1 text-center w-[36px] min-w-[36px] max-w-[36px] sticky top-0 md:left-[166px] z-30 md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
@@ -1686,7 +1686,7 @@ export function Daftar1SiswaTable({
                         <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300 w-[30px] min-w-[30px] max-w-[30px] md:sticky md:left-0 md:z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95">
                           {idx + 1}
                         </td>
-                        <td className="py-2 px-1.5 font-medium text-black dark:text-white leading-snug break-words w-[136px] min-w-[136px] max-w-[136px] md:sticky md:left-[30px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95">
+                        <td className="py-2 px-1.5 font-medium text-black dark:text-white leading-snug break-words w-[136px] min-w-[136px] max-w-[136px] sticky left-0 z-20 md:left-[30px] bg-[#FFFFFF]/95 dark:bg-[#131823]/95 md:bg-[#FFFFFF]/90 md:dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
                           <div>{item.namaSekolah}</div>
                           {(item.bulan || item.tahun) && (
                             <span className="text-[9.5px] font-normal text-slate-500 dark:text-slate-400">
@@ -1822,7 +1822,7 @@ export function Daftar1SiswaTable({
                     </th>
                     <th
                       rowSpan={4}
-                      className="py-1.5 px-1.5 w-[132px] min-w-[132px] max-w-[132px] md:sticky md:left-[28px] md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
+                      className="py-1.5 px-1.5 w-[132px] min-w-[132px] max-w-[132px] sticky left-0 z-40 md:left-[28px] bg-[#F1F5F9]/95 dark:bg-[#171E2C]/95 md:bg-[#F1F5F9]/88 md:dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-[#CBD5E1]/70 md:shadow-none"
                     >
                       NAMA SEKOLAH
                     </th>
@@ -2121,7 +2121,7 @@ export function Daftar1SiswaTable({
                         <td className="py-1.5 px-1 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300 w-[28px] min-w-[28px] max-w-[28px] md:sticky md:left-0 md:z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
                           {idx + 1}
                         </td>
-                        <td className="py-1.5 px-1.5 font-medium text-black dark:text-white leading-tight break-words w-[132px] min-w-[132px] max-w-[132px] md:sticky md:left-[28px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
+                        <td className="py-1.5 px-1.5 font-medium text-black dark:text-white leading-tight break-words w-[132px] min-w-[132px] max-w-[132px] sticky left-0 z-20 md:left-[28px] bg-[#FFFFFF]/95 dark:bg-[#131823]/95 md:bg-[#FFFFFF]/90 md:dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-[#CBD5E1]/70 md:shadow-none">
                           <span>{item.namaSekolah}</span>
                           {(item.bulan || item.tahun) && (
                             <span className="ml-1 text-[9px] font-normal text-slate-500 dark:text-slate-400">
