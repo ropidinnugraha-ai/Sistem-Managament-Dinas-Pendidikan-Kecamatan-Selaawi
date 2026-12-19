@@ -209,7 +209,7 @@ export function DatabaseStorageSection({
                   <>
                     <span aria-hidden="true">·</span>
                     <span className="text-[#5E0717] dark:text-[#F4A6B4] font-medium">
-                      Menyinkronkan...
+                      Memuat...
                     </span>
                   </>
                 ) : lastCloudSyncAt ? (

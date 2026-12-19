@@ -534,7 +534,7 @@ export function CloudSchoolAccessSection({
                 <CloudUpload className="w-3.5 h-3.5" aria-hidden="true" />
               )}
               <span>
-                {publishing ? 'Menyinkronkan...' : 'Publikasikan Data ke 29 Sekolah'}
+                {publishing ? 'Memuat...' : 'Publikasikan Data ke 29 Sekolah'}
               </span>
             </button>
           )}

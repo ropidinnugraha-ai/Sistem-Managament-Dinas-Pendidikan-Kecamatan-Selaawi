@@ -5,11 +5,9 @@ import {
   BookOpen,
   Building2,
   CheckCircle2,
-  Cloud,
   Eye,
   EyeOff,
   GraduationCap,
-  HardDrive,
   KeyRound,
   Landmark,
   Loader2,
@@ -58,9 +56,7 @@ export function LoginScreen({
   const customIcon = loadCustomIcon();
   const supabaseAvailable = isSupabaseConfigured();
 
-  const [authChannel, setAuthChannel] = useState<'cloud' | 'local'>(() =>
-    supabaseAvailable ? 'cloud' : 'local'
-  );
+  const authChannel: 'cloud' | 'local' = supabaseAvailable ? 'cloud' : 'local';
   const [cloudAction, setCloudAction] = useState<'signin' | 'signup' | 'forgot'>('signin');
 
   // Cloud state
@@ -83,14 +79,6 @@ export function LoginScreen({
     window.addEventListener('auth-accounts-updated', syncHints);
     return () => window.removeEventListener('auth-accounts-updated', syncHints);
   }, [authLoading]);
-
-  const handleChannelSwitch = (channel: 'cloud' | 'local') => {
-    setAuthChannel(channel);
-    setAuthError(null);
-    setAuthInfo(null);
-    setPassword('');
-    setConfirmPassword('');
-  };
 
   const handleCloudActionSwitch = (action: 'signin' | 'signup' | 'forgot') => {
     setCloudAction(action);
@@ -326,45 +314,16 @@ export function LoginScreen({
           {isDefaultLogo && <h1 className="sr-only">{customTitle}</h1>}
           <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5">
             {authChannel === 'cloud' && supabaseAvailable
-              ? 'Masuk dengan akun Cloud Supabase agar data tersinkron otomatis antar perangkat.'
+              ? 'Masuk menggunakan email dan password Anda untuk mengakses aplikasi.'
               : 'Masuk menggunakan username dan password untuk mengelola administrasi, kepegawaian, dan keuangan.'}
           </p>
         </div>
-
-        {supabaseAvailable && !authLoading && (
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl glass-inset mb-5">
-            <button
-              type="button"
-              onClick={() => handleChannelSwitch('cloud')}
-              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
-                authChannel === 'cloud'
-                  ? 'bg-[#7F0D20] text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Cloud className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Cloud Multi-Perangkat</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleChannelSwitch('local')}
-              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
-                authChannel === 'local'
-                  ? 'glass-tab-active text-[#5E0717] dark:text-white'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <HardDrive className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Mode Lokal</span>
-            </button>
-          </div>
-        )}
 
         {authLoading ? (
           <div className="py-6 flex flex-col items-center justify-center gap-3 text-center">
             <Loader2 className="w-7 h-7 text-[#7F0D20] dark:text-[#F4A6B4] animate-spin" aria-hidden="true" />
             <p className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">
-              Menyiapkan sistem autentikasi...
+              Memuat...
             </p>
           </div>
         ) : (
@@ -427,7 +386,7 @@ export function LoginScreen({
                     htmlFor="login-email"
                     className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
                   >
-                    Email Akun Cloud
+                    Email Akun
                   </label>
                   <div className="relative">
                     <Mail
@@ -582,13 +541,13 @@ export function LoginScreen({
               )}
               <span>
                 {submitting
-                  ? 'Memverifikasi...'
+                  ? 'Memuat...'
                   : authChannel === 'cloud' && cloudAction === 'forgot'
                     ? 'Kirim Link Reset Password'
                     : authChannel === 'cloud' && cloudAction === 'signup'
                       ? 'Daftar Akun Cloud'
                       : authChannel === 'cloud' && supabaseAvailable
-                        ? 'Masuk & Sinkronkan Data'
+                        ? 'Masuk'
                         : 'Masuk ke Sistem'}
               </span>
             </button>
@@ -603,18 +562,9 @@ export function LoginScreen({
                   className="text-slate-600 dark:text-slate-300 hover:text-[#5E0717] dark:hover:text-[#F4A6B4] transition-colors font-medium"
                 >
                   {cloudAction === 'signin'
-                    ? 'Belum punya akun cloud? Daftar Baru'
-                    : 'Sudah punya akun cloud? Masuk di sini'}
+                    ? 'Belum punya akun? Daftar Baru'
+                    : 'Sudah punya akun? Masuk di sini'}
                 </button>
-                {cloudAction !== 'forgot' && (
-                  <button
-                    type="button"
-                    onClick={() => handleCloudActionSwitch('forgot')}
-                    className="text-slate-600 dark:text-slate-300 hover:text-[#5E0717] dark:hover:text-[#F4A6B4] transition-colors font-medium"
-                  >
-                    Lupa Password?
-                  </button>
-                )}
               </div>
             )}
 

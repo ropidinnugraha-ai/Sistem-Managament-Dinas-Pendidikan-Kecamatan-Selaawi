@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, BellRing, Clock, Download, Moon, Sun } from 'lucide-react';
+import { AlertTriangle, BellRing, Clock, Download, LogIn, Moon, Sun, X } from 'lucide-react';
 import { AdministrasiView } from './components/AdministrasiView';
 import { BambooBackdrop } from './components/BambooBackdrop';
 import { ConfirmDialog } from './components/ConfirmDialog';
@@ -14,11 +14,16 @@ import { ToastRegion, type ToastItem } from './components/ToastRegion';
 import { TopBar } from './components/TopBar';
 import { LoginScreen } from './components/LoginScreen';
 import {
+  SESSION_IDLE_TIMEOUT_MS,
+  clearSessionLastActivity,
   ensureDefaultAccountsInitialized,
   getAccountById,
   getActiveSessionAccount,
+  getSessionLastActivity,
+  isSessionIdleExpired,
   setActiveSessionAccount,
   syncSchoolAccountsWithProfilSekolah,
+  touchSessionLastActivity,
   type LocalAuthAccount,
 } from './utils/authStorage';
 import {
@@ -201,6 +206,10 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [currentAccount, setCurrentAccount] = useState<LocalAuthAccount | null>(null);
   const [showFirstLoginCredModal, setShowFirstLoginCredModal] = useState<boolean>(false);
+  const [sessionExpiredOpen, setSessionExpiredOpen] = useState<boolean>(false);
+  const lastActivityRef = useRef<number>(Date.now());
+  const lastActivityWriteRef = useRef<number>(0);
+  const idleExpireHandledRef = useRef<boolean>(false);
 
   const workspaceRole: WorkspaceAccessRole = currentAccount
     ? currentAccount.role === 'admin'
@@ -403,6 +412,27 @@ export default function App() {
           const { account: cloudAccount } = await getCurrentSupabaseSessionAccount();
           if (!active) return;
           if (cloudAccount) {
+            if (isSessionIdleExpired()) {
+              clearSessionLastActivity();
+              setActiveSessionAccount(null);
+              await signOutSupabase();
+              if (!active) return;
+              setCurrentAccount(null);
+              setShowFirstLoginCredModal(false);
+              setSessionExpiredOpen(true);
+              setAuthLoading(false);
+              return;
+            }
+            const existingActivity = getSessionLastActivity();
+            const now = Date.now();
+            if (existingActivity === null) {
+              touchSessionLastActivity(now);
+              lastActivityRef.current = now;
+              lastActivityWriteRef.current = now;
+            } else {
+              lastActivityRef.current = existingActivity;
+              lastActivityWriteRef.current = existingActivity;
+            }
             const access = await resolveCloudAccountAccess(cloudAccount.email);
             if (!active) return;
             setCloudAccess(access);
@@ -422,6 +452,29 @@ export default function App() {
       }
 
       const sessionAcc = getActiveSessionAccount();
+      if (sessionAcc) {
+        if (isSessionIdleExpired()) {
+          clearSessionLastActivity();
+          setActiveSessionAccount(null);
+          setCurrentAccount(null);
+          setShowFirstLoginCredModal(false);
+          setSessionExpiredOpen(true);
+          setAuthLoading(false);
+          return;
+        }
+        const existingActivity = getSessionLastActivity();
+        const now = Date.now();
+        if (existingActivity === null) {
+          touchSessionLastActivity(now);
+          lastActivityRef.current = now;
+          lastActivityWriteRef.current = now;
+        } else {
+          lastActivityRef.current = existingActivity;
+          lastActivityWriteRef.current = existingActivity;
+        }
+      } else {
+        clearSessionLastActivity();
+      }
       setCurrentAccount(sessionAcc);
       if (sessionAcc?.mustChangeDefaultCredentials) {
         setShowFirstLoginCredModal(true);
@@ -714,6 +767,13 @@ export default function App() {
 
   const handleLoginSuccess = useCallback(
     (account: LocalAuthAccount) => {
+      const now = Date.now();
+      idleExpireHandledRef.current = false;
+      setSessionExpiredOpen(false);
+      lastActivityRef.current = now;
+      lastActivityWriteRef.current = now;
+      touchSessionLastActivity(now);
+
       const isCloudAcc = Boolean(extractSupabaseUserId(account));
       if (!isCloudAcc) {
         setCloudAccess(null);
@@ -778,7 +838,7 @@ export default function App() {
     [pushToast]
   );
 
-  const handleLogout = useCallback(() => {
+  const resetClientAuthState = useCallback(() => {
     cloudHydratedUserRef.current = null;
     cloudKepegawaianBootstrappedRef.current = null;
     cloudDaftar1BootstrappedRef.current = null;
@@ -792,6 +852,7 @@ export default function App() {
     setCloudDaftar1Siswa([]);
     setCloudDaftar1Guru([]);
     setSchoolChangeRequests([]);
+    clearSessionLastActivity();
     void signOutSupabase();
     setActiveSessionAccount(null);
     setCurrentAccount(null);
@@ -800,8 +861,104 @@ export default function App() {
     if (typeof window !== 'undefined') {
       window.history.replaceState(null, '', window.location.pathname);
     }
+  }, []);
+
+  const handleLogout = useCallback(() => {
+    idleExpireHandledRef.current = false;
+    setSessionExpiredOpen(false);
+    resetClientAuthState();
     pushToast('Anda berhasil keluar dari aplikasi.', 'success');
-  }, [pushToast]);
+  }, [pushToast, resetClientAuthState]);
+
+  const expireSessionForIdle = useCallback(() => {
+    if (idleExpireHandledRef.current) return;
+    idleExpireHandledRef.current = true;
+    resetClientAuthState();
+    setSessionExpiredOpen(true);
+  }, [resetClientAuthState]);
+
+  useEffect(() => {
+    if (!currentAccount || authLoading || cloudAccessLoading || passwordRecoveryMode) {
+      return;
+    }
+
+    idleExpireHandledRef.current = false;
+    const storedLast = getSessionLastActivity();
+    const initialLast = storedLast ?? Date.now();
+    lastActivityRef.current = initialLast;
+    lastActivityWriteRef.current = initialLast;
+    if (storedLast === null) {
+      touchSessionLastActivity(initialLast);
+    }
+
+    const checkExpired = (): boolean => {
+      const now = Date.now();
+      const refExpired = now - lastActivityRef.current >= SESSION_IDLE_TIMEOUT_MS;
+      if (refExpired || isSessionIdleExpired(now)) {
+        expireSessionForIdle();
+        return true;
+      }
+      return false;
+    };
+
+    // Immediate check on mount/resume in case tab sat idle before effect ran
+    if (checkExpired()) {
+      return;
+    }
+
+    const handleActivity = () => {
+      if (checkExpired()) return;
+      const now = Date.now();
+      lastActivityRef.current = now;
+      if (now - lastActivityWriteRef.current >= 5000) {
+        lastActivityWriteRef.current = now;
+        touchSessionLastActivity(now);
+      }
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        checkExpired();
+      }
+    };
+
+    const activityEvents: Array<keyof WindowEventMap> = [
+      'pointerdown',
+      'mousedown',
+      'keydown',
+      'touchstart',
+      'wheel',
+    ];
+
+    activityEvents.forEach((evt) => {
+      window.addEventListener(evt, handleActivity, { passive: true });
+    });
+    window.addEventListener('scroll', handleActivity, { passive: true, capture: true });
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    window.addEventListener('pageshow', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    const intervalId = window.setInterval(() => {
+      checkExpired();
+    }, 15_000);
+
+    return () => {
+      activityEvents.forEach((evt) => {
+        window.removeEventListener(evt, handleActivity);
+      });
+      window.removeEventListener('scroll', handleActivity, true);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      window.removeEventListener('pageshow', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.clearInterval(intervalId);
+    };
+  }, [
+    currentAccount,
+    authLoading,
+    cloudAccessLoading,
+    passwordRecoveryMode,
+    expireSessionForIdle,
+  ]);
 
   const scopedSchools = useMemo(
     () =>
@@ -1152,8 +1309,8 @@ export default function App() {
           suppressCloudPushUntilRef.current = Date.now() + 1200;
           applyRestoredSnapshotRef.current(
             remote.data,
-            remote.deviceLabel || 'Cloud Supabase',
-            'Sinkronisasi Cloud',
+            remote.deviceLabel || 'Sistem',
+            'Memuat Data',
             { silent: true }
           );
           lastCloudStampRef.current = remote.clientUpdatedAt;
@@ -1171,7 +1328,7 @@ export default function App() {
       } catch (err) {
         if (!active) return;
         const msg =
-          err instanceof Error ? err.message : 'Gagal menyinkronkan data dengan Supabase.';
+          err instanceof Error ? err.message : 'Gagal memuat data.';
         setCloudSyncError(msg);
       } finally {
         if (active) {
@@ -1204,7 +1361,7 @@ export default function App() {
       applyRestoredSnapshotRef.current(
         remote.data,
         remote.deviceLabel || 'Perangkat Lain',
-        'Sinkronisasi Cloud',
+        'Memuat Data',
         { silent: true }
       );
       lastCloudStampRef.current = remote.clientUpdatedAt;
@@ -1273,7 +1430,7 @@ export default function App() {
         })
         .catch((err) => {
           setCloudSyncError(
-            err instanceof Error ? err.message : 'Sinkronisasi cloud tertunda.'
+            err instanceof Error ? err.message : 'Pembaruan data tertunda.'
           );
         })
         .finally(() => {
@@ -1599,7 +1756,7 @@ export default function App() {
 
   const handlePushCloudNow = useCallback(async () => {
     if (!cloudUserId) {
-      pushToast('Masuk menggunakan akun Cloud Supabase untuk menyimpan ke cloud.', 'error');
+      pushToast('Masuk terlebih dahulu untuk menyimpan data.', 'error');
       return;
     }
     setCloudSyncing(true);
@@ -1628,10 +1785,10 @@ export default function App() {
           }),
         ]);
       }
-      pushToast('Seluruh data berhasil disimpan ke Cloud Supabase.');
+      pushToast('Seluruh data berhasil disimpan.');
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : 'Gagal menyimpan data ke Cloud Supabase.';
+        err instanceof Error ? err.message : 'Gagal menyimpan data.';
       setCloudSyncError(msg);
       pushToast(msg, 'error');
     } finally {
@@ -1652,7 +1809,7 @@ export default function App() {
 
   const handlePullCloudNow = useCallback(async () => {
     if (!cloudUserId) {
-      pushToast('Masuk menggunakan akun Cloud Supabase untuk memuat data cloud.', 'error');
+      pushToast('Masuk terlebih dahulu untuk memuat data.', 'error');
       return;
     }
     setCloudSyncing(true);
@@ -1660,14 +1817,14 @@ export default function App() {
     try {
       const remote = await fetchCloudBackup(cloudUserId);
       if (!remote) {
-        pushToast('Belum ada cadangan data di Cloud Supabase untuk akun ini.', 'error');
+        pushToast('Belum ada cadangan data untuk akun ini.', 'error');
         return;
       }
       suppressCloudPushUntilRef.current = Date.now() + 1200;
       applyRestoredDatabaseSnapshot(
         remote.data,
-        remote.deviceLabel || 'Cloud Supabase',
-        'Muat Data Cloud'
+        remote.deviceLabel || 'Sistem',
+        'Memuat Data'
       );
       lastCloudStampRef.current = remote.clientUpdatedAt;
       setLastCloudSyncAt(remote.clientUpdatedAt);
@@ -1675,11 +1832,11 @@ export default function App() {
       setLastSyncedCloudUserId(cloudUserId);
       cloudHydratedUserRef.current = cloudUserId;
       pushToast(
-        `Data terbaru dari Cloud berhasil dimuat (${remote.data.transactions.length} transaksi).`
+        `Data terbaru berhasil dimuat (${remote.data.transactions.length} transaksi).`
       );
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : 'Gagal memuat data dari Cloud Supabase.';
+        err instanceof Error ? err.message : 'Gagal memuat data.';
       setCloudSyncError(msg);
       pushToast(msg, 'error');
     } finally {
@@ -6075,6 +6232,48 @@ export default function App() {
           onLoginSuccess={handleLoginSuccess}
           onNotify={pushToast}
         />
+        {sessionExpiredOpen && (
+          <div
+            className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="session-expired-title"
+          >
+            <div className="relative w-full max-w-sm glass-panel rounded-2xl p-6 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.45)] dark:shadow-[0_24px_56px_-14px_rgba(0,0,0,0.85)] border border-rose-500/30 dark:border-rose-400/25 text-center space-y-4">
+              <button
+                type="button"
+                onClick={() => setSessionExpiredOpen(false)}
+                aria-label="Tutup pemberitahuan"
+                className="absolute top-3.5 right-3.5 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <div className="w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-500/35 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+                <Clock className="w-7 h-7" aria-hidden="true" />
+              </div>
+              <div className="space-y-1.5">
+                <h2
+                  id="session-expired-title"
+                  className="font-display font-bold text-lg text-slate-900 dark:text-white"
+                >
+                  Sesi Telah Berakhir
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Aplikasi tidak dioperasikan selama lebih dari 2 jam. Demi keamanan
+                  data, silakan masuk kembali ke akun Anda.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSessionExpiredOpen(false)}
+                className="w-full min-h-[44px] px-4 py-2.5 glass-btn-primary text-white rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <LogIn className="w-4 h-4" aria-hidden="true" />
+                <span>Kembali ke Halaman Login</span>
+              </button>
+            </div>
+          </div>
+        )}
       </>
     );
   }

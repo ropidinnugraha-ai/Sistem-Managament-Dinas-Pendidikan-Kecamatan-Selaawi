@@ -73,6 +73,22 @@ export function isSupabaseConfigured(): boolean {
   return isValidSupabaseUrl(url) && isSafeClientKey(key);
 }
 
+function clearLegacyLocalSupabaseTokens(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && /^sb-.*-auth-token/i.test(k)) {
+        keysToRemove.push(k);
+      }
+    }
+    keysToRemove.forEach((k) => window.localStorage.removeItem(k));
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 export function getSupabaseClient(): SupabaseClient | null {
   if (!isSupabaseConfigured()) return null;
 
@@ -80,12 +96,15 @@ export function getSupabaseClient(): SupabaseClient | null {
   const signature = `${url}|${key}`;
   if (cachedClient && cachedConfigSignature === signature) return cachedClient;
 
+  clearLegacyLocalSupabaseTokens();
+
   cachedConfigSignature = signature;
   cachedClient = createClient(url, key, {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
+      storage: typeof window !== 'undefined' ? window.sessionStorage : undefined,
     },
   });
 

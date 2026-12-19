@@ -49,9 +49,12 @@ const ACCOUNTS_STORAGE_KEY = 'catatan_keuangan_accounts_v2';
 const ACTIVE_SESSION_STORAGE_KEY = 'catatan_keuangan_active_session_v2';
 const AUTH_STORAGE_KEY = 'catatan_keuangan_auth_config_v1';
 const AUTH_LOGGED_IN_KEY = 'catatan_keuangan_logged_in_v1';
+const SESSION_LAST_ACTIVITY_KEY = 'sima_selaawi_last_activity_v1';
 const USER_PROFILE_STORAGE_KEY = 'catatan_keuangan_user_profile_v1';
 const PROFIL_SEKOLAH_STORAGE_KEY = 'catatan_keuangan_profil_sekolah_v1';
 const PBKDF2_ITERATIONS = 100000;
+
+export const SESSION_IDLE_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 jam
 
 export const DEFAULT_ADMIN_USERNAME = 'admin';
 export const DEFAULT_ADMIN_PASSWORD = 'admin';
@@ -501,6 +504,42 @@ export function setActiveSessionAccount(accountId: string | null): void {
   } catch {
     // Ignore storage errors
   }
+}
+
+export function getSessionLastActivity(): number | null {
+  try {
+    if (typeof sessionStorage === 'undefined') return null;
+    const raw = sessionStorage.getItem(SESSION_LAST_ACTIVITY_KEY);
+    if (!raw) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function touchSessionLastActivity(timestamp: number = Date.now()): void {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    sessionStorage.setItem(SESSION_LAST_ACTIVITY_KEY, String(timestamp));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearSessionLastActivity(): void {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    sessionStorage.removeItem(SESSION_LAST_ACTIVITY_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function isSessionIdleExpired(now: number = Date.now()): boolean {
+  const last = getSessionLastActivity();
+  if (last === null) return false;
+  return now - last >= SESSION_IDLE_TIMEOUT_MS;
 }
 
 export async function authenticateWithCredentials(
