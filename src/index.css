@@ -101,6 +101,18 @@
   height: 0;
 }
 
+/* Butter-smooth hardware-accelerated table scrolling */
+.table-scroll-smooth {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  transform: translateZ(0);
+}
+
+.sticky-col-smooth {
+  will-change: transform, left;
+  transform: translateZ(0);
+}
+
 /* Frosted Glassmorphism UI System — Light & Dark Mode */
 .glass-bar {
   background: rgba(255, 255, 255, 0.66);

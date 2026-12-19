@@ -56,11 +56,20 @@ interface TopBarProps {
   pendingApprovalCount?: number;
 }
 
-function formatRealtimeDayAndTime(date: Date, format: '24h' | '12h'): string {
-  const dayAndDate = new Intl.DateTimeFormat('id-ID', {
+function formatRealtimeClockParts(
+  date: Date,
+  format: '24h' | '12h'
+): { dateFull: string; dateShort: string; timeStr: string } {
+  const dateFull = new Intl.DateTimeFormat('id-ID', {
     weekday: 'long',
     day: '2-digit',
     month: 'long',
+    year: 'numeric',
+  }).format(date);
+  const dateShort = new Intl.DateTimeFormat('id-ID', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
     year: 'numeric',
   }).format(date);
   const pad = (value: number) => String(value).padStart(2, '0');
@@ -76,7 +85,7 @@ function formatRealtimeDayAndTime(date: Date, format: '24h' | '12h'): string {
     timeStr = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
   }
 
-  return `${dayAndDate} · ${timeStr}`;
+  return { dateFull, dateShort, timeStr };
 }
 
 export function TopBar({
@@ -238,6 +247,8 @@ export function TopBar({
     return null;
   };
 
+  const clockParts = formatRealtimeClockParts(now, clockFormat);
+
   return (
     <header className="sticky top-0 z-30 glass-bar no-print transition-colors">
       {/* Baris 1: Identitas, Waktu Realtime, Tema, PWA, Profil & Logout */}
@@ -274,8 +285,13 @@ export function TopBar({
               <span className="font-display font-bold text-[11px] sm:text-sm lg:text-[15px] tracking-tight text-[#0F172A] dark:text-[#F8FAFC] leading-snug truncate max-w-[180px] sm:max-w-none">
                 {customTitle}
               </span>
-              <span className="font-mono text-[10px] sm:text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums leading-tight mt-0.5 truncate">
-                {formatRealtimeDayAndTime(now, clockFormat)}
+              <span className="font-mono text-[10px] sm:text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums leading-tight mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <span className="sm:hidden whitespace-nowrap">{clockParts.dateShort}</span>
+                <span className="hidden sm:inline whitespace-nowrap">{clockParts.dateFull}</span>
+                <span className="hidden sm:inline text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                <span className="shrink-0 whitespace-nowrap font-semibold text-[#7F0D20] dark:text-[#F4A6B4]">
+                  {clockParts.timeStr}
+                </span>
               </span>
             </span>
           </button>

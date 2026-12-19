@@ -105,7 +105,7 @@ export function TopScrollArea({
       <div
         ref={bodyRef}
         onScroll={handleBodyScroll}
-        className={`overflow-x-auto ${
+        className={`overflow-x-auto table-scroll-smooth ${
           hasVerticalScroll ? 'no-native-x-scrollbar' : 'no-native-scrollbar'
         } ${className}`}
       >
