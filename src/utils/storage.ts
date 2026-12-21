@@ -91,6 +91,87 @@ export function saveCustomIcon(iconKey: string): void {
     localStorage.setItem(CUSTOM_ICON_STORAGE_KEY, iconKey);
   } catch {}
 }
+
+export const SURFACE_OPACITY_STORAGE_KEY = 'sima_surface_opacity_v1';
+export const SURFACE_BLUR_STORAGE_KEY = 'sima_surface_blur_v1';
+export const DEFAULT_SURFACE_OPACITY = 72;
+export const DEFAULT_SURFACE_BLUR = 12;
+
+function clampSurfaceNumber(value: unknown, min: number, max: number, fallback: number): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(num)));
+}
+
+export function loadSurfaceOpacity(): number {
+  try {
+    const raw = localStorage.getItem(SURFACE_OPACITY_STORAGE_KEY);
+    if (raw === null) return DEFAULT_SURFACE_OPACITY;
+    return clampSurfaceNumber(raw, 15, 100, DEFAULT_SURFACE_OPACITY);
+  } catch {
+    return DEFAULT_SURFACE_OPACITY;
+  }
+}
+
+export function loadSurfaceBlur(): number {
+  try {
+    const raw = localStorage.getItem(SURFACE_BLUR_STORAGE_KEY);
+    if (raw === null) return DEFAULT_SURFACE_BLUR;
+    return clampSurfaceNumber(raw, 0, 24, DEFAULT_SURFACE_BLUR);
+  } catch {
+    return DEFAULT_SURFACE_BLUR;
+  }
+}
+
+export function applySurfaceAppearance(
+  opacity = loadSurfaceOpacity(),
+  blur = loadSurfaceBlur()
+): void {
+  if (typeof document === 'undefined') return;
+  const clampedOpacity = clampSurfaceNumber(opacity, 15, 100, DEFAULT_SURFACE_OPACITY);
+  const clampedBlur = clampSurfaceNumber(blur, 0, 24, DEFAULT_SURFACE_BLUR);
+  const alpha = clampedOpacity / 100;
+  const isSolid = clampedOpacity >= 99;
+  const barAlpha = isSolid ? 1 : Math.min(0.96, +(alpha + 0.08).toFixed(2));
+  const dropdownAlpha = isSolid ? 1 : Math.min(0.96, +(alpha + 0.14).toFixed(2));
+  const insetAlpha = isSolid ? 1 : Math.max(0.1, +(alpha * 0.85).toFixed(2));
+  const inputAlpha = isSolid ? 1 : Math.min(0.96, +(alpha + 0.06).toFixed(2));
+  const blurPx = isSolid ? 0 : clampedBlur;
+
+  const root = document.documentElement;
+  root.style.setProperty('--glass-alpha', (isSolid ? 1 : alpha).toFixed(2));
+  root.style.setProperty('--glass-bar-alpha', barAlpha.toFixed(2));
+  root.style.setProperty('--glass-dropdown-alpha', dropdownAlpha.toFixed(2));
+  root.style.setProperty('--glass-inset-alpha', insetAlpha.toFixed(2));
+  root.style.setProperty('--glass-input-alpha', inputAlpha.toFixed(2));
+  root.style.setProperty('--glass-blur', `${blurPx}px`);
+  root.style.setProperty('--glass-mobile-blur', `${Math.min(blurPx, 10)}px`);
+}
+
+export function saveSurfaceOpacity(opacity: number): number {
+  const clamped = clampSurfaceNumber(opacity, 15, 100, DEFAULT_SURFACE_OPACITY);
+  try {
+    localStorage.setItem(SURFACE_OPACITY_STORAGE_KEY, String(clamped));
+  } catch {}
+  applySurfaceAppearance(clamped, loadSurfaceBlur());
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('app-surface-updated'));
+  }
+  return clamped;
+}
+
+export function saveSurfaceBlur(blur: number): number {
+  const clamped = clampSurfaceNumber(blur, 0, 24, DEFAULT_SURFACE_BLUR);
+  try {
+    localStorage.setItem(SURFACE_BLUR_STORAGE_KEY, String(clamped));
+  } catch {}
+  applySurfaceAppearance(loadSurfaceOpacity(), clamped);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('app-surface-updated'));
+  }
+  return clamped;
+}
+
 export const CATEGORIES_STORAGE_KEY = 'catatan_keuangan_categories';
 export const SCHOOLS_STORAGE_KEY = 'catatan_keuangan_schools';
 export const MEDIA_STORAGE_KEY = 'catatan_keuangan_media';

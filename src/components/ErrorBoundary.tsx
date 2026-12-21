@@ -29,7 +29,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[#F3F5F8] dark:bg-[#0B0E14] p-6 text-center">
+        <div className="min-h-screen flex items-center justify-center bg-[#ECEDEF] dark:bg-[#0E1216] p-6 text-center">
           <div className="max-w-md w-full glass-panel rounded-2xl p-6 space-y-4">
             <h1 className="font-display font-bold text-lg text-black dark:text-white">
               Terjadi Gangguan Tampilan
@@ -46,7 +46,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="inline-flex items-center justify-center min-h-[40px] px-5 py-2 glass-btn-primary text-white text-sm font-semibold rounded-xl"
+                className="inline-flex items-center justify-center min-h-[40px] px-5 py-2 glass-btn-primary text-sm font-semibold rounded-xl"
               >
                 Muat Ulang Aplikasi
               </button>

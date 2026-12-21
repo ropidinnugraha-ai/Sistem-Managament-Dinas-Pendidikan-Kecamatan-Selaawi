@@ -542,7 +542,7 @@ export function SchoolApprovalQueuePanel({
 
       {/* Filter & Aksi Sinkronisasi */}
       <section className="glass-panel rounded-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-[#4B6073] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <h3 className="font-display font-bold text-base text-black dark:text-white">
               {isAdmin
@@ -562,7 +562,7 @@ export function SchoolApprovalQueuePanel({
                 type="button"
                 onClick={() => void handlePublish()}
                 disabled={publishingCloud || syncingCloud}
-                className="min-h-[38px] px-3.5 py-1.5 glass-btn-primary text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-60"
+                className="min-h-[38px] px-3.5 py-1.5 glass-btn-primary rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-60"
               >
                 {publishingCloud ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -582,7 +582,7 @@ export function SchoolApprovalQueuePanel({
               disabled={filteredRequests.length === 0}
               className="min-h-[38px] px-3.5 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5 disabled:opacity-50"
             >
-              <Download className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
+              <Download className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
               <span>Ekspor CSV</span>
             </button>
             <button
@@ -592,7 +592,7 @@ export function SchoolApprovalQueuePanel({
               className="min-h-[38px] px-3.5 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5 disabled:opacity-60"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4] ${loading ? 'animate-spin' : ''}`}
+                className={`w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2] ${loading ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
               <span>Muat Ulang</span>
@@ -601,7 +601,7 @@ export function SchoolApprovalQueuePanel({
         </div>
 
         {/* Baris Filter */}
-        <div className="px-5 py-3 border-b border-slate-200/75 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 bg-slate-100/45 dark:bg-[#0D1118]/35 backdrop-blur-sm">
+        <div className="px-5 py-3 border-b border-slate-200/75 dark:border-[#4B6073] flex flex-wrap items-center justify-between gap-3 bg-slate-100/45 dark:bg-[#10161C]/35 backdrop-blur-sm">
           <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl">
             {(
               [
@@ -617,7 +617,7 @@ export function SchoolApprovalQueuePanel({
                 onClick={() => setStatusFilter(tab.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   statusFilter === tab.id
-                    ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
+                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -672,7 +672,7 @@ export function SchoolApprovalQueuePanel({
                 {allVisibleCollapsed ? (
                   <>
                     <ChevronDown
-                      className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]"
+                      className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]"
                       aria-hidden="true"
                     />
                     <span>Bentangkan Semua</span>
@@ -693,14 +693,14 @@ export function SchoolApprovalQueuePanel({
 
         {/* Bilah Persetujuan Massal (Khusus Admin jika ada antrian menunggu) */}
         {isAdmin && onBulkReview && visiblePendingRequests.length > 0 && (
-          <div className="px-5 py-3 border-b border-slate-200/75 dark:border-white/10 bg-[#7F0D20]/8 dark:bg-[#7F0D20]/12 backdrop-blur-sm space-y-2.5">
+          <div className="px-5 py-3 border-b border-slate-200/75 dark:border-[#4B6073] bg-[#0A7B8A]/10 dark:bg-[#173E49]/75 space-y-2.5">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
               <label className="inline-flex items-center gap-2 text-xs font-semibold text-black dark:text-white cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={allVisiblePendingSelected}
                   onChange={toggleSelectAllPending}
-                  className="w-4 h-4 rounded accent-[#7F0D20]"
+                  className="w-4 h-4 rounded accent-[#0A7B8A]"
                 />
                 <span>
                   Pilih Semua Menunggu ({visiblePendingRequests.length})
@@ -722,7 +722,7 @@ export function SchoolApprovalQueuePanel({
                     type="button"
                     disabled={bulkProcessing}
                     onClick={() => setConfirmBulkDecision('approved')}
-                    className="min-h-[34px] px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
+                    className="min-h-[34px] px-3 py-1 rounded-xl glass-btn-success text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
                   >
                     <Check className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Setujui Terpilih ({selectedPendingRequests.length})</span>
@@ -731,7 +731,7 @@ export function SchoolApprovalQueuePanel({
                     type="button"
                     disabled={bulkProcessing}
                     onClick={() => setConfirmBulkDecision('rejected')}
-                    className="min-h-[34px] px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
+                    className="min-h-[34px] px-3 py-1 rounded-xl glass-btn-danger text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
                   >
                     <X className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Tolak Terpilih ({selectedPendingRequests.length})</span>
@@ -754,10 +754,10 @@ export function SchoolApprovalQueuePanel({
                     type="button"
                     disabled={bulkProcessing}
                     onClick={() => void handleExecuteBulkReview(confirmBulkDecision)}
-                    className={`min-h-[32px] px-3 py-1 rounded-lg text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 ${
+                    className={`min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 ${
                       confirmBulkDecision === 'approved'
-                        ? 'bg-emerald-600 hover:bg-emerald-700'
-                        : 'bg-rose-600 hover:bg-rose-700'
+                        ? 'glass-btn-success'
+                        : 'glass-btn-danger'
                     }`}
                   >
                     {bulkProcessing && (
@@ -782,8 +782,8 @@ export function SchoolApprovalQueuePanel({
         {/* Daftar Pengajuan */}
         <div className="p-5 space-y-4">
           {loading && requests.length === 0 ? (
-            <div className="py-10 flex flex-col items-center justify-center gap-2.5 text-slate-600 dark:text-slate-400 text-xs">
-              <Loader2 className="w-6 h-6 animate-spin text-[#7F0D20]" aria-hidden="true" />
+            <div className="py-10 flex flex-col items-center justify-center gap-2.5 text-slate-600 dark:text-slate-300 text-xs">
+              <Loader2 className="w-6 h-6 animate-spin text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
               <span>Memuat antrian pengajuan...</span>
             </div>
           ) : filteredRequests.length === 0 ? (
@@ -812,12 +812,12 @@ export function SchoolApprovalQueuePanel({
               return (
                 <article
                   key={req.id}
-                  className="rounded-2xl border border-slate-200/75 dark:border-white/12 bg-white/55 dark:bg-[#111722]/55 backdrop-blur-md overflow-hidden shadow-xs"
+                  className="rounded-2xl glass-panel overflow-hidden"
                 >
                   {/* Header Card */}
                   <div
                     className={`px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-100/60 dark:bg-[#151D2B]/65 backdrop-blur-sm ${
-                      isCollapsed ? '' : 'border-b border-slate-200/80 dark:border-white/10'
+                      isCollapsed ? '' : 'border-b border-slate-200/80 dark:border-[#4B6073]'
                     }`}
                   >
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -827,10 +827,10 @@ export function SchoolApprovalQueuePanel({
                           checked={selectedIds.includes(req.id)}
                           onChange={() => toggleSelectOne(req.id)}
                           aria-label={`Pilih pengajuan ${req.schoolName} ${req.targetLabel}`}
-                          className="w-4 h-4 rounded accent-[#7F0D20] cursor-pointer shrink-0"
+                          className="w-4 h-4 rounded accent-[#0A7B8A] cursor-pointer shrink-0"
                         />
                       )}
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#7F0D20]/15 text-[#5E0717] dark:text-[#F4A6B4] border border-[#7F0D20]/25">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#0A7B8A]/15 dark:bg-[#143640] text-[#075A66] dark:text-[#8AF4FF] border border-[#0A7B8A]/30 dark:border-[#4BE3F2]/45">
                         <Building2 className="w-3 h-3" aria-hidden="true" />
                         <span>{req.schoolName}</span>
                       </span>
@@ -839,7 +839,7 @@ export function SchoolApprovalQueuePanel({
                       >
                         {actionMeta.label}
                       </span>
-                      <span className="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                      <span className="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-slate-200/70 dark:bg-[#23303D] border border-transparent dark:border-[#566E83] text-slate-700 dark:text-slate-200">
                         {getEntityLabel(req.entityType)}
                       </span>
                       {req.targetLabel && (
@@ -869,7 +869,7 @@ export function SchoolApprovalQueuePanel({
                         {isCollapsed ? (
                           <>
                             <ChevronDown
-                              className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]"
+                              className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]"
                               aria-hidden="true"
                             />
                             <span>Rincian</span>
@@ -890,7 +890,7 @@ export function SchoolApprovalQueuePanel({
                   {/* Metadata Pengaju & Baris Aksi Cepat Saat Ringkas */}
                   <div
                     className={`px-4 py-2 text-[11px] text-slate-600 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2 ${
-                      isCollapsed ? 'border-t border-slate-200/70 dark:border-[#263042]/70' : 'border-b border-slate-200/70 dark:border-[#263042]/70'
+                      isCollapsed ? 'border-t border-slate-200/70 dark:border-[#4B6073]/70' : 'border-b border-slate-200/70 dark:border-[#4B6073]/70'
                     }`}
                   >
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -923,7 +923,7 @@ export function SchoolApprovalQueuePanel({
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleDecision(req, 'approved')}
-                          className="min-h-[28px] px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-60"
+                          className="min-h-[28px] px-2.5 py-1 rounded-lg glass-btn-success text-[11px] font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-60"
                         >
                           {isBusy ? (
                             <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
@@ -936,7 +936,7 @@ export function SchoolApprovalQueuePanel({
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleDecision(req, 'rejected')}
-                          className="min-h-[28px] px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-60"
+                          className="min-h-[28px] px-2.5 py-1 rounded-lg glass-btn-danger text-[11px] font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-60"
                         >
                           <X className="w-3 h-3" aria-hidden="true" />
                           <span>Tolak</span>
@@ -965,9 +965,9 @@ export function SchoolApprovalQueuePanel({
                   {!isCollapsed && (
                   <div className="p-4 space-y-3">
                     {diffEntries.length > 0 && (
-                      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-[#263042]">
+                      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-[#4B6073]">
                         <table className="w-full text-left border-collapse text-xs">
-                          <thead className="bg-slate-100/65 dark:bg-[#171E2C]/65 backdrop-blur-sm text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                          <thead className="bg-slate-100/65 dark:bg-[#1A232D]/65 backdrop-blur-sm text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
                             <tr>
                               <th className="py-2 px-3 font-semibold w-[180px]">
                                 Kolom Data
@@ -988,7 +988,7 @@ export function SchoolApprovalQueuePanel({
                               )}
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-200 dark:divide-[#263042]">
+                          <tbody className="divide-y divide-slate-200 dark:divide-[#4B6073]">
                             {diffEntries.map((row) => (
                               <tr key={row.key}>
                                 <td className="py-1.5 px-3 font-medium text-slate-600 dark:text-slate-300">
@@ -1012,7 +1012,7 @@ export function SchoolApprovalQueuePanel({
                                     <span className="inline-flex items-center gap-1.5">
                                       {req.action === 'update' && (
                                         <ArrowRight
-                                          className="w-3 h-3 text-[#7F0D20] shrink-0"
+                                          className="w-3 h-3 text-[#0A7B8A] dark:text-[#4BE3F2] shrink-0"
                                           aria-hidden="true"
                                         />
                                       )}
@@ -1074,7 +1074,7 @@ export function SchoolApprovalQueuePanel({
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleDecision(req, 'approved')}
-                            className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-60"
+                            className="min-h-[38px] px-3.5 py-1.5 rounded-xl glass-btn-success text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-60"
                           >
                             {isBusy ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -1087,7 +1087,7 @@ export function SchoolApprovalQueuePanel({
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleDecision(req, 'rejected')}
-                            className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-60"
+                            className="min-h-[38px] px-3.5 py-1.5 rounded-xl glass-btn-danger text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-60"
                           >
                             <X className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Tolak</span>

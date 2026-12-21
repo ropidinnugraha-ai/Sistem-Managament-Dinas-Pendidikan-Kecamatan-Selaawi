@@ -691,7 +691,7 @@ function GenderInputCard({ label, value, onChange }: GenderInputCardProps) {
             value={value.l}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => handleNum('l', e.target.value)}
-            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-slate-900/70 border border-sky-200 dark:border-sky-500/30 rounded-md text-sky-800 dark:text-sky-200 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
+            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-[#1A232D]/70 border border-sky-200 dark:border-sky-500/30 rounded-md text-sky-800 dark:text-sky-200 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
           />
         </label>
         <label className="block rounded-lg bg-rose-50/85 dark:bg-rose-950/35 border border-rose-200/80 dark:border-rose-500/30 p-1.5">
@@ -705,7 +705,7 @@ function GenderInputCard({ label, value, onChange }: GenderInputCardProps) {
             value={value.p}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => handleNum('p', e.target.value)}
-            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-slate-900/70 border border-rose-200 dark:border-rose-500/30 rounded-md text-rose-800 dark:text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-500/35"
+            className="w-full min-h-[32px] px-2 py-1 text-xs font-mono font-bold tabular-nums bg-white/90 dark:bg-[#1A232D]/70 border border-rose-200 dark:border-rose-500/30 rounded-md text-rose-800 dark:text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-500/35"
           />
         </label>
       </div>
@@ -855,7 +855,7 @@ export function Daftar1SiswaForm({
                   )?.namaSekolah ?? ''
             }
             onChange={(e) => handleSelectSchoolPreset(e.target.value)}
-            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35 disabled:opacity-80"
+            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0A7B8A]/35 disabled:opacity-80"
           >
             {!assignedSchool && <option value="">-- Pilih Sekolah --</option>}
             {schoolOptions.map((opt) => (
@@ -880,7 +880,7 @@ export function Daftar1SiswaForm({
               aria-disabled="true"
               className={`rounded-lg text-xs font-semibold transition-all cursor-not-allowed ${
                 formData.statusSekolah === 'N'
-                  ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
+                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
@@ -892,7 +892,7 @@ export function Daftar1SiswaForm({
               aria-disabled="true"
               className={`rounded-lg text-xs font-semibold transition-all cursor-not-allowed ${
                 formData.statusSekolah === 'S'
-                  ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
+                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
@@ -974,7 +974,7 @@ export function Daftar1SiswaForm({
             onChange={(e) =>
               onChangeFormData((prev) => ({ ...prev, bulan: e.target.value }))
             }
-            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
+            className="w-full min-h-[40px] px-3 py-2 text-sm glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0A7B8A]/35"
           >
             {SISWA_BULAN_OPTIONS.map((b) => (
               <option key={b} value={b}>
@@ -1000,7 +1000,7 @@ export function Daftar1SiswaForm({
             onChange={(e) =>
               onChangeFormData((prev) => ({ ...prev, tahun: e.target.value }))
             }
-            className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
+            className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0A7B8A]/35"
           />
         </div>
 
@@ -1018,7 +1018,7 @@ export function Daftar1SiswaForm({
             onChange={(e) =>
               onChangeFormData((prev) => ({ ...prev, tanggalInput: e.target.value }))
             }
-            className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
+            className="w-full min-h-[40px] px-3 py-2 text-sm font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0A7B8A]/35"
           />
         </div>
       </div>
@@ -1058,7 +1058,7 @@ export function Daftar1SiswaForm({
                 onClick={() => setFormTab(tab.id)}
                 className={`min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                   formTab === tab.id
-                    ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4] font-semibold'
+                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
                     : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -1069,11 +1069,11 @@ export function Daftar1SiswaForm({
 
           <div className="text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums">
             Total Siswa:{' '}
-            <span className="font-mono font-bold text-[#5E0717] dark:text-[#F4A6B4]">
+            <span className="font-mono font-bold text-[#075A66] dark:text-[#4BE3F2]">
               {currentSubtotals.kelasTotal}
             </span>{' '}
             · Rombel:{' '}
-            <span className="font-mono font-bold text-[#7F0D20] dark:text-[#F4A6B4]">
+            <span className="font-mono font-bold text-[#0A7B8A] dark:text-[#4BE3F2]">
               {currentSubtotals.rombelJml}
             </span>
           </div>
@@ -1082,7 +1082,7 @@ export function Daftar1SiswaForm({
         {formTab === 'kelas' && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-xs font-bold uppercase tracking-wide text-[#5E0717] dark:text-[#F4A6B4]">
+              <h4 className="text-xs font-bold uppercase tracking-wide text-[#075A66] dark:text-[#4BE3F2]">
                 SISWA — KELAS DAN JENIS KELAMIN
               </h4>
               <span className="text-xs font-mono font-semibold text-black dark:text-white tabular-nums">
@@ -1118,7 +1118,7 @@ export function Daftar1SiswaForm({
         {formTab === 'usia' && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-xs font-bold uppercase tracking-wide text-[#5E0717] dark:text-[#F4A6B4]">
+              <h4 className="text-xs font-bold uppercase tracking-wide text-[#075A66] dark:text-[#4BE3F2]">
                 SISWA — USIA
               </h4>
               <span className="text-xs font-mono font-semibold text-black dark:text-white tabular-nums">
@@ -1147,7 +1147,7 @@ export function Daftar1SiswaForm({
         {formTab === 'agama' && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-xs font-bold uppercase tracking-wide text-[#5E0717] dark:text-[#F4A6B4]">
+              <h4 className="text-xs font-bold uppercase tracking-wide text-[#075A66] dark:text-[#4BE3F2]">
                 SISWA — AGAMA
               </h4>
               <span className="text-xs font-mono font-semibold text-black dark:text-white tabular-nums">
@@ -1175,7 +1175,7 @@ export function Daftar1SiswaForm({
 
         {formTab === 'lulusan' && (
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wide text-[#5E0717] dark:text-[#F4A6B4]">
+            <h4 className="text-xs font-bold uppercase tracking-wide text-[#075A66] dark:text-[#4BE3F2]">
               SISWA — LULUSAN TAHUN SEBELUMNYA & MELANJUTKAN
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1256,7 +1256,7 @@ export function Daftar1SiswaForm({
         {formTab === 'rombel' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold uppercase tracking-wide text-[#5E0717] dark:text-[#F4A6B4]">
+              <h4 className="text-xs font-bold uppercase tracking-wide text-[#075A66] dark:text-[#4BE3F2]">
                 ROMBEL (ROMBONGAN BELAJAR KELAS 1 – 6)
               </h4>
               <span className="text-xs font-mono font-semibold text-black dark:text-white tabular-nums">
@@ -1286,7 +1286,7 @@ export function Daftar1SiswaForm({
                           rombel: { ...prev.rombel, [field.key]: parsed },
                         }));
                       }}
-                      className="w-full min-h-[36px] px-2.5 py-1 text-xs font-mono font-semibold tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
+                      className="w-full min-h-[36px] px-2.5 py-1 text-xs font-mono font-semibold tabular-nums glass-input rounded-lg text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0A7B8A]/35"
                     />
                   </label>
                 </div>
@@ -1296,7 +1296,7 @@ export function Daftar1SiswaForm({
         )}
       </div>
 
-      <div className="pt-2 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 dark:border-[#263042]">
+      <div className="pt-2 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 dark:border-[#4B6073]">
         <button
           type="button"
           onClick={onResetForm}
@@ -1316,7 +1316,7 @@ export function Daftar1SiswaForm({
         </button>
         <button
           type="submit"
-          className="min-h-[40px] px-5 py-2 glass-btn-primary text-white text-xs sm:text-sm font-semibold rounded-xl inline-flex items-center gap-1.5"
+          className="min-h-[40px] px-5 py-2 glass-btn-primary text-xs sm:text-sm font-semibold rounded-xl inline-flex items-center gap-1.5"
         >
           {editingId ? (
             <Check className="w-4 h-4" aria-hidden="true" />
@@ -1467,7 +1467,7 @@ export function Daftar1SiswaTable({
         isTableExpanded ? 'flex-1 min-h-0 flex flex-col shadow-2xl' : ''
       }`}
     >
-      <div className="px-3 sm:px-6 py-3 sm:py-4 border-b border-slate-200 dark:border-[#263042] space-y-3 shrink-0">
+      <div className="px-3 sm:px-6 py-3 sm:py-4 border-b border-slate-200 dark:border-[#4B6073] space-y-3 shrink-0">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <h3 className="font-display font-bold text-sm sm:text-base text-black dark:text-white uppercase">
@@ -1490,7 +1490,7 @@ export function Daftar1SiswaTable({
               aria-label="Filter Bulan Laporan Siswa"
               value={bulanLabel}
               onChange={(e) => onBulanChange(e.target.value)}
-              className="min-h-[36px] px-2.5 py-1 text-xs glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
+              className="min-h-[36px] px-2.5 py-1 text-xs glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0A7B8A]/35"
             >
               <option value="SEMUA">Semua Bulan</option>
               {SISWA_BULAN_OPTIONS.map((b) => (
@@ -1503,7 +1503,7 @@ export function Daftar1SiswaTable({
               aria-label="Filter Tahun Laporan Siswa"
               value={tahunLabel}
               onChange={(e) => onTahunChange(e.target.value)}
-              className="min-h-[36px] px-2.5 py-1 text-xs font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
+              className="min-h-[36px] px-2.5 py-1 text-xs font-mono tabular-nums glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0A7B8A]/35"
             >
               <option value="SEMUA">Semua Tahun</option>
               {yearOptions.map((y) => (
@@ -1520,7 +1520,7 @@ export function Daftar1SiswaTable({
                   ? `Salin data dari ${prevPeriod.bulan} ${prevPeriod.tahun} ke ${bulanLabel} ${tahunLabel}`
                   : 'Pilih bulan dan tahun tertentu untuk menyalin data bulan sebelumnya'
               }
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold glass-btn-secondary text-[#A78BFA] rounded-xl whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold glass-btn-secondary text-[#F2B880] rounded-xl whitespace-nowrap"
             >
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Salin Bulan Sebelumnya</span>
@@ -1533,7 +1533,7 @@ export function Daftar1SiswaTable({
               className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
             >
               <FileSpreadsheet
-                className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]"
+                className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]"
                 aria-hidden="true"
               />
               <span>Excel</span>
@@ -1557,7 +1557,7 @@ export function Daftar1SiswaTable({
               className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
             >
               <Printer
-                className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]"
+                className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]"
                 aria-hidden="true"
               />
               <span>Cetak</span>
@@ -1570,7 +1570,7 @@ export function Daftar1SiswaTable({
             >
               {isTableExpanded ? (
                 <>
-                  <Minimize2 className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
+                  <Minimize2 className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
                   <span>Tutup Penuh</span>
                 </>
               ) : (
@@ -1600,7 +1600,7 @@ export function Daftar1SiswaTable({
                 onClick={() => setTableViewMode(mode.id)}
                 className={`min-h-[30px] px-2.5 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
                   tableViewMode === mode.id
-                    ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4] font-semibold'
+                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
                     : 'text-slate-700 dark:text-slate-300'
                 }`}
               >
@@ -1619,7 +1619,7 @@ export function Daftar1SiswaTable({
               placeholder="Cari nama sekolah atau NPSN..."
               value={tableSearch}
               onChange={(e) => setTableSearch(e.target.value)}
-              className="w-full min-h-[36px] pl-8 pr-3 py-1 text-xs glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
+              className="w-full min-h-[36px] pl-8 pr-3 py-1 text-xs glass-input rounded-xl text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0A7B8A]/35"
             />
           </div>
         </div>
@@ -1637,58 +1637,58 @@ export function Daftar1SiswaTable({
               hasVerticalScroll
             >
               <table className="w-full text-left border-collapse min-w-[780px] text-[10.5px] sm:text-[11px]">
-                <thead className="sticky top-0 z-30 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
-                  <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9.5px] uppercase tracking-wider font-semibold text-slate-700 dark:text-slate-200 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
-                    <th className="py-2 px-1.5 text-center w-[30px] min-w-[30px] max-w-[30px] sticky top-0 md:left-0 z-30 md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
+                <thead className="sticky top-0 z-30 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
+                  <tr className="border-b border-[#B6BDC4] dark:border-[#566E83] text-[9.5px] uppercase tracking-wider font-semibold text-slate-700 dark:text-slate-200 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
+                    <th className="py-2 px-1.5 text-center w-[30px] min-w-[30px] max-w-[30px] sticky top-0 md:left-0 z-30 md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
                       NO
                     </th>
-                    <th className="py-2 px-1.5 w-[136px] min-w-[136px] max-w-[136px] sticky top-0 left-0 md:left-[30px] z-40 bg-[#F1F5F9]/95 dark:bg-[#171E2C]/95 md:bg-[#F1F5F9]/88 md:dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
+                    <th className="py-2 px-1.5 w-[136px] min-w-[136px] max-w-[136px] sticky top-0 left-0 md:left-[30px] z-40 bg-[#F4F6F8]/95 dark:bg-[#1A232D]/95 md:bg-[#F4F6F8]/88 md:dark:bg-[#1A232D]/88 backdrop-blur-md border-r border-[#B6BDC4] dark:border-[#566E83] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
                       NAMA SEKOLAH
                     </th>
-                    <th className="py-2 px-1 text-center w-[36px] min-w-[36px] max-w-[36px] sticky top-0 md:left-[166px] z-30 md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
+                    <th className="py-2 px-1 text-center w-[36px] min-w-[36px] max-w-[36px] sticky top-0 md:left-[166px] z-30 md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
                       STS
                     </th>
-                    <th className="py-2 px-1.5 text-center w-[66px] min-w-[66px] max-w-[66px] sticky top-0 md:left-[202px] z-30 md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
+                    <th className="py-2 px-1.5 text-center w-[66px] min-w-[66px] max-w-[66px] sticky top-0 md:left-[202px] z-30 md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
                       NPSN
                     </th>
-                    <th className="py-2 px-1.5 text-center w-[64px] min-w-[64px] max-w-[64px] sticky top-0 md:left-[268px] z-30 md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md md:border-r md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+                    <th className="py-2 px-1.5 text-center w-[64px] min-w-[64px] max-w-[64px] sticky top-0 md:left-[268px] z-30 md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                       TH BERDIRI
                     </th>
-                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
+                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
                       SISWA (L/P)
                     </th>
-                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
+                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
                       TOTAL SISWA
                     </th>
-                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
+                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
                       LULUS/LANJUT
                     </th>
-                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
+                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
                       KELUAR (L/P)
                     </th>
-                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
+                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
                       ABK (L/P)
                     </th>
-                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
+                    <th className="py-2 px-1.5 text-center sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
                       ROMBEL
                     </th>
-                    <th className="py-2 px-1.5 text-center w-[72px] min-w-[72px] sticky top-0 md:right-0 z-30 md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md md:border-l md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
+                    <th className="py-2 px-1.5 text-center w-[72px] min-w-[72px] sticky top-0 md:right-0 z-30 md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
                       AKSI
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-[#2A3346]">
+                <tbody className="divide-y divide-slate-200 dark:divide-[#566E83]">
                   {filteredRows.map((item, idx) => {
                     const sub = computeDaftar1SiswaSubtotals(item);
                     return (
                       <tr
                         key={item.id}
-                        className="group hover:bg-[#F8FAFC] dark:hover:bg-[#1B2232]/80 transition-colors"
+                        className="group hover:bg-[#E3E5E7] dark:hover:bg-[#23303D]/80 transition-colors"
                       >
-                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300 w-[30px] min-w-[30px] max-w-[30px] md:sticky md:left-0 md:z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95">
+                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300 w-[30px] min-w-[30px] max-w-[30px] md:sticky md:left-0 md:z-20 bg-[#FFFFFF]/90 dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95">
                           {idx + 1}
                         </td>
-                        <td className="py-2 px-1.5 font-medium text-black dark:text-white leading-snug break-words w-[136px] min-w-[136px] max-w-[136px] sticky left-0 z-20 md:left-[30px] bg-[#FFFFFF]/95 dark:bg-[#131823]/95 md:bg-[#FFFFFF]/90 md:dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
+                        <td className="py-2 px-1.5 font-medium text-black dark:text-white leading-snug break-words w-[136px] min-w-[136px] max-w-[136px] sticky left-0 z-20 md:left-[30px] bg-[#FFFFFF]/95 dark:bg-[#141A20]/95 md:bg-[#FFFFFF]/90 md:dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95 border-r border-[#B6BDC4] dark:border-[#566E83] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
                           <div>{item.namaSekolah}</div>
                           {(item.bulan || item.tahun) && (
                             <span className="text-[9.5px] font-normal text-slate-500 dark:text-slate-400">
@@ -1696,13 +1696,13 @@ export function Daftar1SiswaTable({
                             </span>
                           )}
                         </td>
-                        <td className="py-2 px-1 text-center font-semibold w-[36px] min-w-[36px] max-w-[36px] md:sticky md:left-[166px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95">
+                        <td className="py-2 px-1 text-center font-semibold w-[36px] min-w-[36px] max-w-[36px] md:sticky md:left-[166px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95">
                           {item.statusSekolah}
                         </td>
-                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[66px] min-w-[66px] max-w-[66px] md:sticky md:left-[202px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95">
+                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[66px] min-w-[66px] max-w-[66px] md:sticky md:left-[202px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95">
                           {item.npsn || '—'}
                         </td>
-                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[64px] min-w-[64px] max-w-[64px] md:sticky md:left-[268px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 md:border-r md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[64px] min-w-[64px] max-w-[64px] md:sticky md:left-[268px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                           {item.thPendirian || '—'}
                         </td>
                         <td className="py-2 px-1.5 text-center font-mono tabular-nums whitespace-nowrap">
@@ -1710,7 +1710,7 @@ export function Daftar1SiswaTable({
                           <span className="text-slate-400 mx-0.5">/</span>
                           <span className="text-rose-700 dark:text-rose-300 font-semibold">{sub.kelasJml.p}</span>
                         </td>
-                        <td className="py-2 px-1.5 text-center font-mono font-bold text-[#5E0717] dark:text-[#F4A6B4] tabular-nums">
+                        <td className="py-2 px-1.5 text-center font-mono font-bold text-[#075A66] dark:text-[#4BE3F2] tabular-nums">
                           {sub.kelasTotal}
                         </td>
                         <td className="py-2 px-1.5 text-center font-mono tabular-nums whitespace-nowrap">
@@ -1727,10 +1727,10 @@ export function Daftar1SiswaTable({
                           <span className="text-slate-400 mx-0.5">/</span>
                           <span className="text-rose-700 dark:text-rose-300 font-semibold">{sub.abkJml.p}</span>
                         </td>
-                        <td className="py-2 px-1.5 text-center font-mono font-bold text-[#7F0D20] dark:text-[#F4A6B4] tabular-nums">
+                        <td className="py-2 px-1.5 text-center font-mono font-bold text-[#0A7B8A] dark:text-[#4BE3F2] tabular-nums">
                           {sub.rombelJml}
                         </td>
-                        <td className="py-1.5 px-1.5 text-center whitespace-nowrap w-[72px] min-w-[72px] md:sticky md:right-0 md:z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 md:border-l md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
+                        <td className="py-1.5 px-1.5 text-center whitespace-nowrap w-[72px] min-w-[72px] md:sticky md:right-0 md:z-20 bg-[#FFFFFF]/90 dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95 md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
                           <div className="inline-flex items-center gap-0.5">
                             <button
                               type="button"
@@ -1746,7 +1746,7 @@ export function Daftar1SiswaTable({
                               onClick={() => onEditRow(item)}
                               aria-label={`Edit ${item.namaSekolah}`}
                               title="Edit"
-                              className="p-1 inline-flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-[#7F0D20] dark:hover:text-[#F4A6B4] rounded-lg"
+                              className="p-1 inline-flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-[#0A7B8A] dark:hover:text-[#4BE3F2] rounded-lg"
                             >
                               <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -1765,11 +1765,11 @@ export function Daftar1SiswaTable({
                     );
                   })}
                 </tbody>
-                <tfoot className="sticky bottom-0 z-30 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
-                  <tr className="bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-t-2 border-[#CBD5E1] dark:border-[#2A3346] text-[10.5px] font-bold text-black dark:text-white">
+                <tfoot className="sticky bottom-0 z-30 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
+                  <tr className="bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md border-t-2 border-[#B6BDC4] dark:border-[#566E83] text-[10.5px] font-bold text-black dark:text-white">
                     <td
                       colSpan={5}
-                      className="py-2 px-2.5 md:sticky md:left-0 md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md md:border-r md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
+                      className="py-2 px-2.5 md:sticky md:left-0 md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
                     >
                       J U M L A H ({filteredRows.length} sekolah)
                     </td>
@@ -1778,7 +1778,7 @@ export function Daftar1SiswaTable({
                       <span className="text-slate-400 mx-0.5">/</span>
                       <span className="text-rose-700 dark:text-rose-300">{grandMetrics[13]}</span>
                     </td>
-                    <td className="py-2 px-1.5 text-center font-mono text-[#5E0717] dark:text-[#F4A6B4] tabular-nums">
+                    <td className="py-2 px-1.5 text-center font-mono text-[#075A66] dark:text-[#4BE3F2] tabular-nums">
                       {totalSiswaSemua}
                     </td>
                     <td className="py-2 px-1.5 text-center font-mono tabular-nums whitespace-nowrap">
@@ -1795,10 +1795,10 @@ export function Daftar1SiswaTable({
                       <span className="text-slate-400 mx-0.5">/</span>
                       <span className="text-rose-700 dark:text-rose-300">{grandMetrics[67]}</span>
                     </td>
-                    <td className="py-2 px-1.5 text-center font-mono text-[#7F0D20] dark:text-[#F4A6B4] tabular-nums">
+                    <td className="py-2 px-1.5 text-center font-mono text-[#0A7B8A] dark:text-[#4BE3F2] tabular-nums">
                       {totalRombelSemua}
                     </td>
-                    <td className="md:sticky md:right-0 md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md md:border-l md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print" />
+                    <td className="md:sticky md:right-0 md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print" />
                   </tr>
                 </tfoot>
               </table>
@@ -1813,43 +1813,43 @@ export function Daftar1SiswaTable({
               hasVerticalScroll
             >
               <table className="w-full text-left border-collapse text-[10px]">
-                <thead className="sticky top-0 z-30 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md text-slate-800 dark:text-slate-200 font-semibold">
+                <thead className="sticky top-0 z-30 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md text-slate-800 dark:text-slate-200 font-semibold">
                   {/* Header Baris 1 */}
-                  <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9.5px]">
+                  <tr className="border-b border-[#B6BDC4] dark:border-[#566E83] text-[9.5px]">
                     <th
                       rowSpan={4}
-                      className="py-1.5 px-1 text-center w-[28px] min-w-[28px] max-w-[28px] md:sticky md:left-0 md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
+                      className="py-1.5 px-1 text-center w-[28px] min-w-[28px] max-w-[28px] md:sticky md:left-0 md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md border-r border-[#B6BDC4]/70 dark:border-[#566E83]"
                     >
                       NO
                     </th>
                     <th
                       rowSpan={4}
-                      className="py-1.5 px-1.5 w-[132px] min-w-[132px] max-w-[132px] sticky left-0 z-40 md:left-[28px] bg-[#F1F5F9]/95 dark:bg-[#171E2C]/95 md:bg-[#F1F5F9]/88 md:dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-[#CBD5E1]/70 md:shadow-none"
+                      className="py-1.5 px-1.5 w-[132px] min-w-[132px] max-w-[132px] sticky left-0 z-40 md:left-[28px] bg-[#F4F6F8]/95 dark:bg-[#1A232D]/95 md:bg-[#F4F6F8]/88 md:dark:bg-[#1A232D]/88 backdrop-blur-md border-r border-[#B6BDC4] dark:border-[#566E83] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-[#B6BDC4]/70 md:shadow-none"
                     >
                       NAMA SEKOLAH
                     </th>
                     <th
                       colSpan={2}
                       rowSpan={2}
-                      className="py-1 px-1 text-center w-[44px] min-w-[44px] max-w-[44px] md:sticky md:left-[160px] md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
+                      className="py-1 px-1 text-center w-[44px] min-w-[44px] max-w-[44px] md:sticky md:left-[160px] md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md border-r border-[#B6BDC4]/70 dark:border-[#566E83]"
                     >
                       STATUS
                     </th>
                     <th
                       rowSpan={4}
-                      className="py-1.5 px-1 text-center w-[62px] min-w-[62px] max-w-[62px] md:sticky md:left-[204px] md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
+                      className="py-1.5 px-1 text-center w-[62px] min-w-[62px] max-w-[62px] md:sticky md:left-[204px] md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md border-r border-[#B6BDC4]/70 dark:border-[#566E83]"
                     >
                       NPSN
                     </th>
                     <th
                       rowSpan={4}
-                      className="py-1.5 px-1 text-center w-[88px] min-w-[88px] max-w-[88px] md:sticky md:left-[266px] md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1]/70 dark:border-[#2A3346] leading-tight"
+                      className="py-1.5 px-1 text-center w-[88px] min-w-[88px] max-w-[88px] md:sticky md:left-[266px] md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md border-r border-[#B6BDC4]/70 dark:border-[#566E83] leading-tight"
                     >
                       NO IZIN OPERASIONAL
                     </th>
                     <th
                       rowSpan={2}
-                      className="py-1 px-1 text-center w-[68px] min-w-[68px] max-w-[68px] md:sticky md:left-[354px] md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md md:border-r md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)] leading-tight"
+                      className="py-1 px-1 text-center w-[68px] min-w-[68px] max-w-[68px] md:sticky md:left-[354px] md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)] leading-tight"
                     >
                       TH PENDIRIAN
                     </th>
@@ -1880,7 +1880,7 @@ export function Daftar1SiswaTable({
                         <th
                           colSpan={7}
                           rowSpan={2}
-                          className="py-1.5 px-2 text-center border-l border-[#7F0D20]/35 bg-[#7F0D20]/10"
+                          className="py-1.5 px-2 text-center border-l border-[#0A7B8A]/35 dark:border-[#4BE3F2]/40 bg-[#0A7B8A]/10 dark:bg-[#143640]/75"
                         >
                           ROMBEL
                         </th>
@@ -1888,14 +1888,14 @@ export function Daftar1SiswaTable({
                     )}
                     <th
                       rowSpan={4}
-                      className="py-1.5 px-1.5 text-center w-[68px] min-w-[68px] md:sticky md:right-0 md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md md:border-l md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print"
+                      className="py-1.5 px-1.5 text-center w-[68px] min-w-[68px] md:sticky md:right-0 md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print"
                     >
                       AKSI
                     </th>
                   </tr>
 
                   {/* Header Baris 2 */}
-                  <tr className="border-b border-slate-200 dark:border-[#263042]">
+                  <tr className="border-b border-slate-200 dark:border-[#4B6073]">
                     {showKelasUsia && (
                       <>
                         <th
@@ -1953,22 +1953,22 @@ export function Daftar1SiswaTable({
                   </tr>
 
                   {/* Header Baris 3 */}
-                  <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9px]">
+                  <tr className="border-b border-[#B6BDC4] dark:border-[#566E83] text-[9px]">
                     <th
                       rowSpan={2}
-                      className="py-1 px-1 text-center w-[22px] min-w-[22px] max-w-[22px] md:sticky md:left-[160px] md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
+                      className="py-1 px-1 text-center w-[22px] min-w-[22px] max-w-[22px] md:sticky md:left-[160px] md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md border-r border-[#B6BDC4]/70 dark:border-[#566E83]"
                     >
                       N
                     </th>
                     <th
                       rowSpan={2}
-                      className="py-1 px-1 text-center w-[22px] min-w-[22px] max-w-[22px] md:sticky md:left-[182px] md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-r border-[#CBD5E1]/70 dark:border-[#2A3346]"
+                      className="py-1 px-1 text-center w-[22px] min-w-[22px] max-w-[22px] md:sticky md:left-[182px] md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md border-r border-[#B6BDC4]/70 dark:border-[#566E83]"
                     >
                       S
                     </th>
                     <th
                       rowSpan={2}
-                      className="py-1 px-1 text-center w-[68px] min-w-[68px] max-w-[68px] md:sticky md:left-[354px] md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md md:border-r md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)] whitespace-nowrap"
+                      className="py-1 px-1 text-center w-[68px] min-w-[68px] max-w-[68px] md:sticky md:left-[354px] md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)] whitespace-nowrap"
                     >
                       (DD/MM/YYYY)
                     </th>
@@ -1979,7 +1979,7 @@ export function Daftar1SiswaTable({
                           <th
                             key={`hk-${k}`}
                             colSpan={2}
-                            className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#263042]"
+                            className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#4B6073]"
                           >
                             {k}
                           </th>
@@ -2002,7 +2002,7 @@ export function Daftar1SiswaTable({
                           <th
                             key={`hu-${u.key}`}
                             colSpan={2}
-                            className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#263042] whitespace-nowrap"
+                            className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#4B6073] whitespace-nowrap"
                           >
                             {u.label}
                           </th>
@@ -2030,7 +2030,7 @@ export function Daftar1SiswaTable({
                           <th
                             key={`ha-${a.key}`}
                             colSpan={2}
-                            className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#263042] whitespace-nowrap"
+                            className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#4B6073] whitespace-nowrap"
                           >
                             {a.label}
                           </th>
@@ -2045,7 +2045,7 @@ export function Daftar1SiswaTable({
                           <th
                             key={`hkl-${k.key}`}
                             colSpan={2}
-                            className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#263042] whitespace-nowrap"
+                            className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#4B6073] whitespace-nowrap"
                           >
                             {k.label}
                           </th>
@@ -2065,7 +2065,7 @@ export function Daftar1SiswaTable({
                           <th
                             key={`habk-${a.key}`}
                             colSpan={2}
-                            className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#263042] whitespace-nowrap"
+                            className="py-1 px-1 text-center border-l border-slate-200 dark:border-[#4B6073] whitespace-nowrap"
                           >
                             {a.label}
                           </th>
@@ -2080,14 +2080,14 @@ export function Daftar1SiswaTable({
                           <th
                             key={`hr-${r}`}
                             rowSpan={2}
-                            className="py-1 px-2 text-center border-l border-[#7F0D20]/35"
+                            className="py-1 px-2 text-center border-l border-[#0A7B8A]/35 dark:border-[#4BE3F2]/40"
                           >
                             {r}
                           </th>
                         ))}
                         <th
                           rowSpan={2}
-                          className="py-1 px-2 text-center border-l border-[#7F0D20]/35 bg-[#7F0D20]/15"
+                          className="py-1 px-2 text-center border-l border-[#0A7B8A]/35 dark:border-[#4BE3F2]/40 bg-[#0A7B8A]/15 dark:bg-[#17414D]/80"
                         >
                           JML
                         </th>
@@ -2096,7 +2096,7 @@ export function Daftar1SiswaTable({
                   </tr>
 
                   {/* Header Baris 4 (L / P) */}
-                  <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9px]">
+                  <tr className="border-b border-[#B6BDC4] dark:border-[#566E83] text-[9px]">
                     {showKelasUsia &&
                       Array.from({ length: 14 }).map((_, i) => (
                         <SiswaLpHeader key={`ku-lp-${i}`} />
@@ -2112,18 +2112,18 @@ export function Daftar1SiswaTable({
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-slate-200 dark:divide-[#2A3346]">
+                <tbody className="divide-y divide-slate-200 dark:divide-[#566E83]">
                   {filteredRows.map((item, idx) => {
                     const sub = computeDaftar1SiswaSubtotals(item);
                     return (
                       <tr
                         key={item.id}
-                        className="group hover:bg-[#F8FAFC] dark:hover:bg-[#1B2232]/80 transition-colors"
+                        className="group hover:bg-[#E3E5E7] dark:hover:bg-[#23303D]/80 transition-colors"
                       >
-                        <td className="py-1.5 px-1 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300 w-[28px] min-w-[28px] max-w-[28px] md:sticky md:left-0 md:z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
+                        <td className="py-1.5 px-1 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300 w-[28px] min-w-[28px] max-w-[28px] md:sticky md:left-0 md:z-20 bg-[#FFFFFF]/90 dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95 border-r border-[#B6BDC4]/70 dark:border-[#566E83]">
                           {idx + 1}
                         </td>
-                        <td className="py-1.5 px-1.5 font-medium text-black dark:text-white leading-tight break-words w-[132px] min-w-[132px] max-w-[132px] sticky left-0 z-20 md:left-[28px] bg-[#FFFFFF]/95 dark:bg-[#131823]/95 md:bg-[#FFFFFF]/90 md:dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-[#CBD5E1]/70 md:shadow-none">
+                        <td className="py-1.5 px-1.5 font-medium text-black dark:text-white leading-tight break-words w-[132px] min-w-[132px] max-w-[132px] sticky left-0 z-20 md:left-[28px] bg-[#FFFFFF]/95 dark:bg-[#141A20]/95 md:bg-[#FFFFFF]/90 md:dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95 border-r border-[#B6BDC4] dark:border-[#566E83] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-[#B6BDC4]/70 md:shadow-none">
                           <span>{item.namaSekolah}</span>
                           {(item.bulan || item.tahun) && (
                             <span className="ml-1 text-[9px] font-normal text-slate-500 dark:text-slate-400">
@@ -2131,19 +2131,19 @@ export function Daftar1SiswaTable({
                             </span>
                           )}
                         </td>
-                        <td className="py-1.5 px-1 text-center font-mono w-[22px] min-w-[22px] max-w-[22px] md:sticky md:left-[160px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
+                        <td className="py-1.5 px-1 text-center font-mono w-[22px] min-w-[22px] max-w-[22px] md:sticky md:left-[160px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95 border-r border-[#B6BDC4]/70 dark:border-[#566E83]">
                           {item.statusSekolah === 'N' ? 'v' : '-'}
                         </td>
-                        <td className="py-1.5 px-1 text-center font-mono w-[22px] min-w-[22px] max-w-[22px] md:sticky md:left-[182px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
+                        <td className="py-1.5 px-1 text-center font-mono w-[22px] min-w-[22px] max-w-[22px] md:sticky md:left-[182px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95 border-r border-[#B6BDC4]/70 dark:border-[#566E83]">
                           {item.statusSekolah === 'S' ? 'v' : '-'}
                         </td>
-                        <td className="py-1.5 px-1 text-center font-mono tabular-nums whitespace-nowrap w-[62px] min-w-[62px] max-w-[62px] md:sticky md:left-[204px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
+                        <td className="py-1.5 px-1 text-center font-mono tabular-nums whitespace-nowrap w-[62px] min-w-[62px] max-w-[62px] md:sticky md:left-[204px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95 border-r border-[#B6BDC4]/70 dark:border-[#566E83]">
                           {item.npsn || '—'}
                         </td>
-                        <td className="py-1.5 px-1 text-center font-mono text-[9.5px] leading-tight break-words w-[88px] min-w-[88px] max-w-[88px] md:sticky md:left-[266px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 border-r border-[#CBD5E1]/70 dark:border-[#2A3346]">
+                        <td className="py-1.5 px-1 text-center font-mono text-[9.5px] leading-tight break-words w-[88px] min-w-[88px] max-w-[88px] md:sticky md:left-[266px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95 border-r border-[#B6BDC4]/70 dark:border-[#566E83]">
                           {item.noIzinOperasional || '—'}
                         </td>
-                        <td className="py-1.5 px-1 text-center font-mono tabular-nums whitespace-nowrap w-[68px] min-w-[68px] max-w-[68px] md:sticky md:left-[354px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 md:border-r md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+                        <td className="py-1.5 px-1 text-center font-mono tabular-nums whitespace-nowrap w-[68px] min-w-[68px] max-w-[68px] md:sticky md:left-[354px] md:z-20 bg-[#FFFFFF]/90 dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                           {item.thPendirian || '—'}
                         </td>
 
@@ -2238,18 +2238,18 @@ export function Daftar1SiswaTable({
                             {ROMBEL_ROWS.map((r) => (
                               <td
                                 key={`${item.id}-${r.key}`}
-                                className="py-2 px-1.5 text-center font-mono text-[11px] tabular-nums border-l border-slate-200 dark:border-[#263042] text-black dark:text-white"
+                                className="py-2 px-1.5 text-center font-mono text-[11px] tabular-nums border-l border-slate-200 dark:border-[#4B6073] text-black dark:text-white"
                               >
                                 {item.rombel[r.key]}
                               </td>
                             ))}
-                            <td className="py-2 px-2 text-center font-mono text-[11px] font-bold tabular-nums border-l border-[#7F0D20]/35 bg-[#7F0D20]/10 text-[#5E0717] dark:text-[#F4A6B4]">
+                            <td className="py-2 px-2 text-center font-mono text-[11px] font-bold tabular-nums border-l border-[#0A7B8A]/35 dark:border-[#4BE3F2]/40 bg-[#0A7B8A]/10 dark:bg-[#143640]/75 text-[#075A66] dark:text-[#8AF4FF]">
                               {sub.rombelJml}
                             </td>
                           </>
                         )}
 
-                        <td className="py-1.5 px-1 text-center whitespace-nowrap w-[68px] min-w-[68px] md:sticky md:right-0 md:z-20 bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95 md:border-l md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
+                        <td className="py-1.5 px-1 text-center whitespace-nowrap w-[68px] min-w-[68px] md:sticky md:right-0 md:z-20 bg-[#FFFFFF]/90 dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95 md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
                           <div className="inline-flex items-center gap-0.5">
                             <button
                               type="button"
@@ -2265,7 +2265,7 @@ export function Daftar1SiswaTable({
                               onClick={() => onEditRow(item)}
                               aria-label={`Edit ${item.namaSekolah}`}
                               title="Edit"
-                              className="p-1 inline-flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-[#7F0D20] dark:hover:text-[#F4A6B4] rounded-lg"
+                              className="p-1 inline-flex items-center justify-center text-slate-700 dark:text-slate-300 hover:text-[#0A7B8A] dark:hover:text-[#4BE3F2] rounded-lg"
                             >
                               <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -2285,11 +2285,11 @@ export function Daftar1SiswaTable({
                   })}
                 </tbody>
 
-                <tfoot className="sticky bottom-0 z-30 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
-                  <tr className="bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md border-t-2 border-[#CBD5E1] dark:border-[#2A3346] font-bold text-black dark:text-white">
+                <tfoot className="sticky bottom-0 z-30 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
+                  <tr className="bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md border-t-2 border-[#B6BDC4] dark:border-[#566E83] font-bold text-black dark:text-white">
                     <td
                       colSpan={7}
-                      className="py-2 px-3 text-center tracking-widest md:sticky md:left-0 md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md md:border-r md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
+                      className="py-2 px-3 text-center tracking-widest md:sticky md:left-0 md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
                     >
                       J U M L A H
                     </td>
@@ -2340,14 +2340,14 @@ export function Daftar1SiswaTable({
                                 ? isL
                                   ? 'border-sky-200/70 dark:border-sky-500/20 bg-sky-50/80 dark:bg-sky-950/30 text-sky-900 dark:text-sky-200'
                                   : 'border-rose-200/70 dark:border-rose-500/20 bg-rose-50/80 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200'
-                                : 'border-[#7F0D20]/35 text-[#5E0717] dark:text-[#F4A6B4]'
+                                : 'border-[#0A7B8A]/35 text-[#075A66] dark:text-[#4BE3F2]'
                             }`}
                           >
                             {val}
                           </td>
                         );
                       })}
-                    <td className="md:sticky md:right-0 md:z-40 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md md:border-l md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print" />
+                    <td className="md:sticky md:right-0 md:z-40 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print" />
                   </tr>
                 </tfoot>
               </table>
@@ -2355,7 +2355,7 @@ export function Daftar1SiswaTable({
           )}
 
           {/* Penandatangan Resmi Format Daftar 1 Siswa */}
-          <div className="px-3 sm:px-6 py-4 sm:py-5 border-t border-slate-200 dark:border-[#263042] flex flex-col sm:flex-row sm:items-start justify-between gap-6 text-xs text-slate-700 dark:text-slate-300">
+          <div className="px-3 sm:px-6 py-4 sm:py-5 border-t border-slate-200 dark:border-[#4B6073] flex flex-col sm:flex-row sm:items-start justify-between gap-6 text-xs text-slate-700 dark:text-slate-300">
             <div className="space-y-2">
               <p className="italic">
                 Format Daftar 1 Keadaan Siswa — Korwil Bidang Pendidikan Kecamatan Selaawi
@@ -2401,7 +2401,7 @@ export function Daftar1SiswaTable({
         </>
       ) : (
         <div className="py-16 px-6 text-center">
-          <div className="w-11 h-11 rounded-xl glass-inset text-[#7F0D20] dark:text-[#F4A6B4] flex items-center justify-center mx-auto mb-3.5">
+          <div className="w-11 h-11 rounded-xl glass-inset text-[#0A7B8A] dark:text-[#4BE3F2] flex items-center justify-center mx-auto mb-3.5">
             <ListChecks className="w-5 h-5" aria-hidden="true" />
           </div>
           <h4 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white">

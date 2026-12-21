@@ -230,11 +230,11 @@ function resolveActivityDisplayMeta(log: ActivityLogItem): {
 function getDataTypeTextClass(module: ActivityModule): string {
   switch (module) {
     case 'keuangan':
-      return 'text-[#5E0717] dark:text-[#F4A6B4]';
+      return 'text-[#075A66] dark:text-[#4BE3F2]';
     case 'surat':
-      return 'text-amber-700 dark:text-[#E5B46B]';
+      return 'text-amber-700 dark:text-[#F6CFA5]';
     case 'daftar-1':
-      return 'text-violet-700 dark:text-[#A78BFA]';
+      return 'text-violet-700 dark:text-[#F2B880]';
     case 'kepegawaian':
       return 'text-sky-700 dark:text-sky-400';
     case 'agenda':
@@ -324,6 +324,47 @@ function buildPieSlicePath(
   const y2 = cy + r * Math.sin(endAngle);
   const largeArcFlag = endAngle - startAngle > Math.PI ? 1 : 0;
   return `M ${cx} ${cy} L ${x1.toFixed(3)} ${y1.toFixed(3)} A ${r} ${r} 0 ${largeArcFlag} 1 ${x2.toFixed(3)} ${y2.toFixed(3)} Z`;
+}
+
+function buildPieSlice3DTopPath(
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  startAngle: number,
+  endAngle: number
+): string {
+  const x1 = cx + rx * Math.cos(startAngle);
+  const y1 = cy + ry * Math.sin(startAngle);
+  const x2 = cx + rx * Math.cos(endAngle);
+  const y2 = cy + ry * Math.sin(endAngle);
+  const largeArcFlag = endAngle - startAngle > Math.PI ? 1 : 0;
+  return `M ${cx} ${cy} L ${x1.toFixed(3)} ${y1.toFixed(3)} A ${rx} ${ry} 0 ${largeArcFlag} 1 ${x2.toFixed(3)} ${y2.toFixed(3)} Z`;
+}
+
+function buildPieSlice3DSkirtPath(
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  depth: number,
+  startAngle: number,
+  endAngle: number
+): string | null {
+  const a = Math.max(0, startAngle);
+  const b = Math.min(Math.PI, endAngle);
+  if (b - a <= 0.001) return null;
+  const x1 = cx + rx * Math.cos(a);
+  const y1 = cy + ry * Math.sin(a);
+  const x2 = cx + rx * Math.cos(b);
+  const y2 = cy + ry * Math.sin(b);
+  return [
+    `M ${x1.toFixed(3)} ${y1.toFixed(3)}`,
+    `A ${rx} ${ry} 0 0 1 ${x2.toFixed(3)} ${y2.toFixed(3)}`,
+    `L ${x2.toFixed(3)} ${(y2 + depth).toFixed(3)}`,
+    `A ${rx} ${ry} 0 0 0 ${x1.toFixed(3)} ${(y1 + depth).toFixed(3)}`,
+    'Z',
+  ].join(' ');
 }
 
 export function DashboardView({
@@ -1202,15 +1243,15 @@ export function DashboardView({
   const renderActivityIcon = (module: ActivityModule) => {
     switch (module) {
       case 'keuangan':
-        return <Wallet className="w-3.5 h-3.5 text-[#F4A6B4]" aria-hidden="true" />;
+        return <Wallet className="w-3.5 h-3.5 text-[#4BE3F2]" aria-hidden="true" />;
       case 'surat':
-        return <Mail className="w-3.5 h-3.5 text-[#E5B46B]" aria-hidden="true" />;
+        return <Mail className="w-3.5 h-3.5 text-[#F6CFA5]" aria-hidden="true" />;
       case 'daftar-1':
-        return <ListChecks className="w-3.5 h-3.5 text-[#A78BFA]" aria-hidden="true" />;
+        return <ListChecks className="w-3.5 h-3.5 text-[#F2B880]" aria-hidden="true" />;
       case 'kepegawaian':
         return <IdCard className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />;
       case 'agenda':
-        return <CalendarIcon className="w-3.5 h-3.5 text-[#D49642]" aria-hidden="true" />;
+        return <CalendarIcon className="w-3.5 h-3.5 text-[#F2B880]" aria-hidden="true" />;
       default:
         return <ClipboardList className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />;
     }
@@ -1241,7 +1282,7 @@ export function DashboardView({
         >
           {allSectionsCollapsed ? (
             <>
-              <ChevronDown className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
               <span>Bentangkan Semua</span>
             </>
           ) : (
@@ -1254,8 +1295,8 @@ export function DashboardView({
       </div>
 
       {(isCloudAdmin || isCloudSchoolOperator) && pendingApprovalCount > 0 && onOpenKepegawaian && (
-        <div className="rounded-2xl border border-[#7F0D20]/40 bg-[#7F0D20]/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs no-print">
-          <div className="flex items-center gap-2 text-[#520614] dark:text-[#E898A8] font-medium">
+        <div className="rounded-2xl border border-[#0A7B8A]/40 dark:border-[#4BE3F2]/50 bg-[#0A7B8A]/10 dark:bg-[#143640]/85 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs no-print">
+          <div className="flex items-center gap-2 text-[#063E47] dark:text-[#8AF4FF] font-medium">
             <ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>
               {isCloudAdmin
@@ -1266,7 +1307,7 @@ export function DashboardView({
           <button
             type="button"
             onClick={() => onOpenKepegawaian('persetujuan-data')}
-            className="min-h-[34px] px-3.5 py-1.5 glass-btn-primary text-white rounded-xl text-xs font-semibold shrink-0 self-start sm:self-center inline-flex items-center gap-1.5"
+            className="min-h-[34px] px-3.5 py-1.5 glass-btn-primary rounded-xl text-xs font-semibold shrink-0 self-start sm:self-center inline-flex items-center gap-1.5"
           >
             <span>{isCloudAdmin ? 'Tinjau Persetujuan' : 'Lihat Status Pengajuan'}</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1279,10 +1320,10 @@ export function DashboardView({
         profilGuruList.length === 0 &&
         profilTendikList.length === 0 &&
         daftar1Recap.totalEntri === 0 && (
-          <section className="glass-panel rounded-2xl p-3.5 sm:p-6 border border-[#7F0D20]/30 bg-gradient-to-br from-[#7F0D20]/10 via-transparent to-sky-500/5 no-print">
+          <section className="glass-panel rounded-2xl p-3.5 sm:p-6 border border-[#0A7B8A]/30 dark:border-[#4BE3F2]/45 bg-gradient-to-br from-[#0A7B8A]/10 dark:from-[#143640]/55 via-transparent to-sky-500/5 no-print">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1.5 max-w-2xl">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#5E0717] dark:text-[#F4A6B4]">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#075A66] dark:text-[#4BE3F2]">
                   Selamat Datang di Portal Sekolah
                 </p>
                 <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">
@@ -1297,7 +1338,7 @@ export function DashboardView({
                 <button
                   type="button"
                   onClick={() => onOpenKepegawaian?.('profil-sekolah')}
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-2 glass-btn-primary text-white rounded-xl text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-2 glass-btn-primary rounded-xl text-xs font-semibold"
                 >
                   <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Isi Profil Sekolah</span>
@@ -1385,7 +1426,7 @@ export function DashboardView({
                         </p>
                       </div>
                       <span className="w-9 h-9 rounded-xl glass-inset flex items-center justify-center shrink-0">
-                        <Building2 className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
+                        <Building2 className="w-4 h-4 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
                       </span>
                     </div>
                     <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -1394,11 +1435,11 @@ export function DashboardView({
                         : 'Profil sekolah belum tersedia. Ajukan pengisian profil sekolah melalui menu Kepegawaian.'}
                     </p>
                   </div>
-                  <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex justify-end">
+                  <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] flex justify-end">
                     <button
                       type="button"
                       onClick={() => onOpenKepegawaian?.('profil-sekolah')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#075A66] dark:text-[#4BE3F2] hover:underline"
                     >
                       <span>Kelola Profil Sekolah</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1429,11 +1470,11 @@ export function DashboardView({
                       {profilGuruList.filter((g) => g.status !== 'ASN').length} Non ASN
                     </p>
                   </div>
-                  <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex justify-end">
+                  <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] flex justify-end">
                     <button
                       type="button"
                       onClick={() => onOpenKepegawaian?.('profil-guru')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#075A66] dark:text-[#4BE3F2] hover:underline"
                     >
                       <span>Kelola Data Guru</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1465,18 +1506,18 @@ export function DashboardView({
                         : 'Seluruh perubahan data sudah tersinkron dengan Admin.'}
                     </p>
                   </div>
-                  <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex items-center justify-between gap-2">
+                  <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => onOpenKepegawaian?.('persetujuan-data')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#7F0D20]"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#0A7B8A] dark:hover:text-[#4BE3F2]"
                     >
                       <span>Status Pengajuan</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onOpenKepegawaian?.('profil-tendik')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#075A66] dark:text-[#4BE3F2] hover:underline"
                     >
                       <span>Kelola Data Tendik</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1508,11 +1549,11 @@ export function DashboardView({
                       Laporan bulanan: {daftar1Recap.siswaSekolah} Siswa · {daftar1Recap.guruSekolah} Guru · {daftar1Recap.tendikSekolah} Tendik
                     </p>
                   </div>
-                  <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex justify-end">
+                  <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] flex justify-end">
                     <button
                       type="button"
                       onClick={() => onOpenAdministrasi('daftar-1')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#075A66] dark:text-[#4BE3F2] hover:underline"
                     >
                       <span>Kelola Daftar 1</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1540,11 +1581,11 @@ export function DashboardView({
                 </div>
               </div>
               <span className="w-9 h-9 rounded-xl glass-inset flex items-center justify-center shrink-0">
-                <Mail className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
+                <Mail className="w-4 h-4 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
               </span>
             </div>
 
-            <div className="pt-3 border-t border-slate-200 dark:border-[#263042] grid grid-cols-2 gap-3 text-xs">
+            <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] grid grid-cols-2 gap-3 text-xs">
               <div>
                 <span className="text-slate-600 dark:text-slate-400">Surat Masuk</span>
                 <p className="font-mono font-semibold text-sm text-black dark:text-white tabular-nums mt-0.5">
@@ -1566,14 +1607,14 @@ export function DashboardView({
             </p>
           </div>
 
-          <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex items-center justify-between">
+          <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] flex items-center justify-between">
             <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
               {suratRecap.latest ? formatTanggalIndo(suratRecap.latest.tanggal) : 'Siap dicatat'}
             </span>
             <button
               type="button"
               onClick={() => onOpenAdministrasi('surat')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#075A66] dark:text-[#4BE3F2] hover:underline"
             >
               <span>Kelola Surat</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1591,11 +1632,11 @@ export function DashboardView({
                 </p>
               </div>
               <span className="w-9 h-9 rounded-xl glass-inset flex items-center justify-center shrink-0">
-                <ListChecks className="w-4 h-4 text-violet-600 dark:text-[#A78BFA]" aria-hidden="true" />
+                <ListChecks className="w-4 h-4 text-violet-600 dark:text-[#F2B880]" aria-hidden="true" />
               </span>
             </div>
 
-            <div className="pt-3 border-t border-slate-200 dark:border-[#263042] space-y-1.5 text-xs">
+            <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] space-y-1.5 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-600 dark:text-slate-300">Siswa</span>
                 <span className="font-mono font-medium text-black dark:text-white tabular-nums">
@@ -1617,7 +1658,7 @@ export function DashboardView({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex items-center justify-between">
+          <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] flex items-center justify-between">
             <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums truncate">
               {assignedSchool
                 ? `${daftar1Recap.totalRombel} rombel · ${assignedSchool}`
@@ -1626,7 +1667,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onOpenAdministrasi('daftar-1')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] hover:underline shrink-0"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#075A66] dark:text-[#4BE3F2] hover:underline shrink-0"
             >
               <span>Buka Daftar 1</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1649,96 +1690,198 @@ export function DashboardView({
                 </p>
               </div>
               <span className="w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0">
-                <Wallet className="w-4 h-4 text-[#D49642] dark:text-[#E5B46B]" aria-hidden="true" />
+                <Wallet className="w-4 h-4 text-[#F2B880] dark:text-[#F6CFA5]" aria-hidden="true" />
               </span>
             </div>
 
             {/* Pie Chart + Legenda */}
             <div className="flex items-center gap-3 sm:gap-3.5 pt-1">
-              <div className="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 flex items-center justify-center">
+              <div className="relative w-22 h-22 sm:w-26 sm:h-26 shrink-0 flex items-center justify-center">
                 <svg
                   viewBox="0 0 100 100"
-                  className="w-20 h-20 sm:w-24 sm:h-24 overflow-visible drop-shadow-xs"
+                  className="w-22 h-22 sm:w-26 sm:h-26 overflow-visible"
                   role="img"
                   aria-label={`Pie chart perbandingan Total Penerimaan ${keuanganRecap.penerimaanShare.toFixed(1)}% dan Total Pembayaran ${keuanganRecap.pembayaranShare.toFixed(1)}%`}
                 >
+                  {/* Bayangan 3D padat bergaya neo-brutalist di dasar diagram */}
+                  <ellipse
+                    cx="51.5"
+                    cy="57"
+                    rx="43"
+                    ry="33"
+                    className="fill-[#111418] dark:fill-[#040608]"
+                  />
+
                   {keuanganRecap.totalVolume <= 0 ? (
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r="44"
-                      className="fill-slate-200 dark:fill-slate-700"
-                    />
+                    <g>
+                      <path
+                        d={
+                          buildPieSlice3DSkirtPath(50, 42, 43, 33, 11, 0, Math.PI) ?? ''
+                        }
+                        className="fill-slate-300 dark:fill-[#1F2B37] stroke-[#111418] dark:stroke-[#5C758C] stroke-[2]"
+                        strokeLinejoin="round"
+                      />
+                      <ellipse
+                        cx="50"
+                        cy="42"
+                        rx="43"
+                        ry="33"
+                        className="fill-slate-200 dark:fill-[#2D3B48] stroke-[#111418] dark:stroke-[#5C758C] stroke-[2]"
+                      />
+                      <path
+                        d="M 15 34 A 38 28 0 0 1 68 15"
+                        className="fill-none stroke-white/60 dark:stroke-white/15 stroke-[2]"
+                        strokeLinecap="round"
+                      />
+                    </g>
                   ) : keuanganRecap.totalPembayaran <= 0 ? (
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r="44"
-                      className="fill-emerald-600 dark:fill-emerald-500 cursor-pointer transition-transform duration-200"
+                    <g
+                      className="cursor-pointer transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
                       style={{
-                        transform: hoveredPieSlice === 'penerimaan' ? 'scale(1.04)' : 'scale(1)',
-                        transformOrigin: '50px 50px',
+                        transform:
+                          hoveredPieSlice === 'penerimaan'
+                            ? 'translateY(-3.5px) scale(1.03)'
+                            : 'translateY(0) scale(1)',
+                        transformOrigin: '50px 45px',
                       }}
                       onMouseEnter={() => setHoveredPieSlice('penerimaan')}
                       onMouseLeave={() => setHoveredPieSlice(null)}
                     >
                       <title>{`Total Penerimaan: ${formatRupiah(keuanganRecap.totalPenerimaan)} (100%)`}</title>
-                    </circle>
+                      <path
+                        d={
+                          buildPieSlice3DSkirtPath(50, 42, 43, 33, 11, 0, Math.PI) ?? ''
+                        }
+                        className="fill-emerald-800 dark:fill-emerald-600 stroke-[#111418] dark:stroke-[#0B0F13] stroke-[2]"
+                        strokeLinejoin="round"
+                      />
+                      <ellipse
+                        cx="50"
+                        cy="42"
+                        rx="43"
+                        ry="33"
+                        className="fill-emerald-500 dark:fill-emerald-400 stroke-[#111418] dark:stroke-[#0B0F13] stroke-[2]"
+                      />
+                      <path
+                        d="M 15 34 A 38 28 0 0 1 68 15"
+                        className="fill-none stroke-white/45 dark:stroke-white/35 stroke-[2] pointer-events-none"
+                        strokeLinecap="round"
+                      />
+                    </g>
                   ) : keuanganRecap.totalPenerimaan <= 0 ? (
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r="44"
-                      className="fill-rose-600 dark:fill-rose-500 cursor-pointer transition-transform duration-200"
+                    <g
+                      className="cursor-pointer transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
                       style={{
-                        transform: hoveredPieSlice === 'pembayaran' ? 'scale(1.04)' : 'scale(1)',
-                        transformOrigin: '50px 50px',
+                        transform:
+                          hoveredPieSlice === 'pembayaran'
+                            ? 'translateY(-3.5px) scale(1.03)'
+                            : 'translateY(0) scale(1)',
+                        transformOrigin: '50px 45px',
                       }}
                       onMouseEnter={() => setHoveredPieSlice('pembayaran')}
                       onMouseLeave={() => setHoveredPieSlice(null)}
                     >
                       <title>{`Total Pembayaran: ${formatRupiah(keuanganRecap.totalPembayaran)} (100%)`}</title>
-                    </circle>
+                      <path
+                        d={
+                          buildPieSlice3DSkirtPath(50, 42, 43, 33, 11, 0, Math.PI) ?? ''
+                        }
+                        className="fill-rose-800 dark:fill-rose-600 stroke-[#111418] dark:stroke-[#0B0F13] stroke-[2]"
+                        strokeLinejoin="round"
+                      />
+                      <ellipse
+                        cx="50"
+                        cy="42"
+                        rx="43"
+                        ry="33"
+                        className="fill-rose-500 dark:fill-rose-400 stroke-[#111418] dark:stroke-[#0B0F13] stroke-[2]"
+                      />
+                      <path
+                        d="M 15 34 A 38 28 0 0 1 68 15"
+                        className="fill-none stroke-white/45 dark:stroke-white/35 stroke-[2] pointer-events-none"
+                        strokeLinecap="round"
+                      />
+                    </g>
                   ) : (
                     <>
+                      {/* Potongan 3D Penerimaan */}
+                      {(() => {
+                        const startA = -Math.PI / 2;
+                        const endA = -Math.PI / 2 + keuanganRecap.penerimaanAngle;
+                        const skirtD = buildPieSlice3DSkirtPath(50, 42, 43, 33, 11, startA, endA);
+                        const isHovered = hoveredPieSlice === 'penerimaan';
+                        return (
+                          <g
+                            className="cursor-pointer transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                            style={{
+                              transform: isHovered
+                                ? 'translateY(-3.5px) scale(1.03)'
+                                : 'translateY(0) scale(1)',
+                              transformOrigin: '50px 45px',
+                              opacity: hoveredPieSlice === 'pembayaran' ? 0.78 : 1,
+                            }}
+                            onMouseEnter={() => setHoveredPieSlice('penerimaan')}
+                            onMouseLeave={() => setHoveredPieSlice(null)}
+                          >
+                            <title>{`Total Penerimaan: ${formatRupiah(keuanganRecap.totalPenerimaan)} (${keuanganRecap.penerimaanShare.toFixed(1)}%)`}</title>
+                            {skirtD && (
+                              <path
+                                d={skirtD}
+                                className="fill-emerald-800 dark:fill-emerald-600 stroke-[#111418] dark:stroke-[#0B0F13] stroke-[2]"
+                                strokeLinejoin="round"
+                              />
+                            )}
+                            <path
+                              d={buildPieSlice3DTopPath(50, 42, 43, 33, startA, endA)}
+                              className="fill-emerald-500 dark:fill-emerald-400 stroke-[#111418] dark:stroke-[#0B0F13] stroke-[2]"
+                              strokeLinejoin="round"
+                            />
+                          </g>
+                        );
+                      })()}
+
+                      {/* Potongan 3D Pembayaran */}
+                      {(() => {
+                        const startA = -Math.PI / 2 + keuanganRecap.penerimaanAngle;
+                        const endA = Math.PI * 1.5;
+                        const skirtD = buildPieSlice3DSkirtPath(50, 42, 43, 33, 11, startA, endA);
+                        const isHovered = hoveredPieSlice === 'pembayaran';
+                        return (
+                          <g
+                            className="cursor-pointer transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                            style={{
+                              transform: isHovered
+                                ? 'translateY(-3.5px) scale(1.03)'
+                                : 'translateY(0) scale(1)',
+                              transformOrigin: '50px 45px',
+                              opacity: hoveredPieSlice === 'penerimaan' ? 0.78 : 1,
+                            }}
+                            onMouseEnter={() => setHoveredPieSlice('pembayaran')}
+                            onMouseLeave={() => setHoveredPieSlice(null)}
+                          >
+                            <title>{`Total Pembayaran: ${formatRupiah(keuanganRecap.totalPembayaran)} (${keuanganRecap.pembayaranShare.toFixed(1)}%)`}</title>
+                            {skirtD && (
+                              <path
+                                d={skirtD}
+                                className="fill-rose-800 dark:fill-rose-600 stroke-[#111418] dark:stroke-[#0B0F13] stroke-[2]"
+                                strokeLinejoin="round"
+                              />
+                            )}
+                            <path
+                              d={buildPieSlice3DTopPath(50, 42, 43, 33, startA, endA)}
+                              className="fill-rose-500 dark:fill-rose-400 stroke-[#111418] dark:stroke-[#0B0F13] stroke-[2]"
+                              strokeLinejoin="round"
+                            />
+                          </g>
+                        );
+                      })()}
+
+                      {/* Kilau tepi atas halus untuk mempertegas dimensi 3D */}
                       <path
-                        d={buildPieSlicePath(
-                          50,
-                          50,
-                          44,
-                          -Math.PI / 2,
-                          -Math.PI / 2 + keuanganRecap.penerimaanAngle
-                        )}
-                        className="fill-emerald-600 dark:fill-emerald-500 stroke-white/80 dark:stroke-[#141923] stroke-[1.5] cursor-pointer transition-all duration-200"
-                        style={{
-                          transform: hoveredPieSlice === 'penerimaan' ? 'scale(1.05)' : 'scale(1)',
-                          transformOrigin: '50px 50px',
-                          opacity: hoveredPieSlice === 'pembayaran' ? 0.72 : 1,
-                        }}
-                        onMouseEnter={() => setHoveredPieSlice('penerimaan')}
-                        onMouseLeave={() => setHoveredPieSlice(null)}
-                      >
-                        <title>{`Total Penerimaan: ${formatRupiah(keuanganRecap.totalPenerimaan)} (${keuanganRecap.penerimaanShare.toFixed(1)}%)`}</title>
-                      </path>
-                      <path
-                        d={buildPieSlicePath(
-                          50,
-                          50,
-                          44,
-                          -Math.PI / 2 + keuanganRecap.penerimaanAngle,
-                          Math.PI * 1.5
-                        )}
-                        className="fill-[#96142B] dark:fill-[#A81832] stroke-white/80 dark:stroke-[#141923] stroke-[1.5] cursor-pointer transition-all duration-200"
-                        style={{
-                          transform: hoveredPieSlice === 'pembayaran' ? 'scale(1.05)' : 'scale(1)',
-                          transformOrigin: '50px 50px',
-                          opacity: hoveredPieSlice === 'penerimaan' ? 0.72 : 1,
-                        }}
-                        onMouseEnter={() => setHoveredPieSlice('pembayaran')}
-                        onMouseLeave={() => setHoveredPieSlice(null)}
-                      >
-                        <title>{`Total Pembayaran: ${formatRupiah(keuanganRecap.totalPembayaran)} (${keuanganRecap.pembayaranShare.toFixed(1)}%)`}</title>
-                      </path>
+                        d="M 15 34 A 38 28 0 0 1 68 15"
+                        className="fill-none stroke-white/40 dark:stroke-white/30 stroke-[2] pointer-events-none"
+                        strokeLinecap="round"
+                      />
                     </>
                   )}
                 </svg>
@@ -1794,7 +1937,7 @@ export function DashboardView({
             </div>
 
             {/* 4 Nilai Tersinkron dengan Rekap Keseluruhan */}
-            <div className="pt-3 border-t border-slate-200 dark:border-[#263042] grid grid-cols-2 gap-2 text-xs">
+            <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] grid grid-cols-2 gap-2 text-xs">
               <div className={`glass-inset rounded-xl p-2.5 min-w-0 ${assignedSchool ? 'col-span-2' : ''}`}>
                 <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate">
                   Total Penerimaan
@@ -1837,7 +1980,7 @@ export function DashboardView({
                     <p
                       className={`font-mono font-bold text-xs sm:text-[13px] tabular-nums truncate mt-0.5 ${
                         keuanganRecap.saldoRincianHarian >= 0
-                          ? 'text-[#5E0717] dark:text-[#F4A6B4]'
+                          ? 'text-[#075A66] dark:text-[#4BE3F2]'
                           : 'text-rose-700 dark:text-rose-400'
                       }`}
                     >
@@ -1884,11 +2027,11 @@ export function DashboardView({
             )}
           </div>
 
-          <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex items-center justify-between gap-2">
+          <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={onStartRecording}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F172A] dark:text-slate-200 hover:text-[#7F0D20] dark:hover:text-[#F4A6B4]"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#101418] dark:text-slate-200 hover:text-[#0A7B8A] dark:hover:text-[#4BE3F2]"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Catat Kas</span>
@@ -1896,7 +2039,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onOpenKeuangan('rekap-keseluruhan')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#075A66] dark:text-[#4BE3F2] hover:underline"
             >
               <span>Rekap Keuangan</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1916,13 +2059,13 @@ export function DashboardView({
           collapsedSections.pensiun ? '' : 'space-y-4'
         } ${
           asnRetirementSummary.sudahBupCount > 0 || asnRetirementSummary.segeraCount > 0
-            ? 'dark:border-[#7F0D20]/55'
+            ? 'dark:border-[#4BE3F2]/55'
             : ''
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
-            <div className="p-2 rounded-xl bg-[#7F0D20]/10 text-[#5E0717] dark:text-[#F4A6B4] shrink-0">
+            <div className="p-2 rounded-xl bg-[#0A7B8A]/10 dark:bg-[#143640] text-[#075A66] dark:text-[#4BE3F2] border border-[#0A7B8A]/20 dark:border-[#4BE3F2]/35 shrink-0">
               <CalendarClock className="w-4 h-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
@@ -1945,7 +2088,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => onOpenKepegawaian('masa-pensiun')}
-                className="min-h-[32px] px-3 py-1.5 glass-btn-secondary rounded-lg text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4] inline-flex items-center gap-1.5"
+                className="min-h-[32px] px-3 py-1.5 glass-btn-secondary rounded-lg text-xs font-semibold text-[#075A66] dark:text-[#4BE3F2] inline-flex items-center gap-1.5"
               >
                 <span>Kelola Masa Pensiun</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2049,10 +2192,10 @@ export function DashboardView({
         aria-label="Kalender dan Agenda"
         className="glass-panel rounded-2xl overflow-hidden"
       >
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-[#263042] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-[#4B6073] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0">
-              <CalendarIcon className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
+              <CalendarIcon className="w-4 h-4 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <h2 className="font-display font-bold text-base text-black dark:text-white">
@@ -2082,7 +2225,7 @@ export function DashboardView({
         </div>
 
         {!collapsedSections.kalender && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-[#263042]">
+        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-[#4B6073]">
           {/* Kalender */}
           <div className="lg:col-span-5 p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
             <div className="flex items-center justify-between gap-2">
@@ -2165,15 +2308,15 @@ export function DashboardView({
                       title={tooltipText}
                       className={`h-9 rounded-lg flex flex-col items-center justify-center transition-colors relative tabular-nums ${
                         isSelected
-                          ? 'bg-[#7F0D20] text-white font-semibold shadow-sm'
+                          ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
                           : isToday && isCutiBersama
                             ? 'ring-1 ring-violet-500/70 dark:ring-violet-400/70 bg-violet-500/12 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 font-semibold hover:bg-violet-500/20'
                             : isToday
-                              ? 'ring-1 ring-[#7F0D20]/70 dark:ring-[#A81832]/75 text-[#5E0717] dark:text-[#F4A6B4] font-semibold hover:bg-slate-100 dark:hover:bg-white/10'
+                              ? 'ring-1 ring-[#0A7B8A]/70 dark:ring-[#4BE3F2]/80 text-[#075A66] dark:text-[#4BE3F2] font-semibold hover:bg-slate-100 dark:hover:bg-white/10'
                               : isHoliday || isSunday
                                 ? 'text-rose-700 dark:text-rose-400 font-semibold hover:bg-slate-100 dark:hover:bg-white/10'
                                 : isCutiBersama
-                                  ? 'bg-violet-500/12 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 font-semibold hover:bg-violet-500/20 dark:hover:bg-violet-500/25'
+                                  ? 'bg-violet-500/12 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 font-semibold hover:bg-violet-500/20 dark:hover:bg-violet-500/25'
                                   : 'text-black dark:text-white hover:bg-slate-100 dark:hover:bg-white/10'
                       }`}
                     >
@@ -2183,7 +2326,7 @@ export function DashboardView({
                           {isCutiBersama && (
                             <span
                               className={`w-1 h-1 rounded-full ${
-                                isSelected ? 'bg-violet-200' : 'bg-violet-600 dark:bg-violet-400'
+                                isSelected ? 'bg-[#111418] dark:bg-[#0B0F13]' : 'bg-violet-600 dark:bg-violet-400'
                               }`}
                             />
                           )}
@@ -2191,7 +2334,7 @@ export function DashboardView({
                             <span
                               className={`w-1 h-1 rounded-full ${
                                 isSelected
-                                  ? 'bg-white'
+                                  ? 'bg-[#111418] dark:bg-[#0B0F13]'
                                   : dateMarkers.openAgendaDates.has(cell.iso)
                                     ? 'bg-amber-500'
                                     : 'bg-emerald-500'
@@ -2201,7 +2344,7 @@ export function DashboardView({
                           {hasRecord && (
                             <span
                               className={`w-1 h-1 rounded-full ${
-                                isSelected ? 'bg-blue-100' : 'bg-blue-500 dark:bg-blue-400'
+                                isSelected ? 'bg-[#111418] dark:bg-[#0B0F13]' : 'bg-blue-500 dark:bg-blue-400'
                               }`}
                             />
                           )}
@@ -2212,7 +2355,7 @@ export function DashboardView({
                 })}
               </div>
 
-              <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+              <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
@@ -2263,7 +2406,7 @@ export function DashboardView({
                       setAgendaDate(selectedDate);
                       setShowAgendaForm((prev) => !prev);
                     }}
-                    className="h-8 px-2.5 rounded-lg glass-btn-primary text-white text-[11px] font-semibold inline-flex items-center gap-1"
+                    className="h-8 px-2.5 rounded-lg glass-btn-primary text-[11px] font-semibold inline-flex items-center gap-1"
                   >
                     {showAgendaForm ? (
                       <>
@@ -2338,7 +2481,7 @@ export function DashboardView({
                   <div className="flex justify-end">
                     <button
                       type="submit"
-                      className="h-8 px-3.5 rounded-lg glass-btn-primary text-white text-xs font-semibold"
+                      className="h-8 px-3.5 rounded-lg glass-btn-primary text-xs font-semibold"
                     >
                       Simpan Agenda
                     </button>
@@ -2352,13 +2495,13 @@ export function DashboardView({
                 {/* 1. Keterangan Hari Libur Nasional & Cuti Bersama */}
                 <div className="space-y-2">
                   {selectedDateInfo.holidayName && (
-                    <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40 flex items-start gap-2.5">
-                      <span className="w-2 h-2 mt-1 rounded-full bg-rose-600 shrink-0" />
+                    <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-[#2F161E]/80 border border-rose-200/60 dark:border-rose-500/45 flex items-start gap-2.5">
+                      <span className="w-2 h-2 mt-1 rounded-full bg-rose-600 dark:bg-rose-400 shrink-0" />
                       <div className="min-w-0 flex-1">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-300">
                           1. Keterangan Hari Libur Nasional
                         </p>
-                        <p className="text-xs font-medium text-rose-900 dark:text-rose-200 mt-0.5">
+                        <p className="text-xs font-medium text-rose-900 dark:text-rose-100 mt-0.5">
                           {selectedDateInfo.holidayName}
                         </p>
                       </div>
@@ -2366,7 +2509,7 @@ export function DashboardView({
                   )}
 
                   {selectedDateInfo.cutiName && (
-                    <div className="p-3 rounded-xl bg-violet-50/75 dark:bg-violet-950/30 border border-violet-200/70 dark:border-violet-800/50 flex items-start gap-2.5">
+                    <div className="p-3 rounded-xl bg-violet-50/75 dark:bg-[#231B36]/80 border border-violet-200/70 dark:border-violet-400/45 flex items-start gap-2.5">
                       <span className="w-2 h-2 mt-1 rounded-full bg-violet-600 dark:bg-violet-400 shrink-0" />
                       <div className="min-w-0 flex-1">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-300">
@@ -2374,7 +2517,7 @@ export function DashboardView({
                             ? 'Cuti Bersama'
                             : '1. Keterangan Cuti Bersama'}
                         </p>
-                        <p className="text-xs font-medium text-violet-900 dark:text-violet-200 mt-0.5">
+                        <p className="text-xs font-medium text-violet-900 dark:text-violet-100 mt-0.5">
                           {selectedDateInfo.cutiName}
                         </p>
                       </div>
@@ -2382,13 +2525,13 @@ export function DashboardView({
                   )}
 
                   {!selectedDateInfo.holidayName && !selectedDateInfo.cutiName && (
-                    <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40 flex items-start gap-2.5">
-                      <span className="w-2 h-2 mt-1 rounded-full bg-rose-600 shrink-0" />
+                    <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-[#2F161E]/80 border border-rose-200/60 dark:border-rose-500/45 flex items-start gap-2.5">
+                      <span className="w-2 h-2 mt-1 rounded-full bg-rose-600 dark:bg-rose-400 shrink-0" />
                       <div className="min-w-0 flex-1">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-300">
                           1. Keterangan Hari Libur Nasional & Cuti Bersama
                         </p>
-                        <p className="text-xs font-medium text-rose-900 dark:text-rose-200 mt-0.5">
+                        <p className="text-xs font-medium text-rose-900 dark:text-rose-100 mt-0.5">
                           Tidak ada hari libur nasional atau cuti bersama pada{' '}
                           {formatTanggalIndo(selectedDate)}
                         </p>
@@ -2405,7 +2548,7 @@ export function DashboardView({
                     </p>
                   </div>
                   {visibleAgenda.length > 0 ? (
-                    <div className="divide-y divide-slate-200 dark:divide-[#263042] max-h-[180px] overflow-y-auto pr-1">
+                    <div className="divide-y divide-slate-200 dark:divide-[#4B6073] max-h-[180px] overflow-y-auto pr-1">
                       {visibleAgenda.map((item) => (
                         <div
                           key={item.id}
@@ -2421,7 +2564,7 @@ export function DashboardView({
                               className={`mt-0.5 w-4.5 h-4.5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
                                 item.selesai
                                   ? 'bg-emerald-600 border-emerald-600 text-white'
-                                  : 'border-slate-400/70 dark:border-slate-500 hover:border-[#7F0D20]'
+                                  : 'border-slate-400/70 dark:border-[#627B91] hover:border-[#0A7B8A] dark:hover:border-[#4BE3F2]'
                               }`}
                             >
                               {item.selesai && <Check className="w-3 h-3" aria-hidden="true" />}
@@ -2430,7 +2573,7 @@ export function DashboardView({
                               <p
                                 className={`text-xs sm:text-sm font-medium leading-snug ${
                                   item.selesai
-                                    ? 'line-through text-slate-400 dark:text-slate-500'
+                                    ? 'line-through text-slate-400 dark:text-slate-400'
                                     : 'text-black dark:text-white'
                                 }`}
                               >
@@ -2471,12 +2614,12 @@ export function DashboardView({
                 {/* 3. Catatan Keuangan & Administrasi */}
                 <div className="p-3.5 rounded-xl glass-inset space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5E0717] dark:text-[#F4A6B4]">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#075A66] dark:text-[#4BE3F2]">
                       3. Catatan Keuangan & Administrasi ({selectedDateRecords.length})
                     </p>
                   </div>
                   {selectedDateRecords.length > 0 ? (
-                    <div className="divide-y divide-slate-200 dark:divide-[#263042] max-h-[220px] overflow-y-auto pr-1 text-xs">
+                    <div className="divide-y divide-slate-200 dark:divide-[#4B6073] max-h-[220px] overflow-y-auto pr-1 text-xs">
                       {selectedDateRecords.map((rec) => {
                         const toneTextClass =
                           rec.tone === 'emerald'
@@ -2491,7 +2634,7 @@ export function DashboardView({
                             key={rec.id}
                             type="button"
                             onClick={rec.onNavigate}
-                            className="w-full py-2 first:pt-0 last:pb-0 text-left flex items-start justify-between gap-2.5 text-slate-700 dark:text-slate-300 hover:text-[#7F0D20] dark:hover:text-[#F4A6B4] transition-colors"
+                            className="w-full py-2 first:pt-0 last:pb-0 text-left flex items-start justify-between gap-2.5 text-slate-700 dark:text-slate-300 hover:text-[#0A7B8A] dark:hover:text-[#4BE3F2] transition-colors"
                           >
                             <div className="min-w-0 flex-1">
                               <p className="truncate font-medium">
@@ -2540,7 +2683,7 @@ export function DashboardView({
         aria-label="Catatan Manual"
         className="glass-panel rounded-2xl overflow-hidden"
       >
-        <div className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${collapsedSections.catatan ? '' : 'border-b border-slate-200 dark:border-[#263042]'}`}>
+        <div className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${collapsedSections.catatan ? '' : 'border-b border-slate-200 dark:border-[#4B6073]'}`}>
           <div className="flex items-start gap-2.5">
             <span className="w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0 mt-0.5">
               <StickyNote className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
@@ -2582,7 +2725,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => (showNoteForm ? resetNoteForm() : handleOpenNewNote())}
-                className="h-8 px-3 rounded-lg glass-btn-primary text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                className="h-8 px-3 rounded-lg glass-btn-primary text-xs font-semibold inline-flex items-center gap-1.5"
               >
                 {showNoteForm ? (
                   <>
@@ -2685,7 +2828,7 @@ export function DashboardView({
                 </button>
                 <button
                   type="submit"
-                  className="h-8 px-3.5 rounded-lg glass-btn-primary text-white text-xs font-semibold inline-flex items-center gap-1"
+                  className="h-8 px-3.5 rounded-lg glass-btn-primary text-xs font-semibold inline-flex items-center gap-1"
                 >
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{editingNoteId ? 'Perbarui Catatan' : 'Simpan Catatan'}</span>
@@ -2702,7 +2845,7 @@ export function DashboardView({
                   className={`rounded-xl p-3.5 flex flex-col justify-between gap-2.5 border transition-colors ${
                     note.pinned
                       ? 'bg-amber-50/75 dark:bg-amber-950/25 border-amber-300/70 dark:border-amber-500/35'
-                      : 'glass-inset border-slate-200 dark:border-[#263042]'
+                      : 'glass-inset border-slate-200 dark:border-[#4B6073]'
                   }`}
                 >
                   <div className="space-y-1.5 min-w-0">
@@ -2762,7 +2905,7 @@ export function DashboardView({
                     </p>
                   </div>
 
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums pt-1 border-t border-slate-200 dark:border-[#263042]">
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums pt-1 border-t border-slate-200 dark:border-[#4B6073]">
                     {formatActivityTime(note.updatedAt)}
                   </p>
                 </article>
@@ -2798,7 +2941,7 @@ export function DashboardView({
         aria-label="Riwayat Aktivitas"
         className="glass-panel rounded-2xl overflow-hidden"
       >
-          <div className={`px-5 py-4 space-y-3 ${collapsedSections.aktivitas ? '' : 'border-b border-slate-200 dark:border-[#263042]'}`}>
+          <div className={`px-5 py-4 space-y-3 ${collapsedSections.aktivitas ? '' : 'border-b border-slate-200 dark:border-[#4B6073]'}`}>
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="font-display font-bold text-base text-black dark:text-white">
@@ -2858,7 +3001,7 @@ export function DashboardView({
                       onClick={() => setActivityFilter(tab.id)}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors ${
                         active
-                          ? 'glass-tab-active text-black dark:text-white'
+                          ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
                           : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                       }`}
                     >
@@ -2872,13 +3015,13 @@ export function DashboardView({
 
           {!collapsedSections.aktivitas && (
             filteredActivities.length > 0 ? (
-              <div className="divide-y divide-slate-200 dark:divide-[#263042] max-h-[540px] overflow-y-auto">
+              <div className="divide-y divide-slate-200 dark:divide-[#4B6073] max-h-[540px] overflow-y-auto">
                 {filteredActivities.map((log) => {
                   const { dataType, inputDate } = resolveActivityDisplayMeta(log);
                   return (
                     <div
                       key={log.id}
-                      className="px-5 py-3 flex items-start gap-3 hover:bg-slate-50 dark:hover:bg-[#171D29] transition-colors"
+                      className="px-5 py-3 flex items-start gap-3 hover:bg-slate-50 dark:hover:bg-[#1A232D] transition-colors"
                     >
                       <span className="mt-0.5 w-7 h-7 rounded-lg glass-inset flex items-center justify-center shrink-0">
                         {renderActivityIcon(log.module)}

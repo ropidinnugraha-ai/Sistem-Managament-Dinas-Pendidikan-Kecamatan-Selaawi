@@ -278,7 +278,7 @@ export function LoginScreen({
               </>
             ) : (
               <>
-                <Moon className="w-3.5 h-3.5 text-[#5E0717]" aria-hidden="true" />
+                <Moon className="w-3.5 h-3.5 text-[#075A66]" aria-hidden="true" />
                 <span>Mode Gelap</span>
               </>
             )}
@@ -286,7 +286,7 @@ export function LoginScreen({
         )}
       </div>
 
-      <div className="w-full max-w-md my-auto relative z-10 glass-panel rounded-2xl p-6 sm:p-8 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.22)] dark:shadow-[0_24px_56px_-14px_rgba(0,0,0,0.75)]">
+      <div className="w-full max-w-md my-auto relative z-10 glass-panel rounded-[20px] p-6 sm:p-8">
         <div className="text-center mb-4">
           <div
             className={
@@ -295,7 +295,7 @@ export function LoginScreen({
                 : `w-14 h-14 rounded-2xl shadow-md flex items-center justify-center mx-auto mb-3 overflow-hidden ${
                     isImageIcon
                       ? 'bg-transparent border border-slate-300/60 dark:border-white/20 p-0.5'
-                      : 'bg-[#7F0D20] border border-[#F4A6B4]/30'
+                      : 'bg-[#0A7B8A] border border-[#4BE3F2]/30'
                   }`
             }
           >
@@ -303,10 +303,10 @@ export function LoginScreen({
           </div>
           {!isDefaultLogo && (
             <>
-              <p className="text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4]">
+              <p className="text-xs font-semibold text-[#075A66] dark:text-[#4BE3F2]">
                 Sistem Informasi Manajemen Sekolah · Selaawi
               </p>
-              <h1 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-[#F8FAFC] tracking-tight leading-snug mt-1">
+              <h1 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-[#E3E5E7] tracking-tight leading-snug mt-1">
                 {customTitle}
               </h1>
             </>
@@ -321,7 +321,7 @@ export function LoginScreen({
 
         {authLoading ? (
           <div className="py-6 flex flex-col items-center justify-center gap-3 text-center">
-            <Loader2 className="w-7 h-7 text-[#7F0D20] dark:text-[#F4A6B4] animate-spin" aria-hidden="true" />
+            <Loader2 className="w-7 h-7 text-[#0A7B8A] dark:text-[#4BE3F2] animate-spin" aria-hidden="true" />
             <p className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">
               Memuat...
             </p>
@@ -530,7 +530,7 @@ export function LoginScreen({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full min-h-[46px] px-4 py-3 glass-btn-primary text-white rounded-xl text-sm font-semibold shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65"
+              className="w-full min-h-[46px] px-4 py-3 glass-btn-primary rounded-xl text-sm font-semibold shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-65"
             >
               {submitting ? (
                 <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -559,7 +559,7 @@ export function LoginScreen({
                   onClick={() =>
                     handleCloudActionSwitch(cloudAction === 'signin' ? 'signup' : 'signin')
                   }
-                  className="text-slate-600 dark:text-slate-300 hover:text-[#5E0717] dark:hover:text-[#F4A6B4] transition-colors font-medium"
+                  className="text-slate-600 dark:text-slate-300 hover:text-[#075A66] dark:hover:text-[#4BE3F2] transition-colors font-medium"
                 >
                   {cloudAction === 'signin'
                     ? 'Belum punya akun? Daftar Baru'
@@ -569,9 +569,9 @@ export function LoginScreen({
             )}
 
             {showDefaultHintBox && (
-              <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex items-start gap-2.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] flex items-start gap-2.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
                 <KeyRound
-                  className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4] shrink-0 mt-0.5"
+                  className="w-4 h-4 text-[#0A7B8A] dark:text-[#4BE3F2] shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
                 <div className="space-y-1">
@@ -587,7 +587,7 @@ export function LoginScreen({
                     )}
                     {defaultHints.adminDefaultActive &&
                       defaultHints.userDefaultActive && (
-                        <span className="mx-1.5 text-slate-400 dark:text-slate-500">·</span>
+                        <span className="mx-1.5 text-slate-400 dark:text-slate-400">·</span>
                       )}
                     {defaultHints.userDefaultActive && (
                       <span>

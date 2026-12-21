@@ -37,8 +37,8 @@ export default defineConfig(() => {
           short_name: 'SiMa Selaawi',
           description:
             'Sistem Informasi Manajemen Sekolah Selaawi — administrasi, keuangan, dan data kepegawaian terintegrasi.',
-          theme_color: '#7F1D1D',
-          background_color: '#FFFFFF',
+          theme_color: '#4CE0EE',
+          background_color: '#EFEFEF',
           display: 'standalone',
           orientation: 'any',
           start_url: '/',

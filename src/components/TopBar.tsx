@@ -258,7 +258,7 @@ export function TopBar({
             type="button"
             onClick={onOpenMobileMenu}
             aria-label="Buka menu navigasi"
-            className="hidden md:inline-flex lg:hidden w-8 h-8 sm:w-9 sm:h-9 items-center justify-center glass-btn-secondary rounded-xl text-[#0F172A] dark:text-[#F1F5F9] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A81832]"
+            className="hidden md:inline-flex lg:hidden w-8 h-8 sm:w-9 sm:h-9 items-center justify-center glass-btn-secondary rounded-xl text-[#101418] dark:text-[#F4F6F8] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8C8]"
           >
             <Menu className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -266,7 +266,7 @@ export function TopBar({
           <button
             type="button"
             onClick={onNavigateHome}
-            className="flex items-center gap-2 sm:gap-3 text-left min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A81832] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0D1118] rounded-xl"
+            className="flex items-center gap-2 sm:gap-3 text-left min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8C8] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#10161C] rounded-xl"
           >
             <span
               className={
@@ -275,21 +275,21 @@ export function TopBar({
                   : `w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 overflow-hidden shadow-xs ${
                       isImageIcon
                         ? 'bg-transparent border border-slate-300/60 dark:border-white/20 p-0.5'
-                        : 'bg-[#7F0D20] border border-[#5E0717] text-white'
+                        : 'bg-[#0A7B8A] border border-[#075A66] text-white'
                     }`
               }
             >
               {renderAppIcon()}
             </span>
             <span className="flex flex-col min-w-0">
-              <span className="font-display font-bold text-[11px] sm:text-sm lg:text-[15px] tracking-tight text-[#0F172A] dark:text-[#F8FAFC] leading-snug truncate max-w-[180px] sm:max-w-none">
+              <span className="font-display font-bold text-[11px] sm:text-sm lg:text-[15px] tracking-tight text-[#101418] dark:text-[#E3E5E7] leading-snug truncate max-w-[180px] sm:max-w-none">
                 {customTitle}
               </span>
               <span className="font-mono text-[10px] sm:text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums leading-tight mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                 <span className="sm:hidden whitespace-nowrap">{clockParts.dateShort}</span>
                 <span className="hidden sm:inline whitespace-nowrap">{clockParts.dateFull}</span>
-                <span className="hidden sm:inline text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-                <span className="shrink-0 whitespace-nowrap font-semibold text-[#7F0D20] dark:text-[#F4A6B4]">
+                <span className="hidden sm:inline text-slate-300 dark:text-slate-400" aria-hidden="true">·</span>
+                <span className="shrink-0 whitespace-nowrap font-semibold text-[#0A7B8A] dark:text-[#4BE3F2]">
                   {clockParts.timeStr}
                 </span>
               </span>
@@ -303,12 +303,12 @@ export function TopBar({
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
             title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
-            className="w-9 h-9 inline-flex items-center justify-center glass-btn-secondary rounded-xl text-[#0F172A] dark:text-[#F1F5F9] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A81832]"
+            className="w-9 h-9 inline-flex items-center justify-center glass-btn-secondary rounded-xl text-[#101418] dark:text-[#F4F6F8] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8C8]"
           >
             {theme === 'dark' ? (
-              <Sun className="w-4 h-4 text-[#E5B46B]" aria-hidden="true" />
+              <Sun className="w-4 h-4 text-[#F6CFA5]" aria-hidden="true" />
             ) : (
-              <Moon className="w-4 h-4 text-[#7F0D20]" aria-hidden="true" />
+              <Moon className="w-4 h-4 text-[#0A7B8A]" aria-hidden="true" />
             )}
           </button>
 
@@ -327,7 +327,7 @@ export function TopBar({
       {/* Baris 2 (Desktop >= lg): Tata Letak Menu Utama di Atas */}
       <div
         ref={navRef}
-        className="hidden lg:block border-t border-slate-200/70 dark:border-white/10 bg-white/35 dark:bg-[#0B0E14]/35 backdrop-blur-md"
+        className="hidden lg:block border-t border-slate-200/80 dark:border-[#4A5E70]/85 bg-transparent"
       >
         <nav
           aria-label="Menu Utama Atas"
@@ -373,36 +373,44 @@ export function TopBar({
                         onNavigate(item.id);
                       }
                     }}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs sm:text-[13px] font-semibold whitespace-nowrap shrink-0 transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A81832] ${
+                    className={`min-h-[36px] px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs sm:text-[13px] font-semibold whitespace-nowrap shrink-0 transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8C8] ${
                       isActive
-                        ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
-                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-[#171D29] hover:text-slate-900 dark:hover:text-white'
+                        ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-[#1E2935] hover:text-[#111418] dark:hover:text-white'
                     }`}
                   >
                     <Icon
                       className={`w-4 h-4 shrink-0 transition-colors duration-200 ${
                         isActive
-                          ? 'text-[#7F0D20] dark:text-[#F4A6B4]'
+                          ? 'text-[#111418] dark:text-[#0B0F13]'
                           : 'text-slate-500 dark:text-slate-400'
                       }`}
                       aria-hidden="true"
                     />
                     <span>{item.label}</span>
                     {showBadge && (
-                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#7F0D20] text-white tabular-nums">
+                      <span
+                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums ${
+                          isActive
+                            ? 'bg-[#111418] text-[#4CE0EE]'
+                            : 'bg-[#4CE0EE] text-[#111418] border border-[#111418] dark:bg-[#4BE3F2] dark:text-[#0B0F13]'
+                        }`}
+                      >
                         {pendingApprovalCount}
                       </span>
                     )}
                     {activeSubLabel && (
-                      <span className="text-[11px] font-medium text-[#5E0717]/85 dark:text-[#F4A6B4]/90 transition-opacity duration-200">
+                      <span className="text-[11px] font-semibold text-[#111418]/80 dark:text-[#0B0F13]/85 transition-opacity duration-200">
                         · {activeSubLabel}
                       </span>
                     )}
                     {hasSubmenu && (
                       <ChevronDown
-                        className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                          isDropdownOpen ? 'rotate-180' : ''
-                        }`}
+                        className={`w-3.5 h-3.5 transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                          isActive
+                            ? 'text-[#111418] dark:text-[#0B0F13]'
+                            : 'text-slate-400'
+                        } ${isDropdownOpen ? 'rotate-180' : ''}`}
                         aria-hidden="true"
                       />
                     )}
@@ -410,7 +418,7 @@ export function TopBar({
 
                   {hasSubmenu && isDropdownOpen && (
                     <div className="absolute left-0 top-full pt-1.5 z-40 min-w-[235px]">
-                      <div className="animate-dropdown-in glass-dropdown rounded-xl p-1.5 shadow-xl space-y-0.5">
+                      <div className="animate-dropdown-in glass-dropdown rounded-xl p-1.5 shadow-xl space-y-1">
                         {item.id === 'administrasi' &&
                           ADMINISTRASI_SUBMENUS.filter(
                             (sub) => isAdmin || sub.id !== 'surat'
@@ -428,8 +436,8 @@ export function TopBar({
                                 }}
                                 className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 text-xs font-medium transition-all ${
                                   subActive
-                                    ? 'bg-[#7F0D20] text-white font-semibold'
-                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E2636]'
+                                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
+                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#283644]'
                                 }`}
                               >
                                 <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -454,8 +462,8 @@ export function TopBar({
                                 }}
                                 className={`w-full text-left px-3 py-2 rounded-lg flex items-center justify-between gap-2 text-xs font-medium transition-all ${
                                   subActive
-                                    ? 'bg-[#7F0D20] text-white font-semibold'
-                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E2636]'
+                                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
+                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#283644]'
                                 }`}
                               >
                                 <span className="flex items-center gap-2.5 min-w-0">
@@ -466,8 +474,8 @@ export function TopBar({
                                   <span
                                     className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums ${
                                       subActive
-                                        ? 'bg-white/20 text-white'
-                                        : 'bg-[#7F0D20] text-white'
+                                        ? 'bg-[#111418] text-[#4CE0EE]'
+                                        : 'bg-[#4CE0EE] text-[#111418] border border-[#111418] dark:bg-[#4BE3F2] dark:text-[#0B0F13]'
                                     }`}
                                   >
                                     {pendingApprovalCount}
@@ -494,8 +502,8 @@ export function TopBar({
                                 }}
                                 className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 text-xs font-medium transition-all ${
                                   subActive
-                                    ? 'bg-[#7F0D20] text-white font-semibold'
-                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E2636]'
+                                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
+                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#283644]'
                                 }`}
                               >
                                 <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -523,8 +531,8 @@ export function TopBar({
                                 }}
                                 className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 text-xs font-medium transition-all ${
                                   subActive
-                                    ? 'bg-[#7F0D20] text-white font-semibold'
-                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E2636]'
+                                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
+                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#283644]'
                                 }`}
                               >
                                 <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

@@ -47,7 +47,7 @@ export function OfflineIndicator({
       <button
         type="button"
         onClick={onOpenSync}
-        className="fixed bottom-24 left-4 md:bottom-4 md:left-4 z-50 flex items-center gap-2 rounded-xl glass-btn-primary px-3.5 py-2 text-xs font-semibold text-white shadow-lg cursor-pointer no-print"
+        className="fixed bottom-24 left-4 md:bottom-4 md:left-4 z-50 flex items-center gap-2 rounded-xl glass-btn-primary px-3.5 py-2 text-xs font-semibold text-[#0B0F12] shadow-lg cursor-pointer no-print"
       >
         <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <span>{pendingCount} data belum disinkronkan · Sinkronkan</span>

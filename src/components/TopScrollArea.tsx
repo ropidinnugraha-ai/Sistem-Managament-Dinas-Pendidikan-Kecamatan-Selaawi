@@ -97,7 +97,7 @@ export function TopScrollArea({
           ref={topBarRef}
           onScroll={handleTopScroll}
           aria-label="Penggulung horizontal tabel bagian atas"
-          className="overflow-x-auto overflow-y-hidden top-scrollbar border-b border-slate-200 dark:border-[#263042] bg-white/30 dark:bg-white/[0.025] py-1 no-print"
+          className="overflow-x-auto overflow-y-hidden top-scrollbar border-b border-slate-200 dark:border-[#4B6073] bg-white/30 dark:bg-white/[0.025] py-1 no-print"
         >
           <div style={{ width: contentWidth, height: 1 }} />
         </div>

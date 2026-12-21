@@ -145,19 +145,19 @@ export function LeftSidebar({
       <div className="md:hidden no-print">
         <aside
           aria-label="Menu Navigasi Seluler"
-          className="fixed bottom-[max(0.625rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-[356px]"
+          className="fixed bottom-[max(0.625rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.75rem)] max-w-[380px]"
         >
           <nav
             aria-label="Navigasi utama seluler"
-            className="relative flex items-center justify-between rounded-full p-1 bg-white/84 dark:bg-[#141925]/86 backdrop-blur-2xl backdrop-saturate-[180%] border border-white/90 dark:border-white/15 shadow-[0_10px_28px_rgba(15,23,42,0.14),0_2px_6px_rgba(15,23,42,0.05),inset_0_1px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_12px_34px_rgba(0,0,0,0.58),inset_0_1px_0.5px_rgba(255,255,255,0.14)]"
+            className="relative flex items-center justify-between rounded-[22px] p-1.5 glass-dock"
           >
             {activeDockIndex >= 0 && (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-1"
+                className="pointer-events-none absolute inset-1.5"
               >
                 <div
-                  className="dock-pill-slider h-full rounded-full bg-gradient-to-b from-[#9B1026] via-[#7A091B] to-[#560412] border border-[#B91C36]/40 shadow-[0_3px_10px_rgba(110,8,24,0.4),inset_0_1px_0.8px_rgba(255,255,255,0.32),inset_0_-1px_2px_rgba(0,0,0,0.3)]"
+                  className="dock-pill-slider h-full rounded-2xl bg-[#4CE0EE] dark:bg-[#4BE3F2] border-2 border-[#111418] dark:border-[#9FF3FC] shadow-[0_2px_0_#111418] dark:shadow-[0_2px_0_#040608]"
                   style={{
                     width: `${100 / visibleNavItems.length}%`,
                     transform: `translate3d(${activeDockIndex * 100}%, 0, 0)`,
@@ -181,25 +181,25 @@ export function LeftSidebar({
                   onClick={() => onNavigate(item.id)}
                   aria-label={item.label}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative z-10 flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 px-1 transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.93] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9B1026] ${
+                  className={`relative z-10 flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 px-1 transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111418] dark:focus-visible:ring-[#4BE3F2] ${
                     isActive
-                      ? 'text-white'
-                      : 'text-[#1E293B] dark:text-slate-300'
+                      ? 'text-[#111418] dark:text-[#0B0F13]'
+                      : 'text-[#334155] dark:text-slate-300'
                   }`}
                 >
                   <span className="relative inline-flex items-center justify-center">
                     <Icon
-                      className={`w-[17px] h-[17px] transition-all duration-250 ${
-                        isActive ? 'stroke-[2.15] scale-[1.04]' : 'stroke-[1.75]'
+                      className={`w-[18px] h-[18px] transition-all duration-200 ${
+                        isActive ? 'stroke-[2.3] scale-[1.04]' : 'stroke-[1.85]'
                       }`}
                       aria-hidden="true"
                     />
                     {showBadge && (
                       <span
-                        className={`absolute -top-1 -right-2 min-w-[14px] h-[14px] px-0.5 rounded-full text-[8px] font-mono font-bold leading-none inline-flex items-center justify-center tabular-nums shadow-xs transition-colors duration-250 ${
+                        className={`absolute -top-1 -right-2 min-w-[14px] h-[14px] px-0.5 rounded-full text-[8px] font-mono font-bold leading-none inline-flex items-center justify-center tabular-nums border ${
                           isActive
-                            ? 'bg-white text-[#7A091B]'
-                            : 'bg-[#7A091B] text-white'
+                            ? 'bg-[#111418] text-[#4CE0EE] border-[#111418]'
+                            : 'bg-[#4CE0EE] text-[#111418] border-[#111418] dark:bg-[#4BE3F2] dark:text-[#0B0F13]'
                         }`}
                       >
                         {pendingApprovalCount > 9 ? '9+' : pendingApprovalCount}
@@ -207,9 +207,9 @@ export function LeftSidebar({
                     )}
                   </span>
                   <span
-                    className={`text-[9.5px] leading-none tracking-[-0.01em] truncate max-w-full transition-colors duration-250 ${
+                    className={`text-[10px] leading-none tracking-[-0.01em] truncate max-w-full transition-colors duration-200 ${
                       isActive
-                        ? 'font-bold text-white'
+                        ? 'font-extrabold text-[#111418] dark:text-[#0B0F13]'
                         : 'font-semibold text-[#334155] dark:text-slate-300'
                     }`}
                   >
@@ -239,7 +239,7 @@ export function LeftSidebar({
             }`}
           >
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-[#263042]">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-[#4B6073]">
             <span className="font-display font-bold text-sm text-black dark:text-white">
               Menu Navigasi
             </span>
@@ -317,17 +317,17 @@ export function LeftSidebar({
                     onClick={handleMainClick}
                     aria-current={isActive ? 'page' : undefined}
                     aria-expanded={hasSubmenu ? isExpanded : undefined}
-                    className={`group w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-3 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A81832] ${
+                    className={`group w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-3 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8C8] ${
                       isActive
-                        ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4]'
-                        : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#171D29] hover:text-slate-900 dark:hover:text-white'
+                        ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                        : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1A232D] hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     <span
                       className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                         isActive
-                          ? 'bg-[#7F0D20] text-white'
-                          : 'glass-inset text-slate-600 dark:text-slate-400 group-hover:text-[#7F0D20] dark:group-hover:text-[#F4A6B4]'
+                          ? 'bg-[#111418] text-[#4CE0EE] dark:bg-[#0B0F13] dark:text-[#4BE3F2]'
+                          : 'glass-inset text-slate-600 dark:text-slate-300 group-hover:text-[#0A7B8A] dark:hover:text-[#4BE3F2] dark:group-hover:text-[#4BE3F2]'
                       }`}
                     >
                       <Icon className="w-4 h-4" aria-hidden="true" />
@@ -335,27 +335,41 @@ export function LeftSidebar({
                     <span className="min-w-0 flex-1">
                       <span
                         className={`block text-sm leading-tight truncate ${
-                          isActive ? 'font-semibold' : 'font-medium'
+                          isActive ? 'font-bold' : 'font-medium'
                         }`}
                       >
                         {item.label}
                         {item.id === 'kepegawaian' &&
                           showApprovalTab &&
                           pendingApprovalCount > 0 && (
-                            <span className="ml-2 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#7F0D20] text-white tabular-nums">
+                            <span
+                              className={`ml-2 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums ${
+                                isActive
+                                  ? 'bg-[#111418] text-[#4CE0EE] dark:bg-[#0B0F13] dark:text-[#4BE3F2]'
+                                  : 'bg-[#4CE0EE] text-[#111418] border border-[#111418] dark:bg-[#4BE3F2] dark:text-[#0B0F13]'
+                              }`}
+                            >
                               {pendingApprovalCount}
                             </span>
                           )}
                       </span>
-                      <span className="block text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      <span
+                        className={`block text-[11px] truncate mt-0.5 ${
+                          isActive
+                            ? 'text-[#111418]/80 dark:text-[#0B0F13]/85 font-medium'
+                            : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
                         {item.subtitle}
                       </span>
                     </span>
                     {hasSubmenu && (
                       <ChevronDown
-                        className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0 transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                          isExpanded ? 'rotate-180' : ''
-                        }`}
+                        className={`w-3.5 h-3.5 shrink-0 transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                          isActive
+                            ? 'text-[#111418] dark:text-[#0B0F13]'
+                            : 'text-slate-500 dark:text-slate-400'
+                        } ${isExpanded ? 'rotate-180' : ''}`}
                         aria-hidden="true"
                       />
                     )}
@@ -364,7 +378,7 @@ export function LeftSidebar({
                   {item.id === 'administrasi' && (
                     <div className="accordion-panel" data-open={isExpanded}>
                       <div>
-                        <div className="ml-4 pl-3 pt-1 border-l border-slate-200 dark:border-[#263042] space-y-1">
+                        <div className="ml-4 pl-3 pt-1 border-l border-slate-200 dark:border-[#4B6073] space-y-1">
                           {ADMINISTRASI_SUBMENUS.filter(
                             (sub) => isAdmin || sub.id !== 'surat'
                           ).map((sub) => {
@@ -382,8 +396,8 @@ export function LeftSidebar({
                                 }}
                                 className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all duration-200 ${
                                   subActive
-                                    ? 'bg-[#7F0D20]/15 text-[#5E0717] dark:text-[#F4A6B4] font-semibold'
-                                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#171D29]'
+                                    ? 'bg-[#0A7B8A]/15 text-[#075A66] dark:text-[#4BE3F2] font-semibold'
+                                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1A232D]'
                                 }`}
                               >
                                 <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -399,7 +413,7 @@ export function LeftSidebar({
                   {item.id === 'kepegawaian' && (
                     <div className="accordion-panel" data-open={isExpanded}>
                       <div>
-                        <div className="ml-4 pl-3 pt-1 border-l border-slate-200 dark:border-[#263042] space-y-1">
+                        <div className="ml-4 pl-3 pt-1 border-l border-slate-200 dark:border-[#4B6073] space-y-1">
                           {visibleKepegawaianSubmenus.map((sub) => {
                             const subActive =
                               activeView === 'kepegawaian' && kepegawaianTab === sub.id;
@@ -416,8 +430,8 @@ export function LeftSidebar({
                                 }}
                                 className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 text-xs transition-all duration-200 ${
                                   subActive
-                                    ? 'bg-[#7F0D20]/15 text-[#5E0717] dark:text-[#F4A6B4] font-semibold'
-                                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#171D29]'
+                                    ? 'bg-[#0A7B8A]/15 text-[#075A66] dark:text-[#4BE3F2] font-semibold'
+                                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1A232D]'
                                 }`}
                               >
                                 <span className="flex items-center gap-2.5 min-w-0">
@@ -425,7 +439,7 @@ export function LeftSidebar({
                                   <span className="truncate">{sub.label}</span>
                                 </span>
                                 {isReqTab && pendingApprovalCount > 0 && (
-                                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#7F0D20] text-white tabular-nums">
+                                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#0A7B8A] dark:bg-[#4BE3F2] text-white dark:text-[#0B0F12] tabular-nums">
                                     {pendingApprovalCount}
                                   </span>
                                 )}
@@ -440,7 +454,7 @@ export function LeftSidebar({
                   {item.id === 'keuangan' && (
                     <div className="accordion-panel" data-open={isExpanded}>
                       <div>
-                        <div className="ml-4 pl-3 pt-1 border-l border-slate-200 dark:border-[#263042] space-y-1">
+                        <div className="ml-4 pl-3 pt-1 border-l border-slate-200 dark:border-[#4B6073] space-y-1">
                           {KEUANGAN_SUBMENUS.filter(
                             (sub) => !assignedSchool || sub.id !== 'rekap-pembayaran-koran'
                           ).map((sub) => {
@@ -458,8 +472,8 @@ export function LeftSidebar({
                                 }}
                                 className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all duration-200 ${
                                   subActive
-                                    ? 'bg-[#7F0D20]/15 text-[#5E0717] dark:text-[#F4A6B4] font-semibold'
-                                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#171D29]'
+                                    ? 'bg-[#0A7B8A]/15 text-[#075A66] dark:text-[#4BE3F2] font-semibold'
+                                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1A232D]'
                                 }`}
                               >
                                 <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -475,7 +489,7 @@ export function LeftSidebar({
                   {item.id === 'pengaturan' && (
                     <div className="accordion-panel" data-open={isExpanded}>
                       <div>
-                        <div className="ml-4 pl-3 pt-1 border-l border-slate-200 dark:border-[#263042] space-y-1">
+                        <div className="ml-4 pl-3 pt-1 border-l border-slate-200 dark:border-[#4B6073] space-y-1">
                           {SETTINGS_SUBMENUS.map((sub) => {
                             const subActive =
                               activeView === 'pengaturan' && settingsTab === sub.id;
@@ -495,8 +509,8 @@ export function LeftSidebar({
                                 }}
                                 className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all duration-200 ${
                                   subActive
-                                    ? 'bg-[#7F0D20]/15 text-[#5E0717] dark:text-[#F4A6B4] font-semibold'
-                                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#171D29]'
+                                    ? 'bg-[#0A7B8A]/15 text-[#075A66] dark:text-[#4BE3F2] font-semibold'
+                                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1A232D]'
                                 }`}
                               >
                                 <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -514,7 +528,7 @@ export function LeftSidebar({
           </nav>
         </div>
 
-        <div className="pt-3 border-t border-slate-200 dark:border-[#263042]">
+        <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073]">
           <p className="px-2 pb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
             Profil Pengguna
           </p>

@@ -27,7 +27,7 @@ interface Daftar1DetailModalProps {
 function LpMetricCard({ label, count }: { label: string; count: GenderCount }) {
   const total = count.l + count.p;
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-[#263042] bg-slate-50/70 dark:bg-slate-800/40 p-2.5">
+    <div className="rounded-xl border border-slate-200 dark:border-[#4B6073] bg-slate-50/70 dark:bg-[#11171D] p-2.5">
       <div className="flex items-center justify-between gap-2 mb-1.5">
         <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
           {label}
@@ -58,7 +58,7 @@ function AsnNonAsnMetricCard({
   count: AsnNonAsnCount;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-[#263042] bg-slate-50/70 dark:bg-slate-800/40 p-2.5 space-y-1.5">
+    <div className="rounded-xl border border-slate-200 dark:border-[#4B6073] bg-slate-50/70 dark:bg-[#11171D] p-2.5 space-y-1.5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
           {label}
@@ -84,7 +84,7 @@ function AsnNonAsnMetricCard({
           </div>
         </div>
         <div>
-          <span className="block text-[9px] font-bold uppercase text-[#5E0717] dark:text-[#F4A6B4] mb-0.5">
+          <span className="block text-[9px] font-bold uppercase text-[#075A66] dark:text-[#4BE3F2] mb-0.5">
             Non ASN
           </span>
           <div className="grid grid-cols-2 gap-1 text-[11px] font-mono tabular-nums">
@@ -129,11 +129,11 @@ export function Daftar1DetailModal({
       aria-labelledby="daftar1-detail-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
     >
-      <div className="w-full max-w-4xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-[#263042] shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col">
+      <div className="w-full max-w-4xl rounded-2xl glass-panel overflow-hidden my-auto max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-[#263042] flex items-start justify-between gap-4 shrink-0">
+        <div className="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-[#4B6073] flex items-start justify-between gap-4 shrink-0">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#7F0D20] dark:text-[#F4A6B4]">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#0A7B8A] dark:text-[#4BE3F2]">
               {titleLabel}
             </p>
             <h3
@@ -153,7 +153,7 @@ export function Daftar1DetailModal({
                 NPSN: <strong className="text-slate-900 dark:text-white">{detail.item.npsn || '—'}</strong>
               </span>
               <span className="inline-flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
+                <Calendar className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
                 Periode: <strong className="text-slate-900 dark:text-white">{periodeText}</strong>
               </span>
               {detail.type === 'siswa' && detail.item.thPendirian && (
@@ -185,7 +185,7 @@ export function Daftar1DetailModal({
         </div>
 
         {/* Legend L vs P */}
-        <div className="px-5 sm:px-6 py-2 bg-slate-50/90 dark:bg-white/[0.03] border-b border-slate-200 dark:border-[#263042] flex flex-wrap items-center gap-3 text-[11px] shrink-0">
+        <div className="px-5 sm:px-6 py-2 bg-slate-50/90 dark:bg-[#121A22] border-b border-slate-200 dark:border-[#566E83] flex flex-wrap items-center gap-3 text-[11px] shrink-0">
           <span className="font-semibold text-slate-600 dark:text-slate-300">Keterangan Warna:</span>
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-500/30 text-sky-700 dark:text-sky-300 font-semibold">
             L = Laki-laki
@@ -220,9 +220,9 @@ export function Daftar1DetailModal({
                       {sub.kelasJml.p}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#7F0D20]/30 dark:border-[#7F0D20]/35 bg-[#7F0D20]/10 dark:bg-[#7F0D20]/15 p-3">
-                    <p className="text-[10px] font-semibold text-[#5E0717] dark:text-[#F4A6B4]">TOTAL ROMBEL</p>
-                    <p className="text-lg font-mono font-bold text-[#520614] dark:text-[#F8CFD6] mt-0.5">
+                  <div className="rounded-xl border border-[#0A7B8A]/30 dark:border-[#4BE3F2]/45 bg-[#0A7B8A]/10 dark:bg-[#143640]/85 p-3">
+                    <p className="text-[10px] font-semibold text-[#075A66] dark:text-[#4BE3F2]">TOTAL ROMBEL</p>
+                    <p className="text-lg font-mono font-bold text-[#063E47] dark:text-[#B8F6FC] mt-0.5">
                       {sub.rombelJml}
                     </p>
                   </div>
@@ -313,9 +313,9 @@ export function Daftar1DetailModal({
                         ).map(([lbl, val]) => (
                           <div
                             key={lbl}
-                            className="rounded-lg border border-[#7F0D20]/30 dark:border-[#7F0D20]/35 bg-[#7F0D20]/10 dark:bg-[#7F0D20]/15 py-2"
+                            className="rounded-lg border border-[#0A7B8A]/30 dark:border-[#4BE3F2]/45 bg-[#0A7B8A]/10 dark:bg-[#143640]/85 py-2"
                           >
-                            <span className="block text-[10px] text-[#5E0717] dark:text-[#F4A6B4] font-bold">
+                            <span className="block text-[10px] text-[#075A66] dark:text-[#4BE3F2] font-bold">
                               {lbl}
                             </span>
                             <span className="text-sm font-bold text-slate-900 dark:text-white">{val}</span>
@@ -519,7 +519,7 @@ export function Daftar1DetailModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 dark:border-[#263042] flex items-center justify-end gap-2 bg-slate-50/70 dark:bg-slate-900 shrink-0">
+        <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 dark:border-[#4B6073] flex items-center justify-end gap-2 bg-slate-50/70 dark:bg-[#1A232D] shrink-0">
           <button
             type="button"
             onClick={onClose}
@@ -533,7 +533,7 @@ export function Daftar1DetailModal({
               onClose();
               onEdit(detail);
             }}
-            className="min-h-[38px] px-4 py-1.5 glass-btn-primary text-white text-xs font-semibold rounded-xl inline-flex items-center gap-1.5"
+            className="min-h-[38px] px-4 py-1.5 glass-btn-primary text-xs font-semibold rounded-xl inline-flex items-center gap-1.5"
           >
             <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Edit Data</span>

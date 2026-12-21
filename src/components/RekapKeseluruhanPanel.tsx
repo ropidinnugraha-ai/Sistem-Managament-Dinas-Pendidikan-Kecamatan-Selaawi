@@ -648,13 +648,13 @@ export function RekapKeseluruhanPanel({
     <div className="space-y-5">
       {/* Header & Aksi Utama */}
       <section ref={topSectionRef} className="glass-panel rounded-2xl p-3.5 sm:p-6 space-y-4 sm:space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-[#263042]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-[#4B6073]">
           <div>
             <div className="flex items-center gap-2">
               <h3 className="font-display font-bold text-base sm:text-lg text-black dark:text-white tracking-tight">
                 REKAPAN KESELURUHAN
               </h3>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-[#7F0D20]/10 text-[#5E0717] dark:text-[#F4A6B4] border border-[#7F0D20]/30">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-[#0A7B8A]/10 dark:bg-[#143640] text-[#075A66] dark:text-[#8AF4FF] border border-[#0A7B8A]/30 dark:border-[#4BE3F2]/45">
                 <Sigma className="w-3 h-3" aria-hidden="true" />
                 Rumus Antar-Sheet Aktif
               </span>
@@ -686,7 +686,7 @@ export function RekapKeseluruhanPanel({
             <button
               type="button"
               onClick={handleOpenAddIn}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+              className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold glass-btn-success transition-colors inline-flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Tambah Pemasukan</span>
@@ -695,7 +695,7 @@ export function RekapKeseluruhanPanel({
               <button
                 type="button"
                 onClick={handleOpenAddOut}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+                className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold glass-btn-danger transition-colors inline-flex items-center gap-1.5"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Tambah Pengeluaran</span>
@@ -704,7 +704,7 @@ export function RekapKeseluruhanPanel({
             <button
               type="button"
               onClick={handleExportWorkbook}
-              className="min-h-[36px] px-3.5 py-1.5 glass-btn-primary text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"
+              className="min-h-[36px] px-3.5 py-1.5 glass-btn-primary rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Ekspor Excel (.xlsx)</span>
@@ -715,10 +715,10 @@ export function RekapKeseluruhanPanel({
         {addingIn && (
           <form
             onSubmit={handleSubmitIn}
-            className="glass-inset rounded-xl p-4 space-y-3.5 border border-[#7F0D20]/25"
+            className="glass-inset rounded-xl p-4 space-y-3.5 border border-[#0A7B8A]/25 dark:border-[#4BE3F2]/40"
           >
             <div className="flex items-center justify-between gap-2">
-              <h5 className="text-xs font-bold uppercase tracking-wider text-[#5E0717] dark:text-[#F4A6B4]">
+              <h5 className="text-xs font-bold uppercase tracking-wider text-[#075A66] dark:text-[#4BE3F2]">
                 {editingInId ? 'Edit Rincian Pemasukan' : 'Tambah Pemasukan Baru'}
               </h5>
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -765,7 +765,7 @@ export function RekapKeseluruhanPanel({
                   required
                   value={inSchoolId}
                   onChange={(e) => handleSelectInSchool(e.target.value)}
-                  className="w-full min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white bg-white/80 dark:bg-slate-900/90"
+                  className="w-full min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white bg-white/80 dark:bg-[#1A232D]/90"
                 >
                   <option value="">-- Pilih Nama Sekolah --</option>
                   {state.penerimaanSd.map((sd) => (
@@ -801,13 +801,13 @@ export function RekapKeseluruhanPanel({
             )}
 
             {selectedInSchool && (
-              <div className="space-y-2 rounded-xl bg-white/50 dark:bg-[#0D1118]/70 p-3 border border-slate-200 dark:border-[#2A3346]">
+              <div className="space-y-2 rounded-xl bg-white/50 dark:bg-[#10161C]/70 p-3 border border-slate-200 dark:border-[#566E83]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                       Pilihan Bulan Pembayaran (Bisa pilih lebih dari 1 bulan)
                     </span>
-                    <p className="text-[11px] text-[#5E0717] dark:text-[#F4A6B4] font-mono mt-0.5">
+                    <p className="text-[11px] text-[#075A66] dark:text-[#4BE3F2] font-mono mt-0.5">
                       Tarif/bln: {formatRupiah(selectedInSchool.tarifBulanan)} ×{' '}
                       {inSelectedMonths.length} bulan ={' '}
                       <span className="font-bold">
@@ -866,16 +866,16 @@ export function RekapKeseluruhanPanel({
                         }
                         className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center justify-center gap-1 ${
                           isSelected
-                            ? 'bg-[#7F0D20] text-white border-[#7F0D20] shadow-sm'
+                            ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
                             : alreadyFilled
-                              ? 'bg-[#7F0D20]/10 text-[#5E0717] dark:text-[#F4A6B4] border-[#7F0D20]/30 hover:bg-[#7F0D20]/20'
-                              : 'bg-white/70 dark:bg-[#141923] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#2A3346] hover:border-[#7F0D20]/60'
+                              ? 'bg-[#0A7B8A]/10 dark:bg-[#143640]/80 text-[#075A66] dark:text-[#4BE3F2] border-[#0A7B8A]/30 dark:border-[#4BE3F2]/45 hover:bg-[#0A7B8A]/20 dark:hover:bg-[#1B4855]'
+                              : 'bg-white/70 dark:bg-[#1F2A35] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#566E83] hover:border-[#0A7B8A]/60 dark:hover:border-[#4BE3F2]'
                         }`}
                       >
                         <span>{MONTH_LABELS[mKey]}</span>
                         {alreadyFilled && !isSelected && (
                           <span
-                            className="w-1.5 h-1.5 rounded-full bg-[#7F0D20]"
+                            className="w-1.5 h-1.5 rounded-full bg-[#0A7B8A] dark:bg-[#4BE3F2]"
                             aria-hidden="true"
                           />
                         )}
@@ -939,7 +939,7 @@ export function RekapKeseluruhanPanel({
               </button>
               <button
                 type="submit"
-                className="px-3.5 py-1.5 glass-btn-primary text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+                className="px-3.5 py-1.5 glass-btn-primary rounded-lg text-xs font-semibold inline-flex items-center gap-1"
               >
                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
                 {editingInId ? 'Simpan Perubahan' : 'Simpan & Sinkronkan'}
@@ -1001,7 +1001,7 @@ export function RekapKeseluruhanPanel({
                   required
                   value={outMediaId}
                   onChange={(e) => handleSelectOutMedia(e.target.value)}
-                  className="w-full min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white bg-white/80 dark:bg-slate-900/90"
+                  className="w-full min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white bg-white/80 dark:bg-[#1A232D]/90"
                 >
                   <option value="">-- Pilih Nama Media --</option>
                   {state.pembayaranKoran.map((media) => (
@@ -1035,7 +1035,7 @@ export function RekapKeseluruhanPanel({
             )}
 
             {selectedOutMedia && (
-              <div className="space-y-2 rounded-xl bg-white/50 dark:bg-white/[0.04] p-3 border border-rose-500/20">
+              <div className="space-y-2 rounded-xl bg-white/50 dark:bg-[#10161C]/80 p-3 border border-rose-500/20 dark:border-rose-400/40">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
@@ -1103,7 +1103,7 @@ export function RekapKeseluruhanPanel({
                             ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
                             : alreadyFilled
                               ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30 hover:bg-rose-500/20'
-                              : 'bg-white/70 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#263042] hover:border-rose-400'
+                              : 'bg-white/70 dark:bg-[#1F2A35] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#4B6073] hover:border-rose-400'
                         }`}
                       >
                         <span>{MONTH_LABELS[mKey]}</span>
@@ -1173,7 +1173,7 @@ export function RekapKeseluruhanPanel({
               </button>
               <button
                 type="submit"
-                className="px-3.5 py-1.5 glass-btn-primary text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+                className="px-3.5 py-1.5 glass-btn-primary rounded-lg text-xs font-semibold inline-flex items-center gap-1"
               >
                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
                 {editingOutId ? 'Simpan Perubahan' : 'Simpan & Sinkronkan'}
@@ -1196,7 +1196,7 @@ export function RekapKeseluruhanPanel({
               <button
                 type="button"
                 onClick={() => onOpenSheet('rekap-penerimaan-sd')}
-                className="text-[11px] font-semibold text-[#7F0D20] dark:text-[#F4A6B4] hover:underline inline-flex items-center gap-1"
+                className="text-[11px] font-semibold text-[#0A7B8A] dark:text-[#4BE3F2] hover:underline inline-flex items-center gap-1"
               >
                 <span>Buka Sheet SD</span>
                 <ArrowRight className="w-3 h-3" aria-hidden="true" />
@@ -1215,7 +1215,7 @@ export function RekapKeseluruhanPanel({
               <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                 Subtotal Pemasukan Tercatat ({assignedSchool})
               </span>
-              <p className="font-mono font-bold text-lg sm:text-xl tabular-nums text-[#7F0D20] dark:text-[#F4A6B4]">
+              <p className="font-mono font-bold text-lg sm:text-xl tabular-nums text-[#0A7B8A] dark:text-[#4BE3F2]">
                 {formatRupiah(summary.subtotalPemasukan)}
               </p>
               <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
@@ -1232,7 +1232,7 @@ export function RekapKeseluruhanPanel({
                   <button
                     type="button"
                     onClick={() => onOpenSheet('rekap-pembayaran-koran')}
-                    className="text-[11px] font-semibold text-[#7F0D20] dark:text-[#F4A6B4] hover:underline inline-flex items-center gap-1"
+                    className="text-[11px] font-semibold text-[#0A7B8A] dark:text-[#4BE3F2] hover:underline inline-flex items-center gap-1"
                   >
                     <span>Buka Sheet Koran</span>
                     <ArrowRight className="w-3 h-3" aria-hidden="true" />
@@ -1271,7 +1271,7 @@ export function RekapKeseluruhanPanel({
                 <p
                   className={`font-mono font-bold text-lg sm:text-xl tabular-nums ${
                     summary.selisihRincian >= 0
-                      ? 'text-[#7F0D20] dark:text-[#F4A6B4]'
+                      ? 'text-[#0A7B8A] dark:text-[#4BE3F2]'
                       : 'text-rose-700 dark:text-rose-300'
                   }`}
                 >
@@ -1290,7 +1290,7 @@ export function RekapKeseluruhanPanel({
       <div className={`grid grid-cols-1 ${isScoped ? '' : 'xl:grid-cols-2'} gap-3.5 sm:gap-5 items-start`}>
         {/* TOP FULL-WIDTH TABLE: RINCIAN PEMASUKAN */}
         <section className="glass-panel rounded-2xl overflow-hidden w-full">
-          <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
+          <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 dark:border-[#4B6073] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <h4 className="font-display font-bold text-sm sm:text-base text-black dark:text-white">
@@ -1309,8 +1309,8 @@ export function RekapKeseluruhanPanel({
                 aria-expanded={!ringkasInMobile}
                 className={`md:hidden min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 active:scale-95 transition-all border ${
                   ringkasInMobile
-                    ? 'bg-[#7F0D20] text-white border-[#7F0D20] shadow-sm'
-                    : 'glass-btn-secondary text-[#5E0717] dark:text-[#F4A6B4] border-transparent'
+                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                    : 'glass-btn-secondary text-[#075A66] dark:text-[#4BE3F2] border-transparent'
                 }`}
               >
                 {ringkasInMobile ? (
@@ -1343,7 +1343,7 @@ export function RekapKeseluruhanPanel({
               </div>
 
               <div className="inline-flex items-center gap-1.5 glass-inset rounded-xl px-2.5 py-1">
-                <CalendarDays className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4] shrink-0" aria-hidden="true" />
+                <CalendarDays className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2] shrink-0" aria-hidden="true" />
                 <select
                   aria-label="Filter Tahunan Rincian Pemasukan"
                   value={filterInTahun}
@@ -1352,11 +1352,11 @@ export function RekapKeseluruhanPanel({
                   }
                   className="min-h-[28px] px-1.5 py-0.5 text-xs font-semibold bg-transparent text-black dark:text-white focus:outline-none cursor-pointer"
                 >
-                  <option value="semua" className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                  <option value="semua" className="bg-white dark:bg-[#1A232D] text-black dark:text-white">
                     Semua Tahun
                   </option>
                   {availableInYears.map((yr) => (
-                    <option key={yr} value={yr} className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                    <option key={yr} value={yr} className="bg-white dark:bg-[#1A232D] text-black dark:text-white">
                       Tahun {yr}
                     </option>
                   ))}
@@ -1368,11 +1368,11 @@ export function RekapKeseluruhanPanel({
                   onChange={(e) => setFilterInBulan(e.target.value as 'semua' | MonthKey)}
                   className="min-h-[28px] px-1.5 py-0.5 text-xs font-semibold bg-transparent text-black dark:text-white focus:outline-none cursor-pointer"
                 >
-                  <option value="semua" className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                  <option value="semua" className="bg-white dark:bg-[#1A232D] text-black dark:text-white">
                     Semua Bulan (Tahunan)
                   </option>
                   {MONTH_KEYS.map((mKey) => (
-                    <option key={mKey} value={mKey} className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                    <option key={mKey} value={mKey} className="bg-white dark:bg-[#1A232D] text-black dark:text-white">
                       Bulan {MONTH_FULL_LABELS[mKey]}
                     </option>
                   ))}
@@ -1386,7 +1386,7 @@ export function RekapKeseluruhanPanel({
                     setFilterInTahun('semua');
                     setFilterInBulan('semua');
                   }}
-                  className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4]"
+                  className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-[#075A66] dark:text-[#4BE3F2]"
                 >
                   Reset Filter
                 </button>
@@ -1415,7 +1415,7 @@ export function RekapKeseluruhanPanel({
                   Tidak ada catatan pemasukan untuk filter yang dipilih.
                 </p>
               ) : (
-                <ul className="max-h-[220px] overflow-y-auto divide-y divide-slate-200/80 dark:divide-[#263042] rounded-xl border border-slate-200/70 dark:border-[#263042] bg-white/55 dark:bg-white/[0.02]">
+                <ul className="max-h-[220px] overflow-y-auto divide-y divide-slate-200/80 dark:divide-[#4B6073] rounded-xl border border-slate-200/70 dark:border-[#4B6073] bg-white/55 dark:bg-white/[0.02]">
                   {groupedInSummary.map((row) => (
                     <li
                       key={row.category}
@@ -1442,8 +1442,8 @@ export function RekapKeseluruhanPanel({
           <div className={ringkasInMobile ? 'hidden md:block' : ''}>
           <TopScrollArea className="max-h-[540px] overflow-y-auto" hasVerticalScroll>
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 z-10 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
-                <tr className="border-b border-slate-200 dark:border-[#263042] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              <thead className="sticky top-0 z-10 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
+                <tr className="border-b border-slate-200 dark:border-[#4B6073] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   <th className="py-2.5 px-4 font-semibold">Tanggal</th>
                   <th className="py-2.5 px-4 font-semibold">Category</th>
                   <th className="py-2.5 px-4 font-semibold text-right">Pemasukan</th>
@@ -1451,7 +1451,7 @@ export function RekapKeseluruhanPanel({
                   <th className="py-2.5 px-4 font-semibold text-right no-print">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-[#263042]">
+              <tbody className="divide-y divide-slate-200 dark:divide-[#4B6073]">
                 {filteredIn.map((item) => {
                   const isDup = exactDupInIds.has(item.id);
                   return (
@@ -1487,7 +1487,7 @@ export function RekapKeseluruhanPanel({
                         type="button"
                         onClick={() => handleEditIn(item)}
                         aria-label={`Edit pemasukan ${item.category}`}
-                        className="p-1 text-slate-500 hover:text-[#7F0D20] dark:text-slate-300 dark:hover:text-[#F4A6B4]"
+                        className="p-1 text-slate-500 hover:text-[#0A7B8A] dark:text-slate-300 dark:hover:text-[#4BE3F2]"
                       >
                         <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -1538,7 +1538,7 @@ export function RekapKeseluruhanPanel({
         {/* BOTTOM FULL-WIDTH TABLE: RINCIAN PENGELUARAN */}
         {!isScoped && (
         <section className="glass-panel rounded-2xl overflow-hidden w-full">
-          <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 dark:border-[#263042] space-y-3">
+          <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 dark:border-[#4B6073] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <h4 className="font-display font-bold text-sm sm:text-base text-black dark:text-white">
@@ -1557,8 +1557,8 @@ export function RekapKeseluruhanPanel({
                 aria-expanded={!ringkasOutMobile}
                 className={`md:hidden min-h-[34px] px-2.5 py-1 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 active:scale-95 transition-all border ${
                   ringkasOutMobile
-                    ? 'bg-[#7F0D20] text-white border-[#7F0D20] shadow-sm'
-                    : 'glass-btn-secondary text-[#5E0717] dark:text-[#F4A6B4] border-transparent'
+                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                    : 'glass-btn-secondary text-[#075A66] dark:text-[#4BE3F2] border-transparent'
                 }`}
               >
                 {ringkasOutMobile ? (
@@ -1591,7 +1591,7 @@ export function RekapKeseluruhanPanel({
               </div>
 
               <div className="inline-flex items-center gap-1.5 glass-inset rounded-xl px-2.5 py-1">
-                <CalendarDays className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4] shrink-0" aria-hidden="true" />
+                <CalendarDays className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2] shrink-0" aria-hidden="true" />
                 <select
                   aria-label="Filter Tahunan Rincian Pengeluaran"
                   value={filterOutTahun}
@@ -1600,11 +1600,11 @@ export function RekapKeseluruhanPanel({
                   }
                   className="min-h-[28px] px-1.5 py-0.5 text-xs font-semibold bg-transparent text-black dark:text-white focus:outline-none cursor-pointer"
                 >
-                  <option value="semua" className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                  <option value="semua" className="bg-white dark:bg-[#1A232D] text-black dark:text-white">
                     Semua Tahun
                   </option>
                   {availableOutYears.map((yr) => (
-                    <option key={yr} value={yr} className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                    <option key={yr} value={yr} className="bg-white dark:bg-[#1A232D] text-black dark:text-white">
                       Tahun {yr}
                     </option>
                   ))}
@@ -1616,11 +1616,11 @@ export function RekapKeseluruhanPanel({
                   onChange={(e) => setFilterOutBulan(e.target.value as 'semua' | MonthKey)}
                   className="min-h-[28px] px-1.5 py-0.5 text-xs font-semibold bg-transparent text-black dark:text-white focus:outline-none cursor-pointer"
                 >
-                  <option value="semua" className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                  <option value="semua" className="bg-white dark:bg-[#1A232D] text-black dark:text-white">
                     Semua Bulan (Tahunan)
                   </option>
                   {MONTH_KEYS.map((mKey) => (
-                    <option key={mKey} value={mKey} className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                    <option key={mKey} value={mKey} className="bg-white dark:bg-[#1A232D] text-black dark:text-white">
                       Bulan {MONTH_FULL_LABELS[mKey]}
                     </option>
                   ))}
@@ -1634,7 +1634,7 @@ export function RekapKeseluruhanPanel({
                     setFilterOutTahun('semua');
                     setFilterOutBulan('semua');
                   }}
-                  className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4]"
+                  className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-[#075A66] dark:text-[#4BE3F2]"
                 >
                   Reset Filter
                 </button>
@@ -1663,7 +1663,7 @@ export function RekapKeseluruhanPanel({
                   Tidak ada catatan pengeluaran untuk filter yang dipilih.
                 </p>
               ) : (
-                <ul className="max-h-[220px] overflow-y-auto divide-y divide-slate-200/80 dark:divide-[#263042] rounded-xl border border-slate-200/70 dark:border-[#263042] bg-white/55 dark:bg-white/[0.02]">
+                <ul className="max-h-[220px] overflow-y-auto divide-y divide-slate-200/80 dark:divide-[#4B6073] rounded-xl border border-slate-200/70 dark:border-[#4B6073] bg-white/55 dark:bg-white/[0.02]">
                   {groupedOutSummary.map((row) => (
                     <li
                       key={row.category}
@@ -1690,8 +1690,8 @@ export function RekapKeseluruhanPanel({
           <div className={ringkasOutMobile ? 'hidden md:block' : ''}>
           <TopScrollArea className="max-h-[540px] overflow-y-auto" hasVerticalScroll>
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 z-10 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
-                <tr className="border-b border-slate-200 dark:border-[#263042] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              <thead className="sticky top-0 z-10 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
+                <tr className="border-b border-slate-200 dark:border-[#4B6073] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   <th className="py-2.5 px-4 font-semibold">Tanggal</th>
                   <th className="py-2.5 px-4 font-semibold">Category</th>
                   <th className="py-2.5 px-4 font-semibold text-right">Pengeluaran</th>
@@ -1699,7 +1699,7 @@ export function RekapKeseluruhanPanel({
                   <th className="py-2.5 px-4 font-semibold text-right no-print">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-[#263042]">
+              <tbody className="divide-y divide-slate-200 dark:divide-[#4B6073]">
                 {filteredOut.map((item) => {
                   const isDup = exactDupOutIds.has(item.id);
                   return (
@@ -1735,7 +1735,7 @@ export function RekapKeseluruhanPanel({
                         type="button"
                         onClick={() => handleEditOut(item)}
                         aria-label={`Edit pengeluaran ${item.category}`}
-                        className="p-1 text-slate-500 hover:text-[#7F0D20] dark:text-slate-300 dark:hover:text-[#F4A6B4]"
+                        className="p-1 text-slate-500 hover:text-[#0A7B8A] dark:text-slate-300 dark:hover:text-[#4BE3F2]"
                       >
                         <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>

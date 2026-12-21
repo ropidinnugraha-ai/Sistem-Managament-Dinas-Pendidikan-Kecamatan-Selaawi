@@ -51,22 +51,9 @@ export function BambooBackdrop({
     <div
       aria-hidden="true"
       className={`pointer-events-none fixed inset-0 z-0 overflow-hidden no-print transition-colors ${
-        forceDark ? 'bg-[#0B0E14]' : 'bg-[#F8FAFC] dark:bg-[#0B0E14]'
+        forceDark ? 'bg-[#0E1318]' : 'bg-[#EFEFEF] dark:bg-[#0E1318]'
       }`}
     >
-      {/* Subtle atmospheric ambient tints for glass blur depth */}
-      {forceDark ? (
-        <>
-          <div className="absolute -top-40 left-1/4 -translate-x-1/2 w-[680px] h-[380px] rounded-full bg-[#7F0D20]/[0.14] blur-[140px]" />
-          <div className="absolute -bottom-36 right-[-6%] w-[560px] h-[420px] rounded-full bg-[#D49642]/[0.10] blur-[150px]" />
-        </>
-      ) : (
-        <>
-          <div className="absolute -top-40 left-1/4 -translate-x-1/2 w-[680px] h-[380px] rounded-full bg-[#E898A8]/[0.24] dark:bg-[#7F0D20]/[0.22] blur-[140px]" />
-          <div className="absolute -bottom-36 right-[-6%] w-[560px] h-[420px] rounded-full bg-[#E5B46B]/[0.22] dark:bg-[#D49642]/[0.10] blur-[150px]" />
-        </>
-      )}
-
       {/* Foto Background Kustom jika diunggah */}
       {hasCustomImage && (
         <img
@@ -83,13 +70,13 @@ export function BambooBackdrop({
         />
       )}
 
-      {/* Ultra-subtle dot pattern when no custom image is set */}
+      {/* Latar pola titik grafis bersih ala kertas catatan taktil (terang & gelap) */}
       {!hasCustomImage && (
         <div
           className={`absolute inset-0 ${
             forceDark
-              ? 'opacity-[0.14] bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:28px_28px]'
-              : 'opacity-[0.28] dark:opacity-[0.14] bg-[radial-gradient(#CBD5E1_1px,transparent_1px)] dark:bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:28px_28px]'
+              ? 'opacity-[0.55] bg-[radial-gradient(#293847_1.4px,transparent_1.4px)] [background-size:20px_20px]'
+              : 'opacity-[0.75] dark:opacity-[0.55] bg-[radial-gradient(#C8CBCF_1.4px,transparent_1.4px)] dark:bg-[radial-gradient(#293847_1.4px,transparent_1.4px)] [background-size:20px_20px]'
           }`}
         />
       )}

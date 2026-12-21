@@ -285,10 +285,10 @@ export function ExcelImportSection({
       className="glass-panel rounded-2xl p-6 transition-colors space-y-5"
     >
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-[#263042]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-[#4B6073]">
         <div>
           <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
-            <FileSpreadsheet className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
+            <FileSpreadsheet className="w-4 h-4 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
             <span>Impor Data Format Excel Terpadu</span>
           </h3>
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
@@ -301,7 +301,7 @@ export function ExcelImportSection({
           onClick={() => downloadExcelTemplateForTarget(activeTarget)}
           className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-secondary rounded-xl text-xs font-medium text-black dark:text-white self-start sm:self-center shrink-0"
         >
-          <Download className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
+          <Download className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
           <span>Unduh Format ({TARGET_LABELS[activeTarget]})</span>
         </button>
       </div>
@@ -325,7 +325,7 @@ export function ExcelImportSection({
                 onClick={() => setMenuGroup(item.id)}
                 className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
                   active
-                    ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4] font-semibold'
+                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
                     : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -356,7 +356,7 @@ export function ExcelImportSection({
                   }
                   className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-all inline-flex items-center gap-1.5 ${
                     selected
-                      ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4] font-semibold'
+                      ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
                       : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                   }`}
                 >
@@ -375,7 +375,7 @@ export function ExcelImportSection({
               onClick={() => setMode('merge')}
               className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-all ${
                 effectiveMode === 'merge'
-                  ? 'glass-tab-active text-[#5E0717] dark:text-[#F4A6B4] font-semibold'
+                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -387,7 +387,7 @@ export function ExcelImportSection({
                 onClick={() => setMode('replace')}
                 className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-all ${
                   effectiveMode === 'replace'
-                    ? 'glass-tab-active text-rose-700 dark:text-rose-400 font-semibold'
+                    ? 'glass-tab-active text-rose-900 dark:text-[#0B0F13] font-bold'
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -402,7 +402,7 @@ export function ExcelImportSection({
           <button
             type="button"
             onClick={() => onNavigateToTarget(activeTarget)}
-            className="inline-flex items-center gap-1 font-semibold text-[#5E0717] dark:text-[#F4A6B4] hover:underline shrink-0"
+            className="inline-flex items-center gap-1 font-semibold text-[#075A66] dark:text-[#4BE3F2] hover:underline shrink-0"
           >
             <span>Buka Menu Terhubung</span>
             <ArrowRight className="w-3 h-3" aria-hidden="true" />
@@ -442,8 +442,8 @@ export function ExcelImportSection({
         }}
         className={`rounded-xl border border-dashed px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
           dragActive
-            ? 'border-[#7F0D20] bg-[#7F0D20]/10'
-            : 'border-slate-300/90 dark:border-[#2A3346] bg-white/30 dark:bg-[#0D1118]/60'
+            ? 'border-[#0A7B8A] dark:border-[#4BE3F2] bg-[#0A7B8A]/10 dark:bg-[#143640]/80'
+            : 'border-slate-300/90 dark:border-[#566E83] bg-white/30 dark:bg-[#10161C]/70'
         }`}
       >
         <div className="flex items-center gap-3 min-w-0">
@@ -467,7 +467,7 @@ export function ExcelImportSection({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={busy}
-          className="inline-flex items-center justify-center gap-2 min-h-[38px] px-4 py-2 glass-btn-primary text-white text-xs font-semibold rounded-xl shrink-0 disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-2 min-h-[38px] px-4 py-2 glass-btn-primary text-xs font-semibold rounded-xl shrink-0 disabled:opacity-60"
         >
           <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{busy ? 'Memproses...' : 'Pilih File'}</span>
@@ -476,7 +476,7 @@ export function ExcelImportSection({
 
       {/* Ringkasan Impor Terbaru */}
       {lastSummary && (
-        <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <CheckCircle2
               className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"
@@ -499,7 +499,7 @@ export function ExcelImportSection({
           <button
             type="button"
             onClick={() => onNavigateToTarget(lastSummary.target)}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#7F0D20] dark:text-[#F4A6B4] hover:underline shrink-0 self-start sm:self-center"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0A7B8A] dark:text-[#4BE3F2] hover:underline shrink-0 self-start sm:self-center"
           >
             <span>Lihat Data di Menu</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

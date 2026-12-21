@@ -161,6 +161,7 @@ import {
   toProfilStatus,
 } from './utils/schoolMasterSync';
 import {
+  applySurfaceAppearance,
   loadActivityLogs,
   loadAgendaList,
   loadCategories,
@@ -745,6 +746,27 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [theme]);
+
+  useEffect(() => {
+    applySurfaceAppearance();
+    const syncSurface = (event: Event) => {
+      if (event instanceof StorageEvent) {
+        if (
+          event.key === null ||
+          event.key === 'sima_surface_opacity_v1' ||
+          event.key === 'sima_surface_blur_v1'
+        ) {
+          applySurfaceAppearance();
+        }
+        return;
+      }
+      applySurfaceAppearance();
+    };
+    window.addEventListener('storage', syncSurface);
+    return () => {
+      window.removeEventListener('storage', syncSurface);
+    };
+  }, []);
 
   useEffect(() => {
     setTheme(loadTheme(currentAccount?.id));
@@ -6420,7 +6442,7 @@ export default function App() {
               </>
             ) : (
               <>
-                <Moon className="w-3.5 h-3.5 text-[#5E0717]" aria-hidden="true" />
+                <Moon className="w-3.5 h-3.5 text-[#075A66]" aria-hidden="true" />
                 <span>Mode Gelap</span>
               </>
             )}
@@ -6436,7 +6458,7 @@ export default function App() {
             </h1>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               Masukkan password baru untuk akun{' '}
-              <span className="font-mono font-semibold text-[#5E0717] dark:text-[#F4A6B4]">
+              <span className="font-mono font-semibold text-[#075A66] dark:text-[#4BE3F2]">
                 {currentAccount.email || currentAccount.username}
               </span>
               .
@@ -6490,7 +6512,7 @@ export default function App() {
             <button
               type="submit"
               disabled={recoverySaving}
-              className="flex-1 min-h-[42px] px-4 py-2 glass-btn-primary text-white rounded-xl text-xs font-semibold disabled:opacity-60"
+              className="flex-1 min-h-[42px] px-4 py-2 glass-btn-primary rounded-xl text-xs font-semibold disabled:opacity-60"
             >
               {recoverySaving ? 'Menyimpan...' : 'Simpan Password Baru'}
             </button>
@@ -6548,7 +6570,7 @@ export default function App() {
               </>
             ) : (
               <>
-                <Moon className="w-3.5 h-3.5 text-[#5E0717]" aria-hidden="true" />
+                <Moon className="w-3.5 h-3.5 text-[#075A66]" aria-hidden="true" />
                 <span>Mode Gelap</span>
               </>
             )}
@@ -6563,7 +6585,7 @@ export default function App() {
               Akun Belum Terdaftar ke Sekolah
             </h1>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Email <span className="font-mono font-semibold text-[#5E0717] dark:text-[#F4A6B4]">{cloudAccess?.email || cloudUserEmail}</span>{' '}
+              Email <span className="font-mono font-semibold text-[#075A66] dark:text-[#4BE3F2]">{cloudAccess?.email || cloudUserEmail}</span>{' '}
               berhasil masuk ke autentikasi Cloud, namun belum didaftarkan atau sedang
               dinonaktifkan di salah satu dari 29 sekolah oleh Admin Utama.
             </p>
@@ -6598,7 +6620,7 @@ export default function App() {
                   })
                   .finally(() => setCloudAccessLoading(false));
               }}
-              className="w-full min-h-[42px] px-4 py-2 glass-btn-primary text-white rounded-xl text-xs font-semibold"
+              className="w-full min-h-[42px] px-4 py-2 glass-btn-primary rounded-xl text-xs font-semibold"
             >
               Periksa Ulang Akses
             </button>
@@ -6617,7 +6639,7 @@ export default function App() {
   }
 
   return (
-    <div className="relative min-h-screen flex flex-col text-[#0F172A] dark:text-[#F1F5F9] transition-colors overflow-x-clip">
+    <div className="relative min-h-screen flex flex-col text-[#101418] dark:text-[#F4F6F8] transition-colors overflow-x-clip">
       {/* Latar Belakang Obsidian & Ember */}
       <BambooBackdrop target="page" />
 
@@ -6711,16 +6733,16 @@ export default function App() {
               aria-label="Pengingat Cadangan Data"
               className={`no-print rounded-2xl px-4 sm:px-5 py-3.5 border-[1.5px] backdrop-blur-lg flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
                 backupEvaluation.storage.isCritical
-                  ? 'border-[#96142B]/70 bg-[#FFF1F2]/75 dark:bg-[#261314]/68'
-                  : 'border-[#D49642]/60 bg-[#FFFBEB]/75 dark:bg-[#1E1911]/68'
+                  ? 'border-[#0E95A7]/70 bg-[#E6FAFC]/75 dark:bg-[#12252A]/68'
+                  : 'border-[#F2B880]/60 bg-[#FFFBEB]/75 dark:bg-[#1E1911]/68'
               }`}
             >
               <div className="flex items-start gap-3 min-w-0">
                 <div
                   className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
                     backupEvaluation.storage.isCritical
-                      ? 'bg-rose-100 dark:bg-[#96142B]/20 text-rose-700 dark:text-[#F4A6B4]'
-                      : 'bg-amber-100 dark:bg-[#D49642]/20 text-amber-700 dark:text-[#E5B46B]'
+                      ? 'bg-rose-100 dark:bg-[#0E95A7]/20 text-rose-700 dark:text-[#4BE3F2]'
+                      : 'bg-amber-100 dark:bg-[#F2B880]/20 text-amber-700 dark:text-[#F6CFA5]'
                   }`}
                 >
                   {backupEvaluation.storage.isCritical ? (
@@ -6750,7 +6772,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleExportDatabaseBackup}
-                  className="min-h-[36px] px-3.5 py-1.5 glass-btn-primary text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
+                  className="min-h-[36px] px-3.5 py-1.5 glass-btn-primary rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Unduh Cadangan (.json)</span>

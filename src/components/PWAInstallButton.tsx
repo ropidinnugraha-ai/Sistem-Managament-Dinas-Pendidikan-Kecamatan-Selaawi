@@ -40,7 +40,7 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
         }}
         title={titleText}
         aria-label="Pasang Aplikasi WebApp"
-        className={`inline-flex items-center gap-1.5 glass-btn-secondary rounded-xl font-semibold text-[#5E0717] dark:text-[#F4A6B4] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7F0D20] ${
+        className={`inline-flex items-center gap-1.5 glass-btn-secondary rounded-xl font-semibold text-[#075A66] dark:text-[#4BE3F2] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A7B8A] ${
           compact
             ? 'min-h-[36px] px-2.5 sm:px-3 py-1.5 text-xs'
             : 'min-h-[40px] px-4 py-2 text-xs sm:text-sm'
@@ -61,12 +61,12 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="pwa-install-title"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#06080C]/75 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#090C0F]/75 backdrop-blur-sm p-4"
           >
           <div className="w-full max-w-md glass-panel rounded-2xl p-6 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <span className="w-9 h-9 rounded-xl glass-btn-primary text-white flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-xl glass-btn-primary flex items-center justify-center shrink-0">
                   {platform === 'desktop' ? (
                     <MonitorDown className="w-4 h-4" aria-hidden="true" />
                   ) : (
@@ -140,7 +140,7 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
             <button
               type="button"
               onClick={() => setShowGuide(false)}
-              className="w-full min-h-[40px] px-4 py-2 glass-btn-primary text-white text-sm font-semibold rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7F0D20]"
+              className="w-full min-h-[40px] px-4 py-2 glass-btn-primary text-sm font-semibold rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A7B8A]"
             >
               Mengerti
             </button>

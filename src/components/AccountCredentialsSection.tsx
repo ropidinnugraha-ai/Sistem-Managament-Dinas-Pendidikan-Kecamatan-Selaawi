@@ -149,15 +149,15 @@ export function AccountCredentialsSection({
   return (
     <section
       aria-label="Pengaturan Username dan Password Login"
-      className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#263042] transition-colors"
+      className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#4B6073] transition-colors"
     >
       {/* Header */}
       <div className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {isSupabaseUser ? (
-            <Cloud className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
+            <Cloud className="w-4 h-4 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
           ) : (
-            <KeyRound className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
+            <KeyRound className="w-4 h-4 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
           )}
           <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white">
             {isSupabaseUser ? 'Akun Cloud & Password Login' : 'Akun Login, Username & Password'}
@@ -166,7 +166,7 @@ export function AccountCredentialsSection({
         <p className="text-xs font-mono text-slate-600 dark:text-slate-400">
           <span>{isSupabaseUser ? currentAccount.email || currentAccount.username : `@${currentAccount.username}`}</span>
           <span className="mx-1.5" aria-hidden="true">·</span>
-          <span className="font-semibold text-[#5E0717] dark:text-[#F4A6B4]">
+          <span className="font-semibold text-[#075A66] dark:text-[#4BE3F2]">
             {isSupabaseUser
               ? isAdmin
                 ? 'Admin Utama · Cloud'
@@ -375,7 +375,7 @@ export function AccountCredentialsSection({
             <button
               type="submit"
               disabled={savingOwn}
-              className="min-h-[40px] px-4 py-2 glass-btn-primary text-white rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-xs disabled:opacity-65"
+              className="min-h-[40px] px-4 py-2 glass-btn-primary rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-xs disabled:opacity-65"
             >
               {savingOwn ? (
                 <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />

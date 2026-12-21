@@ -87,8 +87,8 @@ export function FirstLoginCredentialsModal({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 dark:bg-black/80 backdrop-blur-md overflow-y-auto"
     >
       <div className="relative glass-panel rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl my-8">
-        <div className="flex items-start gap-3 pb-4 border-b border-slate-200 dark:border-[#263042]">
-          <div className="w-10 h-10 rounded-xl bg-[#7F0D20] text-white flex items-center justify-center shrink-0">
+        <div className="flex items-start gap-3 pb-4 border-b border-slate-200 dark:border-[#4B6073]">
+          <div className="w-10 h-10 rounded-xl bg-[#0A7B8A] dark:bg-[#143640] text-white dark:text-[#4BE3F2] border border-[#075A66] dark:border-[#4BE3F2] flex items-center justify-center shrink-0">
             <KeyRound className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -100,7 +100,7 @@ export function FirstLoginCredentialsModal({
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
               Login pertama menggunakan akun bawaan{' '}
-              <span className="font-mono font-semibold text-[#5E0717] dark:text-[#F4A6B4]">
+              <span className="font-mono font-semibold text-[#075A66] dark:text-[#4BE3F2]">
                 @{account.username}
               </span>{' '}
               ({account.role === 'admin' ? 'Administrator' : 'Pengguna / Operator'}).
@@ -136,7 +136,7 @@ export function FirstLoginCredentialsModal({
             </label>
             <div className="relative">
               <User
-                className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -167,7 +167,7 @@ export function FirstLoginCredentialsModal({
             </label>
             <div className="relative">
               <Lock
-                className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -184,7 +184,7 @@ export function FirstLoginCredentialsModal({
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'Sembunyikan password baru' : 'Tampilkan password baru'}
-                className="w-9 h-9 absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-lg text-slate-400 hover:text-black dark:hover:text-white"
+                className="w-9 h-9 absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-lg text-slate-400 dark:text-slate-300 hover:text-black dark:hover:text-white"
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -200,7 +200,7 @@ export function FirstLoginCredentialsModal({
             </label>
             <div className="relative">
               <Lock
-                className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -224,7 +224,7 @@ export function FirstLoginCredentialsModal({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-200 dark:border-[#263042] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2">
+          <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2">
             <button
               type="button"
               disabled={saving}
@@ -236,7 +236,7 @@ export function FirstLoginCredentialsModal({
             <button
               type="submit"
               disabled={saving}
-              className="min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold glass-btn-primary text-white inline-flex items-center justify-center gap-2 shadow-xs disabled:opacity-65"
+              className="min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold glass-btn-primary inline-flex items-center justify-center gap-2 shadow-xs disabled:opacity-65"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
               <span>{saving ? 'Menyimpan...' : 'Simpan Username & Password'}</span>

@@ -51,7 +51,7 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onConfirm}
-            className="min-h-[40px] px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-gradient-to-b from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 border border-rose-400/50 shadow-[0_8px_20px_-6px_rgba(225,29,72,0.5),inset_0_1px_0_rgba(255,255,255,0.3)] rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
+            className="min-h-[40px] px-4 py-2 text-xs sm:text-sm font-semibold glass-btn-danger rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1C2631]"
           >
             {confirmLabel}
           </button>

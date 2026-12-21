@@ -43,7 +43,7 @@ export function SessionExpiredModal({ open, onClose }: SessionExpiredModalProps)
         <button
           type="button"
           onClick={onClose}
-          className="w-full min-h-[44px] px-4 py-2.5 glass-btn-primary text-white rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+          className="w-full min-h-[44px] px-4 py-2.5 glass-btn-primary rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
         >
           <LogIn className="w-4 h-4" aria-hidden="true" />
           <span>Kembali ke Halaman Login</span>

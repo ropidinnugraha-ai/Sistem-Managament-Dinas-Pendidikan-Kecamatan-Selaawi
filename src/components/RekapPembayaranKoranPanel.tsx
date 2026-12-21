@@ -497,7 +497,7 @@ export function RekapPembayaranKoranPanel({
 
   return (
     <section className="glass-panel rounded-2xl overflow-hidden">
-      <div className="px-3 sm:px-6 py-3 sm:py-4 border-b border-slate-200 dark:border-[#263042] space-y-3 sm:space-y-4">
+      <div className="px-3 sm:px-6 py-3 sm:py-4 border-b border-slate-200 dark:border-[#4B6073] space-y-3 sm:space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -545,7 +545,7 @@ export function RekapPembayaranKoranPanel({
                 exportRekapKoranWorkbook(state);
                 onNotify('Workbook Excel dengan rumus antar-sheet berhasil diunduh.');
               }}
-              className="min-h-[36px] px-3 py-1.5 glass-btn-primary text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
+              className="min-h-[36px] px-3 py-1.5 glass-btn-primary rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Ekspor Excel (.xlsx)</span>
@@ -570,7 +570,7 @@ export function RekapPembayaranKoranPanel({
             </div>
 
             <div className="inline-flex items-center gap-1.5 glass-inset rounded-xl px-2.5 py-1">
-              <CalendarDays className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4] shrink-0" aria-hidden="true" />
+              <CalendarDays className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2] shrink-0" aria-hidden="true" />
               <select
                 aria-label="Filter Rekap Tahunan Koran"
                 value={state.tahun}
@@ -578,7 +578,7 @@ export function RekapPembayaranKoranPanel({
                 className="min-h-[28px] px-1.5 py-0.5 text-xs font-semibold bg-transparent text-black dark:text-white focus:outline-none cursor-pointer"
               >
                 {AVAILABLE_REKAP_YEARS.map((yr) => (
-                  <option key={yr} value={yr} className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                  <option key={yr} value={yr} className="bg-white dark:bg-[#1A232D] text-black dark:text-white">
                     Tahun {yr}
                   </option>
                 ))}
@@ -590,11 +590,11 @@ export function RekapPembayaranKoranPanel({
                 onChange={(e) => setFilterBulan(e.target.value as 'semua' | MonthKey)}
                 className="min-h-[28px] px-1.5 py-0.5 text-xs font-semibold bg-transparent text-black dark:text-white focus:outline-none cursor-pointer"
               >
-                <option value="semua" className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                <option value="semua" className="bg-white dark:bg-[#1A232D] text-black dark:text-white">
                   Semua Bulan (Rekap Tahunan)
                 </option>
                 {MONTH_KEYS.map((mKey) => (
-                  <option key={mKey} value={mKey} className="bg-white dark:bg-slate-900 text-black dark:text-white">
+                  <option key={mKey} value={mKey} className="bg-white dark:bg-[#1A232D] text-black dark:text-white">
                     Bulan {MONTH_FULL_LABELS[mKey]}
                   </option>
                 ))}
@@ -605,7 +605,7 @@ export function RekapPembayaranKoranPanel({
               <button
                 type="button"
                 onClick={() => setFilterBulan('semua')}
-                className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-[#5E0717] dark:text-[#F4A6B4]"
+                className="min-h-[36px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-[#075A66] dark:text-[#4BE3F2]"
               >
                 Tampilkan 12 Bulan
               </button>
@@ -614,7 +614,7 @@ export function RekapPembayaranKoranPanel({
             <button
               type="button"
               onClick={() => handleOpenPayModal()}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+              className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold glass-btn-danger transition-colors inline-flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Catat Pembayaran</span>
@@ -675,7 +675,7 @@ export function RekapPembayaranKoranPanel({
               onClick={() => setPaymentFilter('semua')}
               className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
                 paymentFilter === 'semua'
-                  ? 'glass-tab-active text-black dark:text-white'
+                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -800,7 +800,7 @@ export function RekapPembayaranKoranPanel({
               </button>
               <button
                 type="submit"
-                className="min-h-[34px] px-3 py-1 glass-btn-primary text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+                className="min-h-[34px] px-3 py-1 glass-btn-primary rounded-lg text-xs font-semibold inline-flex items-center gap-1"
               >
                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
                 Simpan
@@ -810,7 +810,7 @@ export function RekapPembayaranKoranPanel({
         )}
       </div>
 
-      <div className="md:hidden px-3 py-1.5 text-[10px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100/70 dark:bg-white/5 border-b border-slate-200/70 dark:border-white/10">
+      <div className="md:hidden px-3 py-1.5 text-[10px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100/70 dark:bg-white/5 border-b border-slate-200/70 dark:border-[#4B6073]">
         Geser tabel ke samping untuk melihat semua bulan &amp; status →
       </div>
       <TopScrollArea className="max-h-[65vh] overflow-y-auto" hasVerticalScroll>
@@ -819,45 +819,45 @@ export function RekapPembayaranKoranPanel({
             filterBulan === 'semua' ? 'min-w-[1380px] sm:min-w-[1494px]' : 'min-w-[680px] sm:min-w-[744px]'
           }`}
         >
-          <thead className="sticky top-0 z-30 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md">
-            <tr className="border-b border-[#CBD5E1] dark:border-[#2A3346] text-[9.5px] sm:text-[10px] uppercase tracking-wider text-slate-700 dark:text-slate-200">
-              <th className="py-2 px-1 font-semibold text-center w-[30px] sticky top-0 md:left-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 md:z-40">
+          <thead className="sticky top-0 z-30 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
+            <tr className="border-b border-[#B6BDC4] dark:border-[#566E83] text-[9.5px] sm:text-[10px] uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              <th className="py-2 px-1 font-semibold text-center w-[30px] sticky top-0 md:left-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 md:z-40">
                 No
               </th>
-              <th className="py-2 px-1.5 font-semibold w-[132px] sticky top-0 left-0 md:left-[30px] bg-[#F1F5F9]/95 dark:bg-[#171E2C]/95 md:bg-[#F1F5F9]/88 md:dark:bg-[#171E2C]/88 backdrop-blur-md z-40 border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
+              <th className="py-2 px-1.5 font-semibold w-[132px] sticky top-0 left-0 md:left-[30px] bg-[#F4F6F8]/95 dark:bg-[#1A232D]/95 md:bg-[#F4F6F8]/88 md:dark:bg-[#1A232D]/88 backdrop-blur-md z-40 border-r border-[#B6BDC4] dark:border-[#566E83] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
                 Nama Media / Koran
               </th>
-              <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 md:left-[162px] bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 md:z-40">
+              <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 md:left-[162px] bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 md:z-40">
                 Nama Petugas
               </th>
-              <th className="py-2 px-1.5 font-semibold text-right w-[70px] sticky top-0 md:left-[274px] bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 md:z-40 md:border-r md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+              <th className="py-2 px-1.5 font-semibold text-right w-[70px] sticky top-0 md:left-[274px] bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 md:z-40 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                 Besaran
               </th>
               {(filterBulan === 'semua' ? MONTH_KEYS : [filterBulan]).map((key) => (
                 <th
                   key={key}
-                  className={`py-2 px-1 font-semibold text-right sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 ${
+                  className={`py-2 px-1 font-semibold text-right sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 ${
                     filterBulan === 'semua' ? 'w-[70px]' : 'w-[90px]'
                   }`}
                 >
                   {filterBulan === 'semua' ? MONTH_LABELS[key] : MONTH_FULL_LABELS[key]}
                 </th>
               ))}
-              <th className="py-2 px-1.5 font-semibold text-right w-[82px] sticky top-0 bg-[#F7E5E8]/90 dark:bg-[#2F1920]/88 backdrop-blur-md text-rose-800 dark:text-rose-200 z-30">
+              <th className="py-2 px-1.5 font-semibold text-right w-[82px] sticky top-0 bg-[#D6F7FA]/90 dark:bg-[#2F1920]/88 backdrop-blur-md text-rose-800 dark:text-rose-200 z-30">
                 {filterBulan === 'semua' ? 'Jumlah' : `Total ${state.tahun}`}
               </th>
-              <th className="py-2 px-1.5 font-semibold text-center w-[108px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
+              <th className="py-2 px-1.5 font-semibold text-center w-[108px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
                 Status
               </th>
-              <th className="py-2 px-1.5 font-semibold min-w-[76px] sticky top-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30">
+              <th className="py-2 px-1.5 font-semibold min-w-[76px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
                 Keterangan
               </th>
-              <th className="py-2 px-1.5 font-semibold text-right w-[44px] sticky top-0 md:right-0 bg-[#F1F5F9]/88 dark:bg-[#171E2C]/88 backdrop-blur-md z-30 md:z-40 md:border-l md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
+              <th className="py-2 px-1.5 font-semibold text-right w-[44px] sticky top-0 md:right-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 md:z-40 md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
                 Aksi
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200 dark:divide-[#2A3346]">
+          <tbody className="divide-y divide-slate-200 dark:divide-[#566E83]">
             {filteredRows.length === 0 ? (
               <tr>
                 <td
@@ -878,30 +878,30 @@ export function RekapPembayaranKoranPanel({
                 const isSelected = selectedRowId === row.id;
                 const rowArrears = arrearsSummary.byRowId[row.id];
                 const stickyBg = isSelected
-                  ? 'bg-slate-200/90 dark:bg-[#232D3F]/90 backdrop-blur-sm'
-                  : 'bg-[#FFFFFF]/90 dark:bg-[#131823]/90 backdrop-blur-sm group-hover:bg-[#F8FAFC]/95 dark:group-hover:bg-[#1B2232]/95';
+                  ? 'bg-slate-200/90 dark:bg-[#425566]/90 backdrop-blur-sm'
+                  : 'bg-[#FFFFFF]/90 dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95';
                 const rowCellBg = isSelected
-                  ? 'bg-slate-200/85 dark:bg-[#232D3F]/90'
+                  ? 'bg-slate-200/85 dark:bg-[#425566]/90'
                   : '';
                 return (
                   <tr
                     key={row.id}
                     className={`group transition-colors ${
                       isSelected
-                        ? 'bg-slate-200/85 dark:bg-[#232D3F]/90'
-                        : 'hover:bg-[#F8FAFC] dark:hover:bg-[#1B2232]'
+                        ? 'bg-slate-200/85 dark:bg-[#425566]/90'
+                        : 'hover:bg-[#E3E5E7] dark:hover:bg-[#23303D]'
                     }`}
                   >
                     <td
                       className={`py-1.5 px-1 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] md:sticky md:left-0 md:z-20 ${stickyBg} ${
-                        isSelected ? 'border-l-[3px] border-l-[#7F0D20]' : ''
+                        isSelected ? 'border-l-[3px] border-l-[#0A7B8A]' : ''
                       }`}
                     >
                       {idx + 1}
                     </td>
                     <td
                       title={`${row.namaMedia} — Klik untuk menyorot baris`}
-                      className={`py-1.5 px-1.5 font-semibold text-[#0F172A] dark:text-[#F1F5F9] w-[132px] sticky left-0 z-20 md:left-[30px] border-r border-[#CBD5E1] dark:border-[#2A3346] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none ${stickyBg}`}
+                      className={`py-1.5 px-1.5 font-semibold text-[#101418] dark:text-[#F4F6F8] w-[132px] sticky left-0 z-20 md:left-[30px] border-r border-[#B6BDC4] dark:border-[#566E83] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none ${stickyBg}`}
                     >
                       <button
                         type="button"
@@ -926,13 +926,13 @@ export function RekapPembayaranKoranPanel({
                         {row.namaPetugas?.trim() ? (
                           row.namaPetugas
                         ) : (
-                          <span className="text-slate-400 dark:text-slate-500">—</span>
+                          <span className="text-slate-400 dark:text-slate-400">—</span>
                         )}
                       </span>
                     </td>
                     <td
                       title="Gunakan tombol Edit di kolom Aksi untuk mengubah besaran"
-                      className={`py-1.5 px-1.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap w-[70px] md:sticky md:left-[274px] md:z-20 md:border-r md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)] ${stickyBg}`}
+                      className={`py-1.5 px-1.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap w-[70px] md:sticky md:left-[274px] md:z-20 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)] ${stickyBg}`}
                     >
                       {row.tarifBulanan > 0 ? formatRibuan(row.tarifBulanan) : '0'}
                     </td>
@@ -970,8 +970,8 @@ export function RekapPembayaranKoranPanel({
                                 ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold'
                                 : `${rowCellBg} ${
                                     paid > 0
-                                      ? 'text-[#0F172A] dark:text-[#F1F5F9] font-medium'
-                                      : 'text-slate-400 dark:text-slate-500'
+                                      ? 'text-[#101418] dark:text-[#F4F6F8] font-medium'
+                                      : 'text-slate-400 dark:text-slate-400'
                                   }`
                           }`}
                         >
@@ -982,7 +982,7 @@ export function RekapPembayaranKoranPanel({
                           >
                             <span>{paid > 0 ? formatRibuan(paid) : '0'}</span>
                             {txCount > 1 && (
-                              <span className="px-1 rounded bg-[#7F0D20]/15 text-[#5E0717] dark:text-[#F4A6B4] text-[9px] font-bold leading-tight">
+                              <span className="px-1 rounded bg-[#0A7B8A]/15 text-[#075A66] dark:text-[#4BE3F2] text-[9px] font-bold leading-tight">
                                 {txCount}×
                               </span>
                             )}
@@ -992,7 +992,7 @@ export function RekapPembayaranKoranPanel({
                     })}
                     <td
                       className={`py-1.5 px-1.5 text-right font-mono tabular-nums font-bold text-rose-700 dark:text-rose-300 whitespace-nowrap w-[82px] ${
-                        isSelected ? 'bg-slate-200/95 dark:bg-slate-700/90' : 'bg-rose-500/5'
+                        isSelected ? 'bg-slate-200/95 dark:bg-[#3A4B5C]' : 'bg-rose-500/5 dark:bg-rose-500/10'
                       }`}
                     >
                       {formatRibuan(rowTotal)}
@@ -1034,14 +1034,14 @@ export function RekapPembayaranKoranPanel({
                       />
                     </td>
                     <td
-                      className={`py-1.5 px-1.5 text-right whitespace-nowrap w-[44px] md:sticky md:right-0 md:z-20 md:border-l md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print ${stickyBg}`}
+                      className={`py-1.5 px-1.5 text-right whitespace-nowrap w-[44px] md:sticky md:right-0 md:z-20 md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print ${stickyBg}`}
                     >
                       <button
                         type="button"
                         onClick={() => handleOpenEditModal(row)}
                         aria-label={`Edit ${row.namaMedia}`}
                         title={`Edit ${row.namaMedia}`}
-                        className="p-0.5 text-slate-500 hover:text-[#7F0D20] dark:text-slate-300 dark:hover:text-[#F4A6B4]"
+                        className="p-0.5 text-slate-500 hover:text-[#0A7B8A] dark:text-slate-300 dark:hover:text-[#4BE3F2]"
                       >
                         <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -1060,11 +1060,11 @@ export function RekapPembayaranKoranPanel({
               })
             )}
           </tbody>
-          <tfoot className="sticky bottom-0 z-30 bg-[#FDF0F2]/90 dark:bg-[#2B141A]/88 backdrop-blur-md border-t-2 border-rose-200/80 dark:border-rose-500/30 font-bold text-[11px]">
+          <tfoot className="sticky bottom-0 z-30 bg-[#E2FAFD]/90 dark:bg-[#142D35]/95 backdrop-blur-md border-t-2 border-rose-200/80 dark:border-[#4BE3F2]/45 font-bold text-[11px]">
             <tr>
               <td
                 colSpan={4}
-                className="py-2 sm:py-2.5 px-2 text-[#0F172A] dark:text-white md:sticky md:left-0 bg-[#FDF0F2]/92 dark:bg-[#2B141A]/92 md:backdrop-blur-md md:z-40 md:border-r md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
+                className="py-2 sm:py-2.5 px-2 text-[#101418] dark:text-white md:sticky md:left-0 bg-[#E2FAFD]/92 dark:bg-[#10262C]/92 md:backdrop-blur-md md:z-40 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
               >
                 {filterBulan === 'semua'
                   ? `TOTAL PEMBAYARAN (${state.tahun})`
@@ -1073,23 +1073,23 @@ export function RekapPembayaranKoranPanel({
               {(filterBulan === 'semua' ? MONTH_KEYS : [filterBulan]).map((key) => (
                 <td
                   key={key}
-                  className="py-2.5 px-1 text-right font-mono tabular-nums text-rose-800 dark:text-rose-200 whitespace-nowrap bg-[#FDF0F2]/90 dark:bg-[#2B141A]/88"
+                  className="py-2.5 px-1 text-right font-mono tabular-nums text-rose-800 dark:text-rose-200 whitespace-nowrap bg-[#E2FAFD]/90 dark:bg-[#10262C]/88"
                 >
                   {formatRibuan(totals.perMonth[key])}
                 </td>
               ))}
-              <td className="py-2.5 px-1.5 text-right font-mono tabular-nums text-rose-800 dark:text-rose-200 bg-[#F9DFE4]/92 dark:bg-[#381B22]/90 whitespace-nowrap">
+              <td className="py-2.5 px-1.5 text-right font-mono tabular-nums text-rose-800 dark:text-rose-200 bg-[#CCF5FA]/92 dark:bg-[#381B22]/90 whitespace-nowrap">
                 {formatRibuan(totals.grandTotal)}
               </td>
-              <td className="py-2.5 px-1.5 text-center font-mono tabular-nums text-rose-700 dark:text-rose-300 whitespace-nowrap bg-[#FDF0F2]/90 dark:bg-[#2B141A]/88">
+              <td className="py-2.5 px-1.5 text-center font-mono tabular-nums text-rose-700 dark:text-rose-300 whitespace-nowrap bg-[#E2FAFD]/90 dark:bg-[#10262C]/88">
                 {arrearsSummary.totalTunggakan > 0
                   ? `-${formatRibuan(arrearsSummary.totalTunggakan)}`
                   : 'Lunas'}
               </td>
-              <td className="py-2.5 px-1.5 text-[10px] font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap bg-[#FDF0F2]/90 dark:bg-[#2B141A]/88">
+              <td className="py-2.5 px-1.5 text-[10px] font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap bg-[#E2FAFD]/90 dark:bg-[#10262C]/88">
                 =SUM(Pembayaran)
               </td>
-              <td className="py-2 sm:py-2.5 px-1.5 md:sticky md:right-0 md:z-40 bg-[#FDF0F2]/92 dark:bg-[#2B141A]/92 md:backdrop-blur-md md:border-l md:border-[#CBD5E1] md:dark:border-[#2A3346] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print" />
+              <td className="py-2 sm:py-2.5 px-1.5 md:sticky md:right-0 md:z-40 bg-[#E2FAFD]/92 dark:bg-[#10262C]/92 md:backdrop-blur-md md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print" />
             </tr>
           </tfoot>
         </table>
@@ -1103,8 +1103,8 @@ export function RekapPembayaranKoranPanel({
             aria-modal="true"
             aria-labelledby="edit-koran-modal-title"
           >
-            <div className="w-full max-w-2xl glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#263042] overflow-hidden max-h-[90vh] flex flex-col">
-              <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] flex items-center justify-between gap-3">
+            <div className="w-full max-w-2xl glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#4B6073] overflow-hidden max-h-[90vh] flex flex-col">
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-[#4B6073] flex items-center justify-between gap-3">
                 <div>
                   <h4
                     id="edit-koran-modal-title"
@@ -1232,7 +1232,7 @@ export function RekapPembayaranKoranPanel({
                   />
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-[#263042]">
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-[#4B6073]">
                   <button
                     type="button"
                     onClick={() => setEditingRowId(null)}
@@ -1243,7 +1243,7 @@ export function RekapPembayaranKoranPanel({
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 glass-btn-primary text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
+                    className="px-4 py-2 glass-btn-primary rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
                   >
                     <Check className="w-3.5 h-3.5" aria-hidden="true" />
                     Simpan Perubahan
@@ -1263,8 +1263,8 @@ export function RekapPembayaranKoranPanel({
             aria-modal="true"
             aria-labelledby="catat-bayar-koran-title"
           >
-            <div className="w-full max-w-xl glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#263042] overflow-hidden max-h-[90vh] flex flex-col">
-              <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] flex items-center justify-between gap-3">
+            <div className="w-full max-w-xl glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#4B6073] overflow-hidden max-h-[90vh] flex flex-col">
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-[#4B6073] flex items-center justify-between gap-3">
                 <div>
                   <h4
                     id="catat-bayar-koran-title"
@@ -1325,7 +1325,7 @@ export function RekapPembayaranKoranPanel({
                       required
                       value={payMediaId}
                       onChange={(e) => handleSelectPayMedia(e.target.value)}
-                      className="w-full min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white bg-white/80 dark:bg-slate-900/90"
+                      className="w-full min-h-[36px] px-3 py-1.5 text-xs glass-input rounded-lg text-black dark:text-white bg-white/80 dark:bg-[#1A232D]/90"
                     >
                       <option value="">-- Pilih Nama Media --</option>
                       {state.pembayaranKoran.map((m) => (
@@ -1382,7 +1382,7 @@ export function RekapPembayaranKoranPanel({
                                 ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
                                 : alreadyFilled
                                   ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30 hover:bg-rose-500/20'
-                                  : 'bg-white/70 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#263042] hover:border-rose-400'
+                                  : 'bg-white/70 dark:bg-[#1F2A35] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#4B6073] hover:border-rose-400'
                             }`}
                           >
                             <span>{MONTH_LABELS[mKey]}</span>
@@ -1439,7 +1439,7 @@ export function RekapPembayaranKoranPanel({
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-[#263042]">
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-[#4B6073]">
                   <button
                     type="button"
                     onClick={() => setPayModalOpen(false)}
@@ -1450,7 +1450,7 @@ export function RekapPembayaranKoranPanel({
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+                    className="px-4 py-2 rounded-xl text-xs font-semibold glass-btn-danger transition-colors inline-flex items-center gap-1.5"
                   >
                     <Check className="w-3.5 h-3.5" aria-hidden="true" />
                     Simpan &amp; Akumulasikan
@@ -1471,8 +1471,8 @@ export function RekapPembayaranKoranPanel({
             aria-modal="true"
             aria-labelledby="detail-tx-bulan-title"
           >
-            <div className="w-full max-w-lg glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#263042] overflow-hidden max-h-[88vh] flex flex-col">
-              <div className="px-5 py-4 border-b border-slate-200 dark:border-[#263042] flex items-center justify-between gap-3">
+            <div className="w-full max-w-lg glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#4B6073] overflow-hidden max-h-[88vh] flex flex-col">
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-[#4B6073] flex items-center justify-between gap-3">
                 <div className="flex items-start gap-2.5">
                   <div className="p-2 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 shrink-0">
                     <History className="w-4 h-4" aria-hidden="true" />
@@ -1517,7 +1517,7 @@ export function RekapPembayaranKoranPanel({
                     <button
                       type="button"
                       onClick={handleDeleteDetailExactDuplicates}
-                      className="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors inline-flex items-center gap-1 shadow-sm"
+                      className="px-3 py-1.5 rounded-lg text-[11px] font-semibold glass-btn-danger transition-colors inline-flex items-center gap-1"
                     >
                       <Trash2 className="w-3 h-3" aria-hidden="true" />
                       <span>Hapus Double ({detailDupInfo.exactDupIds.size})</span>
@@ -1620,7 +1620,7 @@ export function RekapPembayaranKoranPanel({
                 )}
               </div>
 
-              <div className="px-5 py-3.5 border-t border-slate-200 dark:border-[#263042] flex flex-wrap items-center justify-between gap-2">
+              <div className="px-5 py-3.5 border-t border-slate-200 dark:border-[#4B6073] flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -1629,7 +1629,7 @@ export function RekapPembayaranKoranPanel({
                     setDetailModal(null);
                     handleOpenPayModal(rowId, monthKey);
                   }}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors inline-flex items-center gap-1.5 shadow-sm"
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold glass-btn-danger transition-colors inline-flex items-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Catat Pembayaran di Bulan Ini</span>

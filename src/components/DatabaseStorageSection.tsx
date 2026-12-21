@@ -152,16 +152,16 @@ export function DatabaseStorageSection({
   return (
     <section
       aria-label="Database dan Sinkronisasi Perangkat"
-      className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#263042] transition-colors"
+      className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#4B6073] transition-colors"
     >
       {/* Header */}
       <div className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
             {isCloudConnected ? (
-              <Cloud className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
+              <Cloud className="w-4 h-4 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
             ) : (
-              <HardDrive className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
+              <HardDrive className="w-4 h-4 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
             )}
             <span>Database &amp; Sinkronisasi Multi-Perangkat</span>
           </h3>
@@ -188,7 +188,7 @@ export function DatabaseStorageSection({
       <div className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-medium text-black dark:text-white flex items-center gap-1.5">
-            <Cloud className="w-4 h-4 text-[#7F0D20] dark:text-[#F4A6B4] shrink-0" aria-hidden="true" />
+            <Cloud className="w-4 h-4 text-[#0A7B8A] dark:text-[#4BE3F2] shrink-0" aria-hidden="true" />
             <span>Sinkronisasi Cloud Supabase (2+ Perangkat)</span>
           </p>
 
@@ -208,7 +208,7 @@ export function DatabaseStorageSection({
                 {cloudSyncing ? (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="text-[#5E0717] dark:text-[#F4A6B4] font-medium">
+                    <span className="text-[#075A66] dark:text-[#4BE3F2] font-medium">
                       Memuat...
                     </span>
                   </>
@@ -256,7 +256,7 @@ export function DatabaseStorageSection({
                   void handleCloudPushClick();
                 }}
                 disabled={busyAction !== null || cloudSyncing}
-                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-primary text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-primary text-xs font-semibold rounded-xl transition-all disabled:opacity-60"
               >
                 <CloudUpload className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>
@@ -274,7 +274,7 @@ export function DatabaseStorageSection({
                 className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-secondary text-black dark:text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-60"
               >
                 <CloudDownload
-                  className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]"
+                  className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]"
                   aria-hidden="true"
                 />
                 <span>
@@ -324,7 +324,7 @@ export function DatabaseStorageSection({
                   void handleSyncClick();
                 }}
                 disabled={busyAction !== null}
-                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-primary text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-primary text-xs font-semibold rounded-xl transition-all disabled:opacity-60"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{busyAction === 'sync' ? 'Menyimpan...' : 'Simpan ke File'}</span>
@@ -349,7 +349,7 @@ export function DatabaseStorageSection({
                   void handleBindClick();
                 }}
                 disabled={!directFileSupported || busyAction !== null}
-                className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 glass-btn-primary text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-45"
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 glass-btn-primary text-xs font-semibold rounded-xl transition-all disabled:opacity-45"
               >
                 <FolderSync className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{busyAction === 'bind' ? 'Memilih...' : 'Tautkan File Baru'}</span>
@@ -363,7 +363,7 @@ export function DatabaseStorageSection({
                   disabled={!directFileSupported || busyAction !== null}
                   className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-secondary text-black dark:text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-45"
                 >
-                  <Upload className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
+                  <Upload className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
                   <span>{busyAction === 'open' ? 'Membuka...' : 'Buka File Database'}</span>
                 </button>
               )}
@@ -397,7 +397,7 @@ export function DatabaseStorageSection({
             onClick={onExportBackup}
             className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-secondary text-black dark:text-white text-xs font-semibold rounded-xl transition-all"
           >
-            <Download className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
+            <Download className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
             <span>Ekspor (.json)</span>
           </button>
 
@@ -417,7 +417,7 @@ export function DatabaseStorageSection({
             disabled={busyAction === 'restore'}
             className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 glass-btn-secondary text-black dark:text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-60"
           >
-            <Upload className="w-3.5 h-3.5 text-[#7F0D20] dark:text-[#F4A6B4]" aria-hidden="true" />
+            <Upload className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
             <span>{busyAction === 'restore' ? 'Memulihkan...' : 'Pulihkan (.json)'}</span>
           </button>
         </div>
@@ -444,7 +444,7 @@ export function DatabaseStorageSection({
                   Number(e.target.value) as BackupReminderIntervalDays
                 )
               }
-              className="min-h-[38px] px-3 py-1.5 text-xs font-semibold glass-input rounded-xl text-black dark:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-[#7F0D20]/35"
+              className="min-h-[38px] px-3 py-1.5 text-xs font-semibold glass-input rounded-xl text-black dark:text-white shrink-0 focus:outline-none focus:ring-2 focus:ring-[#0A7B8A]/35"
             >
               <option value={0}>Nonaktif</option>
               <option value={3}>Setiap 3 Hari</option>
