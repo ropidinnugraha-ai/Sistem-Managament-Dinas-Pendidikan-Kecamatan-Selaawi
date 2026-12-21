@@ -1,20 +1,40 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { AlertTriangle, BellRing, Clock, Download, LogIn, Moon, Sun, X } from 'lucide-react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, BellRing, Clock, Download, Moon, Sun } from 'lucide-react';
 import { installGlobalModalIsolation } from './utils/modalIsolation';
-import { AdministrasiView } from './components/AdministrasiView';
 import { BambooBackdrop } from './components/BambooBackdrop';
 import { ConfirmDialog } from './components/ConfirmDialog';
-import { DashboardView } from './components/DashboardView';
 import { FirstLoginCredentialsModal } from './components/FirstLoginCredentialsModal';
-import { KepegawaianView } from './components/KepegawaianView';
-import { KeuanganView } from './components/KeuanganView';
 import { LeftSidebar } from './components/LeftSidebar';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { SettingsView, type WorkspaceAccessRole } from './components/SettingsView';
+import { OfflineSyncModal } from './components/OfflineSyncModal';
+import { SessionExpiredModal } from './components/SessionExpiredModal';
+import type { WorkspaceAccessRole } from './components/SettingsView';
 import { ToastRegion, type ToastItem } from './components/ToastRegion';
 import { TopBar } from './components/TopBar';
+import { ViewLoadingFallback } from './components/ViewLoadingFallback';
 import { LoginScreen } from './components/LoginScreen';
+import { useAdminRowSync } from './hooks/useAdminRowSync';
+import {
+  applyMergedAdminDataset,
+  applySingleRemoteAdminRow,
+  type AdminDatasetSetters,
+} from './utils/appDatasetHelpers';
+
+const DashboardView = lazy(() =>
+  import('./components/DashboardView').then((m) => ({ default: m.DashboardView }))
+);
+const AdministrasiView = lazy(() =>
+  import('./components/AdministrasiView').then((m) => ({ default: m.AdministrasiView }))
+);
+const KepegawaianView = lazy(() =>
+  import('./components/KepegawaianView').then((m) => ({ default: m.KepegawaianView }))
+);
+const KeuanganView = lazy(() =>
+  import('./components/KeuanganView').then((m) => ({ default: m.KeuanganView }))
+);
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
 import {
   SESSION_IDLE_TIMEOUT_MS,
   clearSessionLastActivity,
@@ -160,6 +180,7 @@ import {
   loadTransactions,
   saveClockFormat,
   saveCustomTitle,
+  saveTheme,
 } from './utils/storage';
 import { isSupabaseConfigured } from './utils/supabaseClient';
 import {
@@ -184,6 +205,7 @@ import {
   fetchCloudDaftar1Data,
   fetchCloudKepegawaianData,
   fetchSchoolChangeRequests,
+  flushOfflineSchoolRequests,
   markCloudPasswordUpdated,
   resolveCloudAccountAccess,
   reviewSchoolChangeRequest,
@@ -197,6 +219,15 @@ import {
   type CloudAccountResolution,
   type SchoolChangeRequestRow,
 } from './utils/supabaseMultiSchool';
+import {
+  OFFLINE_QUEUE_UPDATED_EVENT,
+  clearAdminOfflineDirty,
+  getAdminOfflineDirty,
+  isLikelyNetworkError,
+  listOfflineRequests,
+  markAdminOfflineDirty,
+  type QueuedSchoolRequest,
+} from './utils/offlineSyncQueue';
 
 
 type ConfirmState =
@@ -357,6 +388,14 @@ export default function App() {
   const [cloudDaftar1Guru, setCloudDaftar1Guru] = useState<Daftar1GuruItem[]>([]);
   const [schoolChangeRequests, setSchoolChangeRequests] = useState<SchoolChangeRequestRow[]>([]);
   const [cloudRequestsLoading, setCloudRequestsLoading] = useState<boolean>(false);
+  const [offlineQueueTick, setOfflineQueueTick] = useState<number>(0);
+  const [showOfflineSyncModal, setShowOfflineSyncModal] = useState<boolean>(false);
+  const [offlineSyncing, setOfflineSyncing] = useState<boolean>(false);
+  const [offlineSyncError, setOfflineSyncError] = useState<string | null>(null);
+  const wasOfflineRef = useRef<boolean>(
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+  const startupOfflinePromptedForRef = useRef<string | null>(null);
 
   const isCloudSession = Boolean(cloudUserId);
   const isCloudAdmin = Boolean(isCloudSession && cloudAccess?.role === 'admin');
@@ -370,6 +409,34 @@ export default function App() {
     () => schoolChangeRequests.filter((r) => r.status === 'pending').length,
     [schoolChangeRequests]
   );
+
+  const offlineQueuedRequests = useMemo<QueuedSchoolRequest[]>(() => {
+    void offlineQueueTick;
+    if (!cloudUserId || !isCloudSchoolOperator) return [];
+    return listOfflineRequests(cloudUserId);
+  }, [cloudUserId, isCloudSchoolOperator, offlineQueueTick]);
+
+  const adminOfflineDirtyState = useMemo(() => {
+    void offlineQueueTick;
+    if (!cloudUserId || !isCloudAdmin) return null;
+    return getAdminOfflineDirty(cloudUserId);
+  }, [cloudUserId, isCloudAdmin, offlineQueueTick]);
+
+  const offlinePendingCount = isCloudAdmin
+    ? adminOfflineDirtyState?.count ?? 0
+    : isCloudSchoolOperator
+      ? offlineQueuedRequests.length
+      : 0;
+
+  useEffect(() => {
+    const bump = () => setOfflineQueueTick((t) => t + 1);
+    window.addEventListener(OFFLINE_QUEUE_UPDATED_EVENT, bump);
+    window.addEventListener('storage', bump);
+    return () => {
+      window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, bump);
+      window.removeEventListener('storage', bump);
+    };
+  }, []);
 
   const cloudHydratedUserRef = useRef<string | null>(null);
   const cloudKepegawaianBootstrappedRef = useRef<string | null>(null);
@@ -581,7 +648,6 @@ export default function App() {
       setAgendaList(hydrated.agendaList);
       setActivityLogs(hydrated.activityLogs);
       setDashboardNotes(hydrated.dashboardNotes);
-      setTheme(hydrated.theme);
       setBoundFileName(hydrated.boundFileName);
       setLastFileSyncAt(hydrated.lastFileSyncAt);
       setDbHydrated(true);
@@ -678,9 +744,11 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
-    if (!dbHydrated) return;
-    void persistThemeToDB(theme);
-  }, [dbHydrated, theme]);
+  }, [theme]);
+
+  useEffect(() => {
+    setTheme(loadTheme(currentAccount?.id));
+  }, [currentAccount?.id]);
 
   // Auto-sync to bound local file on laptop internal drive whenever data changes
   useEffect(() => {
@@ -729,7 +797,6 @@ export default function App() {
     agendaList,
     activityLogs,
     dashboardNotes,
-    theme,
   ]);
 
   const appendActivityLog = useCallback(
@@ -856,6 +923,10 @@ export default function App() {
     setCloudDaftar1Siswa([]);
     setCloudDaftar1Guru([]);
     setSchoolChangeRequests([]);
+    setShowOfflineSyncModal(false);
+    setOfflineSyncError(null);
+    setOfflineSyncing(false);
+    startupOfflinePromptedForRef.current = null;
     clearSessionLastActivity();
     void signOutSupabase();
     setActiveSessionAccount(null);
@@ -1146,7 +1217,7 @@ export default function App() {
       restored: ReturnType<typeof parseAndValidateDatabaseSnapshot>,
       sourceLabel: string,
       activityType: string,
-      options?: { silent?: boolean }
+      options?: { silent?: boolean; preserveTheme?: boolean }
     ) => {
       setTransactions(restored.transactions);
       setCategories(restored.categories);
@@ -1167,7 +1238,9 @@ export default function App() {
       }
       if (restored.customTitle) saveCustomTitle(restored.customTitle);
       if (restored.clockFormat) saveClockFormat(restored.clockFormat);
-      setTheme(restored.theme);
+      if (!options?.preserveTheme) {
+        setTheme(restored.theme);
+      }
       setEditingTransaction(null);
       if (!options?.silent) {
         appendActivityLog('pengaturan', activityType, sourceLabel, {
@@ -1261,6 +1334,93 @@ export default function App() {
   const applyRestoredSnapshotRef = useRef(applyRestoredDatabaseSnapshot);
   applyRestoredSnapshotRef.current = applyRestoredDatabaseSnapshot;
 
+  const adminDataset = useMemo(
+    () => ({
+      transactions,
+      categories,
+      schools,
+      mediaList,
+      suratList,
+      daftar1List,
+      daftar1SiswaList,
+      daftar1GuruList,
+      profilSekolahList,
+      profilGuruList,
+      profilTendikList,
+      agendaList,
+      activityLogs,
+      dashboardNotes,
+    }),
+    [
+      transactions,
+      categories,
+      schools,
+      mediaList,
+      suratList,
+      daftar1List,
+      daftar1SiswaList,
+      daftar1GuruList,
+      profilSekolahList,
+      profilGuruList,
+      profilTendikList,
+      agendaList,
+      activityLogs,
+      dashboardNotes,
+    ]
+  );
+
+  const adminDatasetSetters = useMemo<AdminDatasetSetters>(
+    () => ({
+      setTransactions,
+      setCategories,
+      setSchools,
+      setMediaList,
+      setSuratList,
+      setDaftar1List,
+      setDaftar1SiswaList,
+      setDaftar1GuruList,
+      setProfilSekolahList,
+      setProfilGuruList,
+      setProfilTendikList,
+      setAgendaList,
+      setActivityLogs,
+      setDashboardNotes,
+    }),
+    []
+  );
+
+  const handleApplyMergedAdminDataset = useCallback(
+    (merged: typeof adminDataset) => {
+      applyMergedAdminDataset(merged, adminDatasetSetters);
+    },
+    [adminDatasetSetters]
+  );
+
+  const handleApplySingleRemoteAdminRow = useCallback(
+    (row: Parameters<typeof applySingleRemoteAdminRow>[0]) => {
+      applySingleRemoteAdminRow(row, adminDatasetSetters);
+    },
+    [adminDatasetSetters]
+  );
+
+  const { pushRowDiffNow } = useAdminRowSync({
+    enabled: Boolean(supabaseConfigured && isCloudAdmin),
+    dbHydrated,
+    cloudUserId,
+    dataset: adminDataset,
+    onApplyMergedDataset: handleApplyMergedAdminDataset,
+    onApplySingleRemoteRow: handleApplySingleRemoteAdminRow,
+    onSynced: (syncedAt) => {
+      lastCloudStampRef.current = syncedAt;
+      setLastCloudSyncAt(syncedAt);
+      setLastCloudSyncAtState(syncedAt);
+    },
+    onSyncError: (msg) => {
+      if (msg) setCloudSyncError(msg);
+    },
+    onSyncingChange: setCloudSyncing,
+  });
+
   // Initial Cloud Hydration when logged in via Supabase (Khusus Admin Utama)
   useEffect(() => {
     if (!dbHydrated || !supabaseConfigured || !cloudUserId || !isCloudAdmin) return;
@@ -1305,7 +1465,9 @@ export default function App() {
         const localMs = localMutationIso ? Date.parse(localMutationIso) || 0 : 0;
         const sameUserBefore = getLastSyncedCloudUserId() === cloudUserId;
 
+        const hasPendingOfflineEdits = Boolean(getAdminOfflineDirty(cloudUserId)?.dirty);
         const shouldPullFromCloud =
+          !hasPendingOfflineEdits &&
           remoteHasAnyData &&
           (!localHasAnyData || !sameUserBefore || remoteMs > localMs);
 
@@ -1315,13 +1477,13 @@ export default function App() {
             remote.data,
             remote.deviceLabel || 'Sistem',
             'Memuat Data',
-            { silent: true }
+            { silent: true, preserveTheme: true }
           );
           lastCloudStampRef.current = remote.clientUpdatedAt;
           setLastCloudSyncAt(remote.clientUpdatedAt);
           setLastCloudSyncAtState(remote.clientUpdatedAt);
           setLastSyncedCloudUserId(cloudUserId);
-        } else {
+        } else if (!hasPendingOfflineEdits) {
           const res = await pushCloudBackup(cloudUserId, localSnapshot, localRecords);
           if (!active) return;
           lastCloudStampRef.current = res.syncedAt;
@@ -1358,6 +1520,7 @@ export default function App() {
       notify: boolean
     ) => {
       if (!remote) return;
+      if (getAdminOfflineDirty(cloudUserId)?.dirty) return;
       if (remote.syncToken && remote.syncToken === localToken) return;
       if (lastCloudStampRef.current === remote.clientUpdatedAt) return;
 
@@ -1366,7 +1529,7 @@ export default function App() {
         remote.data,
         remote.deviceLabel || 'Perangkat Lain',
         'Memuat Data',
-        { silent: true }
+        { silent: true, preserveTheme: true }
       );
       lastCloudStampRef.current = remote.clientUpdatedAt;
       setLastCloudSyncAt(remote.clientUpdatedAt);
@@ -1388,6 +1551,7 @@ export default function App() {
     const handleVisibilityOrOnline = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       if (cloudHydratedUserRef.current !== cloudUserId) return;
+      if (getAdminOfflineDirty(cloudUserId)?.dirty) return;
       void fetchCloudBackup(cloudUserId)
         .then((remote) => {
           if (!remote) return;
@@ -1422,20 +1586,37 @@ export default function App() {
 
     markLocalMutationNow();
 
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      markAdminOfflineDirty(cloudUserId);
+      setCloudSyncError('Tersimpan lokal — menunggu koneksi internet untuk sinkronisasi.');
+      return;
+    }
+
     const timer = window.setTimeout(() => {
       if (Date.now() < suppressCloudPushUntilRef.current) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        markAdminOfflineDirty(cloudUserId);
+        setCloudSyncError('Tersimpan lokal — menunggu koneksi internet untuk sinkronisasi.');
+        return;
+      }
       const snapshot = buildFullSnapshotRef.current();
       setCloudSyncing(true);
       void pushCloudBackup(cloudUserId, snapshot, totalPersistedRecordsRef.current)
         .then((res) => {
+          clearAdminOfflineDirty(cloudUserId);
           lastCloudStampRef.current = res.syncedAt;
           setLastCloudSyncAtState(res.syncedAt);
           setCloudSyncError(null);
         })
         .catch((err) => {
-          setCloudSyncError(
-            err instanceof Error ? err.message : 'Pembaruan data tertunda.'
-          );
+          if (isLikelyNetworkError(err)) {
+            markAdminOfflineDirty(cloudUserId);
+            setCloudSyncError('Tersimpan lokal — menunggu koneksi internet untuk sinkronisasi.');
+          } else {
+            setCloudSyncError(
+              err instanceof Error ? err.message : 'Pembaruan data tertunda.'
+            );
+          }
         })
         .finally(() => {
           setCloudSyncing(false);
@@ -1465,7 +1646,6 @@ export default function App() {
     agendaList,
     activityLogs,
     dashboardNotes,
-    theme,
   ]);
 
   const refreshMultiSchoolData = useCallback(async () => {
@@ -1505,6 +1685,107 @@ export default function App() {
     isCloudSchoolOperator,
     cloudAccess?.schemaMissing,
   ]);
+
+  // Automatically prompt reconnect sync modal when internet returns or pending data exists
+  useEffect(() => {
+    if (!cloudUserId || (!isCloudAdmin && !isCloudSchoolOperator)) return;
+
+    const hasPending = isCloudAdmin
+      ? Boolean(getAdminOfflineDirty(cloudUserId)?.dirty)
+      : listOfflineRequests(cloudUserId).length > 0;
+
+    if (
+      dbHydrated &&
+      hasPending &&
+      (typeof navigator === 'undefined' || navigator.onLine) &&
+      startupOfflinePromptedForRef.current !== cloudUserId
+    ) {
+      startupOfflinePromptedForRef.current = cloudUserId;
+      setOfflineSyncError(null);
+      setShowOfflineSyncModal(true);
+    }
+
+    const handleOffline = () => {
+      wasOfflineRef.current = true;
+    };
+
+    const handleOnline = () => {
+      const stillPending = isCloudAdmin
+        ? Boolean(getAdminOfflineDirty(cloudUserId)?.dirty)
+        : listOfflineRequests(cloudUserId).length > 0;
+      if (stillPending) {
+        setOfflineSyncError(null);
+        setShowOfflineSyncModal(true);
+      }
+      wasOfflineRef.current = false;
+    };
+
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [dbHydrated, cloudUserId, isCloudAdmin, isCloudSchoolOperator]);
+
+  const handleConfirmOfflineSync = useCallback(async () => {
+    if (!cloudUserId) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setOfflineSyncError('Koneksi internet belum tersedia. Coba lagi saat online.');
+      return;
+    }
+
+    setOfflineSyncing(true);
+    setOfflineSyncError(null);
+    try {
+      if (isCloudAdmin) {
+        const rowSyncRes = await pushRowDiffNow();
+        const snapshot = buildFullSnapshotRef.current();
+        const res = await pushCloudBackup(
+          cloudUserId,
+          snapshot,
+          totalPersistedRecordsRef.current
+        );
+        clearAdminOfflineDirty(cloudUserId);
+        const syncedAt = rowSyncRes.handled ? rowSyncRes.syncedAt : res.syncedAt;
+        lastCloudStampRef.current = syncedAt;
+        setLastCloudSyncAtState(syncedAt);
+        setCloudSyncError(null);
+        setShowOfflineSyncModal(false);
+        pushToast('Seluruh perubahan offline berhasil disinkronkan.');
+        return;
+      }
+
+      if (isCloudSchoolOperator) {
+        const result = await flushOfflineSchoolRequests(cloudUserId);
+        await refreshMultiSchoolData();
+        if (result.failed > 0) {
+          setOfflineSyncError(
+            result.lastError ||
+              `${result.failed} pengajuan belum berhasil dikirim. Silakan coba lagi.`
+          );
+          if (result.synced > 0) {
+            pushToast(`${result.synced} pengajuan berhasil disinkronkan.`);
+          }
+          return;
+        }
+        setShowOfflineSyncModal(false);
+        pushToast(
+          result.synced > 0
+            ? `${result.synced} pengajuan offline berhasil disinkronkan ke Admin Utama.`
+            : 'Tidak ada pengajuan tertunda untuk disinkronkan.'
+        );
+      }
+    } catch (err) {
+      setOfflineSyncError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal menyinkronkan data. Pastikan koneksi internet stabil.'
+      );
+    } finally {
+      setOfflineSyncing(false);
+    }
+  }, [cloudUserId, isCloudAdmin, isCloudSchoolOperator, refreshMultiSchoolData, pushToast]);
 
   // Initial load & Realtime sync for 29-School Portal + Admin Approval Queue
   useEffect(() => {
@@ -1767,13 +2048,13 @@ export default function App() {
     setCloudSyncError(null);
     try {
       const snapshot = buildFullSnapshotRef.current();
-      const res = await pushCloudBackup(
-        cloudUserId,
-        snapshot,
-        totalPersistedRecordsRef.current
-      );
-      lastCloudStampRef.current = res.syncedAt;
-      setLastCloudSyncAtState(res.syncedAt);
+      const [rowSyncRes, res] = await Promise.all([
+        pushRowDiffNow(),
+        pushCloudBackup(cloudUserId, snapshot, totalPersistedRecordsRef.current),
+      ]);
+      const syncedAt = rowSyncRes.handled ? rowSyncRes.syncedAt : res.syncedAt;
+      lastCloudStampRef.current = syncedAt;
+      setLastCloudSyncAtState(syncedAt);
       cloudHydratedUserRef.current = cloudUserId;
       if (isCloudAdmin && !cloudAccess?.schemaMissing) {
         await Promise.all([
@@ -1828,7 +2109,8 @@ export default function App() {
       applyRestoredDatabaseSnapshot(
         remote.data,
         remote.deviceLabel || 'Sistem',
-        'Memuat Data'
+        'Memuat Data',
+        { preserveTheme: true }
       );
       lastCloudStampRef.current = remote.clientUpdatedAt;
       setLastCloudSyncAt(remote.clientUpdatedAt);
@@ -5614,11 +5896,15 @@ export default function App() {
   const handleThemeChange = useCallback(
     (nextTheme: ThemeMode) => {
       setTheme(nextTheme);
+      saveTheme(nextTheme, currentAccount?.id);
+      if (!currentAccount?.id && dbHydrated) {
+        void persistThemeToDB(nextTheme);
+      }
       pushToast(
         nextTheme === 'dark' ? 'Mode gelap diaktifkan.' : 'Mode terang diaktifkan.'
       );
     },
-    [pushToast]
+    [currentAccount?.id, dbHydrated, pushToast]
   );
 
   const handleAddCategory = useCallback(
@@ -6236,51 +6522,10 @@ export default function App() {
           onLoginSuccess={handleLoginSuccess}
           onNotify={pushToast}
         />
-        {sessionExpiredOpen &&
-          typeof document !== 'undefined' &&
-          createPortal(
-            <div
-              className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="session-expired-title"
-            >
-              <div className="relative w-full max-w-sm glass-panel rounded-2xl p-6 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.45)] dark:shadow-[0_24px_56px_-14px_rgba(0,0,0,0.85)] border border-rose-500/30 dark:border-rose-400/25 text-center space-y-4">
-                <button
-                  type="button"
-                  onClick={() => setSessionExpiredOpen(false)}
-                  aria-label="Tutup pemberitahuan"
-                  className="absolute top-3.5 right-3.5 w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors"
-                >
-                  <X className="w-4 h-4" aria-hidden="true" />
-                </button>
-                <div className="w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-500/35 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
-                  <Clock className="w-7 h-7" aria-hidden="true" />
-                </div>
-                <div className="space-y-1.5">
-                  <h2
-                    id="session-expired-title"
-                    className="font-display font-bold text-lg text-slate-900 dark:text-white"
-                  >
-                    Sesi Telah Berakhir
-                  </h2>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                    Aplikasi tidak dioperasikan selama lebih dari 2 jam. Demi keamanan
-                    data, silakan masuk kembali ke akun Anda.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSessionExpiredOpen(false)}
-                  className="w-full min-h-[44px] px-4 py-2.5 glass-btn-primary text-white rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <LogIn className="w-4 h-4" aria-hidden="true" />
-                  <span>Kembali ke Halaman Login</span>
-                </button>
-              </div>
-            </div>,
-            document.body
-          )}
+        <SessionExpiredModal
+          open={sessionExpiredOpen}
+          onClose={() => setSessionExpiredOpen(false)}
+        />
       </>
     );
   }
@@ -6543,6 +6788,7 @@ export default function App() {
             }`}
             className="animate-view-enter"
           >
+          <Suspense fallback={<ViewLoadingFallback />}>
           {activeView === 'dashboard' && (
             <DashboardView
               assignedSchool={assignedSchool}
@@ -6781,6 +7027,7 @@ export default function App() {
               onNotify={pushToast}
             />
           )}
+          </Suspense>
           </div>
         </main>
       </div>
@@ -6817,7 +7064,33 @@ export default function App() {
       />
 
       <ToastRegion toasts={toasts} />
-      <OfflineIndicator />
+      <OfflineIndicator
+        pendingCount={offlinePendingCount}
+        onOpenSync={() => {
+          setOfflineSyncError(null);
+          setShowOfflineSyncModal(true);
+        }}
+      />
+      <OfflineSyncModal
+        open={showOfflineSyncModal && offlinePendingCount > 0}
+        accountLabel={
+          isCloudAdmin
+            ? `Admin Utama (${currentAccount?.email || currentAccount?.displayName || ''})`
+            : assignedSchool || currentAccount?.email || currentAccount?.displayName || 'Akun Sekolah'
+        }
+        isAdminMode={isCloudAdmin}
+        pendingCount={offlinePendingCount}
+        queuedRequests={offlineQueuedRequests}
+        syncing={offlineSyncing}
+        error={offlineSyncError}
+        onSyncNow={() => {
+          void handleConfirmOfflineSync();
+        }}
+        onLater={() => {
+          setOfflineSyncError(null);
+          setShowOfflineSyncModal(false);
+        }}
+      />
     </div>
   );
 }

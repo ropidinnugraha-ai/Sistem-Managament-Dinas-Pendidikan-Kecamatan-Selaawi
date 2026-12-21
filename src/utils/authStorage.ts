@@ -51,7 +51,7 @@ const AUTH_STORAGE_KEY = 'catatan_keuangan_auth_config_v1';
 const AUTH_LOGGED_IN_KEY = 'catatan_keuangan_logged_in_v1';
 const SESSION_LAST_ACTIVITY_KEY = 'sima_selaawi_last_activity_v1';
 const USER_PROFILE_STORAGE_KEY = 'catatan_keuangan_user_profile_v1';
-const PROFIL_SEKOLAH_STORAGE_KEY = 'catatan_keuangan_profil_sekolah_v1';
+const PROFIL_SEKOLAH_STORAGE_KEY = 'catatan_keuangan_profil_sekolah';
 const PBKDF2_ITERATIONS = 100000;
 
 export const SESSION_IDLE_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 jam
@@ -60,8 +60,18 @@ export const DEFAULT_ADMIN_USERNAME = 'admin';
 export const DEFAULT_ADMIN_PASSWORD = 'admin';
 export const DEFAULT_USER_USERNAME = 'user';
 export const DEFAULT_USER_PASSWORD = 'user';
-export const DEFAULT_PROFILE_PHOTO_URL =
+const LEGACY_PROFILE_PHOTO_URL =
   '/assets/aistudio/Logo_SiMa_Selaawi__Administrasi_Sekolah_Terintegrasi__1__a710faa3.jpg';
+export const DEFAULT_PROFILE_PHOTO_URL = '/sima-selaawi-logo.png';
+
+function normalizeProfilePhotoUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return DEFAULT_PROFILE_PHOTO_URL;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === LEGACY_PROFILE_PHOTO_URL) {
+    return DEFAULT_PROFILE_PHOTO_URL;
+  }
+  return trimmed;
+}
 
 function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes)
@@ -888,10 +898,7 @@ export function loadUserProfile(account?: LocalAuthAccount | null): UserProfile 
         };
       }
       const parsed = JSON.parse(raw);
-      const storedFoto =
-        typeof parsed.foto === 'string' && parsed.foto.trim()
-          ? parsed.foto
-          : DEFAULT_PROFILE_PHOTO_URL;
+      const storedFoto = normalizeProfilePhotoUrl(parsed.foto);
       return {
         nama:
           typeof parsed.nama === 'string' && parsed.nama.trim()
@@ -934,10 +941,7 @@ export function loadUserProfile(account?: LocalAuthAccount | null): UserProfile 
       return defaultProf;
     }
     const parsed = JSON.parse(raw);
-    const storedFoto =
-      typeof parsed.foto === 'string' && parsed.foto.trim()
-        ? parsed.foto
-        : DEFAULT_PROFILE_PHOTO_URL;
+    const storedFoto = normalizeProfilePhotoUrl(parsed.foto);
     return {
       nama:
         typeof parsed.nama === 'string' && parsed.nama.trim()

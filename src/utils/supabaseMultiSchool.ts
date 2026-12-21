@@ -16,6 +16,14 @@ import {
   extractSupabaseErrorDetails,
   translateSupabaseAuthError,
 } from './supabaseSync';
+import {
+  enqueueOfflineRequest,
+  isLikelyNetworkError,
+  isOfflineQueuedRequestId,
+  listOfflineRequests,
+  removeOfflineRequest,
+  type QueuedSchoolRequest,
+} from './offlineSyncQueue';
 
 export type CloudAccessRole = 'admin' | 'operator' | 'unassigned';
 
@@ -682,9 +690,35 @@ export async function syncAdminDaftar1ToCloud(params: {
   };
 }
 
+function queuedRequestToRow(item: QueuedSchoolRequest): SchoolChangeRequestRow {
+  return {
+    id: item.queueId,
+    schoolKey: item.schoolKey,
+    schoolName: item.schoolName,
+    entityType: item.entityType,
+    action: item.action,
+    recordId: item.recordId,
+    targetLabel: item.targetLabel,
+    beforeData: item.beforeData,
+    afterData: item.afterData,
+    status: 'pending',
+    requestedByUserId: item.userId,
+    requestedByEmail: item.email,
+    reviewedByUserId: null,
+    reviewedByEmail: '',
+    reviewNote: 'Tersimpan offline — menunggu koneksi internet untuk dikirim.',
+    createdAt: item.queuedAt,
+    reviewedAt: null,
+  };
+}
+
 export async function fetchSchoolChangeRequests(): Promise<SchoolChangeRequestRow[]> {
   const client = getSupabaseClient();
   if (!client || !isSupabaseConfigured()) return [];
+
+  const { data: sessionData } = await client.auth.getSession();
+  const userId = sessionData.session?.user?.id ?? null;
+  const offlineRows = userId ? listOfflineRequests(userId).map(queuedRequestToRow) : [];
 
   const { data, error } = await client
     .from('school_change_requests')
@@ -698,9 +732,11 @@ export async function fetchSchoolChangeRequests(): Promise<SchoolChangeRequestRo
     throw new Error(translateSupabaseAuthError(error));
   }
 
-  return (data ?? []).map((row) =>
+  const remoteRows = (data ?? []).map((row) =>
     mapChangeRequestRow(row as Record<string, unknown>)
   );
+
+  return [...offlineRows, ...remoteRows];
 }
 
 export async function submitSchoolChangeRequest(params: {
@@ -729,35 +765,165 @@ export async function submitSchoolChangeRequest(params: {
     throw new Error('Identitas sekolah tidak ditemukan pada akun Anda.');
   }
 
-  const { data, error } = await client
-    .from('school_change_requests')
-    .insert({
-      school_key: schoolKey,
-      school_name: cleanSchoolName,
-      entity_type: params.entityType,
-      action: params.action,
-      record_id: params.recordId,
-      target_label: params.targetLabel.trim().slice(0, 180),
-      before_data: params.beforeData,
-      after_data: params.afterData,
-      status: 'pending',
-      requested_by_user_id: user.id,
-      requested_by_email: (user.email ?? '').trim().toLowerCase(),
-    })
-    .select(
-      'id, school_key, school_name, entity_type, action, record_id, target_label, before_data, after_data, status, requested_by_user_id, requested_by_email, reviewed_by_user_id, reviewed_by_email, review_note, created_at, reviewed_at'
-    )
-    .single();
+  const cleanTargetLabel = params.targetLabel.trim().slice(0, 180);
+  const cleanEmail = (user.email ?? '').trim().toLowerCase();
 
-  if (error || !data) {
-    throw new Error(translateSupabaseAuthError(error));
+  const enqueueAndReturn = (): SchoolChangeRequestRow => {
+    const queued = enqueueOfflineRequest(user.id, {
+      email: cleanEmail,
+      schoolKey,
+      schoolName: cleanSchoolName,
+      entityType: params.entityType,
+      action: params.action,
+      recordId: params.recordId,
+      targetLabel: cleanTargetLabel,
+      beforeData: params.beforeData,
+      afterData: params.afterData,
+    });
+    return queuedRequestToRow(queued);
+  };
+
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return enqueueAndReturn();
   }
 
-  return mapChangeRequestRow(data as Record<string, unknown>);
+  try {
+    const { data, error } = await client
+      .from('school_change_requests')
+      .insert({
+        school_key: schoolKey,
+        school_name: cleanSchoolName,
+        entity_type: params.entityType,
+        action: params.action,
+        record_id: params.recordId,
+        target_label: cleanTargetLabel,
+        before_data: params.beforeData,
+        after_data: params.afterData,
+        status: 'pending',
+        requested_by_user_id: user.id,
+        requested_by_email: cleanEmail,
+      })
+      .select(
+        'id, school_key, school_name, entity_type, action, record_id, target_label, before_data, after_data, status, requested_by_user_id, requested_by_email, reviewed_by_user_id, reviewed_by_email, review_note, created_at, reviewed_at'
+      )
+      .single();
+
+    if (error || !data) {
+      if (isLikelyNetworkError(error)) {
+        return enqueueAndReturn();
+      }
+      throw new Error(translateSupabaseAuthError(error));
+    }
+
+    return mapChangeRequestRow(data as Record<string, unknown>);
+  } catch (err) {
+    if (isLikelyNetworkError(err)) {
+      return enqueueAndReturn();
+    }
+    throw err;
+  }
+}
+
+export async function flushOfflineSchoolRequests(userId: string): Promise<{
+  synced: number;
+  failed: number;
+  syncedRows: SchoolChangeRequestRow[];
+  lastError: string | null;
+}> {
+  const queued = listOfflineRequests(userId);
+  if (queued.length === 0) {
+    return { synced: 0, failed: 0, syncedRows: [], lastError: null };
+  }
+
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    return {
+      synced: 0,
+      failed: queued.length,
+      syncedRows: [],
+      lastError: 'Konfigurasi server belum tersedia.',
+    };
+  }
+
+  const { data: sessionData } = await client.auth.getSession();
+  const user = sessionData.session?.user;
+  if (!user) {
+    return {
+      synced: 0,
+      failed: queued.length,
+      syncedRows: [],
+      lastError: 'Sesi login telah berakhir. Silakan login kembali.',
+    };
+  }
+
+  // Send oldest first so edits remain ordered chronologically
+  const fifo = [...queued].reverse();
+  let synced = 0;
+  let failed = 0;
+  let lastError: string | null = null;
+  const syncedRows: SchoolChangeRequestRow[] = [];
+
+  for (const item of fifo) {
+    try {
+      const { data, error } = await client
+        .from('school_change_requests')
+        .insert({
+          school_key: item.schoolKey,
+          school_name: item.schoolName,
+          entity_type: item.entityType,
+          action: item.action,
+          record_id: item.recordId,
+          target_label: item.targetLabel,
+          before_data: item.beforeData,
+          after_data: item.afterData,
+          status: 'pending',
+          requested_by_user_id: user.id,
+          requested_by_email: (user.email ?? item.email ?? '').trim().toLowerCase(),
+        })
+        .select(
+          'id, school_key, school_name, entity_type, action, record_id, target_label, before_data, after_data, status, requested_by_user_id, requested_by_email, reviewed_by_user_id, reviewed_by_email, review_note, created_at, reviewed_at'
+        )
+        .single();
+
+      if (error || !data) {
+        failed++;
+        lastError = translateSupabaseAuthError(error);
+        if (isLikelyNetworkError(error)) {
+          // Stop early if connection dropped again; keep remaining queued
+          failed += fifo.length - (synced + failed);
+          break;
+        }
+        continue;
+      }
+
+      removeOfflineRequest(userId, item.queueId);
+      syncedRows.push(mapChangeRequestRow(data as Record<string, unknown>));
+      synced++;
+    } catch (err) {
+      failed++;
+      lastError =
+        err instanceof Error ? err.message : 'Gagal mengirim pengajuan ke server.';
+      if (isLikelyNetworkError(err)) {
+        failed += fifo.length - (synced + failed);
+        break;
+      }
+    }
+  }
+
+  return { synced, failed, syncedRows, lastError };
 }
 
 export async function cancelPendingSchoolChangeRequest(requestId: string): Promise<void> {
   const client = getSupabaseClient();
+  if (isOfflineQueuedRequestId(requestId)) {
+    const userId = client
+      ? (await client.auth.getSession()).data.session?.user?.id ?? null
+      : null;
+    if (userId) {
+      removeOfflineRequest(userId, requestId);
+    }
+    return;
+  }
   if (!client || !isSupabaseConfigured()) {
     throw new Error('Konfigurasi Supabase belum tersedia.');
   }

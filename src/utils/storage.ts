@@ -174,8 +174,19 @@ export function saveTransactions(items: Transaction[]): void {
   }
 }
 
-export function loadTheme(): ThemeMode {
+function getThemeStorageKey(accountId?: string | null): string {
+  const cleaned = typeof accountId === 'string' ? accountId.trim() : '';
+  return cleaned ? `${THEME_STORAGE_KEY}_acc_${cleaned}` : THEME_STORAGE_KEY;
+}
+
+export function loadTheme(accountId?: string | null): ThemeMode {
   try {
+    if (accountId && accountId.trim()) {
+      const accountRaw = localStorage.getItem(getThemeStorageKey(accountId));
+      if (accountRaw === 'light' || accountRaw === 'dark') {
+        return accountRaw;
+      }
+    }
     const raw = localStorage.getItem(THEME_STORAGE_KEY);
     return raw === 'light' ? 'light' : 'dark';
   } catch {
@@ -183,9 +194,9 @@ export function loadTheme(): ThemeMode {
   }
 }
 
-export function saveTheme(theme: ThemeMode): void {
+export function saveTheme(theme: ThemeMode, accountId?: string | null): void {
   try {
-    localStorage.setItem(THEME_STORAGE_KEY, theme);
+    localStorage.setItem(getThemeStorageKey(accountId), theme);
   } catch {
     // Ignore storage quota errors cleanly
   }
@@ -296,13 +307,16 @@ export function saveSchools(schools: SchoolItem[]): void {
 
 export function loadMedia(): MediaItem[] {
   try {
-    const raw =
-      localStorage.getItem(MEDIA_STORAGE_KEY) ??
-      localStorage.getItem(LEGACY_KORAN_STORAGE_KEY);
+    const currentRaw = localStorage.getItem(MEDIA_STORAGE_KEY);
+    const legacyRaw = currentRaw === null ? localStorage.getItem(LEGACY_KORAN_STORAGE_KEY) : null;
+    const raw = currentRaw ?? legacyRaw;
+    if (localStorage.getItem('catatan_keuangan_profil_sekolah_v1') !== null) {
+      localStorage.removeItem('catatan_keuangan_profil_sekolah_v1');
+    }
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return sortMediaItems(
+    const normalized = sortMediaItems(
       parsed
         .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
         .filter(
@@ -318,6 +332,13 @@ export function loadMedia(): MediaItem[] {
           nominal: item.nominal as number,
         }))
     );
+    if (legacyRaw !== null && currentRaw === null) {
+      localStorage.setItem(MEDIA_STORAGE_KEY, JSON.stringify(normalized));
+      localStorage.removeItem(LEGACY_KORAN_STORAGE_KEY);
+    } else if (currentRaw !== null && localStorage.getItem(LEGACY_KORAN_STORAGE_KEY) !== null) {
+      localStorage.removeItem(LEGACY_KORAN_STORAGE_KEY);
+    }
+    return normalized;
   } catch {
     return [];
   }
@@ -326,6 +347,7 @@ export function loadMedia(): MediaItem[] {
 export function saveMedia(items: MediaItem[]): void {
   try {
     localStorage.setItem(MEDIA_STORAGE_KEY, JSON.stringify(sortMediaItems(items)));
+    localStorage.removeItem(LEGACY_KORAN_STORAGE_KEY);
   } catch {
     // Ignore storage quota errors cleanly
   }

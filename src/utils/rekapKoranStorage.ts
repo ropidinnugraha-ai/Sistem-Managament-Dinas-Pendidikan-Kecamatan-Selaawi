@@ -845,6 +845,16 @@ function safeWriteLocalStorage(key: string, value: string): void {
   }
 }
 
+function safeRemoveLocalStorage(key: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage cleanup errors
+  }
+}
+
 function loadYearMap(): Record<string, RekapKoranState> {
   if (memoryRekapYearMap !== null) {
     return { ...memoryRekapYearMap };
@@ -873,6 +883,11 @@ function loadYearMap(): Record<string, RekapKoranState> {
 
 function saveYearMap(map: Record<string, RekapKoranState>): void {
   memoryRekapYearMap = { ...map };
+  if (rekapDbPersister) {
+    // IndexedDB holds the canonical multi-year map; avoid duplicating all years in 5MB localStorage.
+    safeRemoveLocalStorage(REKAP_KORAN_YEAR_MAP_KEY);
+    return;
+  }
   safeWriteLocalStorage(REKAP_KORAN_YEAR_MAP_KEY, JSON.stringify(map));
 }
 
@@ -918,7 +933,12 @@ export function hydrateRekapKoranFromDB(
     memoryActiveRekapState = resolvedActive;
     memoryRekapYearMap = mergedMap;
     safeWriteLocalStorage(REKAP_KORAN_STORAGE_KEY, JSON.stringify(resolvedActive));
-    safeWriteLocalStorage(REKAP_KORAN_YEAR_MAP_KEY, JSON.stringify(mergedMap));
+    if (rekapDbPersister) {
+      rekapDbPersister(resolvedActive, mergedMap);
+      safeRemoveLocalStorage(REKAP_KORAN_YEAR_MAP_KEY);
+    } else {
+      safeWriteLocalStorage(REKAP_KORAN_YEAR_MAP_KEY, JSON.stringify(mergedMap));
+    }
     notifyRekapUpdated('restore');
     return { active: resolvedActive, yearMap: mergedMap, restoredFromDb: true };
   }
@@ -958,6 +978,7 @@ export function loadRekapKoranState(): RekapKoranState {
     if (!map[String(normalized.tahun)]) {
       map[String(normalized.tahun)] = normalized;
       saveYearMap(map);
+      rekapDbPersister?.(normalized, map);
     }
     return normalized;
   } catch {

@@ -950,6 +950,62 @@ grant execute on function public.mark_cloud_password_updated() to authenticated;
 grant execute on function public.review_school_change_request(uuid, text, text) to authenticated;
 
 -- ============================================================================
+-- 4b. Tabel Sinkronisasi Admin Per Baris (Bebas Bentrok Antar Perangkat)
+-- ============================================================================
+create table if not exists public.cloud_admin_records (
+  owner_user_id uuid not null references auth.users (id) on delete cascade,
+  entity_type text not null check (
+    entity_type in (
+      'transaction',
+      'school',
+      'media',
+      'surat',
+      'agenda',
+      'activity_log',
+      'dashboard_note',
+      'daftar1_tendik',
+      'daftar1_guru',
+      'daftar1_siswa',
+      'profil_sekolah',
+      'profil_guru',
+      'profil_tendik',
+      'meta'
+    )
+  ),
+  record_id text not null,
+  payload jsonb not null default '{}'::jsonb,
+  is_deleted boolean not null default false,
+  device_label text not null default '',
+  sync_token text not null default '',
+  client_updated_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (owner_user_id, entity_type, record_id)
+);
+
+create index if not exists idx_cloud_admin_records_owner_updated
+  on public.cloud_admin_records (owner_user_id, client_updated_at desc);
+
+grant select, insert, update, delete on table public.cloud_admin_records to authenticated;
+alter table public.cloud_admin_records enable row level security;
+
+drop policy if exists "cloud_admin_records_all_admin" on public.cloud_admin_records;
+create policy "cloud_admin_records_all_admin"
+  on public.cloud_admin_records
+  for all
+  to authenticated
+  using (
+    public.is_cloud_admin() and owner_user_id = auth.uid()
+  )
+  with check (
+    public.is_cloud_admin() and owner_user_id = auth.uid()
+  );
+
+drop trigger if exists trg_cloud_admin_records_updated_at on public.cloud_admin_records;
+create trigger trg_cloud_admin_records_updated_at
+  before update on public.cloud_admin_records
+  for each row execute function public.set_generic_updated_at();
+
+-- ============================================================================
 -- 5. Aktifkan Supabase Realtime untuk Sinkronisasi Instan 29 Sekolah & Admin
 -- ============================================================================
 do $$
@@ -957,6 +1013,7 @@ declare
   t text;
   tables text[] := array[
     'app_user_backups',
+    'cloud_admin_records',
     'cloud_school_accounts',
     'cloud_profil_sekolah',
     'cloud_profil_guru',

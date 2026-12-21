@@ -18,6 +18,14 @@ export interface AppBackgroundSettings {
 export const BACKGROUND_SETTINGS_STORAGE_KEY = 'catatan_keuangan_backgrounds_v1';
 export const BACKGROUND_UPDATED_EVENT = 'background-settings-updated';
 
+const IDB_NAME = 'CatatanKeuanganSelaawiDB';
+const IDB_VERSION = 1;
+const IDB_META_STORE = 'meta';
+const IDB_BG_KEY = 'background_settings_v1';
+
+let memoryBackgroundSettings: AppBackgroundSettings | null = null;
+let bgHydrationStarted = false;
+
 export function createDefaultLayerConfig(target: BackgroundTarget): BackgroundLayerConfig {
   return {
     imageDataUrl: '',
@@ -26,6 +34,13 @@ export function createDefaultLayerConfig(target: BackgroundTarget): BackgroundLa
     offsetX: 0,
     offsetY: 0,
     opacity: target === 'login' ? 55 : 45,
+  };
+}
+
+function createDefaultBackgroundSettings(): AppBackgroundSettings {
+  return {
+    page: createDefaultLayerConfig('page'),
+    login: createDefaultLayerConfig('login'),
   };
 }
 
@@ -57,40 +72,171 @@ function normalizeLayerConfig(
   };
 }
 
-export function loadBackgroundSettings(): AppBackgroundSettings {
+function normalizeBackgroundSettings(raw: unknown): AppBackgroundSettings {
+  if (!raw || typeof raw !== 'object') {
+    return createDefaultBackgroundSettings();
+  }
+  const parsed = raw as Record<string, unknown>;
+  return {
+    page: normalizeLayerConfig(parsed.page, 'page'),
+    login: normalizeLayerConfig(parsed.login, 'login'),
+  };
+}
+
+function openBgDatabase(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB tidak tersedia.'));
+      return;
+    }
+    const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('transactions')) {
+        const txStore = db.createObjectStore('transactions', { keyPath: 'id' });
+        txStore.createIndex('tanggal', 'tanggal', { unique: false });
+      }
+      if (!db.objectStoreNames.contains('schools')) {
+        db.createObjectStore('schools', { keyPath: 'nama' });
+      }
+      if (!db.objectStoreNames.contains('media')) {
+        db.createObjectStore('media', { keyPath: 'nama' });
+      }
+      if (!db.objectStoreNames.contains(IDB_META_STORE)) {
+        db.createObjectStore(IDB_META_STORE, { keyPath: 'key' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error('Gagal membuka IndexedDB.'));
+  });
+}
+
+async function readBgFromIndexedDB(): Promise<AppBackgroundSettings | null> {
+  const db = await openBgDatabase();
   try {
-    const raw = localStorage.getItem(BACKGROUND_SETTINGS_STORAGE_KEY);
-    if (!raw) {
-      return {
-        page: createDefaultLayerConfig('page'),
-        login: createDefaultLayerConfig('login'),
+    return await new Promise<AppBackgroundSettings | null>((resolve, reject) => {
+      const tx = db.transaction(IDB_META_STORE, 'readonly');
+      const req = tx.objectStore(IDB_META_STORE).get(IDB_BG_KEY);
+      req.onsuccess = () => {
+        const entry = req.result as { key: string; value?: unknown } | undefined;
+        resolve(entry && entry.value ? normalizeBackgroundSettings(entry.value) : null);
       };
-    }
-    const parsed = JSON.parse(raw) as Record<string, unknown> | null;
-    if (!parsed || typeof parsed !== 'object') {
-      return {
-        page: createDefaultLayerConfig('page'),
-        login: createDefaultLayerConfig('login'),
-      };
-    }
-    return {
-      page: normalizeLayerConfig(parsed.page, 'page'),
-      login: normalizeLayerConfig(parsed.login, 'login'),
-    };
-  } catch {
-    return {
-      page: createDefaultLayerConfig('page'),
-      login: createDefaultLayerConfig('login'),
-    };
+      req.onerror = () => reject(req.error ?? new Error('Gagal membaca background dari IndexedDB.'));
+    });
+  } finally {
+    db.close();
   }
 }
 
-export function saveBackgroundSettings(settings: AppBackgroundSettings): boolean {
+async function writeBgToIndexedDB(settings: AppBackgroundSettings): Promise<void> {
+  const db = await openBgDatabase();
   try {
-    localStorage.setItem(BACKGROUND_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event(BACKGROUND_UPDATED_EVENT));
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(IDB_META_STORE, 'readwrite');
+      tx.objectStore(IDB_META_STORE).put({ key: IDB_BG_KEY, value: settings });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error('Gagal menyimpan background ke IndexedDB.'));
+      tx.onabort = () => reject(tx.error ?? new Error('Transaksi background dibatalkan.'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+function dispatchBgUpdated(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(BACKGROUND_UPDATED_EVENT));
+  }
+}
+
+function readLegacyLocalStorageBg(): AppBackgroundSettings | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(BACKGROUND_SETTINGS_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    return normalizeBackgroundSettings(parsed);
+  } catch {
+    return null;
+  }
+}
+
+function ensureBackgroundHydration(): void {
+  if (bgHydrationStarted || typeof window === 'undefined' || typeof indexedDB === 'undefined') {
+    return;
+  }
+  bgHydrationStarted = true;
+
+  void (async () => {
+    try {
+      const fromIdb = await readBgFromIndexedDB();
+      if (fromIdb) {
+        memoryBackgroundSettings = fromIdb;
+        try {
+          localStorage.removeItem(BACKGROUND_SETTINGS_STORAGE_KEY);
+        } catch {
+          // Ignore cleanup errors
+        }
+        dispatchBgUpdated();
+        return;
+      }
+
+      const legacy = readLegacyLocalStorageBg();
+      if (legacy) {
+        memoryBackgroundSettings = legacy;
+        await writeBgToIndexedDB(legacy);
+        try {
+          localStorage.removeItem(BACKGROUND_SETTINGS_STORAGE_KEY);
+        } catch {
+          // Ignore cleanup errors
+        }
+        dispatchBgUpdated();
+      }
+    } catch {
+      // Keep localStorage fallback intact if IndexedDB fails
     }
+  })();
+}
+
+export function loadBackgroundSettings(): AppBackgroundSettings {
+  ensureBackgroundHydration();
+  if (memoryBackgroundSettings) {
+    return memoryBackgroundSettings;
+  }
+  const legacy = readLegacyLocalStorageBg();
+  if (legacy) {
+    memoryBackgroundSettings = legacy;
+    return legacy;
+  }
+  return createDefaultBackgroundSettings();
+}
+
+export function saveBackgroundSettings(settings: AppBackgroundSettings): boolean {
+  const normalized = normalizeBackgroundSettings(settings);
+  memoryBackgroundSettings = normalized;
+  dispatchBgUpdated();
+
+  if (typeof indexedDB !== 'undefined') {
+    void writeBgToIndexedDB(normalized)
+      .then(() => {
+        try {
+          localStorage.removeItem(BACKGROUND_SETTINGS_STORAGE_KEY);
+        } catch {
+          // Ignore cleanup errors
+        }
+      })
+      .catch(() => {
+        try {
+          localStorage.setItem(BACKGROUND_SETTINGS_STORAGE_KEY, JSON.stringify(normalized));
+        } catch {
+          // Ignore quota error
+        }
+      });
+    return true;
+  }
+
+  try {
+    localStorage.setItem(BACKGROUND_SETTINGS_STORAGE_KEY, JSON.stringify(normalized));
     return true;
   } catch {
     return false;
