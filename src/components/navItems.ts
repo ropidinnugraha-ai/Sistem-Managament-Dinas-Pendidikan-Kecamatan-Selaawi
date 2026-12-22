@@ -87,6 +87,11 @@ export const ADMINISTRASI_SUBMENUS: SubMenuItemConfig<AdministrasiTab>[] = [
     label: 'Rapat',
     icon: Users,
   },
+  {
+    id: 'rekap-pembayaran',
+    label: 'Rekap Pembayaran',
+    icon: Wallet,
+  },
 ];
 
 export const KEPEGAWAIAN_SUBMENUS: SubMenuItemConfig<KepegawaianTab>[] = [

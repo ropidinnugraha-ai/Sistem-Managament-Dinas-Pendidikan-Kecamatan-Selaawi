@@ -950,6 +950,100 @@ grant execute on function public.mark_cloud_password_updated() to authenticated;
 grant execute on function public.review_school_change_request(uuid, text, text) to authenticated;
 
 -- ============================================================================
+-- 4a. Tabel Sinkronisasi Data Rapat Admin -> 29 Akun Sekolah (Baca Saja)
+-- ============================================================================
+create table if not exists public.cloud_rapat (
+  id text primary key,
+  school_key text not null default '',
+  school_name text not null default '',
+  payload jsonb not null,
+  updated_by uuid references auth.users (id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_cloud_rapat_school_key
+  on public.cloud_rapat (school_key);
+
+drop trigger if exists trg_cloud_rapat_updated_at on public.cloud_rapat;
+create trigger trg_cloud_rapat_updated_at
+  before update on public.cloud_rapat
+  for each row
+  execute function public.set_generic_updated_at();
+
+grant select, insert, update, delete on table public.cloud_rapat to authenticated;
+alter table public.cloud_rapat enable row level security;
+
+drop policy if exists "cloud_rapat_select" on public.cloud_rapat;
+create policy "cloud_rapat_select"
+  on public.cloud_rapat
+  for select
+  to authenticated
+  using (
+    public.is_cloud_admin()
+    or (
+      public.is_active_school_operator()
+      and (school_key = '' or school_key = public.current_user_school_key())
+    )
+  );
+
+drop policy if exists "cloud_rapat_write_admin" on public.cloud_rapat;
+create policy "cloud_rapat_write_admin"
+  on public.cloud_rapat
+  for all
+  to authenticated
+  using (public.is_cloud_admin())
+  with check (public.is_cloud_admin());
+
+-- ============================================================================
+-- 4a-2. Tabel Sinkronisasi Rekap Pembayaran Sekolah Admin -> Akun Sekolah (Baca Saja)
+-- ============================================================================
+create table if not exists public.cloud_rekap_pembayaran_sekolah (
+  id text primary key,
+  tahun integer not null,
+  school_key text not null,
+  nama_sekolah text not null,
+  payload jsonb not null,
+  updated_by uuid references auth.users (id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_cloud_rekap_pembayaran_school_key
+  on public.cloud_rekap_pembayaran_sekolah (school_key);
+
+create index if not exists idx_cloud_rekap_pembayaran_tahun
+  on public.cloud_rekap_pembayaran_sekolah (tahun);
+
+drop trigger if exists trg_cloud_rekap_pembayaran_updated_at on public.cloud_rekap_pembayaran_sekolah;
+create trigger trg_cloud_rekap_pembayaran_updated_at
+  before update on public.cloud_rekap_pembayaran_sekolah
+  for each row
+  execute function public.set_generic_updated_at();
+
+grant select, insert, update, delete on table public.cloud_rekap_pembayaran_sekolah to authenticated;
+alter table public.cloud_rekap_pembayaran_sekolah enable row level security;
+
+drop policy if exists "cloud_rekap_pembayaran_select" on public.cloud_rekap_pembayaran_sekolah;
+create policy "cloud_rekap_pembayaran_select"
+  on public.cloud_rekap_pembayaran_sekolah
+  for select
+  to authenticated
+  using (
+    public.is_cloud_admin()
+    or (
+      public.is_active_school_operator()
+      and school_key = public.current_user_school_key()
+    )
+  );
+
+drop policy if exists "cloud_rekap_pembayaran_write_admin" on public.cloud_rekap_pembayaran_sekolah;
+create policy "cloud_rekap_pembayaran_write_admin"
+  on public.cloud_rekap_pembayaran_sekolah
+  for all
+  to authenticated
+  using (public.is_cloud_admin())
+  with check (public.is_cloud_admin());
+
+-- ============================================================================
 -- 4b. Tabel Sinkronisasi Admin Per Baris (Bebas Bentrok Antar Perangkat)
 -- ============================================================================
 create table if not exists public.cloud_admin_records (
@@ -1021,6 +1115,8 @@ declare
     'cloud_daftar1_siswa',
     'cloud_daftar1_guru',
     'cloud_daftar1_tendik',
+    'cloud_rapat',
+    'cloud_rekap_pembayaran_sekolah',
     'school_change_requests'
   ];
 begin

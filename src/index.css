@@ -717,7 +717,7 @@ body[data-modal-open='true'] {
 @keyframes simaToastIn {
   from {
     opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.94);
+    transform: translate3d(0, -10px, 0) scale(0.95);
   }
   to {
     opacity: 1;

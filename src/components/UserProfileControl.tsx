@@ -26,6 +26,7 @@ interface UserProfileControlProps {
   currentAccount?: LocalAuthAccount | null;
   workspaceRole?: 'admin' | 'operator' | 'unauthorized';
   assignedSchool?: string | null;
+  isPreviewingSchool?: boolean;
   onOpenAccountSettings?: () => void;
   onLogout?: () => void;
   onNotify?: (message: string, variant?: 'success' | 'error') => void;
@@ -36,6 +37,7 @@ export function UserProfileControl({
   currentAccount = null,
   workspaceRole,
   assignedSchool = null,
+  isPreviewingSchool = false,
   onOpenAccountSettings,
   onLogout,
   onNotify,
@@ -156,19 +158,21 @@ export function UserProfileControl({
               {currentAccount?.displayName || userProfile.nama}
             </span>
             <span className="block font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 leading-tight tabular-nums">
-              {currentAccount
-                ? `${
-                    currentAccount.role === 'admin'
-                      ? 'Admin'
-                      : assignedSchool
-                        ? `Operator · ${assignedSchool}`
-                        : 'Operator'
-                  } · @${currentAccount.username}`
-                : userProfile.nip
-                  ? `NIP. ${userProfile.nip}`
-                  : workspaceRole === 'admin'
-                    ? 'Administrator'
-                    : 'Pengguna Lokal'}
+              {isPreviewingSchool && assignedSchool
+                ? `Pratinjau · ${assignedSchool}`
+                : currentAccount
+                  ? `${
+                      currentAccount.role === 'admin'
+                        ? 'Admin'
+                        : assignedSchool
+                          ? `Operator · ${assignedSchool}`
+                          : 'Operator'
+                    } · @${currentAccount.username}`
+                  : userProfile.nip
+                    ? `NIP. ${userProfile.nip}`
+                    : workspaceRole === 'admin'
+                      ? 'Administrator'
+                      : 'Pengguna Lokal'}
             </span>
           </div>
         </button>

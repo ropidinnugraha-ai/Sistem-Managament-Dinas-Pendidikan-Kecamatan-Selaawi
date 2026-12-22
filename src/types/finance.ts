@@ -7,7 +7,7 @@ export type ActiveView =
   | 'keuangan'
   | 'pengaturan';
 
-export type AdministrasiTab = 'surat' | 'daftar-1' | 'rapat';
+export type AdministrasiTab = 'surat' | 'daftar-1' | 'rapat' | 'rekap-pembayaran';
 
 export type KepegawaianTab =
   | 'profil-sekolah'

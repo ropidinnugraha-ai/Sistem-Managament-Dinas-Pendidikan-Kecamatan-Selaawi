@@ -2368,3 +2368,90 @@ export function deletePengeluaranTransactionsBatch(
   return uniqueIds.reduce((acc, id) => deletePengeluaranTransaction(acc, id), state);
 }
 
+export interface SchoolPaymentTransactionItem {
+  id: string;
+  tanggal: string;
+  isoDate: string;
+  bulanKey: MonthKey;
+  nominal: number;
+  keterangan: string;
+  category: string;
+}
+
+export interface SchoolPaymentRecord {
+  tahun: number;
+  schoolKey: string;
+  namaSekolah: string;
+  tarifBulanan: number;
+  bulan: MonthlyAmounts;
+  keterangan: string;
+  transactions: SchoolPaymentTransactionItem[];
+}
+
+export function buildSchoolPaymentRecordsFromRekapState(
+  state: RekapKoranState
+): SchoolPaymentRecord[] {
+  const txIndex = buildSdMonthlyTransactionIndex(state);
+  const results: SchoolPaymentRecord[] = [];
+
+  for (const row of state.penerimaanSd) {
+    const namaSekolah = canonicalizeSchoolName(row.namaSekolah);
+    const schoolKey = normalizeSchoolKey(namaSekolah);
+    if (!namaSekolah || !schoolKey) continue;
+
+    const transactions: SchoolPaymentTransactionItem[] = [];
+    for (const mKey of MONTH_KEYS) {
+      const details = txIndex[`${row.id}:${mKey}`] ?? [];
+      for (const detail of details) {
+        transactions.push({
+          id: `${detail.item.id}:${mKey}`,
+          tanggal: detail.item.tanggal || '',
+          isoDate: detail.isoDate || '',
+          bulanKey: mKey,
+          nominal: Math.max(0, Math.round(detail.allocatedAmount || 0)),
+          keterangan: detail.item.keterangan || '',
+          category: detail.item.category || '',
+        });
+      }
+    }
+
+    transactions.sort(
+      (a, b) =>
+        b.isoDate.localeCompare(a.isoDate) ||
+        MONTH_KEYS.indexOf(b.bulanKey) - MONTH_KEYS.indexOf(a.bulanKey)
+    );
+
+    results.push({
+      tahun: state.tahun,
+      schoolKey,
+      namaSekolah,
+      tarifBulanan: Math.max(0, Math.round(row.tarifBulanan || 0)),
+      bulan: { ...createEmptyMonthlyAmounts(), ...row.bulan },
+      keterangan: row.keterangan || '',
+      transactions,
+    });
+  }
+
+  return results;
+}
+
+export function buildSchoolPaymentRecordsForSchool(
+  states: RekapKoranState[],
+  assignedSchool: string
+): SchoolPaymentRecord[] {
+  const targetKey = normalizeSchoolKey(canonicalizeSchoolName(assignedSchool));
+  if (!targetKey) return [];
+
+  const records: SchoolPaymentRecord[] = [];
+  for (const state of states) {
+    const fromYear = buildSchoolPaymentRecordsFromRekapState(state);
+    const matched = fromYear.find((r) => r.schoolKey === targetKey);
+    if (matched) {
+      records.push(matched);
+    }
+  }
+
+  return records.sort((a, b) => b.tahun - a.tahun);
+}
+
+

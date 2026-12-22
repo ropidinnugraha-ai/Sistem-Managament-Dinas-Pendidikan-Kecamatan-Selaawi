@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, BellRing, Clock, Download, Moon, Sun } from 'lucide-react';
+import { AlertTriangle, BellRing, Clock, Download, Eye, EyeOff, Moon, Sun } from 'lucide-react';
 import { installGlobalModalIsolation } from './utils/modalIsolation';
 import { BambooBackdrop } from './components/BambooBackdrop';
 import { ConfirmDialog } from './components/ConfirmDialog';
@@ -7,6 +7,7 @@ import { FirstLoginCredentialsModal } from './components/FirstLoginCredentialsMo
 import { LeftSidebar } from './components/LeftSidebar';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { OfflineSyncModal } from './components/OfflineSyncModal';
+import { buildPreviewSchoolOptions } from './components/SchoolPreviewControl';
 import { SessionExpiredModal } from './components/SessionExpiredModal';
 import type { WorkspaceAccessRole } from './components/SettingsView';
 import { ToastRegion, type ToastItem } from './components/ToastRegion';
@@ -139,6 +140,7 @@ import {
   MONTH_KEYS,
   REKAP_KORAN_UPDATED_EVENT,
   applyRekapKoranStatesFromBackup,
+  buildSchoolPaymentRecordsForSchool,
   canonicalizeMediaName,
   doesTextMatchSchoolName,
   loadAllRekapKoranStates,
@@ -153,6 +155,7 @@ import {
   type RekapPembayaranKoranRow,
   type RekapPenerimaanSdRow,
   type RekapPengeluaranItem,
+  type SchoolPaymentRecord,
 } from './utils/rekapKoranStorage';
 import {
   canonicalizeSchoolName,
@@ -209,6 +212,8 @@ import {
   cancelPendingSchoolChangeRequest,
   fetchCloudDaftar1Data,
   fetchCloudKepegawaianData,
+  fetchCloudRapatData,
+  fetchCloudSchoolPaymentRecords,
   fetchSchoolChangeRequests,
   flushOfflineSchoolRequests,
   markCloudPasswordUpdated,
@@ -218,9 +223,13 @@ import {
   submitSchoolChangeRequest,
   subscribeCloudDaftar1Realtime,
   subscribeCloudKepegawaianRealtime,
+  subscribeCloudRapatRealtime,
+  subscribeCloudSchoolPaymentsRealtime,
   subscribeSchoolChangeRequestsRealtime,
   syncAdminDaftar1ToCloud,
   syncAdminKepegawaianToCloud,
+  syncAdminRapatToCloud,
+  syncAdminSchoolPaymentsToCloud,
   type CloudAccountResolution,
   type SchoolChangeRequestRow,
 } from './utils/supabaseMultiSchool';
@@ -263,6 +272,15 @@ export default function App() {
     const localSchool = currentAccount.assignedSchool?.trim();
     return localSchool || null;
   }, [currentAccount]);
+
+  const [previewSchool, setPreviewSchool] = useState<string | null>(null);
+  const prePreviewNavRef = useRef<{
+    view: ActiveView;
+    administrasiTab: AdministrasiTab;
+    kepegawaianTab: KepegawaianTab;
+    keuanganTab: KeuanganTab;
+    settingsTab: SettingsTab;
+  } | null>(null);
 
   const [transactions, setTransactions] = useState<Transaction[]>(() => loadTransactions());
   const [categories, setCategories] = useState<CategoryConfig>(() => loadCategories());
@@ -316,7 +334,7 @@ export default function App() {
   const [administrasiTab, setAdministrasiTab] = useState<AdministrasiTab>(() => {
     if (typeof window === 'undefined') return 'surat';
     const tab = new URLSearchParams(window.location.search).get('tab');
-    if (tab === 'daftar-1' || tab === 'rapat') return tab;
+    if (tab === 'daftar-1' || tab === 'rapat' || tab === 'rekap-pembayaran') return tab;
     return 'surat';
   });
   const [daftar1Category, setDaftar1Category] = useState<Daftar1Category>('siswa');
@@ -399,6 +417,9 @@ export default function App() {
   const [cloudDaftar1List, setCloudDaftar1List] = useState<Daftar1Item[]>([]);
   const [cloudDaftar1Siswa, setCloudDaftar1Siswa] = useState<Daftar1SiswaItem[]>([]);
   const [cloudDaftar1Guru, setCloudDaftar1Guru] = useState<Daftar1GuruItem[]>([]);
+  const [cloudRapatList, setCloudRapatList] = useState<RapatItem[]>([]);
+  const [cloudSchoolPayments, setCloudSchoolPayments] = useState<SchoolPaymentRecord[]>([]);
+  const [rekapTick, setRekapTick] = useState<number>(0);
   const [schoolChangeRequests, setSchoolChangeRequests] = useState<SchoolChangeRequestRow[]>([]);
   const [cloudRequestsLoading, setCloudRequestsLoading] = useState<boolean>(false);
   const [offlineQueueTick, setOfflineQueueTick] = useState<number>(0);
@@ -418,9 +439,34 @@ export default function App() {
   const isCloudUnassigned = Boolean(
     isCloudSession && cloudAccess && cloudAccess.role === 'unassigned'
   );
-  const pendingApprovalCount = useMemo(
-    () => schoolChangeRequests.filter((r) => r.status === 'pending').length,
-    [schoolChangeRequests]
+  const canPreviewSchool = workspaceRole === 'admin';
+  const isPreviewingSchool = Boolean(canPreviewSchool && previewSchool);
+  const effectiveWorkspaceRole: WorkspaceAccessRole = isPreviewingSchool
+    ? 'operator'
+    : workspaceRole;
+  const effectiveAssignedSchool: string | null = isPreviewingSchool
+    ? previewSchool
+    : assignedSchool;
+  const effectiveIsCloudSchoolOperator = isPreviewingSchool
+    ? true
+    : isCloudSchoolOperator;
+  const effectiveIsCloudAdmin = isPreviewingSchool ? false : isCloudAdmin;
+  const previewSchoolOptions = useMemo(
+    () => buildPreviewSchoolOptions(profilSekolahList.map((p) => p.namaSekolah)),
+    [profilSekolahList]
+  );
+  const effectiveSchoolChangeRequests = useMemo(
+    () =>
+      isPreviewingSchool && effectiveAssignedSchool
+        ? schoolChangeRequests.filter((r) =>
+            matchesScopedSchool(r.schoolName, effectiveAssignedSchool)
+          )
+        : schoolChangeRequests,
+    [isPreviewingSchool, effectiveAssignedSchool, schoolChangeRequests]
+  );
+  const effectivePendingApprovalCount = useMemo(
+    () => effectiveSchoolChangeRequests.filter((r) => r.status === 'pending').length,
+    [effectiveSchoolChangeRequests]
   );
 
   const offlineQueuedRequests = useMemo<QueuedSchoolRequest[]>(() => {
@@ -454,6 +500,8 @@ export default function App() {
   const cloudHydratedUserRef = useRef<string | null>(null);
   const cloudKepegawaianBootstrappedRef = useRef<string | null>(null);
   const cloudDaftar1BootstrappedRef = useRef<string | null>(null);
+  const cloudRapatBootstrappedRef = useRef<string | null>(null);
+  const cloudSchoolPaymentsBootstrappedRef = useRef<string | null>(null);
   const suppressCloudPushUntilRef = useRef<number>(0);
   const lastCloudStampRef = useRef<string | null>(getLastCloudSyncAt());
   const pendingBackupPushRef = useRef<boolean>(false);
@@ -472,6 +520,8 @@ export default function App() {
   daftar1SiswaListRef.current = daftar1SiswaList;
   const daftar1GuruListRef = useRef(daftar1GuruList);
   daftar1GuruListRef.current = daftar1GuruList;
+  const rapatListRef = useRef(rapatList);
+  rapatListRef.current = rapatList;
 
   const descriptionInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -479,11 +529,15 @@ export default function App() {
     const bumpStorage = (event: Event) => {
       if (
         event instanceof CustomEvent &&
-        event.type === REKAP_KORAN_UPDATED_EVENT &&
-        event.detail?.source === 'local'
+        event.type === REKAP_KORAN_UPDATED_EVENT
       ) {
-        markLocalMutationNow();
-        pendingBackupPushRef.current = true;
+        if (event.detail?.source === 'local') {
+          markLocalMutationNow();
+          pendingBackupPushRef.current = true;
+        }
+        setRekapTick((t) => t + 1);
+      } else if (event.type === 'storage') {
+        setRekapTick((t) => t + 1);
       }
       setStorageTick((t) => t + 1);
     };
@@ -595,6 +649,8 @@ export default function App() {
             cloudHydratedUserRef.current = null;
             cloudKepegawaianBootstrappedRef.current = null;
             cloudDaftar1BootstrappedRef.current = null;
+            cloudRapatBootstrappedRef.current = null;
+            cloudSchoolPaymentsBootstrappedRef.current = null;
             pendingBackupPushRef.current = false;
             setCloudBackupReadyForUser(null);
             setCloudBackupPulledAt(null);
@@ -606,7 +662,11 @@ export default function App() {
             setCloudDaftar1List([]);
             setCloudDaftar1Siswa([]);
             setCloudDaftar1Guru([]);
+            setCloudRapatList([]);
+            setCloudSchoolPayments([]);
             setSchoolChangeRequests([]);
+            setPreviewSchool(null);
+            prePreviewNavRef.current = null;
             setCurrentAccount((prev) =>
               extractSupabaseUserId(prev) ? null : prev
             );
@@ -633,31 +693,40 @@ export default function App() {
   }, [supabaseConfigured]);
 
   useEffect(() => {
-    if (assignedSchool && keuanganTab === 'rekap-pembayaran-koran') {
+    if (effectiveAssignedSchool && keuanganTab === 'rekap-pembayaran-koran') {
       setKeuanganTab('rekap-keseluruhan');
     }
-  }, [assignedSchool, keuanganTab]);
+  }, [effectiveAssignedSchool, keuanganTab]);
 
   useEffect(() => {
-    if (workspaceRole !== 'admin' && administrasiTab === 'surat') {
+    if (effectiveWorkspaceRole !== 'admin' && administrasiTab === 'surat') {
       setAdministrasiTab('daftar-1');
+    } else if (
+      effectiveWorkspaceRole === 'admin' &&
+      administrasiTab === 'rekap-pembayaran'
+    ) {
+      setAdministrasiTab('surat');
     }
-  }, [workspaceRole, administrasiTab]);
+  }, [effectiveWorkspaceRole, administrasiTab]);
 
   useEffect(() => {
     if (
-      isCloudSchoolOperator &&
+      effectiveIsCloudSchoolOperator &&
       (keuanganTab === 'rekap-pembayaran-koran' || activeView === 'keuangan')
     ) {
       setActiveView('dashboard');
     }
-  }, [isCloudSchoolOperator, activeView, keuanganTab]);
+  }, [effectiveIsCloudSchoolOperator, activeView, keuanganTab]);
 
   useEffect(() => {
-    if (!isCloudAdmin && !isCloudSchoolOperator && kepegawaianTab === 'persetujuan-data') {
+    if (
+      !effectiveIsCloudAdmin &&
+      !effectiveIsCloudSchoolOperator &&
+      kepegawaianTab === 'persetujuan-data'
+    ) {
       setKepegawaianTab('profil-sekolah');
     }
-  }, [isCloudAdmin, isCloudSchoolOperator, kepegawaianTab]);
+  }, [effectiveIsCloudAdmin, effectiveIsCloudSchoolOperator, kepegawaianTab]);
 
   useEffect(() => {
     let active = true;
@@ -815,6 +884,7 @@ export default function App() {
       schools,
       mediaList,
       suratList,
+      rapatList,
       daftar1List,
       daftar1SiswaList,
       daftar1GuruList,
@@ -844,6 +914,7 @@ export default function App() {
     schools,
     mediaList,
     suratList,
+    rapatList,
     daftar1List,
     daftar1SiswaList,
     daftar1GuruList,
@@ -881,16 +952,83 @@ export default function App() {
     [assignedSchool]
   );
 
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
   const pushToast = useCallback(
     (message: string, variant: 'success' | 'error' = 'success') => {
       const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-      setToasts((prev) => [...prev, { id, message, variant }]);
-      window.setTimeout(() => {
-        setToasts((prev) => prev.filter((item) => item.id !== id));
-      }, 3000);
+      setToasts((prev) => [...prev.slice(-3), { id, message, variant }]);
+      window.setTimeout(
+        () => {
+          setToasts((prev) => prev.filter((item) => item.id !== id));
+        },
+        variant === 'error' ? 3800 : 2600
+      );
     },
     []
   );
+
+  const warnPreviewReadOnly = useCallback(() => {
+    pushToast(
+      'Mode pratinjau bersifat baca-saja. Keluar dari pratinjau untuk mengubah data.',
+      'error'
+    );
+  }, [pushToast]);
+
+  const warnPreviewReadOnlyAsync = useCallback(async () => {
+    warnPreviewReadOnly();
+  }, [warnPreviewReadOnly]);
+
+  const handleStartPreviewSchool = useCallback(
+    (schoolName: string) => {
+      if (!canPreviewSchool) return;
+      const canonical = canonicalizeSchoolName(schoolName);
+      if (!canonical) return;
+      if (!isPreviewingSchool) {
+        prePreviewNavRef.current = {
+          view: activeView,
+          administrasiTab,
+          kepegawaianTab,
+          keuanganTab,
+          settingsTab,
+        };
+      }
+      setPreviewSchool(canonical);
+      if (activeView === 'keuangan') {
+        setActiveView('dashboard');
+      }
+      if (activeView === 'administrasi' && administrasiTab === 'surat') {
+        setAdministrasiTab('daftar-1');
+      }
+      pushToast(`Menampilkan pratinjau akun sekolah: ${canonical}.`, 'success');
+    },
+    [
+      canPreviewSchool,
+      isPreviewingSchool,
+      activeView,
+      administrasiTab,
+      kepegawaianTab,
+      keuanganTab,
+      settingsTab,
+      pushToast,
+    ]
+  );
+
+  const handleExitPreviewSchool = useCallback(() => {
+    setPreviewSchool(null);
+    const prevNav = prePreviewNavRef.current;
+    prePreviewNavRef.current = null;
+    if (prevNav) {
+      setActiveView(prevNav.view);
+      setAdministrasiTab(prevNav.administrasiTab);
+      setKepegawaianTab(prevNav.kepegawaianTab);
+      setKeuanganTab(prevNav.keuanganTab);
+      setSettingsTab(prevNav.settingsTab);
+    }
+    pushToast('Keluar dari mode pratinjau akun sekolah.', 'success');
+  }, [pushToast]);
 
   const handleLoginSuccess = useCallback(
     (account: LocalAuthAccount) => {
@@ -969,6 +1107,8 @@ export default function App() {
     cloudHydratedUserRef.current = null;
     cloudKepegawaianBootstrappedRef.current = null;
     cloudDaftar1BootstrappedRef.current = null;
+    cloudRapatBootstrappedRef.current = null;
+    cloudSchoolPaymentsBootstrappedRef.current = null;
     setCloudBackupReadyForUser(null);
     setLoginExternalError(null);
     setCloudAccess(null);
@@ -978,7 +1118,11 @@ export default function App() {
     setCloudDaftar1List([]);
     setCloudDaftar1Siswa([]);
     setCloudDaftar1Guru([]);
+    setCloudRapatList([]);
+    setCloudSchoolPayments([]);
     setSchoolChangeRequests([]);
+    setPreviewSchool(null);
+    prePreviewNavRef.current = null;
     setShowOfflineSyncModal(false);
     setOfflineSyncError(null);
     setOfflineSyncing(false);
@@ -1093,173 +1237,195 @@ export default function App() {
 
   const scopedSchools = useMemo(
     () =>
-      !assignedSchool
+      !effectiveAssignedSchool
         ? schools
-        : schools.filter((s) => matchesScopedSchool(s.nama, assignedSchool)),
-    [assignedSchool, schools]
+        : schools.filter((s) => matchesScopedSchool(s.nama, effectiveAssignedSchool)),
+    [effectiveAssignedSchool, schools]
   );
 
   const scopedMediaList = useMemo(
-    () => (assignedSchool ? [] : mediaList),
-    [assignedSchool, mediaList]
+    () => (effectiveAssignedSchool ? [] : mediaList),
+    [effectiveAssignedSchool, mediaList]
   );
 
   const scopedTransactions = useMemo(
     () =>
-      !assignedSchool
+      !effectiveAssignedSchool
         ? transactions
         : transactions.filter(
-            (t) => t.jenis === 'masuk' && matchesScopedSchool(t.sekolah, assignedSchool)
+            (t) =>
+              t.jenis === 'masuk' &&
+              matchesScopedSchool(t.sekolah, effectiveAssignedSchool)
           ),
-    [assignedSchool, transactions]
+    [effectiveAssignedSchool, transactions]
   );
 
   const scopedSuratList = useMemo(
     () =>
-      !assignedSchool
+      !effectiveAssignedSchool
         ? suratList
         : suratList.filter(
             (s) =>
-              matchesScopedSchool(s.schoolName, assignedSchool) ||
+              matchesScopedSchool(s.schoolName, effectiveAssignedSchool) ||
               doesTextMatchSchoolName(
                 s.tujuanPengirim,
                 `${s.perihal} ${s.isiRingkas}`,
-                assignedSchool
+                effectiveAssignedSchool
               )
           ),
-    [assignedSchool, suratList]
+    [effectiveAssignedSchool, suratList]
   );
 
   const scopedRapatList = useMemo(
     () =>
-      !assignedSchool
-        ? rapatList
-        : rapatList.filter(
-            (r) =>
-              matchesScopedSchool(r.schoolName, assignedSchool) ||
-              doesTextMatchSchoolName(
-                r.tempat,
-                `${r.judul} ${r.linkDrive ?? ''}`,
-                assignedSchool
-              )
-          ),
-    [assignedSchool, rapatList]
+      isCloudSchoolOperator
+        ? cloudRapatList
+        : !effectiveAssignedSchool
+          ? rapatList
+          : rapatList.filter(
+              (r) =>
+                !r.schoolName?.trim() ||
+                matchesScopedSchool(r.schoolName, effectiveAssignedSchool)
+            ),
+    [isCloudSchoolOperator, cloudRapatList, effectiveAssignedSchool, rapatList]
   );
+
+  const scopedSchoolPaymentRecords = useMemo(() => {
+    void rekapTick;
+    if (isCloudSchoolOperator) return cloudSchoolPayments;
+    if (!effectiveAssignedSchool) return [];
+    return buildSchoolPaymentRecordsForSchool(
+      loadAllRekapKoranStates(),
+      effectiveAssignedSchool
+    );
+  }, [isCloudSchoolOperator, cloudSchoolPayments, effectiveAssignedSchool, rekapTick]);
 
   const scopedDaftar1SiswaList = useMemo(
     () =>
       isCloudSchoolOperator
         ? cloudDaftar1Siswa
-        : !assignedSchool
+        : !effectiveAssignedSchool
           ? daftar1SiswaList
-          : daftar1SiswaList.filter((i) => matchesScopedSchool(i.namaSekolah, assignedSchool)),
-    [isCloudSchoolOperator, cloudDaftar1Siswa, assignedSchool, daftar1SiswaList]
+          : daftar1SiswaList.filter((i) =>
+              matchesScopedSchool(i.namaSekolah, effectiveAssignedSchool)
+            ),
+    [isCloudSchoolOperator, cloudDaftar1Siswa, effectiveAssignedSchool, daftar1SiswaList]
   );
 
   const scopedDaftar1GuruList = useMemo(
     () =>
       isCloudSchoolOperator
         ? cloudDaftar1Guru
-        : !assignedSchool
+        : !effectiveAssignedSchool
           ? daftar1GuruList
-          : daftar1GuruList.filter((i) => matchesScopedSchool(i.namaSekolah, assignedSchool)),
-    [isCloudSchoolOperator, cloudDaftar1Guru, assignedSchool, daftar1GuruList]
+          : daftar1GuruList.filter((i) =>
+              matchesScopedSchool(i.namaSekolah, effectiveAssignedSchool)
+            ),
+    [isCloudSchoolOperator, cloudDaftar1Guru, effectiveAssignedSchool, daftar1GuruList]
   );
 
   const scopedDaftar1List = useMemo(
     () =>
       isCloudSchoolOperator
         ? cloudDaftar1List
-        : !assignedSchool
+        : !effectiveAssignedSchool
           ? daftar1List
-          : daftar1List.filter((i) => matchesScopedSchool(i.namaSekolah, assignedSchool)),
-    [isCloudSchoolOperator, cloudDaftar1List, assignedSchool, daftar1List]
+          : daftar1List.filter((i) =>
+              matchesScopedSchool(i.namaSekolah, effectiveAssignedSchool)
+            ),
+    [isCloudSchoolOperator, cloudDaftar1List, effectiveAssignedSchool, daftar1List]
   );
 
   const scopedProfilSekolahList = useMemo(
     () =>
       isCloudSchoolOperator
         ? cloudProfilSekolah
-        : !assignedSchool
+        : !effectiveAssignedSchool
           ? profilSekolahList
-          : profilSekolahList.filter((i) => matchesScopedSchool(i.namaSekolah, assignedSchool)),
-    [isCloudSchoolOperator, cloudProfilSekolah, assignedSchool, profilSekolahList]
+          : profilSekolahList.filter((i) =>
+              matchesScopedSchool(i.namaSekolah, effectiveAssignedSchool)
+            ),
+    [isCloudSchoolOperator, cloudProfilSekolah, effectiveAssignedSchool, profilSekolahList]
   );
 
   const scopedProfilGuruList = useMemo(
     () =>
       isCloudSchoolOperator
         ? cloudProfilGuru
-        : !assignedSchool
+        : !effectiveAssignedSchool
           ? profilGuruList
-          : profilGuruList.filter((i) => matchesScopedSchool(i.asalSekolah, assignedSchool)),
-    [isCloudSchoolOperator, cloudProfilGuru, assignedSchool, profilGuruList]
+          : profilGuruList.filter((i) =>
+              matchesScopedSchool(i.asalSekolah, effectiveAssignedSchool)
+            ),
+    [isCloudSchoolOperator, cloudProfilGuru, effectiveAssignedSchool, profilGuruList]
   );
 
   const scopedProfilTendikList = useMemo(
     () =>
       isCloudSchoolOperator
         ? cloudProfilTendik
-        : !assignedSchool
+        : !effectiveAssignedSchool
           ? profilTendikList
-          : profilTendikList.filter((i) => matchesScopedSchool(i.asalSekolah, assignedSchool)),
-    [isCloudSchoolOperator, cloudProfilTendik, assignedSchool, profilTendikList]
+          : profilTendikList.filter((i) =>
+              matchesScopedSchool(i.asalSekolah, effectiveAssignedSchool)
+            ),
+    [isCloudSchoolOperator, cloudProfilTendik, effectiveAssignedSchool, profilTendikList]
   );
 
   const scopedAgendaList = useMemo(
     () =>
-      !assignedSchool
+      !effectiveAssignedSchool
         ? agendaList
         : agendaList.filter(
             (a) =>
-              matchesScopedSchool(a.schoolName, assignedSchool) ||
-              doesTextMatchSchoolName(a.judul, a.catatan, assignedSchool)
+              matchesScopedSchool(a.schoolName, effectiveAssignedSchool) ||
+              doesTextMatchSchoolName(a.judul, a.catatan, effectiveAssignedSchool)
           ),
-    [assignedSchool, agendaList]
+    [effectiveAssignedSchool, agendaList]
   );
 
   const scopedDashboardNotes = useMemo(
     () =>
-      !assignedSchool
+      !effectiveAssignedSchool
         ? dashboardNotes
         : dashboardNotes.filter(
             (n) =>
-              matchesScopedSchool(n.schoolName, assignedSchool) ||
-              doesTextMatchSchoolName(n.judul, n.isi, assignedSchool)
+              matchesScopedSchool(n.schoolName, effectiveAssignedSchool) ||
+              doesTextMatchSchoolName(n.judul, n.isi, effectiveAssignedSchool)
           ),
-    [assignedSchool, dashboardNotes]
+    [effectiveAssignedSchool, dashboardNotes]
   );
 
   const scopedActivityLogs = useMemo(
     () =>
-      !assignedSchool
+      !effectiveAssignedSchool
         ? activityLogs
         : activityLogs.filter(
             (l) =>
-              matchesScopedSchool(l.schoolName, assignedSchool) ||
-              doesTextMatchSchoolName(l.detail, l.action, assignedSchool)
+              matchesScopedSchool(l.schoolName, effectiveAssignedSchool) ||
+              doesTextMatchSchoolName(l.detail, l.action, effectiveAssignedSchool)
           ),
-    [assignedSchool, activityLogs]
+    [effectiveAssignedSchool, activityLogs]
   );
 
   const buildFullLaptopSnapshot = useCallback(
     () =>
       buildDatabaseSnapshot({
-        transactions: scopedTransactions,
+        transactions: isPreviewingSchool ? transactions : scopedTransactions,
         categories,
-        schools: scopedSchools,
-        mediaList: scopedMediaList,
-        suratList: scopedSuratList,
-        rapatList: scopedRapatList,
-        daftar1List: scopedDaftar1List,
-        daftar1SiswaList: scopedDaftar1SiswaList,
-        daftar1GuruList: scopedDaftar1GuruList,
-        profilSekolahList: scopedProfilSekolahList,
-        profilGuruList: scopedProfilGuruList,
-        profilTendikList: scopedProfilTendikList,
-        agendaList: scopedAgendaList,
-        activityLogs: scopedActivityLogs,
-        dashboardNotes: scopedDashboardNotes,
+        schools: isPreviewingSchool ? schools : scopedSchools,
+        mediaList: isPreviewingSchool ? mediaList : scopedMediaList,
+        suratList: isPreviewingSchool ? suratList : scopedSuratList,
+        rapatList: isPreviewingSchool ? rapatList : scopedRapatList,
+        daftar1List: isPreviewingSchool ? daftar1List : scopedDaftar1List,
+        daftar1SiswaList: isPreviewingSchool ? daftar1SiswaList : scopedDaftar1SiswaList,
+        daftar1GuruList: isPreviewingSchool ? daftar1GuruList : scopedDaftar1GuruList,
+        profilSekolahList: isPreviewingSchool ? profilSekolahList : scopedProfilSekolahList,
+        profilGuruList: isPreviewingSchool ? profilGuruList : scopedProfilGuruList,
+        profilTendikList: isPreviewingSchool ? profilTendikList : scopedProfilTendikList,
+        agendaList: isPreviewingSchool ? agendaList : scopedAgendaList,
+        activityLogs: isPreviewingSchool ? activityLogs : scopedActivityLogs,
+        dashboardNotes: isPreviewingSchool ? dashboardNotes : scopedDashboardNotes,
         rekapStates: loadAllRekapKoranStates(),
         activeRekapYear: loadRekapKoranState().tahun,
         customTitle: loadCustomTitle(),
@@ -1267,6 +1433,21 @@ export default function App() {
         theme,
       }),
     [
+      isPreviewingSchool,
+      transactions,
+      schools,
+      mediaList,
+      suratList,
+      rapatList,
+      daftar1List,
+      daftar1SiswaList,
+      daftar1GuruList,
+      profilSekolahList,
+      profilGuruList,
+      profilTendikList,
+      agendaList,
+      activityLogs,
+      dashboardNotes,
       scopedTransactions,
       categories,
       scopedSchools,
@@ -1866,6 +2047,7 @@ export default function App() {
     schools,
     mediaList,
     suratList,
+    rapatList,
     daftar1List,
     daftar1SiswaList,
     daftar1GuruList,
@@ -1886,10 +2068,12 @@ export default function App() {
 
     setCloudRequestsLoading(true);
     try {
-      const [reqs, cloudKep, cloudD1] = await Promise.all([
+      const [reqs, cloudKep, cloudD1, cloudRapat, cloudPayments] = await Promise.all([
         fetchSchoolChangeRequests(),
         fetchCloudKepegawaianData(),
         fetchCloudDaftar1Data(),
+        fetchCloudRapatData(),
+        fetchCloudSchoolPaymentRecords(),
       ]);
       setSchoolChangeRequests(reqs);
 
@@ -1901,6 +2085,12 @@ export default function App() {
           setCloudDaftar1Siswa(cloudD1.daftar1Siswa);
           setCloudDaftar1Guru(cloudD1.daftar1Guru);
           setCloudDaftar1List(cloudD1.daftar1Tendik);
+        }
+        if (!cloudRapat.schemaMissing) {
+          setCloudRapatList(cloudRapat.rapatList);
+        }
+        if (!cloudPayments.schemaMissing) {
+          setCloudSchoolPayments(cloudPayments.records);
         }
       }
     } catch {
@@ -1916,38 +2106,17 @@ export default function App() {
     cloudAccess?.schemaMissing,
   ]);
 
-  // Automatically prompt reconnect sync modal when internet returns or pending data exists
+  // Track online/offline state quietly without popping up a blocking sync modal
   useEffect(() => {
     if (!cloudUserId || (!isCloudAdmin && !isCloudSchoolOperator)) return;
-
-    const hasPending = isCloudAdmin
-      ? Boolean(getAdminOfflineDirty(cloudUserId)?.dirty)
-      : listOfflineRequests(cloudUserId).length > 0;
-
-    if (
-      dbHydrated &&
-      hasPending &&
-      (typeof navigator === 'undefined' || navigator.onLine) &&
-      startupOfflinePromptedForRef.current !== cloudUserId
-    ) {
-      startupOfflinePromptedForRef.current = cloudUserId;
-      setOfflineSyncError(null);
-      setShowOfflineSyncModal(true);
-    }
 
     const handleOffline = () => {
       wasOfflineRef.current = true;
     };
 
     const handleOnline = () => {
-      const stillPending = isCloudAdmin
-        ? Boolean(getAdminOfflineDirty(cloudUserId)?.dirty)
-        : listOfflineRequests(cloudUserId).length > 0;
-      if (stillPending) {
-        setOfflineSyncError(null);
-        setShowOfflineSyncModal(true);
-      }
       wasOfflineRef.current = false;
+      setOfflineQueueTick((t) => t + 1);
     };
 
     window.addEventListener('offline', handleOffline);
@@ -1956,7 +2125,7 @@ export default function App() {
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
     };
-  }, [dbHydrated, cloudUserId, isCloudAdmin, isCloudSchoolOperator]);
+  }, [cloudUserId, isCloudAdmin, isCloudSchoolOperator]);
 
   const handleConfirmOfflineSync = useCallback(async () => {
     if (!cloudUserId) return;
@@ -2030,10 +2199,12 @@ export default function App() {
     void (async () => {
       setCloudRequestsLoading(true);
       try {
-        const [reqs, cloudKep, cloudD1] = await Promise.all([
+        const [reqs, cloudKep, cloudD1, cloudRapat, cloudPayments] = await Promise.all([
           fetchSchoolChangeRequests(),
           fetchCloudKepegawaianData(),
           fetchCloudDaftar1Data(),
+          fetchCloudRapatData(),
+          fetchCloudSchoolPaymentRecords(),
         ]);
         if (!active) return;
         setSchoolChangeRequests(reqs);
@@ -2046,6 +2217,12 @@ export default function App() {
             setCloudDaftar1Siswa(cloudD1.daftar1Siswa);
             setCloudDaftar1Guru(cloudD1.daftar1Guru);
             setCloudDaftar1List(cloudD1.daftar1Tendik);
+          }
+          if (!cloudRapat.schemaMissing) {
+            setCloudRapatList(cloudRapat.rapatList);
+          }
+          if (!cloudPayments.schemaMissing) {
+            setCloudSchoolPayments(cloudPayments.records);
           }
         } else if (isCloudAdmin) {
           const curSekolah = profilSekolahListRef.current;
@@ -2095,6 +2272,21 @@ export default function App() {
             }
             cloudDaftar1BootstrappedRef.current = cloudUserId;
           }
+
+          if (!cloudRapat.schemaMissing) {
+            const curRapat = rapatListRef.current;
+            if (cloudRapat.rapatList.length === 0 && curRapat.length > 0) {
+              await syncAdminRapatToCloud(curRapat);
+            } else if (cloudRapat.rapatList.length > 0 && curRapat.length === 0) {
+              setRapatList(cloudRapat.rapatList);
+            }
+            cloudRapatBootstrappedRef.current = cloudUserId;
+          }
+
+          if (!cloudPayments.schemaMissing) {
+            await syncAdminSchoolPaymentsToCloud(loadAllRekapKoranStates());
+            cloudSchoolPaymentsBootstrappedRef.current = cloudUserId;
+          }
         }
       } catch {
         // Silently ignore on initial mount
@@ -2127,6 +2319,18 @@ export default function App() {
             setCloudDaftar1List(cloudD1.daftar1Tendik);
           })
           .catch(() => undefined);
+        void fetchCloudRapatData()
+          .then((cloudRapat) => {
+            if (!active || cloudRapat.schemaMissing) return;
+            setCloudRapatList(cloudRapat.rapatList);
+          })
+          .catch(() => undefined);
+        void fetchCloudSchoolPaymentRecords()
+          .then((cloudPayments) => {
+            if (!active || cloudPayments.schemaMissing) return;
+            setCloudSchoolPayments(cloudPayments.records);
+          })
+          .catch(() => undefined);
       }
     });
 
@@ -2156,11 +2360,35 @@ export default function App() {
         .catch(() => undefined);
     });
 
+    const unsubRapat = subscribeCloudRapatRealtime(cloudUserId, () => {
+      void fetchCloudRapatData()
+        .then((cloudRapat) => {
+          if (!active || cloudRapat.schemaMissing) return;
+          if (isCloudSchoolOperator) {
+            setCloudRapatList(cloudRapat.rapatList);
+          }
+        })
+        .catch(() => undefined);
+    });
+
+    const unsubSchoolPayments = subscribeCloudSchoolPaymentsRealtime(cloudUserId, () => {
+      void fetchCloudSchoolPaymentRecords()
+        .then((cloudPayments) => {
+          if (!active || cloudPayments.schemaMissing) return;
+          if (isCloudSchoolOperator) {
+            setCloudSchoolPayments(cloudPayments.records);
+          }
+        })
+        .catch(() => undefined);
+    });
+
     return () => {
       active = false;
       unsubRequests();
       unsubKep();
       unsubD1();
+      unsubRapat();
+      unsubSchoolPayments();
     };
   }, [
     dbHydrated,
@@ -2228,13 +2456,57 @@ export default function App() {
     daftar1List,
   ]);
 
+  // Auto-publish Admin Rapat changes to cloud_rapat so 29 schools stay in sync
+  useEffect(() => {
+    if (!dbHydrated || !supabaseConfigured || !cloudUserId || !isCloudAdmin) return;
+    if (cloudAccess?.schemaMissing) return;
+    if (cloudRapatBootstrappedRef.current !== cloudUserId) return;
+
+    const timer = window.setTimeout(() => {
+      void syncAdminRapatToCloud(rapatList).catch(() => undefined);
+    }, 1500);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    dbHydrated,
+    supabaseConfigured,
+    cloudUserId,
+    isCloudAdmin,
+    cloudAccess?.schemaMissing,
+    rapatList,
+  ]);
+
+  // Auto-publish Admin Rekap Penerimaan SD changes to cloud_rekap_pembayaran_sekolah
+  useEffect(() => {
+    if (!dbHydrated || !supabaseConfigured || !cloudUserId || !isCloudAdmin) return;
+    if (cloudAccess?.schemaMissing) return;
+    if (cloudSchoolPaymentsBootstrappedRef.current !== cloudUserId) return;
+
+    const timer = window.setTimeout(() => {
+      void syncAdminSchoolPaymentsToCloud(loadAllRekapKoranStates()).catch(() => undefined);
+    }, 1600);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    dbHydrated,
+    supabaseConfigured,
+    cloudUserId,
+    isCloudAdmin,
+    cloudAccess?.schemaMissing,
+    rekapTick,
+  ]);
+
   const handlePublishKepegawaianToCloud = useCallback(async () => {
     if (!isCloudAdmin) {
       pushToast('Hanya Admin Utama yang dapat mempublikasikan data ke 29 sekolah.', 'error');
       return;
     }
     try {
-      const [res, d1Res] = await Promise.all([
+      const [res, d1Res, rapatRes, payRes] = await Promise.all([
         syncAdminKepegawaianToCloud({
           profilSekolahList,
           profilGuruList,
@@ -2245,11 +2517,19 @@ export default function App() {
           daftar1Guru: daftar1GuruList,
           daftar1Tendik: daftar1List,
         }),
+        syncAdminRapatToCloud(rapatList),
+        syncAdminSchoolPaymentsToCloud(loadAllRekapKoranStates()),
       ]);
       cloudKepegawaianBootstrappedRef.current = cloudUserId;
       cloudDaftar1BootstrappedRef.current = cloudUserId;
+      if (!rapatRes.schemaMissing) {
+        cloudRapatBootstrappedRef.current = cloudUserId;
+      }
+      if (!payRes.schemaMissing) {
+        cloudSchoolPaymentsBootstrappedRef.current = cloudUserId;
+      }
       pushToast(
-        `Data berhasil dipublikasikan ke 29 sekolah (${res.sekolahCount} sekolah, ${res.guruCount} guru, ${res.tendikCount} tendik, dan ${d1Res.siswaCount + d1Res.guruCount + d1Res.tendikCount} entri Daftar 1).`
+        `Data dipublikasikan (${res.sekolahCount} sekolah, ${res.guruCount} guru, ${res.tendikCount} tendik, ${d1Res.siswaCount + d1Res.guruCount + d1Res.tendikCount} Daftar 1, ${rapatRes.rapatCount} rapat, ${payRes.recordCount} rekap pembayaran).`
       );
     } catch (err) {
       pushToast(
@@ -2268,6 +2548,7 @@ export default function App() {
     daftar1SiswaList,
     daftar1GuruList,
     daftar1List,
+    rapatList,
     pushToast,
   ]);
 
@@ -2699,6 +2980,10 @@ export default function App() {
 
   const handleSaveRapat = useCallback(
     (payload: Omit<RapatItem, 'id'>, editId?: string) => {
+      if (effectiveWorkspaceRole !== 'admin') {
+        pushToast('Akun sekolah hanya dapat melihat data rapat dari Admin.', 'error');
+        return;
+      }
       const normalizedPayload: Omit<RapatItem, 'id'> = assignedSchool
         ? { ...payload, schoolName: assignedSchool.trim() }
         : payload;
@@ -2730,11 +3015,15 @@ export default function App() {
         pushToast('Catatan rapat baru berhasil disimpan.');
       }
     },
-    [assignedSchool, appendActivityLog, pushToast]
+    [effectiveWorkspaceRole, assignedSchool, appendActivityLog, pushToast]
   );
 
   const handleDeleteRapat = useCallback(
     (id: string) => {
+      if (effectiveWorkspaceRole !== 'admin') {
+        pushToast('Akun sekolah hanya dapat melihat data rapat dari Admin.', 'error');
+        return;
+      }
       const target = rapatList.find((item) => item.id === id);
       setRapatList((prev) => prev.filter((item) => item.id !== id));
       appendActivityLog(
@@ -2745,7 +3034,7 @@ export default function App() {
       );
       pushToast('Catatan rapat berhasil dihapus.');
     },
-    [rapatList, appendActivityLog, pushToast]
+    [effectiveWorkspaceRole, rapatList, appendActivityLog, pushToast]
   );
 
   const handleSaveDaftar1 = useCallback(
@@ -6699,7 +6988,7 @@ export default function App() {
     return (
       <div className="min-h-screen w-full flex flex-col items-center justify-between p-4 sm:p-6 relative overflow-hidden">
         <BambooBackdrop target="login" />
-        <ToastRegion toasts={toasts} />
+        <ToastRegion toasts={toasts} onDismiss={dismissToast} />
         <div className="w-full flex items-center justify-end relative z-10 shrink-0 min-h-[36px]">
           <button
             type="button"
@@ -6804,7 +7093,7 @@ export default function App() {
   if (authLoading || cloudAccessLoading || !currentAccount) {
     return (
       <>
-        <ToastRegion toasts={toasts} />
+        <ToastRegion toasts={toasts} onDismiss={dismissToast} />
         <LoginScreen
           theme={theme}
           onToggleTheme={() =>
@@ -6827,7 +7116,7 @@ export default function App() {
     return (
       <div className="min-h-screen w-full flex flex-col items-center justify-between p-4 sm:p-6 relative overflow-hidden">
         <BambooBackdrop target="login" />
-        <ToastRegion toasts={toasts} />
+        <ToastRegion toasts={toasts} onDismiss={dismissToast} />
         <div className="w-full flex items-center justify-end relative z-10 shrink-0 min-h-[36px]">
           <button
             type="button"
@@ -6944,11 +7233,16 @@ export default function App() {
           handleThemeChange(theme === 'dark' ? 'light' : 'dark')
         }
         currentAccount={currentAccount}
-        workspaceRole={workspaceRole}
-        assignedSchool={assignedSchool}
-        isCloudSchoolOperator={isCloudSchoolOperator}
-        showApprovalTab={isCloudAdmin || isCloudSchoolOperator}
-        pendingApprovalCount={pendingApprovalCount}
+        workspaceRole={effectiveWorkspaceRole}
+        assignedSchool={effectiveAssignedSchool}
+        isCloudSchoolOperator={effectiveIsCloudSchoolOperator}
+        showApprovalTab={effectiveIsCloudAdmin || effectiveIsCloudSchoolOperator}
+        pendingApprovalCount={effectivePendingApprovalCount}
+        canPreviewSchool={canPreviewSchool}
+        previewSchool={isPreviewingSchool ? previewSchool : null}
+        availableSchoolNames={previewSchoolOptions}
+        onStartPreviewSchool={handleStartPreviewSchool}
+        onExitPreviewSchool={handleExitPreviewSchool}
         onOpenAccountSettings={() => {
           setActiveView('pengaturan');
           setSettingsTab('pengaturan-umum');
@@ -6985,11 +7279,16 @@ export default function App() {
             setSettingsTab(tab);
           }}
           currentAccount={currentAccount}
-          workspaceRole={workspaceRole}
-          assignedSchool={assignedSchool}
-          isCloudSchoolOperator={isCloudSchoolOperator}
-          showApprovalTab={isCloudAdmin || isCloudSchoolOperator}
-          pendingApprovalCount={pendingApprovalCount}
+          workspaceRole={effectiveWorkspaceRole}
+          assignedSchool={effectiveAssignedSchool}
+          isCloudSchoolOperator={effectiveIsCloudSchoolOperator}
+          showApprovalTab={effectiveIsCloudAdmin || effectiveIsCloudSchoolOperator}
+          pendingApprovalCount={effectivePendingApprovalCount}
+          canPreviewSchool={canPreviewSchool}
+          previewSchool={isPreviewingSchool ? previewSchool : null}
+          availableSchoolNames={previewSchoolOptions}
+          onStartPreviewSchool={handleStartPreviewSchool}
+          onExitPreviewSchool={handleExitPreviewSchool}
           onOpenAccountSettings={() => {
             setActiveView('pengaturan');
             setSettingsTab('pengaturan-umum');
@@ -6999,7 +7298,58 @@ export default function App() {
         />
 
         <main className="w-full min-w-0 space-y-4 sm:space-y-6 print-container">
-          {!isCloudSchoolOperator && backupEvaluation.shouldShowBanner && (
+          {isPreviewingSchool && previewSchool && (
+            <section
+              aria-label="Mode Pratinjau Akun Sekolah"
+              className="no-print rounded-2xl px-4 sm:px-5 py-3.5 border-[1.5px] border-amber-400/70 dark:border-[#F2B880]/55 bg-[#FFFBEB]/85 dark:bg-[#231B12]/78 backdrop-blur-lg flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+            >
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-[#F2B880]/20 text-amber-800 dark:text-[#F6CFA5] flex items-center justify-center shrink-0 mt-0.5">
+                  <Eye className="w-4.5 h-4.5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-bold text-black dark:text-white truncate">
+                    Mode Pratinjau Akun Sekolah: {previewSchool}
+                  </p>
+                  <p className="text-[11px] sm:text-xs text-slate-700 dark:text-slate-300 mt-0.5">
+                    Menampilkan tampilan operator sekolah secara baca-saja dari data Admin saat ini. Perubahan data dinonaktifkan selama pratinjau.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <label htmlFor="preview-school-switcher" className="sr-only">
+                  Ganti sekolah pratinjau
+                </label>
+                <select
+                  id="preview-school-switcher"
+                  value={previewSchool}
+                  onChange={(e) => handleStartPreviewSchool(e.target.value)}
+                  className="glass-input min-h-[36px] max-w-[240px] rounded-xl px-3 py-1.5 text-xs font-medium text-black dark:text-white"
+                >
+                  {previewSchoolOptions.map((name) => (
+                    <option
+                      key={name}
+                      value={name}
+                      className="bg-white dark:bg-[#1B1A1E] text-black dark:text-white"
+                    >
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={handleExitPreviewSchool}
+                  className="min-h-[36px] px-3.5 py-1.5 glass-btn-primary rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Keluar Pratinjau</span>
+                </button>
+              </div>
+            </section>
+          )}
+
+          {!effectiveIsCloudSchoolOperator && backupEvaluation.shouldShowBanner && (
             <section
               aria-label="Pengingat Cadangan Data"
               className={`no-print rounded-2xl px-4 sm:px-5 py-3.5 border-[1.5px] backdrop-blur-lg flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
@@ -7074,7 +7424,7 @@ export default function App() {
           <Suspense fallback={<ViewLoadingFallback />}>
           {activeView === 'dashboard' && (
             <DashboardView
-              assignedSchool={assignedSchool}
+              assignedSchool={effectiveAssignedSchool}
               transactions={scopedTransactions}
               schools={scopedSchools}
               mediaList={scopedMediaList}
@@ -7089,14 +7439,18 @@ export default function App() {
               agendaList={scopedAgendaList}
               activityLogs={scopedActivityLogs}
               dashboardNotes={scopedDashboardNotes}
-              onSaveAgenda={handleSaveAgenda}
-              onToggleAgenda={handleToggleAgenda}
-              onDeleteAgenda={handleDeleteAgenda}
-              onClearActivityLogs={handleClearActivityLogs}
-              onSaveNote={handleSaveDashboardNote}
-              onTogglePinNote={handleTogglePinDashboardNote}
-              onDeleteNote={handleDeleteDashboardNote}
+              onSaveAgenda={isPreviewingSchool ? warnPreviewReadOnly : handleSaveAgenda}
+              onToggleAgenda={isPreviewingSchool ? warnPreviewReadOnly : handleToggleAgenda}
+              onDeleteAgenda={isPreviewingSchool ? warnPreviewReadOnly : handleDeleteAgenda}
+              onClearActivityLogs={isPreviewingSchool ? warnPreviewReadOnly : handleClearActivityLogs}
+              onSaveNote={isPreviewingSchool ? warnPreviewReadOnly : handleSaveDashboardNote}
+              onTogglePinNote={isPreviewingSchool ? warnPreviewReadOnly : handleTogglePinDashboardNote}
+              onDeleteNote={isPreviewingSchool ? warnPreviewReadOnly : handleDeleteDashboardNote}
               onOpenKeuangan={(tab) => {
+                if (effectiveIsCloudSchoolOperator) {
+                  warnPreviewReadOnly();
+                  return;
+                }
                 setActiveView('keuangan');
                 setKeuanganTab(tab);
               }}
@@ -7108,10 +7462,10 @@ export default function App() {
                 setActiveView('kepegawaian');
                 setKepegawaianTab(tab);
               }}
-              onStartRecording={handleFocusNewForm}
-              isCloudAdmin={isCloudAdmin}
-              isCloudSchoolOperator={isCloudSchoolOperator}
-              pendingApprovalCount={pendingApprovalCount}
+              onStartRecording={isPreviewingSchool ? warnPreviewReadOnly : handleFocusNewForm}
+              isCloudAdmin={effectiveIsCloudAdmin}
+              isCloudSchoolOperator={effectiveIsCloudSchoolOperator}
+              pendingApprovalCount={effectivePendingApprovalCount}
               onNotify={pushToast}
             />
           )}
@@ -7120,14 +7474,14 @@ export default function App() {
             <AdministrasiView
               activeTab={administrasiTab}
               onTabChange={setAdministrasiTab}
-              isAdmin={workspaceRole === 'admin'}
-              isCloudSchoolOperator={isCloudSchoolOperator}
-              pendingApprovalCount={pendingApprovalCount}
+              isAdmin={effectiveWorkspaceRole === 'admin'}
+              isCloudSchoolOperator={effectiveIsCloudSchoolOperator}
+              pendingApprovalCount={effectivePendingApprovalCount}
               onOpenApprovalStatus={() => {
                 setActiveView('kepegawaian');
                 setKepegawaianTab('persetujuan-data');
               }}
-              assignedSchool={assignedSchool}
+              assignedSchool={effectiveAssignedSchool}
               schools={scopedSchools}
               profilSekolahList={scopedProfilSekolahList}
               mediaList={scopedMediaList}
@@ -7136,19 +7490,26 @@ export default function App() {
               daftar1List={scopedDaftar1List}
               daftar1SiswaList={scopedDaftar1SiswaList}
               daftar1GuruList={scopedDaftar1GuruList}
-              onSaveSurat={handleSaveSurat}
-              onDeleteSurat={handleDeleteSurat}
-              onSaveRapat={handleSaveRapat}
-              onDeleteRapat={handleDeleteRapat}
-              onSaveDaftar1={handleSaveDaftar1}
-              onDeleteDaftar1={handleDeleteDaftar1}
-              onSaveDaftar1Siswa={handleSaveDaftar1Siswa}
-              onDeleteDaftar1Siswa={handleDeleteDaftar1Siswa}
-              onSaveDaftar1Guru={handleSaveDaftar1Guru}
-              onDeleteDaftar1Guru={handleDeleteDaftar1Guru}
-              onImportSchoolsToDaftar1={handleImportSchoolsToDaftar1}
-              onLoadDaftar1Template={handleLoadDaftar1Template}
-              onCopyDaftar1PreviousMonth={handleCopyDaftar1PreviousMonth}
+              schoolPaymentRecords={scopedSchoolPaymentRecords}
+              onSaveSurat={isPreviewingSchool ? warnPreviewReadOnly : handleSaveSurat}
+              onDeleteSurat={isPreviewingSchool ? warnPreviewReadOnly : handleDeleteSurat}
+              onSaveRapat={isPreviewingSchool ? warnPreviewReadOnly : handleSaveRapat}
+              onDeleteRapat={isPreviewingSchool ? warnPreviewReadOnly : handleDeleteRapat}
+              onSaveDaftar1={isPreviewingSchool ? warnPreviewReadOnly : handleSaveDaftar1}
+              onDeleteDaftar1={isPreviewingSchool ? warnPreviewReadOnly : handleDeleteDaftar1}
+              onSaveDaftar1Siswa={isPreviewingSchool ? warnPreviewReadOnly : handleSaveDaftar1Siswa}
+              onDeleteDaftar1Siswa={isPreviewingSchool ? warnPreviewReadOnly : handleDeleteDaftar1Siswa}
+              onSaveDaftar1Guru={isPreviewingSchool ? warnPreviewReadOnly : handleSaveDaftar1Guru}
+              onDeleteDaftar1Guru={isPreviewingSchool ? warnPreviewReadOnly : handleDeleteDaftar1Guru}
+              onImportSchoolsToDaftar1={
+                isPreviewingSchool ? warnPreviewReadOnly : handleImportSchoolsToDaftar1
+              }
+              onLoadDaftar1Template={
+                isPreviewingSchool ? warnPreviewReadOnly : handleLoadDaftar1Template
+              }
+              onCopyDaftar1PreviousMonth={
+                isPreviewingSchool ? warnPreviewReadOnly : handleCopyDaftar1PreviousMonth
+              }
               onNotify={pushToast}
               daftar1Category={daftar1Category}
               onDaftar1CategoryChange={setDaftar1Category}
@@ -7159,32 +7520,44 @@ export default function App() {
             <KepegawaianView
               activeTab={kepegawaianTab}
               onTabChange={setKepegawaianTab}
-              assignedSchool={assignedSchool}
+              assignedSchool={effectiveAssignedSchool}
               schools={scopedSchools}
               profilSekolahList={scopedProfilSekolahList}
               profilGuruList={scopedProfilGuruList}
               profilTendikList={scopedProfilTendikList}
-              onSaveProfilSekolah={handleSaveProfilSekolah}
-              onDeleteProfilSekolah={handleDeleteProfilSekolah}
-              onLoadPresetSekolah={handleLoadPresetSekolah}
-              onSaveProfilGuru={handleSaveProfilGuru}
-              onDeleteProfilGuru={handleDeleteProfilGuru}
-              onSaveProfilTendik={handleSaveProfilTendik}
-              onDeleteProfilTendik={handleDeleteProfilTendik}
-              isCloudAdmin={isCloudAdmin}
-              isCloudSchoolOperator={isCloudSchoolOperator}
-              cloudApprovalRequests={schoolChangeRequests}
+              onSaveProfilSekolah={isPreviewingSchool ? warnPreviewReadOnly : handleSaveProfilSekolah}
+              onDeleteProfilSekolah={
+                isPreviewingSchool ? warnPreviewReadOnly : handleDeleteProfilSekolah
+              }
+              onLoadPresetSekolah={isPreviewingSchool ? warnPreviewReadOnly : handleLoadPresetSekolah}
+              onSaveProfilGuru={isPreviewingSchool ? warnPreviewReadOnly : handleSaveProfilGuru}
+              onDeleteProfilGuru={isPreviewingSchool ? warnPreviewReadOnly : handleDeleteProfilGuru}
+              onSaveProfilTendik={isPreviewingSchool ? warnPreviewReadOnly : handleSaveProfilTendik}
+              onDeleteProfilTendik={isPreviewingSchool ? warnPreviewReadOnly : handleDeleteProfilTendik}
+              isCloudAdmin={effectiveIsCloudAdmin}
+              isCloudSchoolOperator={effectiveIsCloudSchoolOperator}
+              cloudApprovalRequests={effectiveSchoolChangeRequests}
               cloudApprovalLoading={cloudRequestsLoading}
               cloudSyncing={cloudSyncing}
               cloudSchemaMissing={Boolean(cloudAccess?.schemaMissing)}
               onRefreshCloudApprovals={() => {
                 void refreshMultiSchoolData();
               }}
-              onApproveSchoolChangeRequest={handleApproveSchoolChangeRequest}
-              onRejectSchoolChangeRequest={handleRejectSchoolChangeRequest}
-              onBulkReviewSchoolChangeRequests={handleBulkReviewSchoolChangeRequests}
-              onCancelSchoolChangeRequest={handleCancelSchoolChangeRequest}
-              onPublishAllToCloud={handlePublishKepegawaianToCloud}
+              onApproveSchoolChangeRequest={
+                isPreviewingSchool ? warnPreviewReadOnlyAsync : handleApproveSchoolChangeRequest
+              }
+              onRejectSchoolChangeRequest={
+                isPreviewingSchool ? warnPreviewReadOnlyAsync : handleRejectSchoolChangeRequest
+              }
+              onBulkReviewSchoolChangeRequests={
+                isPreviewingSchool ? warnPreviewReadOnlyAsync : handleBulkReviewSchoolChangeRequests
+              }
+              onCancelSchoolChangeRequest={
+                isPreviewingSchool ? warnPreviewReadOnlyAsync : handleCancelSchoolChangeRequest
+              }
+              onPublishAllToCloud={
+                isPreviewingSchool ? warnPreviewReadOnlyAsync : handlePublishKepegawaianToCloud
+              }
               onOpenDaftar1={(cat) => {
                 setActiveView('administrasi');
                 setAdministrasiTab('daftar-1');
@@ -7194,11 +7567,11 @@ export default function App() {
             />
           )}
 
-          {activeView === 'keuangan' && !isCloudSchoolOperator && (
+          {activeView === 'keuangan' && !effectiveIsCloudSchoolOperator && (
             <KeuanganView
               activeTab={keuanganTab}
               onTabChange={setKeuanganTab}
-              assignedSchool={assignedSchool}
+              assignedSchool={effectiveAssignedSchool}
               transactions={scopedTransactions}
               filteredTransactions={filteredTransactions}
               categories={categories}
@@ -7279,16 +7652,25 @@ export default function App() {
               onNavigateAfterImport={handleNavigateAfterImport}
               activeTab={settingsTab}
               onTabChange={setSettingsTab}
-              workspaceRole={workspaceRole}
-              assignedSchool={assignedSchool}
-              isCloudAdmin={isCloudAdmin}
-              isCloudSchoolOperator={isCloudSchoolOperator}
+              workspaceRole={effectiveWorkspaceRole}
+              assignedSchool={effectiveAssignedSchool}
+              isCloudAdmin={effectiveIsCloudAdmin}
+              isCloudSchoolOperator={effectiveIsCloudSchoolOperator}
               cloudSchemaMissing={Boolean(cloudAccess?.schemaMissing)}
-              onPublishKepegawaianToCloud={handlePublishKepegawaianToCloud}
+              onPublishKepegawaianToCloud={
+                isPreviewingSchool ? warnPreviewReadOnlyAsync : handlePublishKepegawaianToCloud
+              }
+              onPreviewSchool={canPreviewSchool ? handleStartPreviewSchool : undefined}
               profilSekolahList={scopedProfilSekolahList}
               totalPersistedRecords={totalPersistedRecords}
               currentAccount={currentAccount}
-              onAccountUpdated={(updated) => setCurrentAccount(updated)}
+              onAccountUpdated={(updated) => {
+                if (isPreviewingSchool) {
+                  warnPreviewReadOnly();
+                  return;
+                }
+                setCurrentAccount(updated);
+              }}
               onLogAccountActivity={(action, detail) =>
                 appendActivityLog('pengaturan', action, detail, {
                   dataType: 'Keamanan Akun',
@@ -7350,7 +7732,7 @@ export default function App() {
         onNotify={pushToast}
       />
 
-      <ToastRegion toasts={toasts} />
+      <ToastRegion toasts={toasts} onDismiss={dismissToast} />
       <OfflineIndicator
         pendingCount={offlinePendingCount}
         onOpenSync={() => {

@@ -21,6 +21,7 @@ import { formatTanggalIndo, getTodayIso } from '../utils/formatters';
 
 interface RapatSectionProps {
   assignedSchool?: string | null;
+  readOnly?: boolean;
   rapatList: RapatItem[];
   onSaveRapat: (payload: Omit<RapatItem, 'id'>, editId?: string) => void;
   onDeleteRapat: (id: string) => void;
@@ -135,6 +136,7 @@ function downloadRapatExcel(items: RapatItem[]): void {
 
 export function RapatSection({
   assignedSchool = null,
+  readOnly = false,
   rapatList,
   onSaveRapat,
   onDeleteRapat,
@@ -150,10 +152,27 @@ export function RapatSection({
   const [tempat, setTempat] = useState<string>('');
   const [linkDrive, setLinkDrive] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [yearFilter, setYearFilter] = useState<string>('semua');
+
+  const availableYears = useMemo(() => {
+    const years = new Set<string>();
+    for (const item of rapatList) {
+      const y = item.tanggal?.slice(0, 4);
+      if (y && /^\d{4}$/.test(y)) {
+        years.add(y);
+      }
+    }
+    return [...years].sort((a, b) => b.localeCompare(a));
+  }, [rapatList]);
+
+  const yearScopedRapat = useMemo(() => {
+    if (yearFilter === 'semua') return rapatList;
+    return rapatList.filter((item) => item.tanggal?.slice(0, 4) === yearFilter);
+  }, [rapatList, yearFilter]);
 
   const filteredRapat = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return [...rapatList]
+    return [...yearScopedRapat]
       .sort(
         (a, b) =>
           b.tanggal.localeCompare(a.tanggal) ||
@@ -170,11 +189,11 @@ export function RapatSection({
         }
         return true;
       });
-  }, [rapatList, searchQuery]);
+  }, [yearScopedRapat, searchQuery]);
 
   const driveLinkedCount = useMemo(
-    () => rapatList.filter((item) => Boolean(item.linkDrive?.trim())).length,
-    [rapatList]
+    () => yearScopedRapat.filter((item) => Boolean(item.linkDrive?.trim())).length,
+    [yearScopedRapat]
   );
 
   const resetForm = () => {
@@ -189,6 +208,7 @@ export function RapatSection({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     if (!judul.trim() || !tanggal) {
       onNotify('Judul rapat dan tanggal wajib diisi.', 'error');
       return;
@@ -239,7 +259,8 @@ export function RapatSection({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      {/* Form Rapat */}
+      {/* Form Rapat (khusus Admin) */}
+      {!readOnly && (
       <section className="lg:col-span-4 glass-panel rounded-2xl p-5 lg:sticky lg:top-24 no-print">
         <div className="flex items-center justify-between mb-4">
           <div>
@@ -391,46 +412,82 @@ export function RapatSection({
           </button>
         </form>
       </section>
+      )}
 
       {/* Daftar & Arsip Rapat */}
-      <section className="lg:col-span-8 glass-panel rounded-2xl overflow-hidden">
+      <section className={`${readOnly ? 'lg:col-span-12' : 'lg:col-span-8'} glass-panel rounded-2xl overflow-hidden`}>
         <div className="p-4 sm:p-5 border-b border-slate-200/80 dark:border-[#566E83] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="font-display font-bold text-base text-black dark:text-white">
               Daftar & Arsip Rapat
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
-              {rapatList.length} rapat tercatat · {driveLinkedCount} dengan tautan Google Drive
+              {yearFilter !== 'semua'
+                ? `${yearScopedRapat.length} rapat tahun ${yearFilter} · ${driveLinkedCount} dengan tautan Google Drive`
+                : readOnly
+                  ? `${rapatList.length} rapat dari Admin · ${driveLinkedCount} dengan tautan Google Drive`
+                  : `${rapatList.length} rapat tercatat · ${driveLinkedCount} dengan tautan Google Drive`}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 no-print">
-            <button
-              type="button"
-              onClick={() => {
-                if (filteredRapat.length === 0) {
-                  onNotify('Tidak ada data rapat untuk diekspor.', 'error');
-                  return;
-                }
-                downloadRapatExcel(filteredRapat);
-                onNotify('Rekap daftar rapat berhasil diunduh ke Excel (.xlsx).');
-              }}
-              className="h-9 px-3 glass-btn-secondary rounded-lg text-xs font-medium text-black dark:text-white inline-flex items-center gap-1.5"
+            <label htmlFor="rapat-year-filter" className="sr-only">
+              Filter tahun rapat
+            </label>
+            <select
+              id="rapat-year-filter"
+              aria-label="Filter tahun rapat"
+              value={yearFilter}
+              onChange={(e) => setYearFilter(e.target.value)}
+              className="h-9 px-3 rounded-lg glass-input text-xs font-medium text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#12B5C9]/40 focus:border-[#12B5C9]"
             >
-              <FileSpreadsheet
-                className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400"
-                aria-hidden="true"
-              />
-              Ekspor Excel
-            </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="h-9 px-3 glass-btn-secondary rounded-lg text-xs font-medium text-black dark:text-white inline-flex items-center gap-1.5"
-            >
-              <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-              Cetak Daftar
-            </button>
+              <option
+                value="semua"
+                className="bg-white dark:bg-[#1B1A1E] text-black dark:text-white"
+              >
+                Semua Tahun
+              </option>
+              {availableYears.map((yr) => (
+                <option
+                  key={yr}
+                  value={yr}
+                  className="bg-white dark:bg-[#1B1A1E] text-black dark:text-white"
+                >
+                  Tahun {yr}
+                </option>
+              ))}
+            </select>
+
+            {!readOnly && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (filteredRapat.length === 0) {
+                      onNotify('Tidak ada data rapat untuk diekspor.', 'error');
+                      return;
+                    }
+                    downloadRapatExcel(filteredRapat);
+                    onNotify('Rekap daftar rapat berhasil diunduh ke Excel (.xlsx).');
+                  }}
+                  className="h-9 px-3 glass-btn-secondary rounded-lg text-xs font-medium text-black dark:text-white inline-flex items-center gap-1.5"
+                >
+                  <FileSpreadsheet
+                    className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400"
+                    aria-hidden="true"
+                  />
+                  Ekspor Excel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="h-9 px-3 glass-btn-secondary rounded-lg text-xs font-medium text-black dark:text-white inline-flex items-center gap-1.5"
+                >
+                  <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                  Cetak Daftar
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -539,6 +596,8 @@ export function RapatSection({
                       <Download className="w-3.5 h-3.5" aria-hidden="true" />
                       PDF
                     </button>
+                    {!readOnly && (
+                    <>
                     <button
                       type="button"
                       onClick={() => handleStartEdit(item)}
@@ -555,6 +614,8 @@ export function RapatSection({
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </button>
+                    </>
+                    )}
                   </div>
                 </article>
               );
@@ -567,15 +628,20 @@ export function RapatSection({
             </div>
             <h4 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white">
               {rapatList.length === 0
-                ? 'Belum ada catatan rapat'
-                : 'Tidak ada rapat yang sesuai pencarian'}
+                ? readOnly
+                  ? 'Belum ada data rapat dari Admin'
+                  : 'Belum ada catatan rapat'
+                : 'Tidak ada rapat yang sesuai filter'}
             </h4>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 max-w-sm mx-auto">
               {rapatList.length === 0
-                ? 'Catat judul rapat, tanggal, waktu, tempat, dan tautan Google Drive melalui formulir di sebelah kiri.'
-                : 'Ubah kata kunci pencarian untuk melihat daftar rapat yang tersimpan.'}
+                ? readOnly
+                  ? 'Data rapat yang dicatat oleh Admin akan tampil otomatis di sini.'
+                  : 'Catat judul rapat, tanggal, waktu, tempat, dan tautan Google Drive melalui formulir di sebelah kiri.'
+                : 'Ubah kata kunci pencarian atau pilihan tahun untuk melihat daftar rapat yang tersimpan.'}
             </p>
             {rapatList.length === 0 ? (
+              !readOnly ? (
               <button
                 type="button"
                 onClick={() => judulInputRef.current?.focus()}
@@ -584,13 +650,17 @@ export function RapatSection({
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 Catat Rapat Pertama
               </button>
+              ) : null
             ) : (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={() => {
+                  setSearchQuery('');
+                  setYearFilter('semua');
+                }}
                 className="mt-4 h-9 px-4 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white no-print"
               >
-                Reset Pencarian
+                Reset Filter
               </button>
             )}
           </div>

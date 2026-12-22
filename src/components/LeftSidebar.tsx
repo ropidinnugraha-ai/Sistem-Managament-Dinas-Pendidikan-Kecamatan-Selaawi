@@ -15,6 +15,7 @@ import {
   NAV_ITEMS,
   SETTINGS_SUBMENUS,
 } from './navItems';
+import { SchoolPreviewControl } from './SchoolPreviewControl';
 import { UserProfileControl } from './UserProfileControl';
 
 interface LeftSidebarProps {
@@ -39,6 +40,11 @@ interface LeftSidebarProps {
   isCloudSchoolOperator?: boolean;
   showApprovalTab?: boolean;
   pendingApprovalCount?: number;
+  canPreviewSchool?: boolean;
+  previewSchool?: string | null;
+  availableSchoolNames?: string[];
+  onStartPreviewSchool?: (schoolName: string) => void;
+  onExitPreviewSchool?: () => void;
 }
 
 /**
@@ -67,10 +73,15 @@ export function LeftSidebar({
   isCloudSchoolOperator = false,
   showApprovalTab = false,
   pendingApprovalCount = 0,
+  canPreviewSchool = false,
+  previewSchool = null,
+  availableSchoolNames = [],
+  onStartPreviewSchool,
+  onExitPreviewSchool,
 }: LeftSidebarProps) {
-  const isAdmin = currentAccount
-    ? currentAccount.role === 'admin'
-    : workspaceRole === 'admin';
+  const isAdmin = workspaceRole
+    ? workspaceRole === 'admin'
+    : Boolean(currentAccount?.role === 'admin');
 
   const visibleNavItems = isCloudSchoolOperator
     ? NAV_ITEMS.filter(
@@ -379,8 +390,10 @@ export function LeftSidebar({
                     <div className="accordion-panel" data-open={isExpanded}>
                       <div>
                         <div className="ml-4 pl-3 pt-1 border-l border-slate-200 dark:border-[#4B6073] space-y-1">
-                          {ADMINISTRASI_SUBMENUS.filter(
-                            (sub) => isAdmin || sub.id !== 'surat'
+                          {ADMINISTRASI_SUBMENUS.filter((sub) =>
+                            isAdmin
+                              ? sub.id !== 'rekap-pembayaran'
+                              : sub.id !== 'surat'
                           ).map((sub) => {
                             const subActive =
                               activeView === 'administrasi' && administrasiTab === sub.id;
@@ -534,21 +547,34 @@ export function LeftSidebar({
           </nav>
         </div>
 
-        <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073]">
-          <p className="px-2 pb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-            Profil Pengguna
-          </p>
-          <UserProfileControl
-            currentAccount={currentAccount}
-            workspaceRole={workspaceRole}
-            assignedSchool={assignedSchool}
-            onOpenAccountSettings={() => {
-              onOpenAccountSettings?.();
-              onCloseMobile();
-            }}
-            onLogout={onLogout}
-            onNotify={onNotify}
-          />
+        <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] space-y-2.5">
+          {canPreviewSchool && onStartPreviewSchool && onExitPreviewSchool && (
+            <SchoolPreviewControl
+              previewSchool={previewSchool}
+              availableSchoolNames={availableSchoolNames}
+              onStartPreview={onStartPreviewSchool}
+              onExitPreview={onExitPreviewSchool}
+              variant="drawer"
+              onAfterAction={onCloseMobile}
+            />
+          )}
+          <div>
+            <p className="px-2 pb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              Profil Pengguna
+            </p>
+            <UserProfileControl
+              currentAccount={currentAccount}
+              workspaceRole={workspaceRole}
+              assignedSchool={assignedSchool}
+              isPreviewingSchool={Boolean(previewSchool)}
+              onOpenAccountSettings={() => {
+                onOpenAccountSettings?.();
+                onCloseMobile();
+              }}
+              onLogout={onLogout}
+              onNotify={onNotify}
+            />
+          </div>
         </div>
         </aside>
       </div>

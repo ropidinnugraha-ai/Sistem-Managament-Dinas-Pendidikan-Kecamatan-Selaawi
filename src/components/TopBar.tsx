@@ -28,6 +28,7 @@ import {
   NAV_ITEMS,
   SETTINGS_SUBMENUS,
 } from './navItems';
+import { SchoolPreviewControl } from './SchoolPreviewControl';
 import { UserProfileControl } from './UserProfileControl';
 
 interface TopBarProps {
@@ -54,6 +55,11 @@ interface TopBarProps {
   isCloudSchoolOperator?: boolean;
   showApprovalTab?: boolean;
   pendingApprovalCount?: number;
+  canPreviewSchool?: boolean;
+  previewSchool?: string | null;
+  availableSchoolNames?: string[];
+  onStartPreviewSchool?: (schoolName: string) => void;
+  onExitPreviewSchool?: () => void;
 }
 
 function formatRealtimeClockParts(
@@ -112,10 +118,15 @@ export function TopBar({
   isCloudSchoolOperator = false,
   showApprovalTab = false,
   pendingApprovalCount = 0,
+  canPreviewSchool = false,
+  previewSchool = null,
+  availableSchoolNames = [],
+  onStartPreviewSchool,
+  onExitPreviewSchool,
 }: TopBarProps) {
-  const isAdmin = currentAccount
-    ? currentAccount.role === 'admin'
-    : workspaceRole === 'admin';
+  const isAdmin = workspaceRole
+    ? workspaceRole === 'admin'
+    : Boolean(currentAccount?.role === 'admin');
 
   const visibleNavItems = isCloudSchoolOperator
     ? NAV_ITEMS.filter(
@@ -331,7 +342,13 @@ export function TopBar({
 
   const getActiveSubLabel = (id: ActiveView): string | null => {
     if (id === 'administrasi' && activeView === 'administrasi') {
-      const effectiveAdminTab = !isAdmin && administrasiTab === 'surat' ? 'daftar-1' : administrasiTab;
+      const effectiveAdminTab = isAdmin
+        ? administrasiTab === 'rekap-pembayaran'
+          ? 'surat'
+          : administrasiTab
+        : administrasiTab === 'surat'
+          ? 'daftar-1'
+          : administrasiTab;
       return ADMINISTRASI_SUBMENUS.find((s) => s.id === effectiveAdminTab)?.label ?? null;
     }
     if (id === 'kepegawaian' && activeView === 'kepegawaian') {
@@ -397,6 +414,16 @@ export function TopBar({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {canPreviewSchool && onStartPreviewSchool && onExitPreviewSchool && (
+            <SchoolPreviewControl
+              previewSchool={previewSchool}
+              availableSchoolNames={availableSchoolNames}
+              onStartPreview={onStartPreviewSchool}
+              onExitPreview={onExitPreviewSchool}
+              variant="topbar"
+            />
+          )}
+
           <button
             type="button"
             onClick={onToggleTheme}
@@ -416,6 +443,7 @@ export function TopBar({
             currentAccount={currentAccount}
             workspaceRole={workspaceRole}
             assignedSchool={assignedSchool}
+            isPreviewingSchool={Boolean(previewSchool)}
             onOpenAccountSettings={onOpenAccountSettings}
             onLogout={onLogout}
             onNotify={onNotify}
@@ -537,8 +565,10 @@ export function TopBar({
                     <div className="absolute left-0 top-full pt-1.5 z-40 min-w-[235px]">
                       <div className="animate-dropdown-in glass-dropdown rounded-xl p-1.5 shadow-xl space-y-1">
                         {item.id === 'administrasi' &&
-                          ADMINISTRASI_SUBMENUS.filter(
-                            (sub) => isAdmin || sub.id !== 'surat'
+                          ADMINISTRASI_SUBMENUS.filter((sub) =>
+                            isAdmin
+                              ? sub.id !== 'rekap-pembayaran'
+                              : sub.id !== 'surat'
                           ).map((sub) => {
                             const SubIcon = sub.icon;
                             const subActive =

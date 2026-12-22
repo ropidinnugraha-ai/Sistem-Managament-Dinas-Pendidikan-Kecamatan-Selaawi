@@ -5,12 +5,20 @@ import type {
   ProfilGuruItem,
   ProfilSekolahItem,
   ProfilTendikItem,
+  RapatItem,
 } from '../types/finance';
+import {
+  buildSchoolPaymentRecordsFromRekapState,
+  createEmptyMonthlyAmounts,
+  type RekapKoranState,
+  type SchoolPaymentRecord,
+} from './rekapKoranStorage';
 import {
   canonicalizeSchoolName,
   normalizeSchoolKey,
   sortByCanonicalSchool,
 } from './schoolMasterSync';
+import { normalizeRapatItem } from './storage';
 import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
 import {
   extractSupabaseErrorDetails,
@@ -435,7 +443,9 @@ type CloudMirrorTableName =
   | 'cloud_profil_tendik'
   | 'cloud_daftar1_siswa'
   | 'cloud_daftar1_guru'
-  | 'cloud_daftar1_tendik';
+  | 'cloud_daftar1_tendik'
+  | 'cloud_rapat'
+  | 'cloud_rekap_pembayaran_sekolah';
 
 export async function fetchCloudDaftar1Data(): Promise<{
   daftar1Siswa: Daftar1SiswaItem[];
@@ -688,6 +698,194 @@ export async function syncAdminDaftar1ToCloud(params: {
     guruCount: guruRows.length,
     tendikCount: tendikRows.length,
   };
+}
+
+export async function fetchCloudRapatData(): Promise<{
+  rapatList: RapatItem[];
+  schemaMissing?: boolean;
+}> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    return { rapatList: [] };
+  }
+
+  const { data, error } = await client
+    .from('cloud_rapat')
+    .select('id, school_key, school_name, payload');
+
+  if (error) {
+    if (isSchemaFunctionOrTableMissing(error)) {
+      return { rapatList: [], schemaMissing: true };
+    }
+    throw new Error(translateSupabaseAuthError(error));
+  }
+
+  const rapatList: RapatItem[] = [];
+  for (const row of data ?? []) {
+    const rawPayload =
+      row.payload && typeof row.payload === 'object'
+        ? (row.payload as Record<string, unknown>)
+        : {};
+    const normalized = normalizeRapatItem({
+      ...rawPayload,
+      id: String(row.id ?? rawPayload.id ?? ''),
+      schoolName:
+        typeof rawPayload.schoolName === 'string' && rawPayload.schoolName.trim()
+          ? rawPayload.schoolName
+          : typeof row.school_name === 'string' && row.school_name.trim()
+            ? row.school_name
+            : undefined,
+    });
+    if (normalized) {
+      rapatList.push(normalized);
+    }
+  }
+
+  rapatList.sort(
+    (a, b) =>
+      b.tanggal.localeCompare(a.tanggal) ||
+      b.waktuMulai.localeCompare(a.waktuMulai)
+  );
+
+  return { rapatList };
+}
+
+export async function syncAdminRapatToCloud(
+  rapatList: RapatItem[]
+): Promise<{ rapatCount: number; schemaMissing?: boolean }> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    return { rapatCount: 0 };
+  }
+
+  const { data: sessionData } = await client.auth.getSession();
+  const uid = sessionData.session?.user?.id ?? null;
+  if (!uid) {
+    return { rapatCount: 0 };
+  }
+
+  const rows = rapatList
+    .filter((item) => Boolean(item && item.id?.trim()))
+    .map((item) => {
+      const cleanSchool = canonicalizeSchoolName(item.schoolName ?? '');
+      return {
+        id: item.id.trim(),
+        school_key: cleanSchool ? normalizeSchoolKey(cleanSchool) : '',
+        school_name: cleanSchool,
+        payload: {
+          ...item,
+          ...(cleanSchool ? { schoolName: cleanSchool } : { schoolName: undefined }),
+        },
+        updated_by: uid,
+      };
+    });
+
+  try {
+    await syncCloudTableMirror('cloud_rapat', rows);
+  } catch (err) {
+    if (isSchemaFunctionOrTableMissing(err)) {
+      return { rapatCount: 0, schemaMissing: true };
+    }
+    throw err;
+  }
+
+  return { rapatCount: rows.length };
+}
+
+export async function fetchCloudSchoolPaymentRecords(): Promise<{
+  records: SchoolPaymentRecord[];
+  schemaMissing?: boolean;
+}> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    return { records: [] };
+  }
+
+  const { data, error } = await client
+    .from('cloud_rekap_pembayaran_sekolah')
+    .select('id, tahun, school_key, nama_sekolah, payload');
+
+  if (error) {
+    if (isSchemaFunctionOrTableMissing(error)) {
+      return { records: [], schemaMissing: true };
+    }
+    throw new Error(translateSupabaseAuthError(error));
+  }
+
+  const records: SchoolPaymentRecord[] = [];
+  for (const row of data ?? []) {
+    const rawPayload =
+      row.payload && typeof row.payload === 'object'
+        ? (row.payload as Partial<SchoolPaymentRecord>)
+        : {};
+    const tahun = Number(rawPayload.tahun ?? row.tahun ?? 0);
+    const namaSekolah = canonicalizeSchoolName(
+      String(rawPayload.namaSekolah || row.nama_sekolah || '')
+    );
+    const schoolKey = normalizeSchoolKey(
+      String(rawPayload.schoolKey || row.school_key || namaSekolah)
+    );
+    if (!Number.isFinite(tahun) || tahun <= 0 || !namaSekolah || !schoolKey) continue;
+
+    records.push({
+      tahun,
+      schoolKey,
+      namaSekolah,
+      tarifBulanan: Math.max(0, Math.round(Number(rawPayload.tarifBulanan) || 0)),
+      bulan: {
+        ...createEmptyMonthlyAmounts(),
+        ...(rawPayload.bulan && typeof rawPayload.bulan === 'object'
+          ? rawPayload.bulan
+          : {}),
+      },
+      keterangan: typeof rawPayload.keterangan === 'string' ? rawPayload.keterangan : '',
+      transactions: Array.isArray(rawPayload.transactions) ? rawPayload.transactions : [],
+    });
+  }
+
+  records.sort((a, b) => b.tahun - a.tahun || a.namaSekolah.localeCompare(b.namaSekolah));
+  return { records };
+}
+
+export async function syncAdminSchoolPaymentsToCloud(
+  states: RekapKoranState[]
+): Promise<{ recordCount: number; schemaMissing?: boolean }> {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    return { recordCount: 0 };
+  }
+
+  const { data: sessionData } = await client.auth.getSession();
+  const uid = sessionData.session?.user?.id ?? null;
+  if (!uid) {
+    return { recordCount: 0 };
+  }
+
+  const rows: Array<Record<string, unknown>> = [];
+  for (const state of states) {
+    const recs = buildSchoolPaymentRecordsFromRekapState(state);
+    for (const rec of recs) {
+      rows.push({
+        id: `${rec.tahun}::${rec.schoolKey}`,
+        tahun: rec.tahun,
+        school_key: rec.schoolKey,
+        nama_sekolah: rec.namaSekolah,
+        payload: rec,
+        updated_by: uid,
+      });
+    }
+  }
+
+  try {
+    await syncCloudTableMirror('cloud_rekap_pembayaran_sekolah', rows);
+  } catch (err) {
+    if (isSchemaFunctionOrTableMissing(err)) {
+      return { recordCount: 0, schemaMissing: true };
+    }
+    throw err;
+  }
+
+  return { recordCount: rows.length };
 }
 
 function queuedRequestToRow(item: QueuedSchoolRequest): SchoolChangeRequestRow {
@@ -1050,6 +1248,48 @@ export function subscribeCloudDaftar1Realtime(
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'cloud_daftar1_tendik' },
+      () => onChange()
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
+}
+
+export function subscribeCloudRapatRealtime(
+  channelSuffix: string,
+  onChange: () => void
+): () => void {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) return () => undefined;
+
+  const channel = client
+    .channel(`cloud-rapat-${channelSuffix}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'cloud_rapat' },
+      () => onChange()
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
+}
+
+export function subscribeCloudSchoolPaymentsRealtime(
+  channelSuffix: string,
+  onChange: () => void
+): () => void {
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) return () => undefined;
+
+  const channel = client
+    .channel(`cloud-rekap-pembayaran-${channelSuffix}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'cloud_rekap_pembayaran_sekolah' },
       () => onChange()
     )
     .subscribe();

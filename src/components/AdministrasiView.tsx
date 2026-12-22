@@ -27,6 +27,8 @@ import type {
 import { formatTanggalIndo, getTodayIso } from '../utils/formatters';
 import { Daftar1Section } from './Daftar1Section';
 import { RapatSection } from './RapatSection';
+import { SchoolPaymentSummaryPanel } from './SchoolPaymentSummaryPanel';
+import { type SchoolPaymentRecord } from '../utils/rekapKoranStorage';
 import { useDirectionalSlide } from '../hooks/useDirectionalSlide';
 import { useSlidingPill } from '../hooks/useSlidingPill';
 import { SlidingPillBackdrop } from './SlidingPill';
@@ -48,6 +50,7 @@ interface AdministrasiViewProps {
   daftar1List: Daftar1Item[];
   daftar1SiswaList: Daftar1SiswaItem[];
   daftar1GuruList: Daftar1GuruItem[];
+  schoolPaymentRecords?: SchoolPaymentRecord[];
   onSaveSurat: (payload: Omit<SuratItem, 'id'>, editId?: string) => void;
   onDeleteSurat: (id: string) => void;
   onSaveRapat: (payload: Omit<RapatItem, 'id'>, editId?: string) => void;
@@ -193,9 +196,9 @@ export function AdministrasiView({
   activeTab,
   onTabChange,
   isAdmin,
-  isCloudSchoolOperator = false,
-  pendingApprovalCount = 0,
-  onOpenApprovalStatus,
+  isCloudSchoolOperator: _isCloudSchoolOperator = false,
+  pendingApprovalCount: _pendingApprovalCount = 0,
+  onOpenApprovalStatus: _onOpenApprovalStatus,
   assignedSchool = null,
   schools,
   profilSekolahList = [],
@@ -205,6 +208,7 @@ export function AdministrasiView({
   daftar1List,
   daftar1SiswaList,
   daftar1GuruList,
+  schoolPaymentRecords = [],
   onSaveSurat,
   onDeleteSurat,
   onSaveRapat,
@@ -303,10 +307,14 @@ export function AdministrasiView({
 
   const canAccessSurat = isAdmin !== undefined ? isAdmin : !assignedSchool;
   const effectiveTab: AdministrasiTab =
-    !canAccessSurat && activeTab === 'surat' ? 'daftar-1' : activeTab;
+    canAccessSurat && activeTab === 'rekap-pembayaran'
+      ? 'surat'
+      : !canAccessSurat && activeTab === 'surat'
+        ? 'daftar-1'
+        : activeTab;
   const subtabSlideClass = useDirectionalSlide(
     effectiveTab,
-    ['surat', 'daftar-1', 'rapat'] as const,
+    ['surat', 'daftar-1', 'rapat', 'rekap-pembayaran'] as const,
     'subtab'
   );
   const adminTabPill = useSlidingPill<AdministrasiTab>(effectiveTab, [canAccessSurat]);
@@ -326,7 +334,7 @@ export function AdministrasiView({
           <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
             {canAccessSurat
               ? 'Pengelolaan arsip surat resmi, Format Daftar 1, dan agenda serta notulen rapat'
-              : 'Pengelolaan Format Daftar 1 dan catatan rapat serta notulen sekolah'}
+              : 'Pengelolaan Format Daftar 1, informasi rapat, dan rekap pembayaran sekolah dari Admin'}
           </p>
         </div>
 
@@ -336,8 +344,8 @@ export function AdministrasiView({
             className="relative inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
           >
             <SlidingPillBackdrop pillStyle={adminTabPill.pillStyle} roundedClass="rounded-lg" />
-            {ADMINISTRASI_SUBMENUS.filter(
-              (item) => canAccessSurat || item.id !== 'surat'
+            {ADMINISTRASI_SUBMENUS.filter((item) =>
+              canAccessSurat ? item.id !== 'rekap-pembayaran' : item.id !== 'surat'
             ).map((item) => (
               <button
                 key={item.id}
@@ -356,25 +364,6 @@ export function AdministrasiView({
           </div>
         )}
       </div>
-
-      {isCloudSchoolOperator && (
-        <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs no-print">
-          <p className="text-amber-900 dark:text-amber-200 leading-relaxed">
-            <strong>Portal {assignedSchool} — Daftar 1</strong>: Anda hanya melihat data
-            Daftar 1 resmi milik {assignedSchool}. Setiap tambah, edit, salin bulan, atau
-            hapus Daftar 1 akan dikirim ke <strong>Admin Utama</strong> untuk persetujuan.
-          </p>
-          {onOpenApprovalStatus && (
-            <button
-              type="button"
-              onClick={onOpenApprovalStatus}
-              className="min-h-[34px] px-3 py-1.5 glass-btn-secondary rounded-xl text-xs font-semibold text-black dark:text-white shrink-0 self-start sm:self-center"
-            >
-              Status Pengajuan ({pendingApprovalCount} menunggu)
-            </button>
-          )}
-        </div>
-      )}
 
       <div key={effectiveTab} className={subtabSlideClass}>
       {/* === SUBMENU 1: SURAT (Khusus Admin) === */}
@@ -798,9 +787,20 @@ export function AdministrasiView({
       {effectiveTab === 'rapat' && (
         <RapatSection
           assignedSchool={assignedSchool}
+          readOnly={!isAdmin}
           rapatList={rapatList}
           onSaveRapat={onSaveRapat}
           onDeleteRapat={onDeleteRapat}
+          onNotify={onNotify}
+        />
+      )}
+
+      {/* === SUBMENU 4: REKAP PEMBAYARAN (Khusus Akun Sekolah) === */}
+      {!canAccessSurat && effectiveTab === 'rekap-pembayaran' && (
+        <SchoolPaymentSummaryPanel
+          assignedSchool={assignedSchool}
+          profilSekolah={profilSekolahList[0] ?? null}
+          records={schoolPaymentRecords}
           onNotify={onNotify}
         />
       )}

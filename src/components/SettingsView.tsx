@@ -136,6 +136,7 @@ interface SettingsViewProps {
   isCloudSchoolOperator?: boolean;
   cloudSchemaMissing?: boolean;
   onPublishKepegawaianToCloud?: () => Promise<void>;
+  onPreviewSchool?: (schoolName: string) => void;
   profilSekolahList?: ProfilSekolahItem[];
   totalPersistedRecords?: number;
   currentAccount?: LocalAuthAccount | null;
@@ -197,6 +198,7 @@ export function SettingsView({
   isCloudSchoolOperator = false,
   cloudSchemaMissing = false,
   onPublishKepegawaianToCloud,
+  onPreviewSchool,
   profilSekolahList = [],
   totalPersistedRecords = 0,
   currentAccount = null,
@@ -204,9 +206,9 @@ export function SettingsView({
   onLogAccountActivity,
   onNotify,
 }: SettingsViewProps) {
-  const isAdmin = currentAccount
-    ? currentAccount.role === 'admin'
-    : workspaceRole === 'admin';
+  const isAdmin = workspaceRole
+    ? workspaceRole === 'admin'
+    : Boolean(currentAccount?.role === 'admin');
 
   const [internalTab, setInternalTab] = useState<SettingsTab>('pengaturan-umum');
   const currentTab = onTabChange ? activeTab : internalTab;
@@ -814,6 +816,7 @@ export function SettingsView({
                   currentAdminEmail={cloudUserEmail}
                   schemaMissing={cloudSchemaMissing}
                   onPublishKepegawaianToCloud={onPublishKepegawaianToCloud}
+                  onPreviewSchool={onPreviewSchool}
                   onNotify={onNotify}
                 />
               )}

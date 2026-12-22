@@ -6,6 +6,7 @@ import {
   ChevronDown,
   CloudUpload,
   Download,
+  Eye,
   Info,
   KeyRound,
   Loader2,
@@ -34,6 +35,7 @@ interface CloudSchoolAccessSectionProps {
   currentAdminEmail: string | null;
   schemaMissing?: boolean;
   onPublishKepegawaianToCloud?: () => Promise<void>;
+  onPreviewSchool?: (schoolName: string) => void;
   onNotify: (message: string, variant?: 'success' | 'error') => void;
 }
 
@@ -81,6 +83,7 @@ export function CloudSchoolAccessSection({
   currentAdminEmail,
   schemaMissing = false,
   onPublishKepegawaianToCloud,
+  onPreviewSchool,
   onNotify,
 }: CloudSchoolAccessSectionProps) {
   const [accounts, setAccounts] = useState<CloudSchoolAccountRow[]>([]);
@@ -858,6 +861,18 @@ export function CloudSchoolAccessSection({
                     </td>
                     <td className="py-2 px-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
+                        {onPreviewSchool && (
+                          <button
+                            type="button"
+                            onClick={() => onPreviewSchool(preset.namaSekolah)}
+                            title={`Pratinjau tampilan akun ${preset.namaSekolah}`}
+                            aria-label={`Pratinjau ${preset.namaSekolah}`}
+                            className="min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold glass-btn-secondary text-[#075A66] dark:text-[#4BE3F2] inline-flex items-center gap-1 transition-colors"
+                          >
+                            <Eye className="w-3 h-3" aria-hidden="true" />
+                            <span>Pratinjau</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={isBusy || isResetting || (!draft.trim() && !existing)}
