@@ -157,9 +157,9 @@ const BASE_GUIDE_MODULES: GuideModuleSection[] = [
   {
     id: 'administrasi',
     title: 'Administrasi',
-    subtitle: 'Arsip surat masuk/keluar & rekapitulasi bulanan Daftar 1',
+    subtitle: 'Arsip surat masuk/keluar, rekap Daftar 1 & notulen rapat',
     overview:
-      'Mengelola persuratan resmi kedinasan serta laporan bulanan Daftar 1 (Siswa, Guru, dan Tenaga Kependidikan) tingkat kecamatan dengan pembekuan kolom agar mudah dibaca.',
+      'Mengelola persuratan resmi kedinasan, laporan bulanan Daftar 1 (Siswa, Guru, dan Tenaga Kependidikan) tingkat kecamatan, serta jadwal dan notulen rapat.',
     chapters: [
       {
         id: 'admin-surat',
@@ -201,6 +201,25 @@ const BASE_GUIDE_MODULES: GuideModuleSection[] = [
           'Setiap entri Daftar 1 Siswa, Guru, maupun Tendik otomatis muncul pada Kalender Dashboard sesuai Tanggal Input dan tercatat di Riwayat Aktivitas.',
           'Submenu Persuratan (Surat Masuk/Keluar) tetap eksklusif untuk Admin Utama.',
           'Anda juga dapat mengimpor file rekap Daftar 1 (.xlsx) secara massal lewat menu Pengaturan → Pengaturan Sistem → Kategori Impor Excel.',
+        ],
+      },
+      {
+        id: 'admin-rapat',
+        moduleId: 'administrasi',
+        submenuId: 'rapat',
+        featureVersionTag: '2026.12.21-v2',
+        title: 'Administrasi Rapat & Link Google Drive',
+        routeLabel: 'Administrasi → Rapat',
+        targetRoute: { view: 'administrasi', tab: 'rapat' },
+        purpose:
+          'Mencatat jadwal rapat, waktu pelaksanaan, tempat, serta tautan berkas Google Drive terkait rapat beserta ekspor PDF dan Excel.',
+        steps: [
+          'Buka Administrasi → Rapat lalu isi Judul Rapat, Tanggal, Jam Mulai/Selesai, Tempat/Lokasi, dan Link Google Drive.',
+          'Gunakan kotak pencarian untuk menyaring arsip rapat berdasarkan judul, lokasi, atau tautan Drive.',
+          'Klik tombol Buka Drive untuk membuka berkas rapat di Google Drive, PDF untuk mengunduh ringkasan rapat, atau Ekspor Excel untuk rekap seluruh rapat.',
+        ],
+        tips: [
+          'Setiap rapat otomatis tampil di Kalender Dashboard pada tanggal pelaksanaannya dan tercatat pada Riwayat Aktivitas.',
         ],
       },
     ],

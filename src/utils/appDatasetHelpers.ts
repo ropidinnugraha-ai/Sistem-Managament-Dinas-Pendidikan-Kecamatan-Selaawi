@@ -10,10 +10,12 @@ import type {
   ProfilGuruItem,
   ProfilSekolahItem,
   ProfilTendikItem,
+  RapatItem,
   SchoolItem,
   SuratItem,
   Transaction,
 } from '../types/finance';
+import { normalizeRapatItem } from './storage';
 import type { AdminRowDataset, RemoteAdminRecordRow } from './adminRowSync';
 
 export interface AdminDatasetSetters {
@@ -22,6 +24,7 @@ export interface AdminDatasetSetters {
   setSchools: React.Dispatch<React.SetStateAction<SchoolItem[]>>;
   setMediaList: React.Dispatch<React.SetStateAction<MediaItem[]>>;
   setSuratList: React.Dispatch<React.SetStateAction<SuratItem[]>>;
+  setRapatList: React.Dispatch<React.SetStateAction<RapatItem[]>>;
   setDaftar1List: React.Dispatch<React.SetStateAction<Daftar1Item[]>>;
   setDaftar1SiswaList: React.Dispatch<React.SetStateAction<Daftar1SiswaItem[]>>;
   setDaftar1GuruList: React.Dispatch<React.SetStateAction<Daftar1GuruItem[]>>;
@@ -83,6 +86,7 @@ export function applyMergedAdminDataset(
   setters.setSchools(merged.schools);
   setters.setMediaList(merged.mediaList);
   setters.setSuratList(merged.suratList);
+  setters.setRapatList(merged.rapatList);
   setters.setDaftar1List(merged.daftar1List);
   setters.setDaftar1SiswaList(merged.daftar1SiswaList);
   setters.setDaftar1GuruList(merged.daftar1GuruList);
@@ -172,6 +176,24 @@ export function applySingleRemoteAdminRow(
         Array.isArray(row.payload.keluar)
       ) {
         setters.setCategories(row.payload as unknown as CategoryConfig);
+      } else if (row.recordId.startsWith('rapat::')) {
+        const rapatId = row.recordId.slice('rapat::'.length).trim();
+        if (!rapatId) break;
+        if (row.isDeleted) {
+          setters.setRapatList((prev) => prev.filter((item) => item.id !== rapatId));
+        } else {
+          const normalized = normalizeRapatItem(row.payload);
+          if (normalized) {
+            setters.setRapatList((prev) =>
+              upsertOrRemoveById(
+                prev,
+                rapatId,
+                normalized as unknown as Record<string, unknown>,
+                false
+              )
+            );
+          }
+        }
       }
       break;
   }

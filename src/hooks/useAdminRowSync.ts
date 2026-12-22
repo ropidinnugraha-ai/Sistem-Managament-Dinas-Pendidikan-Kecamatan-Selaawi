@@ -303,6 +303,7 @@ export function useAdminRowSync({
     dataset.schools,
     dataset.mediaList,
     dataset.suratList,
+    dataset.rapatList,
     dataset.daftar1List,
     dataset.daftar1SiswaList,
     dataset.daftar1GuruList,

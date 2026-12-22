@@ -10,10 +10,12 @@ import type {
   ProfilGuruItem,
   ProfilSekolahItem,
   ProfilTendikItem,
+  RapatItem,
   SchoolItem,
   SuratItem,
   Transaction,
 } from '../types/finance';
+import { normalizeRapatItem } from './storage';
 import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
 import {
   extractSupabaseErrorDetails,
@@ -47,6 +49,7 @@ export interface AdminRowDataset {
   schools: SchoolItem[];
   mediaList: MediaItem[];
   suratList: SuratItem[];
+  rapatList: RapatItem[];
   daftar1List: Daftar1Item[];
   daftar1SiswaList: Daftar1SiswaItem[];
   daftar1GuruList: Daftar1GuruItem[];
@@ -159,6 +162,18 @@ function buildRowSignatureMap(dataset: AdminRowDataset): Map<string, { entityTyp
   registerList('profil_guru', dataset.profilGuruList, byId);
   registerList('profil_tendik', dataset.profilTendikList, byId);
 
+  for (const item of dataset.rapatList) {
+    if (!item || !item.id?.trim()) continue;
+    const recordId = `rapat::${item.id.trim()}`;
+    const payload = item as unknown as Record<string, unknown>;
+    map.set(`meta::${recordId}`, {
+      entityType: 'meta',
+      recordId,
+      payload,
+      sig: JSON.stringify(payload),
+    });
+  }
+
   const catPayload = dataset.categories as unknown as Record<string, unknown>;
   map.set('meta::categories', {
     entityType: 'meta',
@@ -263,7 +278,12 @@ export function getDatasetSignatureForRow(
       found = byId(dataset.profilTendikList);
       break;
     case 'meta':
-      if (cleanId === 'categories') found = dataset.categories;
+      if (cleanId === 'categories') {
+        found = dataset.categories;
+      } else if (cleanId.startsWith('rapat::')) {
+        const rapatId = cleanId.slice('rapat::'.length);
+        found = dataset.rapatList.find((item) => item.id.trim() === rapatId);
+      }
       break;
   }
   return found ? JSON.stringify(found) : null;
@@ -322,7 +342,7 @@ export async function pushAdminRowDiff(params: {
       if (sepIdx === -1) return;
       const entityType = key.slice(0, sepIdx) as AdminRowEntityType;
       const recordId = key.slice(sepIdx + 2);
-      if (!entityType || !recordId || entityType === 'meta') return;
+      if (!entityType || !recordId || (entityType === 'meta' && recordId === 'categories')) return;
       rowsToWrite.push({
         owner_user_id: params.userId,
         entity_type: entityType,
@@ -466,12 +486,36 @@ export function mergeRemoteRowsIntoDataset(
     nextCategories = catRow.payload as unknown as CategoryConfig;
   }
 
+  let nextRapatList = local.rapatList;
+  const rapatRows = remoteRows.filter(
+    (r) => r.entityType === 'meta' && r.recordId.startsWith('rapat::')
+  );
+  if (rapatRows.length > 0) {
+    const map = new Map<string, RapatItem>();
+    for (const item of local.rapatList) {
+      const k = item.id.trim();
+      if (k) map.set(k, item);
+    }
+    for (const row of rapatRows) {
+      const rapatId = row.recordId.slice('rapat::'.length).trim();
+      if (!rapatId) continue;
+      if (row.isDeleted) {
+        map.delete(rapatId);
+      } else if (row.payload) {
+        const normalized = normalizeRapatItem(row.payload);
+        if (normalized) map.set(rapatId, normalized);
+      }
+    }
+    nextRapatList = Array.from(map.values());
+  }
+
   return {
     transactions: mergeList(local.transactions, 'transaction', byId, hasId),
     categories: nextCategories,
     schools: mergeList(local.schools, 'school', byNama, hasNama),
     mediaList: mergeList(local.mediaList, 'media', byNama, hasNama),
     suratList: mergeList(local.suratList, 'surat', byId, hasId),
+    rapatList: nextRapatList,
     daftar1List: mergeList(local.daftar1List, 'daftar1_tendik', byId, hasId),
     daftar1SiswaList: mergeList(local.daftar1SiswaList, 'daftar1_siswa', byId, hasId),
     daftar1GuruList: mergeList(local.daftar1GuruList, 'daftar1_guru', byId, hasId),

@@ -11,6 +11,7 @@ import {
   type ProfilGuruItem,
   type ProfilSekolahItem,
   type ProfilTendikItem,
+  type RapatItem,
   type SchoolItem,
   type SuratItem,
   type ThemeMode,
@@ -46,6 +47,7 @@ import {
   loadProfilGuruList,
   loadProfilSekolahList,
   loadProfilTendikList,
+  loadRapatList,
   loadSchools,
   loadSuratList,
   loadTheme,
@@ -56,6 +58,7 @@ import {
   normalizeProfilGuruItem,
   normalizeProfilSekolahItem,
   normalizeProfilTendikItem,
+  normalizeRapatItem,
   saveActivityLogs,
   saveAgendaList,
   saveCategories,
@@ -67,6 +70,7 @@ import {
   saveProfilGuruList,
   saveProfilSekolahList,
   saveProfilTendikList,
+  saveRapatList,
   saveSchools,
   saveSuratList,
   saveTheme,
@@ -95,6 +99,7 @@ export interface FinanceDatabaseSnapshot {
   schools: SchoolItem[];
   mediaList: MediaItem[];
   suratList?: SuratItem[];
+  rapatList?: RapatItem[];
   daftar1List?: Daftar1Item[];
   daftar1SiswaList?: Daftar1SiswaItem[];
   daftar1GuruList?: Daftar1GuruItem[];
@@ -117,6 +122,7 @@ export interface HydratedFinanceState {
   schools: SchoolItem[];
   mediaList: MediaItem[];
   suratList: SuratItem[];
+  rapatList: RapatItem[];
   daftar1List: Daftar1Item[];
   daftar1SiswaList: Daftar1SiswaItem[];
   daftar1GuruList: Daftar1GuruItem[];
@@ -244,6 +250,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       const legacySchools = loadSchools();
       const legacyMedia = loadMedia();
       const legacySurat = loadSuratList();
+      const legacyRapat = loadRapatList();
       const legacyDaftar1 = loadDaftar1List();
       const legacyDaftar1Siswa = loadDaftar1SiswaList();
       const legacyDaftar1Guru = loadDaftar1GuruList();
@@ -261,6 +268,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
         replaceStoreItems(db, STORE_MEDIA, legacyMedia),
         writeMetaValue(db, 'categories', legacyCategories),
         writeMetaValue(db, 'suratList', legacySurat),
+        writeMetaValue(db, 'rapatList', legacyRapat),
         writeMetaValue(db, 'daftar1List', legacyDaftar1),
         writeMetaValue(db, 'daftar1SiswaList', legacyDaftar1Siswa),
         writeMetaValue(db, 'daftar1GuruList', legacyDaftar1Guru),
@@ -289,6 +297,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
         schools: legacySchools,
         mediaList: legacyMedia,
         suratList: legacySurat,
+        rapatList: legacyRapat,
         daftar1List: legacyDaftar1,
         daftar1SiswaList: legacyDaftar1Siswa,
         daftar1GuruList: legacyDaftar1Guru,
@@ -310,6 +319,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       mediaList,
       categories,
       suratMeta,
+      rapatMeta,
       daftar1Meta,
       daftar1SiswaMeta,
       daftar1GuruMeta,
@@ -332,6 +342,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       readAllFromStore<MediaItem>(db, STORE_MEDIA),
       readMetaValue<CategoryConfig>(db, 'categories'),
       readMetaValue<SuratItem[]>(db, 'suratList'),
+      readMetaValue<RapatItem[]>(db, 'rapatList'),
       readMetaValue<Daftar1Item[]>(db, 'daftar1List'),
       readMetaValue<Daftar1SiswaItem[]>(db, 'daftar1SiswaList'),
       readMetaValue<Daftar1GuruItem[]>(db, 'daftar1GuruList'),
@@ -392,6 +403,11 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
           isiRingkas: typeof item.isiRingkas === 'string' ? item.isiRingkas : '',
         }))
       : loadSuratList();
+    const safeRapatList: RapatItem[] = Array.isArray(rapatMeta)
+      ? rapatMeta
+          .map((item) => normalizeRapatItem(item))
+          .filter((item): item is RapatItem => item !== null)
+      : loadRapatList();
     const safeDaftar1List: Daftar1Item[] = Array.isArray(daftar1Meta)
       ? sortDaftar1ItemsBySchool(
           daftar1Meta
@@ -454,6 +470,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
     saveSchools(safeSchools);
     saveMedia(mediaList);
     saveSuratList(safeSuratList);
+    saveRapatList(safeRapatList);
     saveDaftar1List(safeDaftar1List);
     saveDaftar1SiswaList(safeDaftar1SiswaList);
     saveDaftar1GuruList(safeDaftar1GuruList);
@@ -471,6 +488,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       schools: safeSchools,
       mediaList,
       suratList: safeSuratList,
+      rapatList: safeRapatList,
       daftar1List: safeDaftar1List,
       daftar1SiswaList: safeDaftar1SiswaList,
       daftar1GuruList: safeDaftar1GuruList,
@@ -491,6 +509,7 @@ export async function hydrateDatabaseFromIndexedDB(): Promise<HydratedFinanceSta
       schools: loadSchools(),
       mediaList: loadMedia(),
       suratList: loadSuratList(),
+      rapatList: loadRapatList(),
       daftar1List: loadDaftar1List(),
       daftar1SiswaList: loadDaftar1SiswaList(),
       daftar1GuruList: loadDaftar1GuruList(),
@@ -567,6 +586,17 @@ export async function persistSuratListToDB(items: SuratItem[]): Promise<void> {
   try {
     const db = await openDatabase();
     await writeMetaValue(db, 'suratList', items);
+    db.close();
+  } catch {
+    // Ignore IndexedDB error if unavailable
+  }
+}
+
+export async function persistRapatListToDB(items: RapatItem[]): Promise<void> {
+  saveRapatList(items);
+  try {
+    const db = await openDatabase();
+    await writeMetaValue(db, 'rapatList', items);
     db.close();
   } catch {
     // Ignore IndexedDB error if unavailable
@@ -716,6 +746,7 @@ export function buildDatabaseSnapshot(data: {
   schools: SchoolItem[];
   mediaList: MediaItem[];
   suratList?: SuratItem[];
+  rapatList?: RapatItem[];
   daftar1List?: Daftar1Item[];
   daftar1SiswaList?: Daftar1SiswaItem[];
   daftar1GuruList?: Daftar1GuruItem[];
@@ -740,6 +771,7 @@ export function buildDatabaseSnapshot(data: {
     schools: data.schools,
     mediaList: data.mediaList,
     suratList: data.suratList ?? [],
+    rapatList: data.rapatList ?? [],
     daftar1List: data.daftar1List ?? [],
     daftar1SiswaList: data.daftar1SiswaList ?? [],
     daftar1GuruList: data.daftar1GuruList ?? [],
@@ -1047,7 +1079,16 @@ export function parseAndValidateDatabaseSnapshot(
           perihal: item.perihal as string,
           lampiran: typeof item.lampiran === 'string' ? item.lampiran : '',
           isiRingkas: typeof item.isiRingkas === 'string' ? item.isiRingkas : '',
+          ...(typeof item.schoolName === 'string' && item.schoolName.trim()
+            ? { schoolName: item.schoolName.trim() }
+            : {}),
         }))
+    : [];
+
+  const rapatList: RapatItem[] = Array.isArray(obj.rapatList)
+    ? obj.rapatList
+        .map((item) => normalizeRapatItem(item))
+        .filter((item): item is RapatItem => item !== null)
     : [];
 
   const daftar1List: Daftar1Item[] = Array.isArray(obj.daftar1List)
@@ -1148,6 +1189,7 @@ export function parseAndValidateDatabaseSnapshot(
     schools,
     mediaList,
     suratList,
+    rapatList,
     daftar1List,
     daftar1SiswaList,
     daftar1GuruList,

@@ -24,6 +24,7 @@ import {
   StickyNote,
   Trash2,
   UserCheck,
+  Users,
   Wallet,
   X,
 } from 'lucide-react';
@@ -45,6 +46,7 @@ import type {
   ProfilGuruItem,
   ProfilSekolahItem,
   ProfilTendikItem,
+  RapatItem,
   SchoolItem,
   SuratItem,
   Transaction,
@@ -79,6 +81,7 @@ interface DashboardViewProps {
   schools: SchoolItem[];
   mediaList: MediaItem[];
   suratList: SuratItem[];
+  rapatList?: RapatItem[];
   daftar1List: Daftar1Item[];
   daftar1SiswaList: Daftar1SiswaItem[];
   daftar1GuruList: Daftar1GuruItem[];
@@ -133,6 +136,7 @@ type ActivityFilter =
   | 'administrasi'
   | 'surat'
   | 'daftar-1'
+  | 'rapat'
   | 'kepegawaian'
   | 'agenda';
 
@@ -142,6 +146,7 @@ const ACTIVITY_FILTER_TABS: { id: ActivityFilter; label: string }[] = [
   { id: 'administrasi', label: 'Administrasi' },
   { id: 'surat', label: 'Surat' },
   { id: 'daftar-1', label: 'Daftar 1' },
+  { id: 'rapat', label: 'Rapat' },
   { id: 'kepegawaian', label: 'Kepegawaian' },
   { id: 'agenda', label: 'Agenda' },
 ];
@@ -154,6 +159,8 @@ function getModuleLabel(module: ActivityModule): string {
       return 'Surat';
     case 'daftar-1':
       return 'Daftar 1';
+    case 'rapat':
+      return 'Rapat';
     case 'kepegawaian':
       return 'Kepegawaian';
     case 'agenda':
@@ -212,6 +219,8 @@ function resolveActivityDisplayMeta(log: ActivityLogItem): {
     } else {
       dataType = 'Data Keuangan';
     }
+  } else if (log.module === 'rapat') {
+    dataType = 'Rapat & Notulen';
   } else if (log.module === 'kepegawaian') {
     if (actionLower.includes('sekolah')) dataType = 'Profil Sekolah';
     else if (actionLower.includes('guru')) dataType = 'Profil Guru';
@@ -237,6 +246,8 @@ function getDataTypeTextClass(module: ActivityModule): string {
       return 'text-amber-700 dark:text-[#F6CFA5]';
     case 'daftar-1':
       return 'text-violet-700 dark:text-[#F2B880]';
+    case 'rapat':
+      return 'text-cyan-700 dark:text-[#4BE3F2]';
     case 'kepegawaian':
       return 'text-sky-700 dark:text-sky-400';
     case 'agenda':
@@ -375,6 +386,7 @@ export function DashboardView({
   schools,
   mediaList,
   suratList,
+  rapatList = [],
   daftar1List,
   daftar1SiswaList,
   daftar1GuruList,
@@ -775,17 +787,40 @@ export function DashboardView({
       });
     }
 
+    // 5b. Administrasi Rapat
+    for (const r of rapatList) {
+      if (!r.tanggal || !/^\d{4}-\d{2}-\d{2}$/.test(r.tanggal)) continue;
+      coveredFingerprints.add(`rapat|${r.tanggal}|${r.judul.toLowerCase()}`);
+      records.push({
+        id: `cal-rapat-${r.id}`,
+        dateIso: r.tanggal,
+        domain: 'administrasi',
+        dataType: 'Rapat',
+        title: r.judul,
+        subtext: r.tempat || (r.linkDrive ? 'Tautan Google Drive tersedia' : undefined),
+        badgeValue: r.waktuMulai || (r.linkDrive ? 'Google Drive' : 'Rapat'),
+        tone: 'amber',
+        onNavigate: () => onOpenAdministrasi('rapat'),
+      });
+    }
+
     // 6. Log aktivitas Keuangan/Administrasi tambahan (misal edit master, salin bulan, impor massal)
     for (const log of activityLogs) {
       if (
         isCloudSchoolOperator &&
         log.module !== 'kepegawaian' &&
         log.module !== 'agenda' &&
-        log.module !== 'daftar-1'
+        log.module !== 'daftar-1' &&
+        log.module !== 'rapat'
       ) {
         continue;
       }
-      if (log.module !== 'keuangan' && log.module !== 'surat' && log.module !== 'daftar-1') {
+      if (
+        log.module !== 'keuangan' &&
+        log.module !== 'surat' &&
+        log.module !== 'daftar-1' &&
+        log.module !== 'rapat'
+      ) {
         continue;
       }
       const { dataType, inputDate } = resolveActivityDisplayMeta(log);
@@ -820,6 +855,7 @@ export function DashboardView({
         onNavigate: () => {
           if (log.module === 'surat') onOpenAdministrasi('surat');
           else if (log.module === 'daftar-1') onOpenAdministrasi('daftar-1');
+          else if (log.module === 'rapat') onOpenAdministrasi('rapat');
           else if (dataType.toLowerCase().includes('penerimaan sd')) {
             onOpenKeuangan('rekap-penerimaan-sd');
           } else if (dataType.toLowerCase().includes('pembayaran koran')) {
@@ -838,6 +874,7 @@ export function DashboardView({
     allRekapStates,
     transactions,
     suratList,
+    rapatList,
     daftar1SiswaList,
     daftar1GuruList,
     daftar1List,
@@ -1210,6 +1247,21 @@ export function DashboardView({
       });
     }
 
+    // 5b. Administrasi Rapat
+    for (const r of rapatList) {
+      if (!r.tanggal || !/^\d{4}-\d{2}-\d{2}$/.test(r.tanggal)) continue;
+      if (isAlreadyLogged('rapat', r.tanggal, r.judul)) continue;
+      merged.push({
+        id: `derived-rapat-${r.id}`,
+        timestamp: `${r.tanggal}T08:00:00.000Z`,
+        module: 'rapat',
+        dataType: 'Data Rapat',
+        inputDate: r.tanggal,
+        action: 'Catatan Rapat',
+        detail: `${r.judul}${r.tempat ? ` · ${r.tempat}` : ''}`,
+      });
+    }
+
     // 6. Agenda Kerja
     for (const ag of agendaList) {
       const createdDate = ag.createdAt?.slice(0, 10) ?? '';
@@ -1244,6 +1296,7 @@ export function DashboardView({
     allRekapStates,
     transactions,
     suratList,
+    rapatList,
     daftar1SiswaList,
     daftar1GuruList,
     daftar1List,
@@ -1256,7 +1309,10 @@ export function DashboardView({
     }
     if (activityFilter === 'administrasi') {
       return effectiveActivities.filter(
-        (item) => item.module === 'surat' || item.module === 'daftar-1'
+        (item) =>
+          item.module === 'surat' ||
+          item.module === 'daftar-1' ||
+          item.module === 'rapat'
       );
     }
     return effectiveActivities.filter((item) => item.module === activityFilter);
@@ -1270,6 +1326,8 @@ export function DashboardView({
         return <Mail className="w-3.5 h-3.5 text-[#F6CFA5]" aria-hidden="true" />;
       case 'daftar-1':
         return <ListChecks className="w-3.5 h-3.5 text-[#F2B880]" aria-hidden="true" />;
+      case 'rapat':
+        return <Users className="w-3.5 h-3.5 text-[#4BE3F2]" aria-hidden="true" />;
       case 'kepegawaian':
         return <IdCard className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />;
       case 'agenda':

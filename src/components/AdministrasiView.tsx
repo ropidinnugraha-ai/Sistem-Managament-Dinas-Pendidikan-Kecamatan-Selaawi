@@ -20,11 +20,13 @@ import type {
   Daftar1SiswaItem,
   MediaItem,
   ProfilSekolahItem,
+  RapatItem,
   SchoolItem,
   SuratItem,
 } from '../types/finance';
 import { formatTanggalIndo, getTodayIso } from '../utils/formatters';
 import { Daftar1Section } from './Daftar1Section';
+import { RapatSection } from './RapatSection';
 import { useDirectionalSlide } from '../hooks/useDirectionalSlide';
 import { useSlidingPill } from '../hooks/useSlidingPill';
 import { SlidingPillBackdrop } from './SlidingPill';
@@ -42,11 +44,14 @@ interface AdministrasiViewProps {
   profilSekolahList?: ProfilSekolahItem[];
   mediaList: MediaItem[];
   suratList: SuratItem[];
+  rapatList: RapatItem[];
   daftar1List: Daftar1Item[];
   daftar1SiswaList: Daftar1SiswaItem[];
   daftar1GuruList: Daftar1GuruItem[];
   onSaveSurat: (payload: Omit<SuratItem, 'id'>, editId?: string) => void;
   onDeleteSurat: (id: string) => void;
+  onSaveRapat: (payload: Omit<RapatItem, 'id'>, editId?: string) => void;
+  onDeleteRapat: (id: string) => void;
   onSaveDaftar1: (payload: Omit<Daftar1Item, 'id'>, editId?: string) => void;
   onDeleteDaftar1: (id: string) => void;
   onSaveDaftar1Siswa: (payload: Omit<Daftar1SiswaItem, 'id'>, editId?: string) => void;
@@ -196,11 +201,14 @@ export function AdministrasiView({
   profilSekolahList = [],
   mediaList: _mediaList,
   suratList,
+  rapatList,
   daftar1List,
   daftar1SiswaList,
   daftar1GuruList,
   onSaveSurat,
   onDeleteSurat,
+  onSaveRapat,
+  onDeleteRapat,
   onSaveDaftar1,
   onDeleteDaftar1,
   onSaveDaftar1Siswa,
@@ -298,7 +306,7 @@ export function AdministrasiView({
     !canAccessSurat && activeTab === 'surat' ? 'daftar-1' : activeTab;
   const subtabSlideClass = useDirectionalSlide(
     effectiveTab,
-    ['surat', 'daftar-1'] as const,
+    ['surat', 'daftar-1', 'rapat'] as const,
     'subtab'
   );
   const adminTabPill = useSlidingPill<AdministrasiTab>(effectiveTab, [canAccessSurat]);
@@ -317,8 +325,8 @@ export function AdministrasiView({
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
             {canAccessSurat
-              ? 'Pengelolaan arsip surat resmi dan Format Daftar 1 keadaan tenaga kependidikan'
-              : 'Pengelolaan Format Daftar 1 keadaan siswa, guru, dan tenaga kependidikan sekolah'}
+              ? 'Pengelolaan arsip surat resmi, Format Daftar 1, dan agenda serta notulen rapat'
+              : 'Pengelolaan Format Daftar 1 dan catatan rapat serta notulen sekolah'}
           </p>
         </div>
 
@@ -783,6 +791,17 @@ export function AdministrasiView({
           onNotify={onNotify}
           activeCategory={daftar1Category}
           onCategoryChange={onDaftar1CategoryChange}
+        />
+      )}
+
+      {/* === SUBMENU 3: RAPAT === */}
+      {effectiveTab === 'rapat' && (
+        <RapatSection
+          assignedSchool={assignedSchool}
+          rapatList={rapatList}
+          onSaveRapat={onSaveRapat}
+          onDeleteRapat={onDeleteRapat}
+          onNotify={onNotify}
         />
       )}
       </div>

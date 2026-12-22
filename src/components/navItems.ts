@@ -48,7 +48,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   {
     id: 'administrasi',
     label: 'Administrasi',
-    subtitle: 'Surat & Daftar 1',
+    subtitle: 'Surat, Daftar 1 & Rapat',
     icon: ClipboardList,
   },
   {
@@ -81,6 +81,11 @@ export const ADMINISTRASI_SUBMENUS: SubMenuItemConfig<AdministrasiTab>[] = [
     id: 'daftar-1',
     label: 'Daftar 1',
     icon: ListChecks,
+  },
+  {
+    id: 'rapat',
+    label: 'Rapat',
+    icon: Users,
   },
 ];
 

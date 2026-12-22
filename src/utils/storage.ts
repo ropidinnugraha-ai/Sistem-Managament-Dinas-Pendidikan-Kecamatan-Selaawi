@@ -15,6 +15,8 @@ import {
   type ProfilGuruItem,
   type ProfilSekolahItem,
   type ProfilTendikItem,
+  type RapatItem,
+  type RapatStatus,
   type SchoolItem,
   type SuratItem,
   type ThemeMode,
@@ -183,6 +185,7 @@ export const PROFIL_SEKOLAH_STORAGE_KEY = 'catatan_keuangan_profil_sekolah';
 export const PROFIL_GURU_STORAGE_KEY = 'catatan_keuangan_profil_guru';
 export const PROFIL_TENDIK_STORAGE_KEY = 'catatan_keuangan_profil_tendik';
 export const AGENDA_STORAGE_KEY = 'catatan_keuangan_agenda';
+export const RAPAT_STORAGE_KEY = 'catatan_keuangan_rapat';
 export const ACTIVITY_LOG_STORAGE_KEY = 'catatan_keuangan_activity_log';
 export const DASHBOARD_NOTES_STORAGE_KEY = 'catatan_keuangan_dashboard_notes';
 const MASTER_KORAN_SEEDED_KEY = 'catatan_keuangan_master_koran_seeded_v1';
@@ -477,6 +480,78 @@ export function saveSuratList(items: SuratItem[]): void {
   }
 }
 
+const VALID_RAPAT_STATUSES = new Set<RapatStatus>(['terjadwal', 'selesai', 'dibatalkan']);
+
+export function normalizeRapatItem(raw: unknown): RapatItem | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (
+    typeof obj.id !== 'string' ||
+    typeof obj.tanggal !== 'string' ||
+    typeof obj.judul !== 'string' ||
+    obj.judul.trim().length === 0
+  ) {
+    return null;
+  }
+  const status: RapatStatus =
+    typeof obj.status === 'string' && VALID_RAPAT_STATUSES.has(obj.status as RapatStatus)
+      ? (obj.status as RapatStatus)
+      : 'terjadwal';
+  return {
+    id: obj.id,
+    tanggal: obj.tanggal.trim(),
+    waktuMulai: typeof obj.waktuMulai === 'string' ? obj.waktuMulai.trim() : '',
+    waktuSelesai: typeof obj.waktuSelesai === 'string' ? obj.waktuSelesai.trim() : '',
+    judul: obj.judul.trim(),
+    tempat: typeof obj.tempat === 'string' ? obj.tempat.trim() : '',
+    linkDrive: typeof obj.linkDrive === 'string' ? obj.linkDrive.trim() : '',
+    ...(typeof obj.pimpinan === 'string' && obj.pimpinan.trim()
+      ? { pimpinan: obj.pimpinan.trim() }
+      : {}),
+    ...(typeof obj.notulis === 'string' && obj.notulis.trim()
+      ? { notulis: obj.notulis.trim() }
+      : {}),
+    ...(typeof obj.peserta === 'string' && obj.peserta.trim()
+      ? { peserta: obj.peserta.trim() }
+      : {}),
+    ...(typeof obj.agenda === 'string' && obj.agenda.trim()
+      ? { agenda: obj.agenda.trim() }
+      : {}),
+    ...(typeof obj.notulen === 'string' && obj.notulen.trim()
+      ? { notulen: obj.notulen.trim() }
+      : {}),
+    ...(typeof obj.tindakLanjut === 'string' && obj.tindakLanjut.trim()
+      ? { tindakLanjut: obj.tindakLanjut.trim() }
+      : {}),
+    status,
+    ...(typeof obj.schoolName === 'string' && obj.schoolName.trim()
+      ? { schoolName: obj.schoolName.trim() }
+      : {}),
+  };
+}
+
+export function loadRapatList(): RapatItem[] {
+  try {
+    const raw = localStorage.getItem(RAPAT_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => normalizeRapatItem(item))
+      .filter((item): item is RapatItem => item !== null);
+  } catch {
+    return [];
+  }
+}
+
+export function saveRapatList(items: RapatItem[]): void {
+  try {
+    localStorage.setItem(RAPAT_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
 export function loadDaftar1List(): Daftar1Item[] {
   try {
     const raw = localStorage.getItem(DAFTAR1_STORAGE_KEY);
@@ -625,6 +700,7 @@ const VALID_ACTIVITY_MODULES = new Set<ActivityModule>([
   'keuangan',
   'surat',
   'daftar-1',
+  'rapat',
   'kepegawaian',
   'agenda',
   'pengaturan',

@@ -77,6 +77,7 @@ import {
   type ProfilGuruItem,
   type ProfilSekolahItem,
   type ProfilTendikItem,
+  type RapatItem,
   type SchoolItem,
   type SettingsTab,
   type SuratItem,
@@ -122,6 +123,7 @@ import {
   persistProfilGuruListToDB,
   persistProfilSekolahListToDB,
   persistProfilTendikListToDB,
+  persistRapatListToDB,
   persistSchoolsToDB,
   persistSuratListToDB,
   persistThemeToDB,
@@ -176,6 +178,7 @@ import {
   loadProfilGuruList,
   loadProfilSekolahList,
   loadProfilTendikList,
+  loadRapatList,
   loadSchools,
   loadSuratList,
   loadTheme,
@@ -266,6 +269,7 @@ export default function App() {
   const [schools, setSchools] = useState<SchoolItem[]>(() => loadSchools());
   const [mediaList, setMediaList] = useState<MediaItem[]>(() => loadMedia());
   const [suratList, setSuratList] = useState<SuratItem[]>(() => loadSuratList());
+  const [rapatList, setRapatList] = useState<RapatItem[]>(() => loadRapatList());
   const [daftar1List, setDaftar1List] = useState<Daftar1Item[]>(() => loadDaftar1List());
   const [daftar1SiswaList, setDaftar1SiswaList] = useState<Daftar1SiswaItem[]>(() =>
     loadDaftar1SiswaList()
@@ -312,7 +316,8 @@ export default function App() {
   const [administrasiTab, setAdministrasiTab] = useState<AdministrasiTab>(() => {
     if (typeof window === 'undefined') return 'surat';
     const tab = new URLSearchParams(window.location.search).get('tab');
-    return tab === 'daftar-1' ? 'daftar-1' : 'surat';
+    if (tab === 'daftar-1' || tab === 'rapat') return tab;
+    return 'surat';
   });
   const [daftar1Category, setDaftar1Category] = useState<Daftar1Category>('siswa');
   const [kepegawaianTab, setKepegawaianTab] = useState<KepegawaianTab>(() => {
@@ -663,6 +668,7 @@ export default function App() {
       setSchools(hydrated.schools);
       setMediaList(hydrated.mediaList);
       setSuratList(hydrated.suratList);
+      setRapatList(hydrated.rapatList);
       setDaftar1List(hydrated.daftar1List);
       setDaftar1SiswaList(hydrated.daftar1SiswaList);
       setDaftar1GuruList(hydrated.daftar1GuruList);
@@ -705,6 +711,11 @@ export default function App() {
     if (!dbHydrated) return;
     void persistSuratListToDB(suratList);
   }, [dbHydrated, suratList]);
+
+  useEffect(() => {
+    if (!dbHydrated) return;
+    void persistRapatListToDB(rapatList);
+  }, [dbHydrated, rapatList]);
 
   useEffect(() => {
     if (!dbHydrated) return;
@@ -1119,6 +1130,22 @@ export default function App() {
     [assignedSchool, suratList]
   );
 
+  const scopedRapatList = useMemo(
+    () =>
+      !assignedSchool
+        ? rapatList
+        : rapatList.filter(
+            (r) =>
+              matchesScopedSchool(r.schoolName, assignedSchool) ||
+              doesTextMatchSchoolName(
+                r.tempat,
+                `${r.judul} ${r.linkDrive ?? ''}`,
+                assignedSchool
+              )
+          ),
+    [assignedSchool, rapatList]
+  );
+
   const scopedDaftar1SiswaList = useMemo(
     () =>
       isCloudSchoolOperator
@@ -1223,6 +1250,7 @@ export default function App() {
         schools: scopedSchools,
         mediaList: scopedMediaList,
         suratList: scopedSuratList,
+        rapatList: scopedRapatList,
         daftar1List: scopedDaftar1List,
         daftar1SiswaList: scopedDaftar1SiswaList,
         daftar1GuruList: scopedDaftar1GuruList,
@@ -1244,6 +1272,7 @@ export default function App() {
       scopedSchools,
       scopedMediaList,
       scopedSuratList,
+      scopedRapatList,
       scopedDaftar1List,
       scopedDaftar1SiswaList,
       scopedDaftar1GuruList,
@@ -1269,6 +1298,7 @@ export default function App() {
       setSchools(restored.schools);
       setMediaList(restored.mediaList);
       if (restored.suratList) setSuratList(restored.suratList);
+      if (restored.rapatList) setRapatList(restored.rapatList);
       if (restored.daftar1List) setDaftar1List(restored.daftar1List);
       if (restored.daftar1SiswaList) setDaftar1SiswaList(restored.daftar1SiswaList);
       if (restored.daftar1GuruList) setDaftar1GuruList(restored.daftar1GuruList);
@@ -1369,6 +1399,7 @@ export default function App() {
   const totalPersistedRecords =
     scopedTransactions.length +
     scopedSuratList.length +
+    scopedRapatList.length +
     scopedDaftar1List.length +
     scopedDaftar1SiswaList.length +
     scopedDaftar1GuruList.length +
@@ -1392,6 +1423,7 @@ export default function App() {
       schools,
       mediaList,
       suratList,
+      rapatList,
       daftar1List,
       daftar1SiswaList,
       daftar1GuruList,
@@ -1408,6 +1440,7 @@ export default function App() {
       schools,
       mediaList,
       suratList,
+      rapatList,
       daftar1List,
       daftar1SiswaList,
       daftar1GuruList,
@@ -1427,6 +1460,7 @@ export default function App() {
       setSchools,
       setMediaList,
       setSuratList,
+      setRapatList,
       setDaftar1List,
       setDaftar1SiswaList,
       setDaftar1GuruList,
@@ -2661,6 +2695,57 @@ export default function App() {
       pushToast('Surat berhasil dihapus.');
     },
     [suratList, appendActivityLog, pushToast]
+  );
+
+  const handleSaveRapat = useCallback(
+    (payload: Omit<RapatItem, 'id'>, editId?: string) => {
+      const normalizedPayload: Omit<RapatItem, 'id'> = assignedSchool
+        ? { ...payload, schoolName: assignedSchool.trim() }
+        : payload;
+      if (editId) {
+        setRapatList((prev) =>
+          prev.map((item) =>
+            item.id === editId ? { ...normalizedPayload, id: editId } : item
+          )
+        );
+        appendActivityLog(
+          'rapat',
+          'Ubah Data Rapat',
+          `${normalizedPayload.judul}${normalizedPayload.tempat ? ` (${normalizedPayload.tempat})` : ''}`,
+          { dataType: 'Rapat & Notulen', inputDate: normalizedPayload.tanggal }
+        );
+        pushToast('Perubahan data rapat berhasil disimpan.');
+      } else {
+        const created: RapatItem = {
+          ...normalizedPayload,
+          id: `rapat-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        };
+        setRapatList((prev) => [created, ...prev]);
+        appendActivityLog(
+          'rapat',
+          'Catat Rapat Baru',
+          `${normalizedPayload.judul}${normalizedPayload.tempat ? ` (${normalizedPayload.tempat})` : ''}`,
+          { dataType: 'Rapat & Notulen', inputDate: normalizedPayload.tanggal }
+        );
+        pushToast('Catatan rapat baru berhasil disimpan.');
+      }
+    },
+    [assignedSchool, appendActivityLog, pushToast]
+  );
+
+  const handleDeleteRapat = useCallback(
+    (id: string) => {
+      const target = rapatList.find((item) => item.id === id);
+      setRapatList((prev) => prev.filter((item) => item.id !== id));
+      appendActivityLog(
+        'rapat',
+        'Hapus Data Rapat',
+        target ? target.judul : id,
+        { dataType: 'Rapat & Notulen', inputDate: target?.tanggal }
+      );
+      pushToast('Catatan rapat berhasil dihapus.');
+    },
+    [rapatList, appendActivityLog, pushToast]
   );
 
   const handleSaveDaftar1 = useCallback(
@@ -6994,6 +7079,7 @@ export default function App() {
               schools={scopedSchools}
               mediaList={scopedMediaList}
               suratList={scopedSuratList}
+              rapatList={scopedRapatList}
               daftar1List={scopedDaftar1List}
               daftar1SiswaList={scopedDaftar1SiswaList}
               daftar1GuruList={scopedDaftar1GuruList}
@@ -7046,11 +7132,14 @@ export default function App() {
               profilSekolahList={scopedProfilSekolahList}
               mediaList={scopedMediaList}
               suratList={scopedSuratList}
+              rapatList={scopedRapatList}
               daftar1List={scopedDaftar1List}
               daftar1SiswaList={scopedDaftar1SiswaList}
               daftar1GuruList={scopedDaftar1GuruList}
               onSaveSurat={handleSaveSurat}
               onDeleteSurat={handleDeleteSurat}
+              onSaveRapat={handleSaveRapat}
+              onDeleteRapat={handleDeleteRapat}
               onSaveDaftar1={handleSaveDaftar1}
               onDeleteDaftar1={handleDeleteDaftar1}
               onSaveDaftar1Siswa={handleSaveDaftar1Siswa}

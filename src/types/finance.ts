@@ -7,7 +7,7 @@ export type ActiveView =
   | 'keuangan'
   | 'pengaturan';
 
-export type AdministrasiTab = 'surat' | 'daftar-1';
+export type AdministrasiTab = 'surat' | 'daftar-1' | 'rapat';
 
 export type KepegawaianTab =
   | 'profil-sekolah'
@@ -36,6 +36,26 @@ export interface SuratItem {
   perihal: string;
   lampiran: string;
   isiRingkas: string;
+  schoolName?: string;
+}
+
+export type RapatStatus = 'terjadwal' | 'selesai' | 'dibatalkan';
+
+export interface RapatItem {
+  id: string;
+  tanggal: string; // YYYY-MM-DD
+  waktuMulai: string;
+  waktuSelesai: string;
+  judul: string;
+  tempat: string;
+  linkDrive: string;
+  pimpinan?: string;
+  notulis?: string;
+  peserta?: string;
+  agenda?: string;
+  notulen?: string;
+  tindakLanjut?: string;
+  status?: RapatStatus;
   schoolName?: string;
 }
 
@@ -278,6 +298,7 @@ export type ActivityModule =
   | 'keuangan'
   | 'surat'
   | 'daftar-1'
+  | 'rapat'
   | 'kepegawaian'
   | 'agenda'
   | 'pengaturan';
