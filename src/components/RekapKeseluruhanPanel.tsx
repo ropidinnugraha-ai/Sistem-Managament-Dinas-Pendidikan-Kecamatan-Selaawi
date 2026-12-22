@@ -31,7 +31,6 @@ import {
   findDuplicatePengeluaranGroups,
   findMatchingMediaForCategory,
   findMatchingSdForText,
-  formatTanggalHariIndo,
   MONTH_FULL_LABELS,
   MONTH_KEYS,
   MONTH_LABELS,

@@ -7475,16 +7475,9 @@ export default function App() {
               activeTab={administrasiTab}
               onTabChange={setAdministrasiTab}
               isAdmin={effectiveWorkspaceRole === 'admin'}
-              isCloudSchoolOperator={effectiveIsCloudSchoolOperator}
-              pendingApprovalCount={effectivePendingApprovalCount}
-              onOpenApprovalStatus={() => {
-                setActiveView('kepegawaian');
-                setKepegawaianTab('persetujuan-data');
-              }}
               assignedSchool={effectiveAssignedSchool}
               schools={scopedSchools}
               profilSekolahList={scopedProfilSekolahList}
-              mediaList={scopedMediaList}
               suratList={scopedSuratList}
               rapatList={scopedRapatList}
               daftar1List={scopedDaftar1List}

@@ -1641,7 +1641,6 @@ function parseKeuanganRincianRows(rows: unknown[][]): KeuanganRincianImportPaylo
     const cells = (row ?? []).map(normalizeHeader);
     const inAmtCol = cells.indexOf('pemasukan');
     const outAmtCol = cells.indexOf('pengeluaran');
-    const inDateCol = cells.indexOf('tanggal');
     const outDateCol = cells.lastIndexOf('tanggal');
     return inAmtCol >= 0 && outAmtCol > inAmtCol && outDateCol > inAmtCol;
   });

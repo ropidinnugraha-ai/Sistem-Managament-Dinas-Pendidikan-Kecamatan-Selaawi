@@ -49,12 +49,20 @@ import { useSlidingPill } from '../hooks/useSlidingPill';
 import { SlidingPillBackdrop } from './SlidingPill';
 import { Daftar1DetailModal, type Daftar1DetailTarget } from './Daftar1DetailModal';
 import { Daftar1EditModal } from './Daftar1EditModal';
-import { Daftar1GuruForm, Daftar1GuruTable } from './Daftar1GuruPanel';
+import {
+  Daftar1GuruForm,
+  Daftar1GuruTable,
+  downloadDaftar1GuruOfficialExcel,
+  downloadDaftar1GuruOfficialPdf,
+} from './Daftar1GuruPanel';
 import {
   Daftar1SiswaForm,
   Daftar1SiswaTable,
+  downloadDaftar1SiswaOfficialExcel,
+  downloadDaftar1SiswaOfficialPdf,
   SISWA_BULAN_OPTIONS,
 } from './Daftar1SiswaPanel';
+import { SchoolDaftar1SummaryPanel } from './SchoolDaftar1SummaryPanel';
 import {
   AGAMA_ROWS,
   Daftar1TendikForm,
@@ -1066,7 +1074,105 @@ export function Daftar1Section({
 
       {/* Tabel Rekap Resmi Format Daftar 1 */}
       <div key={`table-${category}`} className={categorySlideClass}>
-      {category === 'siswa' ? (
+      {assignedSchool ? (
+        <SchoolDaftar1SummaryPanel
+          category={category}
+          assignedSchool={assignedSchool}
+          npsn={scopedSchoolMeta?.npsn}
+          statusSekolah={scopedSchoolMeta?.statusSekolah}
+          siswaItems={daftar1SiswaList}
+          guruItems={daftar1GuruList}
+          tendikItems={daftar1List}
+          bulanLabel={bulanLabel}
+          tahunLabel={tahunLabel}
+          onBulanChange={handlePeriodBulanChange}
+          onTahunChange={handlePeriodTahunChange}
+          onViewSiswa={(item) => setDetailTarget({ type: 'siswa', item })}
+          onEditSiswa={(item) => setEditTarget({ type: 'siswa', item })}
+          onDeleteSiswa={onDeleteDaftar1Siswa}
+          onViewGuru={(item) => setDetailTarget({ type: 'guru', item })}
+          onEditGuru={(item) => setEditTarget({ type: 'guru', item })}
+          onDeleteGuru={onDeleteDaftar1Guru}
+          onViewTendik={(item) => setDetailTarget({ type: 'tendik', item })}
+          onEditTendik={(item) => setEditTarget({ type: 'tendik', item })}
+          onDeleteTendik={onDeleteDaftar1}
+          onExportExcel={() => {
+            const def = getDefaultBulanTahun();
+            const expBulan = bulanLabel === 'SEMUA' ? def.bulan : bulanLabel;
+            const expTahun = tahunLabel === 'SEMUA' ? def.tahun : tahunLabel;
+            if (category === 'siswa') {
+              const rows = daftar1SiswaList.filter((i) =>
+                matchesDaftar1Period(i.bulan, i.tahun, bulanLabel, tahunLabel)
+              );
+              downloadDaftar1SiswaOfficialExcel(
+                rows.length > 0 ? rows : daftar1SiswaList,
+                expBulan,
+                expTahun,
+                activeSigner
+              );
+            } else if (category === 'guru') {
+              const rows = daftar1GuruList.filter((i) =>
+                matchesDaftar1Period(i.bulan, i.tahun, bulanLabel, tahunLabel)
+              );
+              downloadDaftar1GuruOfficialExcel(
+                rows.length > 0 ? rows : daftar1GuruList,
+                expBulan,
+                expTahun,
+                activeSigner
+              );
+            } else {
+              downloadDaftar1OfficialExcel(
+                filteredRows.length > 0 ? filteredRows : daftar1List,
+                expBulan,
+                expTahun,
+                'tendik',
+                activeSigner
+              );
+            }
+          }}
+          onExportPdf={() => {
+            const def = getDefaultBulanTahun();
+            const expBulan = bulanLabel === 'SEMUA' ? def.bulan : bulanLabel;
+            const expTahun = tahunLabel === 'SEMUA' ? def.tahun : tahunLabel;
+            if (category === 'siswa') {
+              const rows = daftar1SiswaList.filter((i) =>
+                matchesDaftar1Period(i.bulan, i.tahun, bulanLabel, tahunLabel)
+              );
+              downloadDaftar1SiswaOfficialPdf(
+                rows.length > 0 ? rows : daftar1SiswaList,
+                expBulan,
+                expTahun,
+                activeSigner
+              );
+            } else if (category === 'guru') {
+              const rows = daftar1GuruList.filter((i) =>
+                matchesDaftar1Period(i.bulan, i.tahun, bulanLabel, tahunLabel)
+              );
+              downloadDaftar1GuruOfficialPdf(
+                rows.length > 0 ? rows : daftar1GuruList,
+                expBulan,
+                expTahun,
+                activeSigner
+              );
+            } else {
+              downloadDaftar1OfficialPdf(
+                filteredRows.length > 0 ? filteredRows : daftar1List,
+                expBulan,
+                expTahun,
+                'tendik',
+                activeSigner
+              );
+            }
+          }}
+          onPrint={() => window.print()}
+          onLoadTemplate={() =>
+            onLoadDaftar1Template(category, activeTargetBulan, activeTargetTahun)
+          }
+          onCopyPreviousMonth={() =>
+            onCopyDaftar1PreviousMonth(category, bulanLabel, tahunLabel)
+          }
+        />
+      ) : category === 'siswa' ? (
         <Daftar1SiswaTable
           items={daftar1SiswaList}
           bulanLabel={bulanLabel}

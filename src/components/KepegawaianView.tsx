@@ -63,6 +63,11 @@ import {
 import { MasaKerjaPensiunPanel } from './MasaKerjaPensiunPanel';
 import { KEPEGAWAIAN_SUBMENUS } from './navItems';
 import { SchoolApprovalQueuePanel } from './SchoolApprovalQueuePanel';
+import {
+  SchoolProfilGuruSummaryHeader,
+  SchoolProfilSekolahCardPanel,
+  SchoolProfilTendikSummaryHeader,
+} from './SchoolKepegawaianSummaryPanel';
 import { TopScrollArea } from './TopScrollArea';
 
 function sanitizeNipInput(raw: string): string {
@@ -1602,20 +1607,110 @@ export function KepegawaianView({
       )}
 
       {/* TAB 1: PROFIL SEKOLAH */}
-      {activeTab === 'profil-sekolah' && (
+      {activeTab === 'profil-sekolah' && assignedSchool && (
+        <SchoolProfilSekolahCardPanel
+          assignedSchool={assignedSchool}
+          profil={profilSekolahList[0] ?? null}
+          guruList={profilGuruList}
+          tendikList={profilTendikList}
+          onAdd={openAddSekolahModal}
+          onViewDetail={(item) => setDetailTarget({ type: 'sekolah', item })}
+          onEdit={handleEditSekolah}
+          onDelete={onDeleteProfilSekolah}
+          onDownloadTemplate={() => {
+            downloadExcelTemplateForTarget('profil-sekolah');
+            onNotify('Template Excel Profil Sekolah berhasil diunduh.');
+          }}
+          onExportExcel={() => {
+            if (profilSekolahList.length === 0) return;
+            downloadKepegawaianExcel(
+              `profil-sekolah-${getTodayIso()}.xlsx`,
+              'PROFIL SEKOLAH',
+              `PROFIL SEKOLAH — ${assignedSchool}`,
+              [
+                'No',
+                'Nama Sekolah',
+                'NPSN',
+                'Status',
+                'Nama Kepala Sekolah',
+                'NIP Kepala Sekolah',
+                'Status Kepala Sekolah',
+                'Golongan/Jabatan',
+                'Gugus',
+                'Nama Pengawas',
+                'NIP Pengawas',
+                'Alamat',
+              ],
+              profilSekolahList.map((s, idx) => [
+                String(idx + 1),
+                s.namaSekolah,
+                s.npsn,
+                s.status,
+                s.namaKepalaSekolah,
+                s.nipKepalaSekolah,
+                s.statusKepalaSekolah || '',
+                s.golonganJabatan,
+                s.gugus,
+                s.namaPengawas,
+                s.nipPengawas,
+                s.alamat,
+              ]),
+              [5, 26, 12, 10, 26, 20, 18, 20, 10, 24, 20, 32]
+            );
+          }}
+          onExportPdf={() => {
+            if (profilSekolahList.length === 0) return;
+            downloadKepegawaianPdf(
+              `profil-sekolah-${getTodayIso()}.pdf`,
+              'PROFIL SEKOLAH',
+              `KORWIL BIDANG PENDIDIKAN KECAMATAN SELAAWI · ${assignedSchool}`,
+              [
+                'No',
+                'Nama Sekolah',
+                'NPSN',
+                'Status',
+                'Kepala Sekolah',
+                'NIP Kepsek',
+                'Status Kepsek',
+                'Gol/Jabatan',
+                'Gugus',
+                'Pengawas',
+                'NIP Pengawas',
+                'Alamat',
+              ],
+              profilSekolahList.map((s, idx) => [
+                String(idx + 1),
+                s.namaSekolah,
+                s.npsn || '-',
+                s.status,
+                s.namaKepalaSekolah || '-',
+                s.nipKepalaSekolah || '-',
+                s.statusKepalaSekolah || '-',
+                s.golonganJabatan || '-',
+                s.gugus || '-',
+                s.namaPengawas || '-',
+                s.nipPengawas || '-',
+                s.alamat || '-',
+              ]),
+              [1, 4, 9, 11]
+            );
+          }}
+          onPrint={() => window.print()}
+        />
+      )}
+
+      {activeTab === 'profil-sekolah' && !assignedSchool && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2.5 no-print">
             <div className="flex flex-wrap items-center gap-2.5">
-              {(!assignedSchool || profilSekolahList.length === 0) && (
-                <button
-                  type="button"
-                  onClick={openAddSekolahModal}
-                  className="min-h-[40px] px-4 py-2 glass-btn-primary rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-sm"
-                >
-                  <Plus className="w-4 h-4" aria-hidden="true" />
-                  <span>Tambah Profil Sekolah</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={openAddSekolahModal}
+                className="min-h-[40px] px-4 py-2 glass-btn-primary rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-sm"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>Tambah Profil Sekolah</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -2057,6 +2152,12 @@ export function KepegawaianView({
       {/* TAB 2: PROFIL GURU */}
       {activeTab === 'profil-guru' && (
         <div className="space-y-4">
+          {assignedSchool && (
+            <SchoolProfilGuruSummaryHeader
+              assignedSchool={assignedSchool}
+              guruList={profilGuruList}
+            />
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2.5 no-print">
             <div className="flex flex-wrap items-center gap-2.5">
               <button
@@ -2461,6 +2562,12 @@ export function KepegawaianView({
       {/* TAB 3: PROFIL TENDIK */}
       {activeTab === 'profil-tendik' && (
         <div className="space-y-4">
+          {assignedSchool && (
+            <SchoolProfilTendikSummaryHeader
+              assignedSchool={assignedSchool}
+              tendikList={profilTendikList}
+            />
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2.5 no-print">
             <div className="flex flex-wrap items-center gap-2.5">
               <button

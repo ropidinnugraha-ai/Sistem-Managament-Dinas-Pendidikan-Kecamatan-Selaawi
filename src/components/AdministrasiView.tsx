@@ -18,7 +18,6 @@ import type {
   Daftar1GuruItem,
   Daftar1Item,
   Daftar1SiswaItem,
-  MediaItem,
   ProfilSekolahItem,
   RapatItem,
   SchoolItem,
@@ -38,13 +37,9 @@ interface AdministrasiViewProps {
   activeTab: AdministrasiTab;
   onTabChange?: (tab: AdministrasiTab) => void;
   isAdmin?: boolean;
-  isCloudSchoolOperator?: boolean;
-  pendingApprovalCount?: number;
-  onOpenApprovalStatus?: () => void;
   assignedSchool?: string | null;
   schools: SchoolItem[];
   profilSekolahList?: ProfilSekolahItem[];
-  mediaList: MediaItem[];
   suratList: SuratItem[];
   rapatList: RapatItem[];
   daftar1List: Daftar1Item[];
@@ -196,13 +191,9 @@ export function AdministrasiView({
   activeTab,
   onTabChange,
   isAdmin,
-  isCloudSchoolOperator: _isCloudSchoolOperator = false,
-  pendingApprovalCount: _pendingApprovalCount = 0,
-  onOpenApprovalStatus: _onOpenApprovalStatus,
   assignedSchool = null,
   schools,
   profilSekolahList = [],
-  mediaList: _mediaList,
   suratList,
   rapatList,
   daftar1List,
