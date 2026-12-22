@@ -1441,7 +1441,7 @@ export function RekapKeseluruhanPanel({
           <div className={ringkasInMobile ? 'hidden md:block' : ''}>
           <TopScrollArea className="max-h-[540px] overflow-y-auto" hasVerticalScroll>
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 z-10 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
+              <thead className="sticky top-0 z-10 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96">
                 <tr className="border-b border-slate-200 dark:border-[#4B6073] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   <th className="py-2.5 px-4 font-semibold">Tanggal</th>
                   <th className="py-2.5 px-4 font-semibold">Category</th>
@@ -1510,7 +1510,7 @@ export function RekapKeseluruhanPanel({
                   </tr>
                 )}
               </tbody>
-              <tfoot className="sticky bottom-0 bg-emerald-50/95 dark:bg-emerald-950/80 backdrop-blur-md border-t border-emerald-200/70 dark:border-emerald-500/30">
+              <tfoot className="sticky bottom-0 bg-emerald-50/95 dark:bg-emerald-950/80 border-t border-emerald-200/70 dark:border-emerald-500/30">
                 <tr>
                   <td colSpan={2} className="py-2.5 px-4 font-bold text-black dark:text-white">
                     Subtotal Pemasukan
@@ -1689,7 +1689,7 @@ export function RekapKeseluruhanPanel({
           <div className={ringkasOutMobile ? 'hidden md:block' : ''}>
           <TopScrollArea className="max-h-[540px] overflow-y-auto" hasVerticalScroll>
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 z-10 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
+              <thead className="sticky top-0 z-10 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96">
                 <tr className="border-b border-slate-200 dark:border-[#4B6073] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   <th className="py-2.5 px-4 font-semibold">Tanggal</th>
                   <th className="py-2.5 px-4 font-semibold">Category</th>
@@ -1758,7 +1758,7 @@ export function RekapKeseluruhanPanel({
                   </tr>
                 )}
               </tbody>
-              <tfoot className="sticky bottom-0 bg-rose-50/95 dark:bg-rose-950/80 backdrop-blur-md border-t border-rose-200/70 dark:border-rose-500/30">
+              <tfoot className="sticky bottom-0 bg-rose-50/95 dark:bg-rose-950/80 border-t border-rose-200/70 dark:border-rose-500/30">
                 <tr>
                   <td colSpan={2} className="py-2.5 px-4 font-bold text-black dark:text-white">
                     Subtotal Pengeluaran

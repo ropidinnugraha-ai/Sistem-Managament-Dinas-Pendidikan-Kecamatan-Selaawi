@@ -7206,27 +7206,7 @@ export default function App() {
       <TopBar
         theme={theme}
         activeView={activeView}
-        administrasiTab={administrasiTab}
-        kepegawaianTab={kepegawaianTab}
-        keuanganTab={keuanganTab}
-        settingsTab={settingsTab}
         onNavigate={setActiveView}
-        onSelectAdministrasiTab={(tab) => {
-          setActiveView('administrasi');
-          setAdministrasiTab(tab);
-        }}
-        onSelectKepegawaianTab={(tab) => {
-          setActiveView('kepegawaian');
-          setKepegawaianTab(tab);
-        }}
-        onSelectKeuanganTab={(tab) => {
-          setActiveView('keuangan');
-          setKeuanganTab(tab);
-        }}
-        onSelectSettingsTab={(tab) => {
-          setActiveView('pengaturan');
-          setSettingsTab(tab);
-        }}
         onNavigateHome={() => setActiveView('dashboard')}
         onOpenMobileMenu={() => setMobileMenuOpen(true)}
         onToggleTheme={() =>

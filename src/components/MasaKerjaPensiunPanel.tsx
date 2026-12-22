@@ -596,42 +596,42 @@ export function MasaKerjaPensiunPanel({
             hasVerticalScroll
           >
             <table className="w-full min-w-[1080px] sm:min-w-[1260px] table-fixed text-left border-collapse text-[10px] sm:text-[11px]">
-              <thead className="sticky top-0 z-30 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
+              <thead className="sticky top-0 z-30 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96">
                 <tr className="border-b border-[#B6BDC4] dark:border-[#566E83] text-[9.5px] uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                  <th className="py-2 px-1.5 font-semibold text-center w-[30px] sticky top-0 md:left-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 md:z-40">
+                  <th className="py-2 px-1.5 font-semibold text-center w-[30px] sticky top-0 md:left-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 md:z-40">
                     No
                   </th>
-                  <th className="py-2 px-1.5 font-semibold w-[166px] sticky top-0 md:left-[30px] bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 md:z-40">
+                  <th className="py-2 px-1.5 font-semibold w-[166px] sticky top-0 md:left-[30px] bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 md:z-40">
                     Nama &amp; Unit
                   </th>
-                  <th className="py-2 px-1.5 font-semibold w-[118px] sticky top-0 md:left-[196px] bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 md:z-40 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+                  <th className="py-2 px-1.5 font-semibold w-[118px] sticky top-0 md:left-[196px] bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 md:z-40 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                     NIP
                   </th>
-                  <th className="py-2 px-1.5 font-semibold w-[108px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
+                  <th className="py-2 px-1.5 font-semibold w-[108px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30">
                     Golongan
                   </th>
-                  <th className="py-2 px-1.5 font-semibold w-[106px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 leading-tight">
+                  <th className="py-2 px-1.5 font-semibold w-[106px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 leading-tight">
                     Tgl Lahir &amp; BUP
                   </th>
-                  <th className="py-2 px-1.5 font-semibold w-[96px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
+                  <th className="py-2 px-1.5 font-semibold w-[96px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30">
                     TMT Pensiun
                   </th>
-                  <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 leading-tight">
+                  <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 leading-tight">
                     Sisa Masa Kerja
                   </th>
-                  <th className="py-2 px-1.5 font-semibold w-[102px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 leading-tight">
+                  <th className="py-2 px-1.5 font-semibold w-[102px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 leading-tight">
                     Masa Kerja PNS
                   </th>
-                  <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 leading-tight">
+                  <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 leading-tight">
                     Masa Kerja Golongan
                   </th>
-                  <th className="py-2 px-1.5 font-semibold w-[114px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 leading-tight">
+                  <th className="py-2 px-1.5 font-semibold w-[114px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 leading-tight">
                     MK Pangkat Terakhir
                   </th>
-                  <th className="py-2 px-1.5 font-semibold w-[106px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 leading-tight">
+                  <th className="py-2 px-1.5 font-semibold w-[106px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 leading-tight">
                     Masa Kerja Pensiun
                   </th>
-                  <th className="py-2 px-1.5 font-semibold text-right w-[68px] sticky top-0 md:right-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 md:z-40 md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] no-print">
+                  <th className="py-2 px-1.5 font-semibold text-right w-[68px] sticky top-0 md:right-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 md:z-40 md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] no-print">
                     Aksi
                   </th>
                 </tr>
@@ -642,10 +642,10 @@ export function MasaKerjaPensiunPanel({
                     key={rec.uid}
                     className="group hover:bg-[#E3E5E7] dark:hover:bg-[#23303D] transition-colors"
                   >
-                    <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] md:sticky md:left-0 md:z-20 md:bg-[#FFFFFF]/90 md:dark:bg-[#141A20]/90 md:backdrop-blur-sm md:group-hover:bg-[#E3E5E7]/95 md:dark:group-hover:bg-[#23303D]/95">
+                    <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] md:sticky md:left-0 md:z-20 md:bg-[#FFFFFF]/96 md:dark:bg-[#141A20]/96 md: md:group-hover:bg-[#E3E5E7]/95 md:dark:group-hover:bg-[#23303D]/95">
                       {idx + 1}
                     </td>
-                    <td className="py-2 px-1.5 w-[166px] md:sticky md:left-[30px] md:z-20 md:bg-[#FFFFFF]/90 md:dark:bg-[#141A20]/90 md:backdrop-blur-sm md:group-hover:bg-[#E3E5E7]/95 md:dark:group-hover:bg-[#23303D]/95">
+                    <td className="py-2 px-1.5 w-[166px] md:sticky md:left-[30px] md:z-20 md:bg-[#FFFFFF]/96 md:dark:bg-[#141A20]/96 md: md:group-hover:bg-[#E3E5E7]/95 md:dark:group-hover:bg-[#23303D]/95">
                       <div className="font-semibold text-black dark:text-white leading-snug break-words">
                         {rec.nama}
                       </div>
@@ -653,7 +653,7 @@ export function MasaKerjaPensiunPanel({
                         {rec.category} · {rec.unitKerja}
                       </div>
                     </td>
-                    <td className="py-2 px-1.5 font-mono text-[10px] tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[118px] md:sticky md:left-[196px] md:z-20 md:bg-[#FFFFFF]/90 md:dark:bg-[#141A20]/90 md:backdrop-blur-sm md:group-hover:bg-[#E3E5E7]/95 md:dark:group-hover:bg-[#23303D]/95 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+                    <td className="py-2 px-1.5 font-mono text-[10px] tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[118px] md:sticky md:left-[196px] md:z-20 md:bg-[#FFFFFF]/96 md:dark:bg-[#141A20]/96 md: md:group-hover:bg-[#E3E5E7]/95 md:dark:group-hover:bg-[#23303D]/95 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                       {rec.nip || '—'}
                     </td>
 
@@ -740,7 +740,7 @@ export function MasaKerjaPensiunPanel({
                       )}
                     </td>
 
-                    <td className="py-2 px-1.5 text-right whitespace-nowrap w-[68px] md:sticky md:right-0 md:z-20 md:bg-[#FFFFFF]/90 md:dark:bg-[#141A20]/90 md:backdrop-blur-sm md:group-hover:bg-[#E3E5E7]/95 md:dark:group-hover:bg-[#23303D]/95 md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] no-print">
+                    <td className="py-2 px-1.5 text-right whitespace-nowrap w-[68px] md:sticky md:right-0 md:z-20 md:bg-[#FFFFFF]/96 md:dark:bg-[#141A20]/96 md: md:group-hover:bg-[#E3E5E7]/95 md:dark:group-hover:bg-[#23303D]/95 md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] no-print">
                       <button
                         type="button"
                         onClick={() => handleOpenDetail(rec)}

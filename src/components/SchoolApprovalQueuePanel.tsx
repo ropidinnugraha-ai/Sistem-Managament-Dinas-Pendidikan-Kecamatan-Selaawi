@@ -610,7 +610,7 @@ export function SchoolApprovalQueuePanel({
         </div>
 
         {/* Baris Filter */}
-        <div className="px-5 py-3 border-b border-slate-200/75 dark:border-[#4B6073] flex flex-wrap items-center justify-between gap-3 bg-slate-100/45 dark:bg-[#10161C]/35 backdrop-blur-sm">
+        <div className="px-5 py-3 border-b border-slate-200/75 dark:border-[#4B6073] flex flex-wrap items-center justify-between gap-3 bg-slate-100/45 dark:bg-[#10161C]/35">
           <div
             ref={statusPill.containerRef}
             className="relative inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
@@ -830,7 +830,7 @@ export function SchoolApprovalQueuePanel({
                 >
                   {/* Header Card */}
                   <div
-                    className={`px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-100/60 dark:bg-[#151D2B]/65 backdrop-blur-sm ${
+                    className={`px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-100/60 dark:bg-[#151D2B]/65 ${
                       isCollapsed ? '' : 'border-b border-slate-200/80 dark:border-[#4B6073]'
                     }`}
                   >
@@ -981,7 +981,7 @@ export function SchoolApprovalQueuePanel({
                     {diffEntries.length > 0 && (
                       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-[#4B6073]">
                         <table className="w-full text-left border-collapse text-xs">
-                          <thead className="bg-slate-100/65 dark:bg-[#1A232D]/65 backdrop-blur-sm text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                          <thead className="bg-slate-100/65 dark:bg-[#1A232D]/65 text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
                             <tr>
                               <th className="py-2 px-3 font-semibold w-[180px]">
                                 Kolom Data

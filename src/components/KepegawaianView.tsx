@@ -1984,45 +1984,45 @@ export function KepegawaianView({
                   hasVerticalScroll
                 >
                   <table className="w-full min-w-[960px] sm:min-w-[1100px] table-fixed text-left border-collapse text-[10px] sm:text-[11px]">
-                    <thead className="sticky top-0 z-30 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
+                    <thead className="sticky top-0 z-30 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96">
                       <tr className="border-b border-[#B6BDC4] dark:border-[#566E83] text-[9.5px] uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                        <th className="py-2 px-1.5 font-semibold text-center w-[30px] sticky top-0 md:left-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 md:z-40">
+                        <th className="py-2 px-1.5 font-semibold text-center w-[30px] sticky top-0 md:left-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 md:z-40">
                           No
                         </th>
-                        <th className="py-2 px-1.5 font-semibold w-[134px] sticky top-0 left-0 md:left-[30px] bg-[#F4F6F8]/95 dark:bg-[#1A232D]/95 md:bg-[#F4F6F8]/88 md:dark:bg-[#1A232D]/88 backdrop-blur-md z-40 border-r border-[#B6BDC4] dark:border-[#566E83] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
+                        <th className="py-2 px-1.5 font-semibold w-[134px] sticky top-0 left-0 md:left-[30px] bg-[#F4F6F8]/95 dark:bg-[#1A232D]/95 md:bg-[#F4F6F8]/96 md:dark:bg-[#1A232D]/96 z-40 border-r border-[#B6BDC4] dark:border-[#566E83] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
                           Nama Sekolah
                         </th>
-                        <th className="py-2 px-1.5 font-semibold w-[68px] sticky top-0 md:left-[164px] bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 md:z-40">
+                        <th className="py-2 px-1.5 font-semibold w-[68px] sticky top-0 md:left-[164px] bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 md:z-40">
                           NPSN
                         </th>
-                        <th className="py-2 px-1.5 font-semibold w-[54px] sticky top-0 md:left-[232px] bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 md:z-40 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+                        <th className="py-2 px-1.5 font-semibold w-[54px] sticky top-0 md:left-[232px] bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 md:z-40 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                           Status
                         </th>
-                      <th className="py-2 px-1.5 font-semibold w-[114px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[114px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30">
                         Nama Kepala Sekolah
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30">
                         NIP Kepala Sekolah
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[58px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 leading-tight">
+                      <th className="py-2 px-1.5 font-semibold w-[58px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 leading-tight">
                         Status Kepsek
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[98px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[98px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30">
                         Golongan/Jabatan
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[48px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[48px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30">
                         Gugus
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[98px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[98px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30">
                         Nama Pengawas
                       </th>
-                      <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
+                      <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30">
                         NIP Pengawas
                       </th>
-                      <th className="py-2 px-1.5 font-semibold min-w-[102px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
+                      <th className="py-2 px-1.5 font-semibold min-w-[102px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30">
                         Alamat
                       </th>
-                      <th className="py-2 px-1.5 font-semibold text-right w-[72px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 no-print">
+                      <th className="py-2 px-1.5 font-semibold text-right w-[72px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 no-print">
                         Aksi
                       </th>
                     </tr>
@@ -2033,16 +2033,16 @@ export function KepegawaianView({
                         key={item.id}
                         className="group hover:bg-[#E3E5E7] dark:hover:bg-[#23303D] transition-colors"
                       >
-                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] md:sticky md:left-0 md:z-20 md:bg-[#FFFFFF]/90 md:dark:bg-[#141A20]/90 md:backdrop-blur-sm md:group-hover:bg-[#E3E5E7]/95 md:dark:group-hover:bg-[#23303D]/95">
+                        <td className="py-2 px-1.5 text-center font-mono tabular-nums text-slate-500 dark:text-slate-400 w-[30px] md:sticky md:left-0 md:z-20 md:bg-[#FFFFFF]/96 md:dark:bg-[#141A20]/96 md: md:group-hover:bg-[#E3E5E7]/95 md:dark:group-hover:bg-[#23303D]/95">
                           {idx + 1}
                         </td>
-                        <td className="py-2 px-1.5 font-semibold text-black dark:text-white leading-snug break-words w-[134px] sticky left-0 z-20 md:left-[30px] bg-[#FFFFFF]/95 dark:bg-[#141A20]/95 md:bg-[#FFFFFF]/90 md:dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95 border-r border-[#B6BDC4] dark:border-[#566E83] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
+                        <td className="py-2 px-1.5 font-semibold text-black dark:text-white leading-snug break-words w-[134px] sticky left-0 z-20 md:left-[30px] bg-[#FFFFFF]/95 dark:bg-[#141A20]/95 md:bg-[#FFFFFF]/96 md:dark:bg-[#141A20]/96 group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95 border-r border-[#B6BDC4] dark:border-[#566E83] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
                           {item.namaSekolah}
                         </td>
-                        <td className="py-2 px-1.5 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[68px] md:sticky md:left-[164px] md:z-20 md:bg-[#FFFFFF]/90 md:dark:bg-[#141A20]/90 md:backdrop-blur-sm md:group-hover:bg-[#E3E5E7]/95 md:dark:group-hover:bg-[#23303D]/95">
+                        <td className="py-2 px-1.5 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap w-[68px] md:sticky md:left-[164px] md:z-20 md:bg-[#FFFFFF]/96 md:dark:bg-[#141A20]/96 md: md:group-hover:bg-[#E3E5E7]/95 md:dark:group-hover:bg-[#23303D]/95">
                           {item.npsn || '—'}
                         </td>
-                        <td className="py-2 px-1.5 text-slate-700 dark:text-slate-300 whitespace-nowrap w-[54px] md:sticky md:left-[232px] md:z-20 md:bg-[#FFFFFF]/90 md:dark:bg-[#141A20]/90 md:backdrop-blur-sm md:group-hover:bg-[#E3E5E7]/95 md:dark:group-hover:bg-[#23303D]/95 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+                        <td className="py-2 px-1.5 text-slate-700 dark:text-slate-300 whitespace-nowrap w-[54px] md:sticky md:left-[232px] md:z-20 md:bg-[#FFFFFF]/96 md:dark:bg-[#141A20]/96 md: md:group-hover:bg-[#E3E5E7]/95 md:dark:group-hover:bg-[#23303D]/95 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                           {item.status}
                         </td>
                         <td className="py-2 px-1.5 text-black dark:text-white leading-snug break-words w-[114px]">
@@ -2430,7 +2430,7 @@ export function KepegawaianView({
                 hasVerticalScroll
               >
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                  <thead className="sticky top-0 z-20 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
+                  <thead className="sticky top-0 z-20 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96">
                     <tr className="border-b border-slate-200 dark:border-[#4B6073] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       <th className="py-3 px-4 font-semibold w-12">No</th>
                       <th className="py-3 px-4 font-semibold">Nama</th>
@@ -2820,7 +2820,7 @@ export function KepegawaianView({
                 hasVerticalScroll
               >
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                  <thead className="sticky top-0 z-20 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
+                  <thead className="sticky top-0 z-20 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96">
                     <tr className="border-b border-slate-200 dark:border-[#4B6073] text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
                       <th className="py-3 px-4 font-semibold w-12">No</th>
                       <th className="py-3 px-4 font-semibold">Nama</th>

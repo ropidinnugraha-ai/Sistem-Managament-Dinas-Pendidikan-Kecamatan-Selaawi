@@ -14,17 +14,28 @@ export function TopScrollArea({
   const topBarRef = useRef<HTMLDivElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const syncingSourceRef = useRef<'top' | 'body' | null>(null);
+  const measureRafRef = useRef<number | null>(null);
+  const syncRafRef = useRef<number | null>(null);
   const [contentWidth, setContentWidth] = useState(0);
   const [containerWidth, setContainerWidth] = useState(0);
 
   const measure = useCallback(() => {
-    const body = bodyRef.current;
-    if (!body) return;
-    setContentWidth(body.scrollWidth);
-    setContainerWidth(body.clientWidth);
-    if (topBarRef.current && topBarRef.current.scrollLeft !== body.scrollLeft) {
-      topBarRef.current.scrollLeft = body.scrollLeft;
-    }
+    if (measureRafRef.current !== null) return;
+    measureRafRef.current = window.requestAnimationFrame(() => {
+      measureRafRef.current = null;
+      const body = bodyRef.current;
+      if (!body) return;
+      const nextScrollW = body.scrollWidth;
+      const nextClientW = body.clientWidth;
+      setContentWidth((prev) => (prev === nextScrollW ? prev : nextScrollW));
+      setContainerWidth((prev) => (prev === nextClientW ? prev : nextClientW));
+      if (
+        topBarRef.current &&
+        Math.abs(topBarRef.current.scrollLeft - body.scrollLeft) > 0.5
+      ) {
+        topBarRef.current.scrollLeft = body.scrollLeft;
+      }
+    });
   }, []);
 
   useEffect(() => {
@@ -47,44 +58,50 @@ export function TopScrollArea({
     mo.observe(body, {
       childList: true,
       subtree: true,
-      attributes: true,
-      attributeFilter: ['class', 'style'],
     });
 
-    window.addEventListener('resize', measure);
+    window.addEventListener('resize', measure, { passive: true });
 
     return () => {
       ro.disconnect();
       mo.disconnect();
       window.removeEventListener('resize', measure);
+      if (measureRafRef.current !== null) {
+        window.cancelAnimationFrame(measureRafRef.current);
+        measureRafRef.current = null;
+      }
+      if (syncRafRef.current !== null) {
+        window.cancelAnimationFrame(syncRafRef.current);
+        syncRafRef.current = null;
+      }
     };
   }, [measure]);
 
-  const handleTopScroll = () => {
-    if (syncingSourceRef.current === 'body') return;
-    const topBar = topBarRef.current;
-    const body = bodyRef.current;
-    if (!topBar || !body) return;
-    syncingSourceRef.current = 'top';
-    body.scrollLeft = topBar.scrollLeft;
-    requestAnimationFrame(() => {
-      if (syncingSourceRef.current === 'top') {
-        syncingSourceRef.current = null;
+  const syncScroll = (source: 'top' | 'body') => {
+    if (syncingSourceRef.current && syncingSourceRef.current !== source) return;
+    syncingSourceRef.current = source;
+    if (syncRafRef.current !== null) {
+      window.cancelAnimationFrame(syncRafRef.current);
+    }
+    syncRafRef.current = window.requestAnimationFrame(() => {
+      syncRafRef.current = null;
+      const topBar = topBarRef.current;
+      const body = bodyRef.current;
+      if (topBar && body) {
+        if (source === 'top' && Math.abs(body.scrollLeft - topBar.scrollLeft) > 0.5) {
+          body.scrollLeft = topBar.scrollLeft;
+        } else if (
+          source === 'body' &&
+          Math.abs(topBar.scrollLeft - body.scrollLeft) > 0.5
+        ) {
+          topBar.scrollLeft = body.scrollLeft;
+        }
       }
-    });
-  };
-
-  const handleBodyScroll = () => {
-    if (syncingSourceRef.current === 'top') return;
-    const topBar = topBarRef.current;
-    const body = bodyRef.current;
-    if (!topBar || !body) return;
-    syncingSourceRef.current = 'body';
-    topBar.scrollLeft = body.scrollLeft;
-    requestAnimationFrame(() => {
-      if (syncingSourceRef.current === 'body') {
-        syncingSourceRef.current = null;
-      }
+      window.requestAnimationFrame(() => {
+        if (syncingSourceRef.current === source) {
+          syncingSourceRef.current = null;
+        }
+      });
     });
   };
 
@@ -95,7 +112,7 @@ export function TopScrollArea({
       {hasOverflow && (
         <div
           ref={topBarRef}
-          onScroll={handleTopScroll}
+          onScroll={() => syncScroll('top')}
           aria-label="Penggulung horizontal tabel bagian atas"
           className="overflow-x-auto overflow-y-hidden top-scrollbar border-b border-slate-200 dark:border-[#4B6073] bg-white/30 dark:bg-white/[0.025] py-1 no-print"
         >
@@ -104,7 +121,7 @@ export function TopScrollArea({
       )}
       <div
         ref={bodyRef}
-        onScroll={handleBodyScroll}
+        onScroll={() => syncScroll('body')}
         className={`overflow-x-auto table-scroll-smooth ${
           hasVerticalScroll ? 'no-native-x-scrollbar' : 'no-native-scrollbar'
         } ${className}`}

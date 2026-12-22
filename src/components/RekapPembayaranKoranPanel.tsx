@@ -844,40 +844,40 @@ export function RekapPembayaranKoranPanel({
             filterBulan === 'semua' ? 'min-w-[1380px] sm:min-w-[1494px]' : 'min-w-[680px] sm:min-w-[744px]'
           }`}
         >
-          <thead className="sticky top-0 z-30 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md">
+          <thead className="sticky top-0 z-30 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96">
             <tr className="border-b border-[#B6BDC4] dark:border-[#566E83] text-[9.5px] sm:text-[10px] uppercase tracking-wider text-slate-700 dark:text-slate-200">
-              <th className="py-2 px-1 font-semibold text-center w-[30px] sticky top-0 md:left-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 md:z-40">
+              <th className="py-2 px-1 font-semibold text-center w-[30px] sticky top-0 md:left-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 md:z-40">
                 No
               </th>
-              <th className="py-2 px-1.5 font-semibold w-[132px] sticky top-0 left-0 md:left-[30px] bg-[#F4F6F8]/95 dark:bg-[#1A232D]/95 md:bg-[#F4F6F8]/88 md:dark:bg-[#1A232D]/88 backdrop-blur-md z-40 border-r border-[#B6BDC4] dark:border-[#566E83] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
+              <th className="py-2 px-1.5 font-semibold w-[132px] sticky top-0 left-0 md:left-[30px] bg-[#F4F6F8]/95 dark:bg-[#1A232D]/95 md:bg-[#F4F6F8]/96 md:dark:bg-[#1A232D]/96 z-40 border-r border-[#B6BDC4] dark:border-[#566E83] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] md:border-r-0 md:shadow-none">
                 Nama Media / Koran
               </th>
-              <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 md:left-[162px] bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 md:z-40">
+              <th className="py-2 px-1.5 font-semibold w-[112px] sticky top-0 md:left-[162px] bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 md:z-40">
                 Nama Petugas
               </th>
-              <th className="py-2 px-1.5 font-semibold text-right w-[70px] sticky top-0 md:left-[274px] bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 md:z-40 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
+              <th className="py-2 px-1.5 font-semibold text-right w-[70px] sticky top-0 md:left-[274px] bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 md:z-40 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]">
                 Besaran
               </th>
               {(filterBulan === 'semua' ? MONTH_KEYS : [filterBulan]).map((key) => (
                 <th
                   key={key}
-                  className={`py-2 px-1 font-semibold text-right sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 ${
+                  className={`py-2 px-1 font-semibold text-right sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 ${
                     filterBulan === 'semua' ? 'w-[70px]' : 'w-[90px]'
                   }`}
                 >
                   {filterBulan === 'semua' ? MONTH_LABELS[key] : MONTH_FULL_LABELS[key]}
                 </th>
               ))}
-              <th className="py-2 px-1.5 font-semibold text-right w-[82px] sticky top-0 bg-[#D6F7FA]/90 dark:bg-[#2F1920]/88 backdrop-blur-md text-rose-800 dark:text-rose-200 z-30">
+              <th className="py-2 px-1.5 font-semibold text-right w-[82px] sticky top-0 bg-[#D6F7FA]/96 dark:bg-[#2F1920]/96 text-rose-800 dark:text-rose-200 z-30">
                 {filterBulan === 'semua' ? 'Jumlah' : `Total ${state.tahun}`}
               </th>
-              <th className="py-2 px-1.5 font-semibold text-center w-[108px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
+              <th className="py-2 px-1.5 font-semibold text-center w-[108px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30">
                 Status
               </th>
-              <th className="py-2 px-1.5 font-semibold min-w-[76px] sticky top-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30">
+              <th className="py-2 px-1.5 font-semibold min-w-[76px] sticky top-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30">
                 Keterangan
               </th>
-              <th className="py-2 px-1.5 font-semibold text-right w-[44px] sticky top-0 md:right-0 bg-[#F4F6F8]/88 dark:bg-[#1A232D]/88 backdrop-blur-md z-30 md:z-40 md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
+              <th className="py-2 px-1.5 font-semibold text-right w-[44px] sticky top-0 md:right-0 bg-[#F4F6F8]/96 dark:bg-[#1A232D]/96 z-30 md:z-40 md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print">
                 Aksi
               </th>
             </tr>
@@ -903,8 +903,8 @@ export function RekapPembayaranKoranPanel({
                 const isSelected = selectedRowId === row.id;
                 const rowArrears = arrearsSummary.byRowId[row.id];
                 const stickyBg = isSelected
-                  ? 'bg-slate-200/90 dark:bg-[#425566]/90 backdrop-blur-sm'
-                  : 'bg-[#FFFFFF]/90 dark:bg-[#141A20]/90 backdrop-blur-sm group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95';
+                  ? 'bg-slate-200/96 dark:bg-[#425566]/96'
+                  : 'bg-[#FFFFFF]/96 dark:bg-[#141A20]/96 group-hover:bg-[#E3E5E7]/95 dark:group-hover:bg-[#23303D]/95';
                 const rowCellBg = isSelected
                   ? 'bg-slate-200/85 dark:bg-[#425566]/90'
                   : '';
@@ -1085,11 +1085,11 @@ export function RekapPembayaranKoranPanel({
               })
             )}
           </tbody>
-          <tfoot className="sticky bottom-0 z-30 bg-[#E2FAFD]/90 dark:bg-[#142D35]/95 backdrop-blur-md border-t-2 border-rose-200/80 dark:border-[#4BE3F2]/45 font-bold text-[11px]">
+          <tfoot className="sticky bottom-0 z-30 bg-[#E2FAFD]/96 dark:bg-[#142D35]/95 border-t-2 border-rose-200/80 dark:border-[#4BE3F2]/45 font-bold text-[11px]">
             <tr>
               <td
                 colSpan={4}
-                className="py-2 sm:py-2.5 px-2 text-[#101418] dark:text-white md:sticky md:left-0 bg-[#E2FAFD]/92 dark:bg-[#10262C]/92 md:backdrop-blur-md md:z-40 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
+                className="py-2 sm:py-2.5 px-2 text-[#101418] dark:text-white md:sticky md:left-0 bg-[#E2FAFD]/92 dark:bg-[#10262C]/92 md: md:z-40 md:border-r md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_-1px_0_0_rgba(148,163,184,0.35),2px_0_6px_-2px_rgba(15,23,42,0.12)]"
               >
                 {filterBulan === 'semua'
                   ? `TOTAL PEMBAYARAN (${state.tahun})`
@@ -1114,7 +1114,7 @@ export function RekapPembayaranKoranPanel({
               <td className="py-2.5 px-1.5 text-[10px] font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap bg-[#E2FAFD]/90 dark:bg-[#10262C]/88">
                 =SUM(Pembayaran)
               </td>
-              <td className="py-2 sm:py-2.5 px-1.5 md:sticky md:right-0 md:z-40 bg-[#E2FAFD]/92 dark:bg-[#10262C]/92 md:backdrop-blur-md md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print" />
+              <td className="py-2 sm:py-2.5 px-1.5 md:sticky md:right-0 md:z-40 bg-[#E2FAFD]/92 dark:bg-[#10262C]/92 md: md:border-l md:border-[#B6BDC4] md:dark:border-[#566E83] md:shadow-[inset_1px_0_0_rgba(148,163,184,0.35),-2px_0_6px_-2px_rgba(15,23,42,0.12)] no-print" />
             </tr>
           </tfoot>
         </table>
