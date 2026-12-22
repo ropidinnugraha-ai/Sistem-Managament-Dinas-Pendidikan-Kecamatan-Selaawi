@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react';
 import {
   createAdminRowSnapshotSignatures,
+  createRemoteRowSignatures,
   fetchAllAdminRows,
+  getDatasetSignatureForRow,
+  hasAdminDatasetDiff,
   mergeRemoteRowsIntoDataset,
   pushAdminRowDiff,
   subscribeAdminRowsRealtime,
@@ -14,10 +17,13 @@ import {
   isLikelyNetworkError,
   markAdminOfflineDirty,
 } from '../utils/offlineSyncQueue';
+import { getLastLocalMutationAt, markLocalMutationNow } from '../utils/supabaseSync';
 
 interface UseAdminRowSyncOptions {
   enabled: boolean;
   dbHydrated: boolean;
+  backupHydrated: boolean;
+  backupPulledAt?: string | null;
   cloudUserId: string | null;
   dataset: AdminRowDataset;
   onApplyMergedDataset: (merged: AdminRowDataset) => void;
@@ -30,6 +36,8 @@ interface UseAdminRowSyncOptions {
 export function useAdminRowSync({
   enabled,
   dbHydrated,
+  backupHydrated,
+  backupPulledAt = null,
   cloudUserId,
   dataset,
   onApplyMergedDataset,
@@ -41,10 +49,14 @@ export function useAdminRowSync({
   const datasetRef = useRef(dataset);
   datasetRef.current = dataset;
 
+  const backupPulledAtRef = useRef(backupPulledAt);
+  backupPulledAtRef.current = backupPulledAt;
+
   const signaturesRef = useRef<Map<string, string>>(new Map());
   const rowSyncAvailableRef = useRef<boolean | null>(null);
   const hydratedForUserRef = useRef<string | null>(null);
   const suppressPushUntilRef = useRef<number>(0);
+  const hasPendingRowPushRef = useRef<boolean>(false);
 
   const onApplyMergedRef = useRef(onApplyMergedDataset);
   onApplyMergedRef.current = onApplyMergedDataset;
@@ -63,12 +75,13 @@ export function useAdminRowSync({
       hydratedForUserRef.current = null;
       rowSyncAvailableRef.current = null;
       signaturesRef.current = new Map();
+      hasPendingRowPushRef.current = false;
     }
   }, [enabled, cloudUserId]);
 
-  // Initial row-level hydration & Realtime subscription
+  // Initial row-level hydration & Realtime subscription (runs after backup hydration resolves)
   useEffect(() => {
-    if (!enabled || !dbHydrated || !cloudUserId) return;
+    if (!enabled || !dbHydrated || !backupHydrated || !cloudUserId) return;
     if (hydratedForUserRef.current === cloudUserId) return;
 
     let active = true;
@@ -98,28 +111,61 @@ export function useAdminRowSync({
             if (!active) return;
             if (seeded.available) {
               signaturesRef.current = seeded.nextSignatures;
+              hasPendingRowPushRef.current = false;
               clearAdminOfflineDirty(cloudUserId);
               onSyncedRef.current?.(seeded.syncedAt);
             }
           } else {
             signaturesRef.current = new Map();
           }
-        } else if (!hasPendingOffline) {
-          // Merge remote rows per-record without wiping concurrent local entries
-          const merged = mergeRemoteRowsIntoDataset(localData, res.rows);
-          suppressPushUntilRef.current = Date.now() + 1200;
-          onApplyMergedRef.current(merged);
-          signaturesRef.current = createAdminRowSnapshotSignatures(merged);
-          const latestStamp = res.rows[res.rows.length - 1]?.clientUpdatedAt;
-          if (latestStamp) {
-            onSyncedRef.current?.(latestStamp);
-          }
         } else {
-          // Keep local offline edits intact until user explicitly confirms sync
-          const remoteOnlySigs = createAdminRowSnapshotSignatures(
-            mergeRemoteRowsIntoDataset(localData, res.rows)
+          const maxRemoteRowMs = res.rows.reduce(
+            (max, row) => Math.max(max, Date.parse(row.clientUpdatedAt) || 0),
+            0
           );
-          signaturesRef.current = remoteOnlySigs;
+          const localMutationIso = getLastLocalMutationAt();
+          const localMutationMs = localMutationIso ? Date.parse(localMutationIso) || 0 : 0;
+          const backupPulledMs = backupPulledAtRef.current
+            ? Date.parse(backupPulledAtRef.current) || 0
+            : 0;
+          const localOrBackupNewer =
+            Math.max(localMutationMs, backupPulledMs) > maxRemoteRowMs;
+
+          if (hasPendingOffline || localOrBackupNewer) {
+            // Preserve newer local IndexedDB or freshly restored backup data; push diffs to cloud_admin_records
+            const remoteSigs = createRemoteRowSignatures(res.rows);
+            signaturesRef.current = remoteSigs;
+            if (
+              !hasPendingOffline &&
+              (typeof navigator === 'undefined' || navigator.onLine)
+            ) {
+              onSyncingRef.current?.(true);
+              const pushed = await pushAdminRowDiff({
+                userId: cloudUserId,
+                dataset: datasetRef.current,
+                previousSignatures: remoteSigs,
+              });
+              if (!active) return;
+              if (pushed.available) {
+                signaturesRef.current = pushed.nextSignatures;
+                hasPendingRowPushRef.current = false;
+                if (pushed.upserted > 0 || pushed.deleted > 0) {
+                  onSyncedRef.current?.(pushed.syncedAt);
+                }
+              }
+            }
+          } else {
+            // Remote rows are newer or equal: merge without wiping newer local items
+            const merged = mergeRemoteRowsIntoDataset(localData, res.rows);
+            signaturesRef.current = createAdminRowSnapshotSignatures(merged);
+            hasPendingRowPushRef.current = false;
+            suppressPushUntilRef.current = Date.now() + 1200;
+            onApplyMergedRef.current(merged);
+            const latestStamp = res.rows[res.rows.length - 1]?.clientUpdatedAt;
+            if (latestStamp) {
+              onSyncedRef.current?.(latestStamp);
+            }
+          }
         }
 
         hydratedForUserRef.current = cloudUserId;
@@ -145,6 +191,26 @@ export function useAdminRowSync({
       if (getAdminOfflineDirty(cloudUserId)?.dirty) return;
 
       const key = `${row.entityType}::${row.recordId}`;
+      if (hasPendingRowPushRef.current) {
+        const currentLocalSig = getDatasetSignatureForRow(
+          datasetRef.current,
+          row.entityType,
+          row.recordId
+        );
+        const syncedSig = signaturesRef.current.get(key) ?? null;
+        if (currentLocalSig !== syncedSig) {
+          // Skip overwriting a record with unsaved local edits
+          return;
+        }
+      }
+
+      const localMutationIso = getLastLocalMutationAt();
+      const localMutationMs = localMutationIso ? Date.parse(localMutationIso) || 0 : 0;
+      const remoteRowMs = Date.parse(row.clientUpdatedAt) || 0;
+      if (hasPendingRowPushRef.current && remoteRowMs <= localMutationMs) {
+        return;
+      }
+
       if (row.isDeleted) {
         signaturesRef.current.delete(key);
       } else {
@@ -161,22 +227,33 @@ export function useAdminRowSync({
       active = false;
       unsubscribe();
     };
-  }, [enabled, dbHydrated, cloudUserId]);
+  }, [enabled, dbHydrated, backupHydrated, cloudUserId]);
 
   // Debounced per-row diff push whenever Admin local data mutates
   useEffect(() => {
-    if (!enabled || !dbHydrated || !cloudUserId) return;
+    if (!enabled || !dbHydrated || !backupHydrated || !cloudUserId) return;
     if (hydratedForUserRef.current !== cloudUserId) return;
     if (rowSyncAvailableRef.current !== true) return;
-    if (Date.now() < suppressPushUntilRef.current) return;
+
+    const currentDataset = datasetRef.current;
+    const hasDiff = hasAdminDatasetDiff(currentDataset, signaturesRef.current);
+    if (!hasDiff) {
+      hasPendingRowPushRef.current = false;
+      return;
+    }
+
+    // signaturesRef is already aligned with remote apply, so any diff here is a real local mutation
+    hasPendingRowPushRef.current = true;
+    markLocalMutationNow();
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       markAdminOfflineDirty(cloudUserId);
       return;
     }
 
+    const delayMs = Math.max(1500, suppressPushUntilRef.current - Date.now() + 150);
+
     const timer = window.setTimeout(() => {
-      if (Date.now() < suppressPushUntilRef.current) return;
       if (rowSyncAvailableRef.current !== true) return;
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         markAdminOfflineDirty(cloudUserId);
@@ -191,9 +268,11 @@ export function useAdminRowSync({
         .then((res) => {
           if (!res.available) {
             rowSyncAvailableRef.current = false;
+            hasPendingRowPushRef.current = false;
             return;
           }
           signaturesRef.current = res.nextSignatures;
+          hasPendingRowPushRef.current = false;
           if (res.upserted > 0 || res.deleted > 0) {
             clearAdminOfflineDirty(cloudUserId);
             onSyncedRef.current?.(res.syncedAt);
@@ -209,7 +288,7 @@ export function useAdminRowSync({
             );
           }
         });
-    }, 1500);
+    }, delayMs);
 
     return () => {
       window.clearTimeout(timer);
@@ -217,6 +296,7 @@ export function useAdminRowSync({
   }, [
     enabled,
     dbHydrated,
+    backupHydrated,
     cloudUserId,
     dataset.transactions,
     dataset.categories,
@@ -250,11 +330,13 @@ export function useAdminRowSync({
     });
     if (!res.available) {
       rowSyncAvailableRef.current = false;
+      hasPendingRowPushRef.current = false;
       return { handled: false, upserted: 0, deleted: 0, syncedAt: res.syncedAt };
     }
     rowSyncAvailableRef.current = true;
     hydratedForUserRef.current = cloudUserId;
     signaturesRef.current = res.nextSignatures;
+    hasPendingRowPushRef.current = false;
     clearAdminOfflineDirty(cloudUserId);
     onSyncedRef.current?.(res.syncedAt);
     return {

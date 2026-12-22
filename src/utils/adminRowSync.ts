@@ -179,6 +179,96 @@ export function createAdminRowSnapshotSignatures(dataset: AdminRowDataset): Map<
   return sigs;
 }
 
+export function createRemoteRowSignatures(
+  remoteRows: RemoteAdminRecordRow[]
+): Map<string, string> {
+  const sigs = new Map<string, string>();
+  for (const row of remoteRows) {
+    const key = `${row.entityType}::${row.recordId}`;
+    if (row.isDeleted) {
+      sigs.delete(key);
+    } else {
+      sigs.set(key, JSON.stringify(row.payload ?? {}));
+    }
+  }
+  return sigs;
+}
+
+export function hasAdminDatasetDiff(
+  dataset: AdminRowDataset,
+  previousSignatures: Map<string, string>
+): boolean {
+  const currentMap = buildRowSignatureMap(dataset);
+  if (currentMap.size !== previousSignatures.size) return true;
+  for (const [key, entry] of currentMap.entries()) {
+    if (previousSignatures.get(key) !== entry.sig) return true;
+  }
+  for (const key of previousSignatures.keys()) {
+    if (!currentMap.has(key)) return true;
+  }
+  return false;
+}
+
+export function getDatasetSignatureForRow(
+  dataset: AdminRowDataset,
+  entityType: AdminRowEntityType,
+  recordId: string
+): string | null {
+  const cleanId = recordId.trim();
+  if (!cleanId) return null;
+  const byId = <T extends { id: string }>(items: T[]) =>
+    items.find((item) => item.id.trim() === cleanId);
+  const byNama = <T extends { nama: string }>(items: T[]) =>
+    items.find((item) => item.nama.trim().toLowerCase() === cleanId);
+
+  let found: unknown = null;
+  switch (entityType) {
+    case 'transaction':
+      found = byId(dataset.transactions);
+      break;
+    case 'school':
+      found = byNama(dataset.schools);
+      break;
+    case 'media':
+      found = byNama(dataset.mediaList);
+      break;
+    case 'surat':
+      found = byId(dataset.suratList);
+      break;
+    case 'agenda':
+      found = byId(dataset.agendaList);
+      break;
+    case 'activity_log':
+      found = byId(dataset.activityLogs);
+      break;
+    case 'dashboard_note':
+      found = byId(dataset.dashboardNotes);
+      break;
+    case 'daftar1_tendik':
+      found = byId(dataset.daftar1List);
+      break;
+    case 'daftar1_guru':
+      found = byId(dataset.daftar1GuruList);
+      break;
+    case 'daftar1_siswa':
+      found = byId(dataset.daftar1SiswaList);
+      break;
+    case 'profil_sekolah':
+      found = byId(dataset.profilSekolahList);
+      break;
+    case 'profil_guru':
+      found = byId(dataset.profilGuruList);
+      break;
+    case 'profil_tendik':
+      found = byId(dataset.profilTendikList);
+      break;
+    case 'meta':
+      if (cleanId === 'categories') found = dataset.categories;
+      break;
+  }
+  return found ? JSON.stringify(found) : null;
+}
+
 export async function pushAdminRowDiff(params: {
   userId: string;
   dataset: AdminRowDataset;

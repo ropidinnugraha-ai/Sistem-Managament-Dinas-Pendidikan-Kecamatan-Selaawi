@@ -387,6 +387,7 @@ export default function App() {
   const [recoverySaving, setRecoverySaving] = useState<boolean>(false);
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const [cloudBackupReadyForUser, setCloudBackupReadyForUser] = useState<string | null>(null);
+  const [cloudBackupPulledAt, setCloudBackupPulledAt] = useState<string | null>(null);
   const [cloudProfilSekolah, setCloudProfilSekolah] = useState<ProfilSekolahItem[]>([]);
   const [cloudProfilGuru, setCloudProfilGuru] = useState<ProfilGuruItem[]>([]);
   const [cloudProfilTendik, setCloudProfilTendik] = useState<ProfilTendikItem[]>([]);
@@ -450,6 +451,10 @@ export default function App() {
   const cloudDaftar1BootstrappedRef = useRef<string | null>(null);
   const suppressCloudPushUntilRef = useRef<number>(0);
   const lastCloudStampRef = useRef<string | null>(getLastCloudSyncAt());
+  const pendingBackupPushRef = useRef<boolean>(false);
+  const initialBackupSigCapturedRef = useRef<boolean>(false);
+  const lastSyncedBackupSigRef = useRef<string>('');
+  const appliedRemoteBackupSigRef = useRef<string>('');
   const profilSekolahListRef = useRef(profilSekolahList);
   profilSekolahListRef.current = profilSekolahList;
   const profilGuruListRef = useRef(profilGuruList);
@@ -466,7 +471,17 @@ export default function App() {
   const descriptionInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    const bumpStorage = () => setStorageTick((t) => t + 1);
+    const bumpStorage = (event: Event) => {
+      if (
+        event instanceof CustomEvent &&
+        event.type === REKAP_KORAN_UPDATED_EVENT &&
+        event.detail?.source === 'local'
+      ) {
+        markLocalMutationNow();
+        pendingBackupPushRef.current = true;
+      }
+      setStorageTick((t) => t + 1);
+    };
 
     window.addEventListener(REKAP_KORAN_UPDATED_EVENT, bumpStorage);
     window.addEventListener('app-branding-updated', bumpStorage);
@@ -575,7 +590,9 @@ export default function App() {
             cloudHydratedUserRef.current = null;
             cloudKepegawaianBootstrappedRef.current = null;
             cloudDaftar1BootstrappedRef.current = null;
+            pendingBackupPushRef.current = false;
             setCloudBackupReadyForUser(null);
+            setCloudBackupPulledAt(null);
             setPasswordRecoveryMode(false);
             setCloudAccess(null);
             setCloudProfilSekolah([]);
@@ -1269,7 +1286,13 @@ export default function App() {
       if (!options?.preserveTheme) {
         setTheme(restored.theme);
       }
-      setEditingTransaction(null);
+      if (options?.silent) {
+        setEditingTransaction((prev) =>
+          prev && restored.transactions.some((tx) => tx.id === prev.id) ? prev : null
+        );
+      } else {
+        setEditingTransaction(null);
+      }
       if (!options?.silent) {
         appendActivityLog('pengaturan', activityType, sourceLabel, {
           dataType: activityType,
@@ -1431,23 +1454,81 @@ export default function App() {
     [adminDatasetSetters]
   );
 
+  const computeSnapshotDataSig = useCallback(
+    (snapshot: ReturnType<typeof buildDatabaseSnapshot>): string => {
+      const { exportedAt: _ignored, ...rest } = snapshot;
+      return JSON.stringify(rest);
+    },
+    []
+  );
+
+  const computeIncomingSnapshotSig = useCallback(
+    (
+      remoteData: ReturnType<typeof parseAndValidateDatabaseSnapshot>
+    ): string => {
+      const mergedRekap =
+        remoteData.rekapStates && remoteData.rekapStates.length > 0
+          ? remoteData.rekapStates
+          : loadAllRekapKoranStates();
+      const expected = buildDatabaseSnapshot({
+        transactions: remoteData.transactions,
+        categories: remoteData.categories,
+        schools: remoteData.schools,
+        mediaList: remoteData.mediaList,
+        suratList: remoteData.suratList ?? [],
+        daftar1List: remoteData.daftar1List ?? [],
+        daftar1SiswaList: remoteData.daftar1SiswaList ?? [],
+        daftar1GuruList: remoteData.daftar1GuruList ?? [],
+        profilSekolahList: remoteData.profilSekolahList ?? [],
+        profilGuruList: remoteData.profilGuruList ?? [],
+        profilTendikList: remoteData.profilTendikList ?? [],
+        agendaList: remoteData.agendaList ?? [],
+        activityLogs: remoteData.activityLogs ?? [],
+        dashboardNotes: remoteData.dashboardNotes ?? [],
+        rekapStates: mergedRekap,
+        activeRekapYear:
+          remoteData.activeRekapYear ?? loadRekapKoranState().tahun,
+        customTitle: remoteData.customTitle ?? loadCustomTitle(),
+        clockFormat: remoteData.clockFormat ?? loadClockFormat(),
+        theme,
+      });
+      return computeSnapshotDataSig(expected);
+    },
+    [computeSnapshotDataSig, theme]
+  );
+
+  const computeIncomingSnapshotSigRef = useRef(computeIncomingSnapshotSig);
+  computeIncomingSnapshotSigRef.current = computeIncomingSnapshotSig;
+
   const { pushRowDiffNow } = useAdminRowSync({
     enabled: Boolean(supabaseConfigured && isCloudAdmin),
     dbHydrated,
+    backupHydrated: !isCloudAdmin || cloudBackupReadyForUser === cloudUserId,
+    backupPulledAt: cloudBackupPulledAt,
     cloudUserId,
     dataset: adminDataset,
     onApplyMergedDataset: handleApplyMergedAdminDataset,
     onApplySingleRemoteRow: handleApplySingleRemoteAdminRow,
     onSynced: (syncedAt) => {
-      lastCloudStampRef.current = syncedAt;
-      setLastCloudSyncAt(syncedAt);
-      setLastCloudSyncAtState(syncedAt);
+      // Do NOT overwrite lastCloudStampRef (reserved for app_user_backups)
+      setLastCloudSyncAtState((prev) => {
+        const prevMs = prev ? Date.parse(prev) || 0 : 0;
+        const nextMs = syncedAt ? Date.parse(syncedAt) || 0 : 0;
+        if (nextMs >= prevMs) {
+          setLastCloudSyncAt(syncedAt);
+          return syncedAt;
+        }
+        return prev;
+      });
     },
     onSyncError: (msg) => {
       if (msg) setCloudSyncError(msg);
     },
     onSyncingChange: setCloudSyncing,
   });
+
+  const pushRowDiffNowRef = useRef(pushRowDiffNow);
+  pushRowDiffNowRef.current = pushRowDiffNow;
 
   // Initial Cloud Hydration when logged in via Supabase (Khusus Admin Utama)
   useEffect(() => {
@@ -1471,8 +1552,11 @@ export default function App() {
             totalPersistedRecordsRef.current
           );
           if (!active) return;
+          lastSyncedBackupSigRef.current = computeSnapshotDataSig(snapshot);
+          pendingBackupPushRef.current = false;
           lastCloudStampRef.current = res.syncedAt;
           setLastCloudSyncAtState(res.syncedAt);
+          setCloudBackupPulledAt(null);
           cloudHydratedUserRef.current = cloudUserId;
           return;
         }
@@ -1496,10 +1580,15 @@ export default function App() {
         const hasPendingOfflineEdits = Boolean(getAdminOfflineDirty(cloudUserId)?.dirty);
         const shouldPullFromCloud =
           !hasPendingOfflineEdits &&
+          !pendingBackupPushRef.current &&
           remoteHasAnyData &&
           (!localHasAnyData || !sameUserBefore || remoteMs > localMs);
 
         if (shouldPullFromCloud) {
+          const expectedSig = computeIncomingSnapshotSigRef.current(remote.data);
+          appliedRemoteBackupSigRef.current = expectedSig;
+          lastSyncedBackupSigRef.current = expectedSig;
+          pendingBackupPushRef.current = false;
           suppressCloudPushUntilRef.current = Date.now() + 1200;
           applyRestoredSnapshotRef.current(
             remote.data,
@@ -1511,11 +1600,15 @@ export default function App() {
           setLastCloudSyncAt(remote.clientUpdatedAt);
           setLastCloudSyncAtState(remote.clientUpdatedAt);
           setLastSyncedCloudUserId(cloudUserId);
+          setCloudBackupPulledAt(remote.clientUpdatedAt);
         } else if (!hasPendingOfflineEdits) {
           const res = await pushCloudBackup(cloudUserId, localSnapshot, localRecords);
           if (!active) return;
+          lastSyncedBackupSigRef.current = computeSnapshotDataSig(localSnapshot);
+          pendingBackupPushRef.current = false;
           lastCloudStampRef.current = res.syncedAt;
           setLastCloudSyncAtState(res.syncedAt);
+          setCloudBackupPulledAt(null);
         }
 
         cloudHydratedUserRef.current = cloudUserId;
@@ -1535,7 +1628,13 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [dbHydrated, supabaseConfigured, cloudUserId, isCloudAdmin]);
+  }, [
+    dbHydrated,
+    supabaseConfigured,
+    cloudUserId,
+    isCloudAdmin,
+    computeSnapshotDataSig,
+  ]);
 
   // Realtime & Tab-Focus Multi-Device Pull (Khusus Admin Utama)
   useEffect(() => {
@@ -1548,10 +1647,19 @@ export default function App() {
       notify: boolean
     ) => {
       if (!remote) return;
-      if (getAdminOfflineDirty(cloudUserId)?.dirty) return;
+      if (pendingBackupPushRef.current || getAdminOfflineDirty(cloudUserId)?.dirty) return;
       if (remote.syncToken && remote.syncToken === localToken) return;
       if (lastCloudStampRef.current === remote.clientUpdatedAt) return;
 
+      const localMutationIso = getLastLocalMutationAt();
+      const localMs = localMutationIso ? Date.parse(localMutationIso) || 0 : 0;
+      const remoteMs = Date.parse(remote.clientUpdatedAt) || 0;
+      if (remoteMs <= localMs) return;
+
+      const expectedSig = computeIncomingSnapshotSigRef.current(remote.data);
+      appliedRemoteBackupSigRef.current = expectedSig;
+      lastSyncedBackupSigRef.current = expectedSig;
+      pendingBackupPushRef.current = false;
       suppressCloudPushUntilRef.current = Date.now() + 1200;
       applyRestoredSnapshotRef.current(
         remote.data,
@@ -1572,22 +1680,47 @@ export default function App() {
       }
     };
 
+    const flushPendingOnHide = () => {
+      if (cloudHydratedUserRef.current !== cloudUserId) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      if (!pendingBackupPushRef.current) return;
+
+      const snapshot = buildFullSnapshotRef.current();
+      void pushRowDiffNowRef.current().catch(() => undefined);
+      void pushCloudBackup(cloudUserId, snapshot, totalPersistedRecordsRef.current)
+        .then((res) => {
+          lastSyncedBackupSigRef.current = computeSnapshotDataSig(snapshot);
+          pendingBackupPushRef.current = false;
+          clearAdminOfflineDirty(cloudUserId);
+          lastCloudStampRef.current = res.syncedAt;
+          setLastCloudSyncAtState(res.syncedAt);
+          setCloudSyncError(null);
+        })
+        .catch(() => undefined);
+    };
+
     const unsubscribeRealtime = subscribeCloudBackupRealtime(cloudUserId, (remote) => {
       applyIncomingRemote(remote, true);
     });
 
     const handleVisibilityOrOnline = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        flushPendingOnHide();
+        return;
+      }
       if (cloudHydratedUserRef.current !== cloudUserId) return;
-      if (getAdminOfflineDirty(cloudUserId)?.dirty) return;
+      if (pendingBackupPushRef.current || getAdminOfflineDirty(cloudUserId)?.dirty) return;
       void fetchCloudBackup(cloudUserId)
         .then((remote) => {
           if (!remote) return;
+          if (remote.syncToken && remote.syncToken === localToken) return;
           const lastKnownMs = lastCloudStampRef.current
             ? Date.parse(lastCloudStampRef.current) || 0
             : 0;
+          const localMutationIso = getLastLocalMutationAt();
+          const localMs = localMutationIso ? Date.parse(localMutationIso) || 0 : 0;
           const remoteMs = Date.parse(remote.clientUpdatedAt) || 0;
-          if (remoteMs > lastKnownMs) {
+          if (remoteMs > Math.max(lastKnownMs, localMs)) {
             applyIncomingRemote(remote, true);
           }
         })
@@ -1596,23 +1729,54 @@ export default function App() {
 
     window.addEventListener('focus', handleVisibilityOrOnline);
     window.addEventListener('online', handleVisibilityOrOnline);
+    window.addEventListener('pagehide', flushPendingOnHide);
     document.addEventListener('visibilitychange', handleVisibilityOrOnline);
 
     return () => {
       unsubscribeRealtime();
       window.removeEventListener('focus', handleVisibilityOrOnline);
       window.removeEventListener('online', handleVisibilityOrOnline);
+      window.removeEventListener('pagehide', flushPendingOnHide);
       document.removeEventListener('visibilitychange', handleVisibilityOrOnline);
     };
-  }, [dbHydrated, supabaseConfigured, cloudUserId, isCloudAdmin, pushToast]);
+  }, [
+    dbHydrated,
+    supabaseConfigured,
+    cloudUserId,
+    isCloudAdmin,
+    pushToast,
+    computeSnapshotDataSig,
+  ]);
 
   // Debounced Auto-Push to Supabase when local data changes (Khusus Admin Utama)
   useEffect(() => {
-    if (!dbHydrated || !supabaseConfigured || !cloudUserId || !isCloudAdmin) return;
-    if (cloudHydratedUserRef.current !== cloudUserId) return;
-    if (Date.now() < suppressCloudPushUntilRef.current) return;
+    if (!dbHydrated) return;
 
+    const currentSnapshot = buildFullSnapshotRef.current();
+    const currentSig = computeSnapshotDataSig(currentSnapshot);
+
+    if (!initialBackupSigCapturedRef.current) {
+      initialBackupSigCapturedRef.current = true;
+      lastSyncedBackupSigRef.current = currentSig;
+      return;
+    }
+
+    if (
+      currentSig === lastSyncedBackupSigRef.current ||
+      (Date.now() < suppressCloudPushUntilRef.current &&
+        currentSig === appliedRemoteBackupSigRef.current)
+    ) {
+      lastSyncedBackupSigRef.current = currentSig;
+      pendingBackupPushRef.current = false;
+      return;
+    }
+
+    // Real local change detected (even if right after hydration): never drop it
     markLocalMutationNow();
+    pendingBackupPushRef.current = true;
+
+    if (!supabaseConfigured || !cloudUserId || !isCloudAdmin) return;
+    if (cloudHydratedUserRef.current !== cloudUserId) return;
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       markAdminOfflineDirty(cloudUserId);
@@ -1620,8 +1784,9 @@ export default function App() {
       return;
     }
 
+    const delayMs = Math.max(1800, suppressCloudPushUntilRef.current - Date.now() + 150);
+
     const timer = window.setTimeout(() => {
-      if (Date.now() < suppressCloudPushUntilRef.current) return;
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         markAdminOfflineDirty(cloudUserId);
         setCloudSyncError('Tersimpan lokal — menunggu koneksi internet untuk sinkronisasi.');
@@ -1631,6 +1796,8 @@ export default function App() {
       setCloudSyncing(true);
       void pushCloudBackup(cloudUserId, snapshot, totalPersistedRecordsRef.current)
         .then((res) => {
+          lastSyncedBackupSigRef.current = computeSnapshotDataSig(snapshot);
+          pendingBackupPushRef.current = false;
           clearAdminOfflineDirty(cloudUserId);
           lastCloudStampRef.current = res.syncedAt;
           setLastCloudSyncAtState(res.syncedAt);
@@ -1649,7 +1816,7 @@ export default function App() {
         .finally(() => {
           setCloudSyncing(false);
         });
-    }, 1800);
+    }, delayMs);
 
     return () => {
       window.clearTimeout(timer);
@@ -1674,6 +1841,7 @@ export default function App() {
     agendaList,
     activityLogs,
     dashboardNotes,
+    computeSnapshotDataSig,
   ]);
 
   const refreshMultiSchoolData = useCallback(async () => {
@@ -1774,9 +1942,11 @@ export default function App() {
           snapshot,
           totalPersistedRecordsRef.current
         );
+        lastSyncedBackupSigRef.current = computeSnapshotDataSig(snapshot);
+        pendingBackupPushRef.current = false;
         clearAdminOfflineDirty(cloudUserId);
+        lastCloudStampRef.current = res.syncedAt;
         const syncedAt = rowSyncRes.handled ? rowSyncRes.syncedAt : res.syncedAt;
-        lastCloudStampRef.current = syncedAt;
         setLastCloudSyncAtState(syncedAt);
         setCloudSyncError(null);
         setShowOfflineSyncModal(false);
@@ -2080,8 +2250,11 @@ export default function App() {
         pushRowDiffNow(),
         pushCloudBackup(cloudUserId, snapshot, totalPersistedRecordsRef.current),
       ]);
+      lastSyncedBackupSigRef.current = computeSnapshotDataSig(snapshot);
+      pendingBackupPushRef.current = false;
+      clearAdminOfflineDirty(cloudUserId);
+      lastCloudStampRef.current = res.syncedAt;
       const syncedAt = rowSyncRes.handled ? rowSyncRes.syncedAt : res.syncedAt;
-      lastCloudStampRef.current = syncedAt;
       setLastCloudSyncAtState(syncedAt);
       cloudHydratedUserRef.current = cloudUserId;
       if (isCloudAdmin && !cloudAccess?.schemaMissing) {
@@ -2117,6 +2290,8 @@ export default function App() {
     daftar1SiswaList,
     daftar1GuruList,
     daftar1List,
+    pushRowDiffNow,
+    computeSnapshotDataSig,
     pushToast,
   ]);
 
@@ -2133,6 +2308,10 @@ export default function App() {
         pushToast('Belum ada cadangan data untuk akun ini.', 'error');
         return;
       }
+      const expectedSig = computeIncomingSnapshotSigRef.current(remote.data);
+      appliedRemoteBackupSigRef.current = expectedSig;
+      lastSyncedBackupSigRef.current = expectedSig;
+      pendingBackupPushRef.current = false;
       suppressCloudPushUntilRef.current = Date.now() + 1200;
       applyRestoredDatabaseSnapshot(
         remote.data,
@@ -2144,6 +2323,7 @@ export default function App() {
       setLastCloudSyncAt(remote.clientUpdatedAt);
       setLastCloudSyncAtState(remote.clientUpdatedAt);
       setLastSyncedCloudUserId(cloudUserId);
+      setCloudBackupPulledAt(remote.clientUpdatedAt);
       cloudHydratedUserRef.current = cloudUserId;
       pushToast(
         `Data terbaru berhasil dimuat (${remote.data.transactions.length} transaksi).`

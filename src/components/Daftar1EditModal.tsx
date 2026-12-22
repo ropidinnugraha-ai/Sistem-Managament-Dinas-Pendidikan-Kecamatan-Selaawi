@@ -69,7 +69,8 @@ export function Daftar1EditModal({
       ) as Daftar1Item;
       setTendikDraft(rest);
     }
-  }, [target]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target?.type, target?.item.id]);
 
   if (!target || typeof document === 'undefined') return null;
 

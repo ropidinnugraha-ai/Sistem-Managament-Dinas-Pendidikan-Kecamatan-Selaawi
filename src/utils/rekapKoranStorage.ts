@@ -1377,7 +1377,10 @@ export function applyMediaPaymentTransaction(
     const prevItem = state.rincianPengeluaran.find((i) => i.id === params.editingId);
     if (prevItem && !prevItem.id.startsWith('out-seed-')) {
       const prevMedia = findMatchingMediaForCategory(prevItem.category, nextKoran);
-      const prevMonths = parseMonthKeysFromText(prevItem.category);
+      let prevMonths = parseMonthKeysFromText(prevItem.category);
+      if (prevMonths.length === 0) {
+        prevMonths = parseMonthKeysFromText(prevItem.keterangan);
+      }
       if (prevMedia && prevMonths.length > 0) {
         const prevAlloc = splitAmountAcrossMonths(
           prevItem.pengeluaran,
@@ -1671,7 +1674,7 @@ export function applySdPaymentTransaction(
     const prevItem = state.rincianPemasukan.find((i) => i.id === params.editingId);
     if (prevItem && !prevItem.id.startsWith('in-seed-')) {
       const prevSd = findMatchingSdForText(prevItem.category, prevItem.keterangan, nextSd);
-      const prevMonths = parseMonthKeysFromText(prevItem.category);
+      const prevMonths = extractSdMonthKeys(prevItem, prevSd);
       if (prevSd && prevMonths.length > 0) {
         const prevAlloc = splitAmountAcrossMonths(
           prevItem.pemasukan,
