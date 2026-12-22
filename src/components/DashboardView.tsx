@@ -27,6 +27,8 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { useSlidingPill } from '../hooks/useSlidingPill';
+import { SlidingPillBackdrop } from './SlidingPill';
 import type {
   ActivityLogItem,
   ActivityModule,
@@ -432,6 +434,10 @@ export function DashboardView({
   const [hoveredPieSlice, setHoveredPieSlice] = useState<'penerimaan' | 'pembayaran' | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<DashboardSectionKey, boolean>>(
     () => loadCollapsedSections()
+  );
+  const activityFilterPill = useSlidingPill<ActivityFilter>(
+    collapsedSections.aktivitas ? null : activityFilter,
+    [collapsedSections.aktivitas]
   );
 
   useEffect(() => {
@@ -1049,7 +1055,8 @@ export function DashboardView({
         if (seenDerivedIds.has(`in-${item.id}`)) continue;
         seenDerivedIds.add(`in-${item.id}`);
         const { iso } = parseItemDateMeta(item.tanggal);
-        const inputDate = iso || todayIso;
+        if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) continue;
+        const inputDate = iso;
         const matchedSd = findMatchingSdForText(
           item.category,
           item.keterangan,
@@ -1084,7 +1091,8 @@ export function DashboardView({
           if (seenDerivedIds.has(`out-${item.id}`)) continue;
           seenDerivedIds.add(`out-${item.id}`);
           const { iso } = parseItemDateMeta(item.tanggal);
-          const inputDate = iso || todayIso;
+          if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) continue;
+          const inputDate = iso;
           const matchedMedia = findMatchingMediaForCategory(
             item.category,
             state.pembayaranKoran
@@ -1117,7 +1125,8 @@ export function DashboardView({
     // 3. Transaksi Kas Manual
     for (const tx of transactions) {
       if (assignedSchool && tx.jenis === 'keluar') continue;
-      const inputDate = tx.tanggal || todayIso;
+      if (!tx.tanggal || !/^\d{4}-\d{2}-\d{2}$/.test(tx.tanggal)) continue;
+      const inputDate = tx.tanggal;
       const nominalStr = formatRupiah(tx.nominal);
       if (isAlreadyLogged('keuangan', inputDate, tx.keterangan, nominalStr)) continue;
       merged.push({
@@ -1133,7 +1142,8 @@ export function DashboardView({
 
     // 4. Administrasi Surat
     for (const s of suratList) {
-      const inputDate = s.tanggal || todayIso;
+      if (!s.tanggal || !/^\d{4}-\d{2}-\d{2}$/.test(s.tanggal)) continue;
+      const inputDate = s.tanggal;
       if (isAlreadyLogged('surat', inputDate, s.nomorSurat)) continue;
       merged.push({
         id: `derived-surat-${s.id}`,
@@ -1150,9 +1160,11 @@ export function DashboardView({
 
     // 5. Administrasi Daftar 1 (Siswa, Guru, Tendik)
     for (const row of daftar1SiswaList) {
-      const inputDate = row.tanggalInput || todayIso;
+      if (!row.tanggalInput || !/^\d{4}-\d{2}-\d{2}$/.test(row.tanggalInput)) continue;
+      const inputDate = row.tanggalInput;
       if (isAlreadyLogged('daftar-1', inputDate, row.namaSekolah, 'siswa')) continue;
       const sub = computeDaftar1SiswaSubtotals(row);
+      const periodeLabel = [row.bulan, row.tahun].filter(Boolean).join(' ');
       merged.push({
         id: `derived-d1s-${row.id}`,
         timestamp: `${inputDate}T08:00:00.000Z`,
@@ -1160,14 +1172,16 @@ export function DashboardView({
         dataType: 'Daftar 1 Siswa',
         inputDate,
         action: 'Data Daftar 1 Siswa',
-        detail: `${row.namaSekolah} · ${row.bulan} ${row.tahun} · ${sub.kelasTotal} siswa (${sub.rombelJml} rombel)`,
+        detail: `${row.namaSekolah}${periodeLabel ? ` · ${periodeLabel}` : ''} · ${sub.kelasTotal} siswa (${sub.rombelJml} rombel)`,
       });
     }
 
     for (const row of daftar1GuruList) {
-      const inputDate = row.tanggalInput || todayIso;
+      if (!row.tanggalInput || !/^\d{4}-\d{2}-\d{2}$/.test(row.tanggalInput)) continue;
+      const inputDate = row.tanggalInput;
       if (isAlreadyLogged('daftar-1', inputDate, row.namaSekolah, 'guru')) continue;
       const sub = computeDaftar1GuruSubtotals(row);
+      const periodeLabel = [row.bulan, row.tahun].filter(Boolean).join(' ');
       merged.push({
         id: `derived-d1g-${row.id}`,
         timestamp: `${inputDate}T08:00:00.000Z`,
@@ -1175,14 +1189,16 @@ export function DashboardView({
         dataType: 'Daftar 1 Guru',
         inputDate,
         action: 'Data Daftar 1 Guru',
-        detail: `${row.namaSekolah} · ${row.bulan} ${row.tahun} · ${sub.totalGuru} guru`,
+        detail: `${row.namaSekolah}${periodeLabel ? ` · ${periodeLabel}` : ''} · ${sub.totalGuru} guru`,
       });
     }
 
     for (const row of daftar1List) {
-      const inputDate = row.tanggalInput || todayIso;
+      if (!row.tanggalInput || !/^\d{4}-\d{2}-\d{2}$/.test(row.tanggalInput)) continue;
+      const inputDate = row.tanggalInput;
       if (isAlreadyLogged('daftar-1', inputDate, row.namaSekolah, 'tendik')) continue;
       const sub = computeDaftar1RowSubtotals(row);
+      const periodeLabel = [row.bulan, row.tahun].filter(Boolean).join(' ');
       merged.push({
         id: `derived-d1t-${row.id}`,
         timestamp: `${inputDate}T08:00:00.000Z`,
@@ -1190,13 +1206,20 @@ export function DashboardView({
         dataType: 'Daftar 1 Tendik',
         inputDate,
         action: 'Data Daftar 1 Tendik',
-        detail: `${row.namaSekolah} · ${row.bulan} ${row.tahun} · ${sub.totalTendik} tendik`,
+        detail: `${row.namaSekolah}${periodeLabel ? ` · ${periodeLabel}` : ''} · ${sub.totalTendik} tendik`,
       });
     }
 
     // 6. Agenda Kerja
     for (const ag of agendaList) {
-      const inputDate = ag.tanggal || todayIso;
+      const createdDate = ag.createdAt?.slice(0, 10) ?? '';
+      const inputDate =
+        ag.tanggal && /^\d{4}-\d{2}-\d{2}$/.test(ag.tanggal)
+          ? ag.tanggal
+          : /^\d{4}-\d{2}-\d{2}$/.test(createdDate)
+            ? createdDate
+            : '';
+      if (!inputDate) continue;
       if (isAlreadyLogged('agenda', inputDate, ag.judul)) continue;
       merged.push({
         id: `derived-ag-${ag.id}`,
@@ -1225,7 +1248,6 @@ export function DashboardView({
     daftar1GuruList,
     daftar1List,
     agendaList,
-    todayIso,
   ]);
 
   const filteredActivities = useMemo(() => {
@@ -1258,16 +1280,16 @@ export function DashboardView({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Bilah Pengaturan Tampilan Dashboard Ringkas */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white tracking-tight">
+    <div className="space-y-5 sm:space-y-6">
+      {/* Header Dashboard */}
+      <header className="glass-panel rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white tracking-tight">
             {isCloudSchoolOperator
               ? `Portal Data ${assignedSchool || 'Sekolah'}`
               : 'Ringkasan Kerja'}
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
             {isCloudSchoolOperator
               ? 'Kelola data Profil Sekolah, Guru, Tendik, dan Laporan Daftar 1 sekolah Anda dengan persetujuan Admin Utama.'
               : 'Pantau administrasi, kepegawaian, dan keuangan dalam satu tampilan.'}
@@ -1277,7 +1299,7 @@ export function DashboardView({
         <button
           type="button"
           onClick={handleToggleAllSections}
-          className="h-8 px-3 rounded-lg glass-btn-secondary text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 no-print"
+          className="h-8 px-3 rounded-lg glass-btn-secondary text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 active:scale-[0.96] transition-transform shrink-0 no-print"
           title={allSectionsCollapsed ? 'Tampilkan seluruh bagian Dashboard' : 'Ringkas seluruh bagian Dashboard'}
         >
           {allSectionsCollapsed ? (
@@ -1292,7 +1314,7 @@ export function DashboardView({
             </>
           )}
         </button>
-      </div>
+      </header>
 
       {(isCloudAdmin || isCloudSchoolOperator) && pendingApprovalCount > 0 && onOpenKepegawaian && (
         <div className="rounded-2xl border border-[#0A7B8A]/40 dark:border-[#4BE3F2]/50 bg-[#0A7B8A]/10 dark:bg-[#143640]/85 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs no-print">
@@ -1375,7 +1397,7 @@ export function DashboardView({
       {/* Bagian 1: Rekap Data Utama */}
       <section aria-label="Rekap Data Utama" className="space-y-3">
         {collapsedSections.ringkasan ? (
-          <div className="glass-panel rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="glass-panel rounded-2xl px-4 py-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="font-display font-bold text-sm text-slate-900 dark:text-white">
                 {isCloudSchoolOperator ? 'Rekap Data Sekolah' : 'Rekap Data Utama'}
@@ -1413,8 +1435,8 @@ export function DashboardView({
               </button>
             </div>
             {isCloudSchoolOperator ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
-                <article className="glass-panel rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-5">
+                <article className="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4">
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -1447,7 +1469,7 @@ export function DashboardView({
                   </div>
                 </article>
 
-                <article className="glass-panel rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
+                <article className="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4">
                   <div className="space-y-2.5 sm:space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -1482,7 +1504,7 @@ export function DashboardView({
                   </div>
                 </article>
 
-                <article className="glass-panel rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
+                <article className="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4">
                   <div className="space-y-2.5 sm:space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -1525,7 +1547,7 @@ export function DashboardView({
                   </div>
                 </article>
 
-                <article className="glass-panel rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
+                <article className="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4">
                   <div className="space-y-2.5 sm:space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -1562,9 +1584,9 @@ export function DashboardView({
                 </article>
               </div>
             ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5">
         {/* Rekap Surat */}
-        <article className="glass-panel rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
+        <article className="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4">
           <div className="space-y-2.5 sm:space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -1623,7 +1645,7 @@ export function DashboardView({
         </article>
 
         {/* Rekap Daftar 1 */}
-        <article className="glass-panel rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
+        <article className="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4">
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -1676,7 +1698,7 @@ export function DashboardView({
         </article>
 
         {/* Rekap Keuangan (Tersinkron dengan Rekap Keseluruhan + Pie Chart) */}
-        <article className="glass-panel rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4">
+        <article className="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4">
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -2055,7 +2077,7 @@ export function DashboardView({
       {/* Pengingat Pensiun ASN */}
       <section
         aria-label="Pengingat Pensiun ASN"
-        className={`glass-panel rounded-2xl p-3.5 sm:p-5 ${
+        className={`glass-panel rounded-2xl p-4 sm:p-5 ${
           collapsedSections.pensiun ? '' : 'space-y-4'
         } ${
           asnRetirementSummary.sudahBupCount > 0 || asnRetirementSummary.segeraCount > 0
@@ -2192,7 +2214,7 @@ export function DashboardView({
         aria-label="Kalender dan Agenda"
         className="glass-panel rounded-2xl overflow-hidden"
       >
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-[#4B6073] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 py-3.5 sm:px-5 border-b border-slate-200 dark:border-[#4B6073] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0">
               <CalendarIcon className="w-4 h-4 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
@@ -2213,7 +2235,7 @@ export function DashboardView({
             onClick={() => toggleSection('kalender')}
             aria-expanded={!collapsedSections.kalender}
             aria-label={collapsedSections.kalender ? 'Tampilkan Kalender dan Agenda' : 'Ringkas Kalender dan Agenda'}
-            className="h-8 px-2.5 rounded-lg glass-btn-secondary text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 shrink-0 no-print"
+            className="h-8 px-2.5 rounded-lg glass-btn-secondary text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 shrink-0 active:scale-[0.96] transition-transform no-print"
           >
             <span>{collapsedSections.kalender ? 'Tampilkan' : 'Ringkas'}</span>
             {collapsedSections.kalender ? (
@@ -2227,7 +2249,7 @@ export function DashboardView({
         {!collapsedSections.kalender && (
         <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-[#4B6073]">
           {/* Kalender */}
-          <div className="lg:col-span-5 p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
+          <div className="lg:col-span-5 p-4 sm:p-5 space-y-3.5 sm:space-y-4">
             <div className="flex items-center justify-between gap-2">
                 <div>
                   <h3 className="font-display font-bold text-sm sm:text-base text-black dark:text-white">
@@ -2306,7 +2328,7 @@ export function DashboardView({
                       type="button"
                       onClick={() => handleSelectCalendarDate(cell.iso!)}
                       title={tooltipText}
-                      className={`h-9 rounded-lg flex flex-col items-center justify-center transition-colors relative tabular-nums ${
+                      className={`h-9 rounded-lg flex flex-col items-center justify-center transition-all duration-150 active:scale-[0.94] relative tabular-nums ${
                         isSelected
                           ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
                           : isToday && isCutiBersama
@@ -2377,7 +2399,7 @@ export function DashboardView({
             </div>
 
             {/* Agenda & Keterangan (3 Kategori: Hari Libur Nasional, Agenda yang dibuat, Catatan Keuangan) */}
-            <div className="lg:col-span-7 p-3.5 sm:p-5 flex flex-col gap-3.5 sm:gap-4">
+            <div className="lg:col-span-7 p-4 sm:p-5 flex flex-col gap-3.5 sm:gap-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="font-display font-bold text-base text-black dark:text-white">
@@ -2396,7 +2418,7 @@ export function DashboardView({
                     onClick={() =>
                       setAgendaScope((prev) => (prev === 'tanggal' ? 'semua' : 'tanggal'))
                     }
-                    className="h-8 px-2.5 rounded-lg glass-btn-secondary text-[11px] font-semibold text-black dark:text-white"
+                    className="h-8 px-2.5 rounded-lg glass-btn-secondary text-[11px] font-semibold text-black dark:text-white active:scale-[0.96] transition-transform"
                   >
                     {agendaScope === 'tanggal' ? 'Lihat Semua' : 'Per Tanggal'}
                   </button>
@@ -2683,7 +2705,7 @@ export function DashboardView({
         aria-label="Catatan Manual"
         className="glass-panel rounded-2xl overflow-hidden"
       >
-        <div className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${collapsedSections.catatan ? '' : 'border-b border-slate-200 dark:border-[#4B6073]'}`}>
+        <div className={`px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${collapsedSections.catatan ? '' : 'border-b border-slate-200 dark:border-[#4B6073]'}`}>
           <div className="flex items-start gap-2.5">
             <span className="w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0 mt-0.5">
               <StickyNote className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
@@ -2758,7 +2780,7 @@ export function DashboardView({
         </div>
 
         {!collapsedSections.catatan && (
-        <div className="p-5 space-y-4">
+        <div className="p-4 sm:p-5 space-y-4">
           {showNoteForm && (
             <form
               onSubmit={handleSubmitNote}
@@ -2941,7 +2963,7 @@ export function DashboardView({
         aria-label="Riwayat Aktivitas"
         className="glass-panel rounded-2xl overflow-hidden"
       >
-          <div className={`px-5 py-4 space-y-3 ${collapsedSections.aktivitas ? '' : 'border-b border-slate-200 dark:border-[#4B6073]'}`}>
+          <div className={`px-4 py-3.5 sm:px-5 sm:py-4 space-y-3 ${collapsedSections.aktivitas ? '' : 'border-b border-slate-200 dark:border-[#4B6073]'}`}>
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="font-display font-bold text-base text-black dark:text-white">
@@ -2991,17 +3013,22 @@ export function DashboardView({
             </div>
 
             {!collapsedSections.aktivitas && (
-              <div className="flex items-center gap-1 p-1 rounded-xl glass-inset overflow-x-auto">
+              <div
+                ref={activityFilterPill.containerRef}
+                className="relative flex items-center gap-1 p-1 rounded-xl glass-inset overflow-x-auto no-native-scrollbar"
+              >
+                <SlidingPillBackdrop pillStyle={activityFilterPill.pillStyle} roundedClass="rounded-lg" />
                 {ACTIVITY_FILTER_TABS.map((tab) => {
                   const active = activityFilter === tab.id;
                   return (
                     <button
                       key={tab.id}
+                      ref={activityFilterPill.setItemRef(tab.id)}
                       type="button"
                       onClick={() => setActivityFilter(tab.id)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                      className={`relative z-10 px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all duration-200 active:scale-[0.96] ${
                         active
-                          ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                          ? `${activityFilterPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                           : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                       }`}
                     >
@@ -3021,7 +3048,7 @@ export function DashboardView({
                   return (
                     <div
                       key={log.id}
-                      className="px-5 py-3 flex items-start gap-3 hover:bg-slate-50 dark:hover:bg-[#1A232D] transition-colors"
+                      className="px-4 py-3 sm:px-5 flex items-start gap-3 hover:bg-slate-50 dark:hover:bg-[#1A232D] transition-colors"
                     >
                       <span className="mt-0.5 w-7 h-7 rounded-lg glass-inset flex items-center justify-center shrink-0">
                         {renderActivityIcon(log.module)}

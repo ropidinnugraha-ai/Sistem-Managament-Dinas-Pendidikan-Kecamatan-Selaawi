@@ -87,9 +87,9 @@ export function Daftar1EditModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="daftar1-edit-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090C0F]/75 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-[#090C0F]/75 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
     >
-      <div className="w-full max-w-5xl rounded-2xl glass-panel overflow-hidden my-auto max-h-[90vh] flex flex-col">
+      <div className="animate-modal-in w-full max-w-5xl rounded-2xl glass-panel overflow-hidden my-auto max-h-[90vh] flex flex-col">
         <div className="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-[#566E83] flex items-start justify-between gap-4 shrink-0">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#075A66] dark:text-[#4BE3F2]">

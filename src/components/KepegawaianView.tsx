@@ -23,6 +23,9 @@ import {
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
+import { useDirectionalSlide } from '../hooks/useDirectionalSlide';
+import { useSlidingPill } from '../hooks/useSlidingPill';
+import { SlidingPillBackdrop } from './SlidingPill';
 import type {
   BupOption,
   KepegawaianStatus,
@@ -1469,6 +1472,28 @@ export function KepegawaianView({
     tdPendidikanFilter,
   ]);
 
+  const tabSlideClass = useDirectionalSlide(
+    activeTab,
+    ['profil-sekolah', 'profil-guru', 'profil-tendik', 'masa-pensiun', 'persetujuan-data'] as const,
+    'subtab'
+  );
+  const kepegawaianTabPill = useSlidingPill<KepegawaianTab>(activeTab, [
+    visibleSubmenus.length,
+    pendingApprovalCount,
+  ]);
+  const skStatusPill = useSlidingPill<'semua' | 'Negeri' | 'Swasta'>(
+    activeTab === 'profil-sekolah' ? skStatusFilter : null,
+    [activeTab, isSekolahTableExpanded]
+  );
+  const grStatusPill = useSlidingPill<'semua' | KepegawaianStatus>(
+    activeTab === 'profil-guru' ? grStatusFilter : null,
+    [activeTab]
+  );
+  const tdStatusPill = useSlidingPill<'semua' | KepegawaianStatus>(
+    activeTab === 'profil-tendik' ? tdStatusFilter : null,
+    [activeTab]
+  );
+
   return (
     <div className="space-y-6">
       {/* Header Kepegawaian */}
@@ -1483,21 +1508,35 @@ export function KepegawaianView({
         </div>
 
         {onTabChange && (
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl shrink-0">
+          <div
+            ref={kepegawaianTabPill.containerRef}
+            className="relative inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl shrink-0"
+          >
+            <SlidingPillBackdrop
+              pillStyle={kepegawaianTabPill.pillStyle}
+              roundedClass="rounded-lg"
+            />
             {visibleSubmenus.map((item) => (
               <button
                 key={item.id}
+                ref={kepegawaianTabPill.setItemRef(item.id)}
                 type="button"
                 onClick={() => onTabChange(item.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
+                className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] inline-flex items-center gap-1.5 whitespace-nowrap ${
                   activeTab === item.id
-                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                    ? `${kepegawaianTabPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
                 <span>{item.label}</span>
                 {item.id === 'persetujuan-data' && pendingApprovalCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#0A7B8A] dark:bg-[#4BE3F2] text-white dark:text-[#0B0F12] tabular-nums">
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums transition-colors duration-200 ${
+                      activeTab === item.id
+                        ? 'bg-[#111418] text-[#4CE0EE] dark:bg-[#0B0F13] dark:text-[#4BE3F2]'
+                        : 'bg-[#4CE0EE] text-[#111418] border border-[#111418] dark:bg-[#4BE3F2] dark:text-[#0B0F13]'
+                    }`}
+                  >
                     {pendingApprovalCount}
                   </span>
                 )}
@@ -1544,6 +1583,7 @@ export function KepegawaianView({
         </div>
       )}
 
+      <div key={activeTab} className={tabSlideClass}>
       {activeTab === 'persetujuan-data' && showApprovalTab && (
         <SchoolApprovalQueuePanel
           isAdmin={isCloudAdmin}
@@ -1755,15 +1795,23 @@ export function KepegawaianView({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pt-1 no-print">
-                <div className="inline-flex items-center p-1 glass-inset rounded-xl">
+                <div
+                  ref={skStatusPill.containerRef}
+                  className="relative inline-flex items-center p-1 glass-inset rounded-xl"
+                >
+                  <SlidingPillBackdrop
+                    pillStyle={skStatusPill.pillStyle}
+                    roundedClass="rounded-lg"
+                  />
                   {(['semua', 'Negeri', 'Swasta'] as const).map((st) => (
                     <button
                       key={st}
+                      ref={skStatusPill.setItemRef(st)}
                       type="button"
                       onClick={() => setSkStatusFilter(st)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                      className={`relative z-10 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] whitespace-nowrap ${
                         skStatusFilter === st
-                          ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                          ? `${skStatusPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                           : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                       }`}
                     >
@@ -2162,15 +2210,23 @@ export function KepegawaianView({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pt-1 no-print">
-                <div className="inline-flex items-center p-1 glass-inset rounded-xl">
+                <div
+                  ref={grStatusPill.containerRef}
+                  className="relative inline-flex items-center p-1 glass-inset rounded-xl"
+                >
+                  <SlidingPillBackdrop
+                    pillStyle={grStatusPill.pillStyle}
+                    roundedClass="rounded-lg"
+                  />
                   {(['semua', 'ASN', 'Non ASN'] as const).map((st) => (
                     <button
                       key={st}
+                      ref={grStatusPill.setItemRef(st)}
                       type="button"
                       onClick={() => setGrStatusFilter(st)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                      className={`relative z-10 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] ${
                         grStatusFilter === st
-                          ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                          ? `${grStatusPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                           : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                       }`}
                     >
@@ -2554,15 +2610,23 @@ export function KepegawaianView({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pt-1 no-print">
-                <div className="inline-flex items-center p-1 glass-inset rounded-xl">
+                <div
+                  ref={tdStatusPill.containerRef}
+                  className="relative inline-flex items-center p-1 glass-inset rounded-xl"
+                >
+                  <SlidingPillBackdrop
+                    pillStyle={tdStatusPill.pillStyle}
+                    roundedClass="rounded-lg"
+                  />
                   {(['semua', 'ASN', 'Non ASN'] as const).map((st) => (
                     <button
                       key={st}
+                      ref={tdStatusPill.setItemRef(st)}
                       type="button"
                       onClick={() => setTdStatusFilter(st)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                      className={`relative z-10 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] ${
                         tdStatusFilter === st
-                          ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                          ? `${tdStatusPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                           : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                       }`}
                     >
@@ -2788,6 +2852,7 @@ export function KepegawaianView({
           onEditTendik={handleEditTendik}
         />
       )}
+      </div>
 
       {/* POP-UP MODAL: PROFIL SEKOLAH */}
       {sekolahModalOpen &&

@@ -21,6 +21,9 @@ import { buildUnifiedSchoolOptions } from '../utils/schoolMasterSync';
 import { RekapKeseluruhanPanel } from './RekapKeseluruhanPanel';
 import { RekapPembayaranKoranPanel } from './RekapPembayaranKoranPanel';
 import { RekapPenerimaanSdPanel } from './RekapPenerimaanSdPanel';
+import { useDirectionalSlide } from '../hooks/useDirectionalSlide';
+import { useSlidingPill } from '../hooks/useSlidingPill';
+import { SlidingPillBackdrop } from './SlidingPill';
 
 interface KeuanganViewProps {
   activeTab: KeuanganTab;
@@ -152,6 +155,13 @@ export function KeuanganView({
         { id: 'rekap-pembayaran-koran', label: 'Rekap Pembayaran Koran' },
       ] as const);
 
+  const tabSlideClass = useDirectionalSlide(
+    effectiveTab,
+    ['rekap-keseluruhan', 'rekap-penerimaan-sd', 'rekap-pembayaran-koran'] as const,
+    'subtab'
+  );
+  const keuanganTabPill = useSlidingPill<KeuanganTab>(effectiveTab, [isScoped]);
+
   return (
     <div className="space-y-6">
       {/* Header Keuangan */}
@@ -168,15 +178,23 @@ export function KeuanganView({
         </div>
 
         {onTabChange && (
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl shrink-0">
+          <div
+            ref={keuanganTabPill.containerRef}
+            className="relative inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl shrink-0"
+          >
+            <SlidingPillBackdrop
+              pillStyle={keuanganTabPill.pillStyle}
+              roundedClass="rounded-lg"
+            />
             {tabOptions.map((item) => (
               <button
                 key={item.id}
+                ref={keuanganTabPill.setItemRef(item.id)}
                 type="button"
                 onClick={() => onTabChange(item.id)}
-                className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors whitespace-nowrap ${
+                className={`relative z-10 px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] whitespace-nowrap ${
                   effectiveTab === item.id
-                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                    ? `${keuanganTabPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -187,6 +205,7 @@ export function KeuanganView({
         )}
       </div>
 
+      <div key={effectiveTab} className={tabSlideClass}>
       {effectiveTab === 'rekap-keseluruhan' && (
         <RekapKeseluruhanPanel
           state={rekapState}
@@ -222,6 +241,7 @@ export function KeuanganView({
           onLogActivity={onLogActivity}
         />
       )}
+      </div>
     </div>
   );
 }

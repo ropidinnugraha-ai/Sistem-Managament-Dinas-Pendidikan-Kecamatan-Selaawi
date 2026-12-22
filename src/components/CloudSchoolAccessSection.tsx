@@ -27,6 +27,8 @@ import {
   type CloudSchoolAccountRow,
 } from '../utils/supabaseMultiSchool';
 import { sendSupabasePasswordResetEmail } from '../utils/supabaseSync';
+import { useSlidingPill } from '../hooks/useSlidingPill';
+import { SlidingPillBackdrop } from './SlidingPill';
 
 interface CloudSchoolAccessSectionProps {
   currentAdminEmail: string | null;
@@ -174,6 +176,14 @@ export function CloudSchoolAccessSection({
       disabled,
     };
   }, [accountBySchoolKey]);
+
+  const accessStatusPill = useSlidingPill<SchoolAccessStatusFilter>(statusFilter, [
+    statusCounts.all,
+    statusCounts.activeLinked,
+    statusCounts.pendingSignup,
+    statusCounts.unconfigured,
+    statusCounts.disabled,
+  ]);
 
   const filteredSchools = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -655,7 +665,11 @@ export function CloudSchoolAccessSection({
               />
             </div>
 
-            <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl">
+            <div
+              ref={accessStatusPill.containerRef}
+              className="relative inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
+            >
+              <SlidingPillBackdrop pillStyle={accessStatusPill.pillStyle} roundedClass="rounded-lg" />
               {(
                 [
                   { id: 'all', label: `Semua (${statusCounts.all})` },
@@ -667,11 +681,12 @@ export function CloudSchoolAccessSection({
               ).map((tab) => (
                 <button
                   key={tab.id}
+                  ref={accessStatusPill.setItemRef(tab.id)}
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                  className={`relative z-10 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all duration-200 active:scale-[0.96] whitespace-nowrap ${
                     statusFilter === tab.id
-                      ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                      ? `${accessStatusPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                       : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                   }`}
                 >

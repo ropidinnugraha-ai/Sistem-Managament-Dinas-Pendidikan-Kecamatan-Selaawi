@@ -13,6 +13,9 @@ import {
   type RekapPemasukanItem,
   type RekapPengeluaranItem,
 } from '../utils/rekapKoranStorage';
+import { useDirectionalSlide } from '../hooks/useDirectionalSlide';
+import { useSlidingPill } from '../hooks/useSlidingPill';
+import { SlidingPillBackdrop } from './SlidingPill';
 
 export interface DuplicateTransactionsModalProps {
   open: boolean;
@@ -52,6 +55,11 @@ export function DuplicateTransactionsModal({
   onDeleteAllExactDuplicates,
 }: DuplicateTransactionsModalProps) {
   const [activeTab, setActiveTab] = useState<'exact' | 'same-month'>('exact');
+  const tabSlideClass = useDirectionalSlide(
+    activeTab,
+    ['exact', 'same-month'] as const,
+    'subtab'
+  );
 
   const pemasukanDupGroups = useMemo(
     () =>
@@ -147,6 +155,12 @@ export function DuplicateTransactionsModal({
     return out;
   }, [mode, state, exactIdSet]);
 
+  const tabPill = useSlidingPill<'exact' | 'same-month'>(open ? activeTab : null, [
+    open,
+    totalExactDuplicates,
+    sameMonthCandidates.length,
+  ]);
+
   if (!open) return null;
 
   const renderGroupItem = (
@@ -223,12 +237,12 @@ export function DuplicateTransactionsModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm no-print"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm no-print"
       role="dialog"
       aria-modal="true"
       aria-labelledby="duplicate-tx-modal-title"
     >
-      <div className="w-full max-w-2xl glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#4B6073] overflow-hidden max-h-[88vh] flex flex-col">
+      <div className="animate-modal-in w-full max-w-2xl glass-panel rounded-2xl shadow-2xl border border-slate-200 dark:border-[#4B6073] overflow-hidden max-h-[88vh] flex flex-col">
         <div className="px-5 py-4 border-b border-slate-200 dark:border-[#4B6073] flex items-center justify-between gap-3">
           <div className="flex items-start gap-2.5">
             <div className="p-2 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0">
@@ -257,13 +271,18 @@ export function DuplicateTransactionsModal({
         </div>
 
         <div className="p-5 space-y-4 overflow-y-auto">
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl">
+          <div
+            ref={tabPill.containerRef}
+            className="relative inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
+          >
+            <SlidingPillBackdrop pillStyle={tabPill.pillStyle} roundedClass="rounded-lg" />
             <button
+              ref={tabPill.setItemRef('exact')}
               type="button"
               onClick={() => setActiveTab('exact')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
+              className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] inline-flex items-center gap-1.5 ${
                 activeTab === 'exact'
-                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                  ? `${tabPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -273,11 +292,12 @@ export function DuplicateTransactionsModal({
               </span>
             </button>
             <button
+              ref={tabPill.setItemRef('same-month')}
               type="button"
               onClick={() => setActiveTab('same-month')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
+              className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] inline-flex items-center gap-1.5 ${
                 activeTab === 'same-month'
-                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                  ? `${tabPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -288,6 +308,7 @@ export function DuplicateTransactionsModal({
             </button>
           </div>
 
+          <div key={activeTab} className={tabSlideClass}>
           {activeTab === 'exact' ? (
             totalExactDuplicates === 0 ? (
               <div className="glass-inset rounded-xl p-6 text-center space-y-1.5">
@@ -430,6 +451,7 @@ export function DuplicateTransactionsModal({
               ))}
             </div>
           )}
+          </div>
         </div>
 
         <div className="px-5 py-3.5 border-t border-slate-200 dark:border-[#4B6073] flex flex-wrap items-center justify-between gap-2">

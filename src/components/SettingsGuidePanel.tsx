@@ -13,6 +13,9 @@ import {
   X,
 } from 'lucide-react';
 import type { ActiveView } from '../types/finance';
+import { useDirectionalSlide } from '../hooks/useDirectionalSlide';
+import { useSlidingPill } from '../hooks/useSlidingPill';
+import { SlidingPillBackdrop } from './SlidingPill';
 import {
   getLiveSystemSpecsSummary,
   GUIDE_FAQS,
@@ -36,8 +39,15 @@ export function SettingsGuidePanel({
 }: SettingsGuidePanelProps) {
   const [syncState, setSyncState] = useState(() => syncGuideFeatureSnapshot());
   const [activeTab, setActiveTab] = useState<GuideSectionTab>('panduan');
+  const guideSlideClass = useDirectionalSlide(
+    activeTab,
+    ['panduan', 'pembaruan', 'faq'] as const,
+    'subtab'
+  );
   const [moduleFilter, setModuleFilter] = useState<ModuleFilter>('semua');
   const [searchQuery, setSearchQuery] = useState('');
+  const guideTabPill = useSlidingPill<GuideSectionTab>(activeTab, [syncState.changelog.length]);
+  const moduleFilterPill = useSlidingPill<ModuleFilter>(moduleFilter, [syncState.modules.length]);
 
   const [expandedChapterIds, setExpandedChapterIds] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
@@ -326,13 +336,18 @@ export function SettingsGuidePanel({
 
         {/* Pencarian & Tab Seksi */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 no-print">
-          <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 glass-inset rounded-xl w-full sm:w-auto">
+          <div
+            ref={guideTabPill.containerRef}
+            className="relative grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 glass-inset rounded-xl w-full sm:w-auto"
+          >
+            <SlidingPillBackdrop pillStyle={guideTabPill.pillStyle} roundedClass="rounded-lg" />
             <button
+              ref={guideTabPill.setItemRef('panduan')}
               type="button"
               onClick={() => setActiveTab('panduan')}
-              className={`px-1.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10.5px] sm:text-xs leading-tight font-semibold transition-colors inline-flex flex-col sm:flex-row items-center justify-center text-center gap-1 sm:gap-1.5 sm:whitespace-nowrap ${
+              className={`relative z-10 px-1.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10.5px] sm:text-xs leading-tight font-semibold transition-all duration-200 active:scale-[0.96] inline-flex flex-col sm:flex-row items-center justify-center text-center gap-1 sm:gap-1.5 sm:whitespace-nowrap ${
                 activeTab === 'panduan'
-                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                  ? `${guideTabPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -340,11 +355,12 @@ export function SettingsGuidePanel({
               <span>Panduan Menu</span>
             </button>
             <button
+              ref={guideTabPill.setItemRef('pembaruan')}
               type="button"
               onClick={() => setActiveTab('pembaruan')}
-              className={`px-1.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10.5px] sm:text-xs leading-tight font-semibold transition-colors inline-flex flex-col sm:flex-row items-center justify-center text-center gap-1 sm:gap-1.5 sm:whitespace-nowrap ${
+              className={`relative z-10 px-1.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10.5px] sm:text-xs leading-tight font-semibold transition-all duration-200 active:scale-[0.96] inline-flex flex-col sm:flex-row items-center justify-center text-center gap-1 sm:gap-1.5 sm:whitespace-nowrap ${
                 activeTab === 'pembaruan'
-                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                  ? `${guideTabPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -352,11 +368,12 @@ export function SettingsGuidePanel({
               <span>Pembaruan Fitur ({syncState.changelog.length})</span>
             </button>
             <button
+              ref={guideTabPill.setItemRef('faq')}
               type="button"
               onClick={() => setActiveTab('faq')}
-              className={`px-1.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10.5px] sm:text-xs leading-tight font-semibold transition-colors inline-flex flex-col sm:flex-row items-center justify-center text-center gap-1 sm:gap-1.5 sm:whitespace-nowrap ${
+              className={`relative z-10 px-1.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10.5px] sm:text-xs leading-tight font-semibold transition-all duration-200 active:scale-[0.96] inline-flex flex-col sm:flex-row items-center justify-center text-center gap-1 sm:gap-1.5 sm:whitespace-nowrap ${
                 activeTab === 'faq'
-                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                  ? `${guideTabPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -392,14 +409,19 @@ export function SettingsGuidePanel({
         </div>
 
         {/* Filter Modul */}
-        <div className="flex flex-wrap items-center gap-1.5 no-print">
+        <div
+          ref={moduleFilterPill.containerRef}
+          className="relative inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl no-print"
+        >
+          <SlidingPillBackdrop pillStyle={moduleFilterPill.pillStyle} roundedClass="rounded-lg" />
           <button
+            ref={moduleFilterPill.setItemRef('semua')}
             type="button"
             onClick={() => setModuleFilter('semua')}
-            className={`px-3 py-1.5 rounded-lg font-mono text-xs font-medium transition-colors whitespace-nowrap ${
+            className={`relative z-10 px-3 py-1.5 rounded-lg font-mono text-xs font-medium transition-all duration-200 active:scale-[0.96] whitespace-nowrap ${
               moduleFilter === 'semua'
-                ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
-                : 'glass-btn-secondary text-slate-700 dark:text-slate-200'
+                ? `${moduleFilterPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13] font-bold`
+                : 'text-slate-700 dark:text-slate-200 hover:text-black dark:hover:text-white'
             }`}
           >
             Semua Menu
@@ -407,12 +429,13 @@ export function SettingsGuidePanel({
           {syncState.modules.map((mod) => (
             <button
               key={mod.id}
+              ref={moduleFilterPill.setItemRef(mod.id)}
               type="button"
               onClick={() => setModuleFilter(mod.id)}
-              className={`px-3 py-1.5 rounded-lg font-mono text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`relative z-10 px-3 py-1.5 rounded-lg font-mono text-xs font-medium transition-all duration-200 active:scale-[0.96] whitespace-nowrap ${
                 moduleFilter === mod.id
-                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
-                  : 'glass-btn-secondary text-slate-700 dark:text-slate-200'
+                  ? `${moduleFilterPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13] font-bold`
+                  : 'text-slate-700 dark:text-slate-200 hover:text-black dark:hover:text-white'
               }`}
             >
               {mod.title}
@@ -421,6 +444,7 @@ export function SettingsGuidePanel({
         </div>
       </section>
 
+      <div key={activeTab} className={guideSlideClass}>
       {/* Konten Tab: Panduan Menu */}
       {activeTab === 'panduan' && (
         <div className="space-y-5">
@@ -577,6 +601,7 @@ export function SettingsGuidePanel({
           )}
         </section>
       )}
+      </div>
     </div>
   );
 }

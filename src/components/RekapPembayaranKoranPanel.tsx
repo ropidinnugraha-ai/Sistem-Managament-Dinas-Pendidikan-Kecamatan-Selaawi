@@ -48,6 +48,8 @@ import {
 } from '../utils/rekapKoranStorage';
 import { DuplicateTransactionsModal } from './DuplicateTransactionsModal';
 import { TopScrollArea } from './TopScrollArea';
+import { useSlidingPill } from '../hooks/useSlidingPill';
+import { SlidingPillBackdrop } from './SlidingPill';
 
 interface RekapPembayaranKoranPanelProps {
   state: RekapKoranState;
@@ -136,6 +138,18 @@ export function RekapPembayaranKoranPanel({
     () => new Set<MonthKey>(arrearsSummary.checkMonthKeys),
     [arrearsSummary.checkMonthKeys]
   );
+
+  const paymentFilterPill = useSlidingPill<'semua' | 'tunggakan' | 'lunas'>(paymentFilter, [
+    state.pembayaranKoran.length,
+    arrearsSummary.arrearsRowCount,
+    arrearsSummary.paidRowCount,
+  ]);
+  const paymentFilterPillClass =
+    paymentFilter === 'tunggakan'
+      ? 'bg-rose-600 shadow-sm border border-rose-700'
+      : paymentFilter === 'lunas'
+        ? 'bg-emerald-600 shadow-sm border border-emerald-700'
+        : 'glass-tab-active';
 
   const mediaMonthTxMap = useMemo(
     () => buildMediaMonthlyTransactionIndex(state),
@@ -669,24 +683,34 @@ export function RekapPembayaranKoranPanel({
 
         {/* Filter Status Pembayaran Media */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 no-print">
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl">
+          <div
+            ref={paymentFilterPill.containerRef}
+            className="relative inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
+          >
+            <SlidingPillBackdrop
+              pillStyle={paymentFilterPill.pillStyle}
+              roundedClass="rounded-lg"
+              pillClassName={paymentFilterPillClass}
+            />
             <button
+              ref={paymentFilterPill.setItemRef('semua')}
               type="button"
               onClick={() => setPaymentFilter('semua')}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+              className={`relative z-10 px-3 py-1 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] ${
                 paymentFilter === 'semua'
-                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                  ? `${paymentFilterPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
               Semua ({state.pembayaranKoran.length})
             </button>
             <button
+              ref={paymentFilterPill.setItemRef('tunggakan')}
               type="button"
               onClick={() => setPaymentFilter('tunggakan')}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
+              className={`relative z-10 px-3 py-1 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] inline-flex items-center gap-1.5 ${
                 paymentFilter === 'tunggakan'
-                  ? 'bg-rose-600 text-white shadow-sm'
+                  ? `${paymentFilterPill.pillStyle.visible ? '' : 'bg-rose-600 shadow-sm'} text-white`
                   : 'text-rose-700 dark:text-rose-300 hover:bg-rose-500/10'
               }`}
             >
@@ -702,11 +726,12 @@ export function RekapPembayaranKoranPanel({
               </span>
             </button>
             <button
+              ref={paymentFilterPill.setItemRef('lunas')}
               type="button"
               onClick={() => setPaymentFilter('lunas')}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
+              className={`relative z-10 px-3 py-1 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] inline-flex items-center gap-1.5 ${
                 paymentFilter === 'lunas'
-                  ? 'bg-emerald-600 text-white shadow-sm'
+                  ? `${paymentFilterPill.pillStyle.visible ? '' : 'bg-emerald-600 shadow-sm'} text-white`
                   : 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10'
               }`}
             >

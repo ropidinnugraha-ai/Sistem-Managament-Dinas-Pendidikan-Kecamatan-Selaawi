@@ -121,7 +121,7 @@ export function LeftSidebar({
       const timer = window.setTimeout(() => {
         setDrawerMounted(false);
         setDrawerClosing(false);
-      }, 230);
+      }, 260);
       return () => window.clearTimeout(timer);
     }
   }, [mobileOpen, drawerMounted]);
@@ -181,7 +181,7 @@ export function LeftSidebar({
                   onClick={() => onNavigate(item.id)}
                   aria-label={item.label}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative z-10 flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 px-1 transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111418] dark:focus-visible:ring-[#4BE3F2] ${
+                  className={`relative z-10 flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 px-1 transition-all duration-280 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111418] dark:focus-visible:ring-[#4BE3F2] ${
                     isActive
                       ? 'text-[#111418] dark:text-[#0B0F13]'
                       : 'text-[#334155] dark:text-slate-300'
@@ -189,14 +189,14 @@ export function LeftSidebar({
                 >
                   <span className="relative inline-flex items-center justify-center">
                     <Icon
-                      className={`w-[18px] h-[18px] transition-all duration-200 ${
-                        isActive ? 'stroke-[2.3] scale-[1.04]' : 'stroke-[1.85]'
+                      className={`w-[18px] h-[18px] transition-transform duration-280 ease-[cubic-bezier(0.22,1.12,0.36,1)] ${
+                        isActive ? 'stroke-[2.3] scale-[1.08] -translate-y-[1px]' : 'stroke-[1.85]'
                       }`}
                       aria-hidden="true"
                     />
                     {showBadge && (
                       <span
-                        className={`absolute -top-1 -right-2 min-w-[14px] h-[14px] px-0.5 rounded-full text-[8px] font-mono font-bold leading-none inline-flex items-center justify-center tabular-nums border ${
+                        className={`absolute -top-1 -right-2 min-w-[14px] h-[14px] px-0.5 rounded-full text-[8px] font-mono font-bold leading-none inline-flex items-center justify-center tabular-nums border transition-colors duration-240 ${
                           isActive
                             ? 'bg-[#111418] text-[#4CE0EE] border-[#111418]'
                             : 'bg-[#4CE0EE] text-[#111418] border-[#111418] dark:bg-[#4BE3F2] dark:text-[#0B0F13]'
@@ -207,7 +207,7 @@ export function LeftSidebar({
                     )}
                   </span>
                   <span
-                    className={`text-[10px] leading-none tracking-[-0.01em] truncate max-w-full transition-colors duration-200 ${
+                    className={`text-[10px] leading-none tracking-[-0.01em] truncate max-w-full transition-all duration-240 ${
                       isActive
                         ? 'font-extrabold text-[#111418] dark:text-[#0B0F13]'
                         : 'font-semibold text-[#334155] dark:text-slate-300'
@@ -317,7 +317,7 @@ export function LeftSidebar({
                     onClick={handleMainClick}
                     aria-current={isActive ? 'page' : undefined}
                     aria-expanded={hasSubmenu ? isExpanded : undefined}
-                    className={`group w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-3 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8C8] ${
+                    className={`group w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-3 transition-all duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8C8] ${
                       isActive
                         ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
                         : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1A232D] hover:text-slate-900 dark:hover:text-white'
@@ -394,7 +394,7 @@ export function LeftSidebar({
                                   onSelectAdministrasiTab(sub.id);
                                   onCloseMobile();
                                 }}
-                                className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all duration-200 ${
+                                className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all duration-200 active:scale-[0.97] ${
                                   subActive
                                     ? 'bg-[#0A7B8A]/15 text-[#075A66] dark:text-[#4BE3F2] font-semibold'
                                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1A232D]'
@@ -428,7 +428,7 @@ export function LeftSidebar({
                                   onSelectKepegawaianTab(sub.id);
                                   onCloseMobile();
                                 }}
-                                className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 text-xs transition-all duration-200 ${
+                                className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 text-xs transition-all duration-200 active:scale-[0.97] ${
                                   subActive
                                     ? 'bg-[#0A7B8A]/15 text-[#075A66] dark:text-[#4BE3F2] font-semibold'
                                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1A232D]'
@@ -439,7 +439,13 @@ export function LeftSidebar({
                                   <span className="truncate">{sub.label}</span>
                                 </span>
                                 {isReqTab && pendingApprovalCount > 0 && (
-                                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#0A7B8A] dark:bg-[#4BE3F2] text-white dark:text-[#0B0F12] tabular-nums">
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums transition-colors duration-200 ${
+                                      subActive
+                                        ? 'bg-[#111418] text-[#4CE0EE] dark:bg-[#0B0F13] dark:text-[#4BE3F2]'
+                                        : 'bg-[#4CE0EE] text-[#111418] border border-[#111418] dark:bg-[#4BE3F2] dark:text-[#0B0F13]'
+                                    }`}
+                                  >
                                     {pendingApprovalCount}
                                   </span>
                                 )}
@@ -470,7 +476,7 @@ export function LeftSidebar({
                                   onSelectKeuanganTab(sub.id);
                                   onCloseMobile();
                                 }}
-                                className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all duration-200 ${
+                                className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all duration-200 active:scale-[0.97] ${
                                   subActive
                                     ? 'bg-[#0A7B8A]/15 text-[#075A66] dark:text-[#4BE3F2] font-semibold'
                                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1A232D]'
@@ -507,7 +513,7 @@ export function LeftSidebar({
                                   }
                                   onCloseMobile();
                                 }}
-                                className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all duration-200 ${
+                                className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-xs transition-all duration-200 active:scale-[0.97] ${
                                   subActive
                                     ? 'bg-[#0A7B8A]/15 text-[#075A66] dark:text-[#4BE3F2] font-semibold'
                                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1A232D]'

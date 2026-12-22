@@ -14,6 +14,9 @@ import {
 import { getTodayIso } from '../utils/formatters';
 import { buildUnifiedSchoolOptions, normalizeSchoolKey } from '../utils/schoolMasterSync';
 import { SISWA_BULAN_OPTIONS } from './Daftar1SiswaPanel';
+import { useDirectionalSlide } from '../hooks/useDirectionalSlide';
+import { useSlidingPill } from '../hooks/useSlidingPill';
+import { SlidingPillBackdrop } from './SlidingPill';
 
 type FormSectionTab = 'status' | 'agama' | 'jenis-ptk' | 'pendidikan';
 
@@ -239,6 +242,12 @@ export function Daftar1TendikForm({
   idPrefix = 'd1',
 }: Daftar1TendikFormProps) {
   const [formTab, setFormTab] = useState<FormSectionTab>('status');
+  const formTabSlideClass = useDirectionalSlide(
+    formTab,
+    ['status', 'agama', 'jenis-ptk', 'pendidikan'] as const,
+    'subtab'
+  );
+  const statusSekolahPill = useSlidingPill<'N' | 'S'>(formData.statusSekolah);
 
   const schoolOptions = useMemo(() => {
     const all = buildUnifiedSchoolOptions(profilSekolahList, schools, [
@@ -270,6 +279,18 @@ export function Daftar1TendikForm({
   ]);
 
   const currentSubtotals = useMemo(() => computeDaftar1RowSubtotals(formData), [formData]);
+  const formTabPill = useSlidingPill<FormSectionTab>(formTab, [
+    currentSubtotals.asnJml.l,
+    currentSubtotals.asnJml.p,
+    currentSubtotals.nonAsnJml.l,
+    currentSubtotals.nonAsnJml.p,
+    currentSubtotals.agamaJml.l,
+    currentSubtotals.agamaJml.p,
+    currentSubtotals.jenisPtkJml.asn.l,
+    currentSubtotals.jenisPtkJml.nonAsn.l,
+    currentSubtotals.pendidikanJml.asn.l,
+    currentSubtotals.pendidikanJml.nonAsn.l,
+  ]);
 
   const handleSelectSchoolPreset = (selectedName: string) => {
     if (assignedSchool) return;
@@ -356,28 +377,35 @@ export function Daftar1TendikForm({
             STATUS (N / S) <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">(Tersinkron)</span>
           </span>
           <div
+            ref={statusSekolahPill.containerRef}
             title="Tersinkron otomatis dari Data Profil Sekolah"
-            className="grid grid-cols-2 gap-1 p-1 glass-inset rounded-xl min-h-[40px] opacity-80 cursor-not-allowed bg-slate-100/70 dark:bg-slate-800/50"
+            className="relative grid grid-cols-2 gap-1 p-1 glass-inset rounded-xl min-h-[40px] opacity-80 cursor-not-allowed bg-slate-100/70 dark:bg-slate-800/50"
           >
+            <SlidingPillBackdrop
+              pillStyle={statusSekolahPill.pillStyle}
+              roundedClass="rounded-lg"
+            />
             <button
+              ref={statusSekolahPill.setItemRef('N')}
               type="button"
               disabled
               aria-disabled="true"
-              className={`rounded-lg text-xs font-semibold transition-all cursor-not-allowed ${
+              className={`relative z-10 rounded-lg text-xs font-semibold transition-all duration-250 cursor-not-allowed ${
                 formData.statusSekolah === 'N'
-                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                  ? `${statusSekolahPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
               N
             </button>
             <button
+              ref={statusSekolahPill.setItemRef('S')}
               type="button"
               disabled
               aria-disabled="true"
-              className={`rounded-lg text-xs font-semibold transition-all cursor-not-allowed ${
+              className={`relative z-10 rounded-lg text-xs font-semibold transition-all duration-250 cursor-not-allowed ${
                 formData.statusSekolah === 'S'
-                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                  ? `${statusSekolahPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
@@ -472,10 +500,12 @@ export function Daftar1TendikForm({
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div
+            ref={formTabPill.containerRef}
             role="tablist"
             aria-label="Bagian Isian Daftar 1"
-            className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
+            className="relative inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
           >
+            <SlidingPillBackdrop pillStyle={formTabPill.pillStyle} roundedClass="rounded-lg" />
             {(
               [
                 {
@@ -498,13 +528,14 @@ export function Daftar1TendikForm({
             ).map((tab) => (
               <button
                 key={tab.id}
+                ref={formTabPill.setItemRef(tab.id)}
                 type="button"
                 role="tab"
                 aria-selected={formTab === tab.id}
                 onClick={() => setFormTab(tab.id)}
-                className={`min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                className={`relative z-10 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] ${
                   formTab === tab.id
-                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
+                    ? `${formTabPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13] font-bold`
                     : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -521,6 +552,7 @@ export function Daftar1TendikForm({
           </div>
         </div>
 
+        <div key={formTab} className={formTabSlideClass}>
         {formTab === 'status' && (
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <div className="space-y-3">
@@ -671,6 +703,7 @@ export function Daftar1TendikForm({
             </div>
           </div>
         )}
+        </div>
       </div>
 
       <div className="pt-2 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 dark:border-[#4B6073]">

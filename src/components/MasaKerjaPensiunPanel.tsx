@@ -37,6 +37,8 @@ import {
 } from '../utils/asnCalculations';
 import { getTodayIso } from '../utils/formatters';
 import { TopScrollArea } from './TopScrollArea';
+import { useSlidingPill } from '../hooks/useSlidingPill';
+import { SlidingPillBackdrop } from './SlidingPill';
 
 interface MasaKerjaPensiunPanelProps {
   profilSekolahList: ProfilSekolahItem[];
@@ -91,6 +93,7 @@ export function MasaKerjaPensiunPanel({
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('semua');
   const [urgencyFilter, setUrgencyFilter] = useState<UrgencyFilter>('semua');
+  const categoryPill = useSlidingPill<CategoryFilter>(categoryFilter);
 
   // Kalkulator Simulasi Cepat State
   const [simOpen, setSimOpen] = useState(false);
@@ -532,17 +535,22 @@ export function MasaKerjaPensiunPanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pt-1 no-print">
-            <div className="inline-flex flex-wrap items-center p-1 glass-inset rounded-xl gap-0.5">
+            <div
+              ref={categoryPill.containerRef}
+              className="relative inline-flex flex-wrap items-center p-1 glass-inset rounded-xl gap-0.5"
+            >
+              <SlidingPillBackdrop pillStyle={categoryPill.pillStyle} roundedClass="rounded-lg" />
               {(
                 ['semua', 'Kepala Sekolah', 'Pengawas', 'Guru', 'Tendik'] as const
               ).map((cat) => (
                 <button
                   key={cat}
+                  ref={categoryPill.setItemRef(cat)}
                   type="button"
                   onClick={() => setCategoryFilter(cat)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                  className={`relative z-10 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] whitespace-nowrap ${
                     categoryFilter === cat
-                      ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                      ? `${categoryPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                       : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                   }`}
                 >

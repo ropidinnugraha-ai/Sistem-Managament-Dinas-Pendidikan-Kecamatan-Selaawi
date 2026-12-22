@@ -84,9 +84,9 @@ export function FirstLoginCredentialsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="first-login-cred-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 dark:bg-black/80 backdrop-blur-md overflow-y-auto"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 dark:bg-black/80 backdrop-blur-md overflow-y-auto"
     >
-      <div className="relative glass-panel rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl my-8">
+      <div className="animate-modal-in relative glass-panel rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl my-8">
         <div className="flex items-start gap-3 pb-4 border-b border-slate-200 dark:border-[#4B6073]">
           <div className="w-10 h-10 rounded-xl bg-[#0A7B8A] dark:bg-[#143640] text-white dark:text-[#4BE3F2] border border-[#075A66] dark:border-[#4BE3F2] flex items-center justify-center shrink-0">
             <KeyRound className="w-5 h-5" aria-hidden="true" />

@@ -25,6 +25,9 @@ import type {
 } from '../types/finance';
 import { formatTanggalIndo, getTodayIso } from '../utils/formatters';
 import { Daftar1Section } from './Daftar1Section';
+import { useDirectionalSlide } from '../hooks/useDirectionalSlide';
+import { useSlidingPill } from '../hooks/useSlidingPill';
+import { SlidingPillBackdrop } from './SlidingPill';
 import { ADMINISTRASI_SUBMENUS } from './navItems';
 
 interface AdministrasiViewProps {
@@ -293,6 +296,16 @@ export function AdministrasiView({
   const canAccessSurat = isAdmin !== undefined ? isAdmin : !assignedSchool;
   const effectiveTab: AdministrasiTab =
     !canAccessSurat && activeTab === 'surat' ? 'daftar-1' : activeTab;
+  const subtabSlideClass = useDirectionalSlide(
+    effectiveTab,
+    ['surat', 'daftar-1'] as const,
+    'subtab'
+  );
+  const adminTabPill = useSlidingPill<AdministrasiTab>(effectiveTab, [canAccessSurat]);
+  const suratJenisPill = useSlidingPill<'masuk' | 'keluar'>(suratJenis, [effectiveTab]);
+  const suratFilterPill = useSlidingPill<'semua' | 'masuk' | 'keluar'>(suratFilterJenis, [
+    effectiveTab,
+  ]);
 
   return (
     <div className="space-y-6">
@@ -310,17 +323,22 @@ export function AdministrasiView({
         </div>
 
         {onTabChange && (
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl">
+          <div
+            ref={adminTabPill.containerRef}
+            className="relative inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
+          >
+            <SlidingPillBackdrop pillStyle={adminTabPill.pillStyle} roundedClass="rounded-lg" />
             {ADMINISTRASI_SUBMENUS.filter(
               (item) => canAccessSurat || item.id !== 'surat'
             ).map((item) => (
               <button
                 key={item.id}
+                ref={adminTabPill.setItemRef(item.id)}
                 type="button"
                 onClick={() => onTabChange(item.id)}
-                className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors ${
+                className={`relative z-10 px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] ${
                   effectiveTab === item.id
-                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                    ? `${adminTabPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -350,6 +368,7 @@ export function AdministrasiView({
         </div>
       )}
 
+      <div key={effectiveTab} className={subtabSlideClass}>
       {/* === SUBMENU 1: SURAT (Khusus Admin) === */}
       {canAccessSurat && effectiveTab === 'surat' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -376,24 +395,33 @@ export function AdministrasiView({
                 <span className="block text-xs font-semibold text-black dark:text-white mb-1.5">
                   Format Surat
                 </span>
-                <div className="grid grid-cols-2 gap-1 p-1 glass-inset rounded-xl">
+                <div
+                  ref={suratJenisPill.containerRef}
+                  className="relative grid grid-cols-2 gap-1 p-1 glass-inset rounded-xl"
+                >
+                  <SlidingPillBackdrop
+                    pillStyle={suratJenisPill.pillStyle}
+                    roundedClass="rounded-lg"
+                  />
                   <button
+                    ref={suratJenisPill.setItemRef('masuk')}
                     type="button"
                     onClick={() => setSuratJenis('masuk')}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                    className={`relative z-10 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] ${
                       suratJenis === 'masuk'
-                        ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
+                        ? `${suratJenisPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13] font-bold`
                         : 'text-slate-700 dark:text-slate-300'
                     }`}
                   >
                     Surat Masuk
                   </button>
                   <button
+                    ref={suratJenisPill.setItemRef('keluar')}
                     type="button"
                     onClick={() => setSuratJenis('keluar')}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                    className={`relative z-10 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] ${
                       suratJenis === 'keluar'
-                        ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
+                        ? `${suratJenisPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13] font-bold`
                         : 'text-slate-700 dark:text-slate-300'
                     }`}
                   >
@@ -584,7 +612,14 @@ export function AdministrasiView({
             </div>
 
             <div className="px-6 py-3.5 bg-slate-50/70 dark:bg-[#1A232D]/60 border-b border-slate-200 dark:border-[#566E83] flex flex-col sm:flex-row gap-3 no-print">
-              <div className="inline-flex items-center p-1 glass-inset rounded-xl shrink-0 self-start">
+              <div
+                ref={suratFilterPill.containerRef}
+                className="relative inline-flex items-center p-1 glass-inset rounded-xl shrink-0 self-start"
+              >
+                <SlidingPillBackdrop
+                  pillStyle={suratFilterPill.pillStyle}
+                  roundedClass="rounded-lg"
+                />
                 {(
                   [
                     { id: 'semua', label: 'Semua' },
@@ -594,11 +629,12 @@ export function AdministrasiView({
                 ).map((tab) => (
                   <button
                     key={tab.id}
+                    ref={suratFilterPill.setItemRef(tab.id)}
                     type="button"
                     onClick={() => setSuratFilterJenis(tab.id)}
-                    className={`min-h-[32px] px-3 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+                    className={`relative z-10 min-h-[32px] px-3 py-1 text-xs font-medium rounded-lg transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] whitespace-nowrap ${
                       suratFilterJenis === tab.id
-                        ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
+                        ? `${suratFilterPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13] font-bold`
                         : 'text-slate-700 dark:text-slate-300'
                     }`}
                   >
@@ -749,6 +785,7 @@ export function AdministrasiView({
           onCategoryChange={onDaftar1CategoryChange}
         />
       )}
+      </div>
     </div>
   );
 }

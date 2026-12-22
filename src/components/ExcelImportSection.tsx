@@ -18,6 +18,9 @@ import {
   type ExcelImportResult,
   type ExcelImportTarget,
 } from '../utils/excelImport';
+import { useDirectionalSlide } from '../hooks/useDirectionalSlide';
+import { useSlidingPill } from '../hooks/useSlidingPill';
+import { SlidingPillBackdrop } from './SlidingPill';
 
 interface ExcelCountsSummary {
   dashboardAgenda: number;
@@ -190,6 +193,30 @@ export function ExcelImportSection({
   const isReplaceAllowed = !assignedSchool && activeTarget !== 'masa-pensiun';
   const effectiveMode: ExcelImportMode = isReplaceAllowed ? mode : 'merge';
 
+  const menuSlideClass = useDirectionalSlide(
+    menuGroup,
+    ['dashboard', 'administrasi', 'kepegawaian', 'keuangan'] as const,
+    'subtab'
+  );
+  const menuGroupPill = useSlidingPill<MainMenuGroup>(menuGroup, [
+    counts.dashboardAgenda,
+    counts.administrasiSurat,
+    counts.daftar1Siswa,
+    counts.daftar1Guru,
+    counts.daftar1Tendik,
+    counts.profilSekolah,
+    counts.profilGuru,
+    counts.profilTendik,
+    counts.keuanganRincian,
+    counts.keuanganPenerimaanSd,
+    counts.keuanganPembayaranKoran,
+  ]);
+  const submenuPill = useSlidingPill<ExcelImportTarget>(activeTarget, [
+    menuGroup,
+    assignedSchool,
+  ]);
+  const importModePill = useSlidingPill<ExcelImportMode>(effectiveMode, [isReplaceAllowed]);
+
   const processExcelFile = async (file: File) => {
     setBusy(true);
     try {
@@ -309,23 +336,26 @@ export function ExcelImportSection({
       {/* Pilihan Menu Utama & Submenu Terhubung */}
       <div className="space-y-3">
         <div
+          ref={menuGroupPill.containerRef}
           role="tablist"
           aria-label="Pilih menu tujuan impor Excel"
-          className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 glass-inset rounded-xl"
+          className="relative grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 glass-inset rounded-xl"
         >
+          <SlidingPillBackdrop pillStyle={menuGroupPill.pillStyle} roundedClass="rounded-lg" />
           {menuTabs.map((item) => {
             const active = menuGroup === item.id;
             const MenuIcon = item.icon;
             return (
               <button
                 key={item.id}
+                ref={menuGroupPill.setItemRef(item.id)}
                 type="button"
                 role="tab"
                 aria-selected={active}
                 onClick={() => setMenuGroup(item.id)}
-                className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                className={`relative z-10 min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 active:scale-[0.96] flex items-center justify-center gap-1.5 whitespace-nowrap ${
                   active
-                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
+                    ? `${menuGroupPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13] font-bold`
                     : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -337,26 +367,30 @@ export function ExcelImportSection({
           })}
         </div>
 
+        <div key={menuGroup} className={`${menuSlideClass} space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div
+            ref={submenuPill.containerRef}
             role="tablist"
             aria-label="Pilih submenu tujuan impor Excel"
-            className="flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
+            className="relative flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
           >
+            <SlidingPillBackdrop pillStyle={submenuPill.pillStyle} roundedClass="rounded-lg" />
             {activeSubmenus.map((sub) => {
               const selected = activeTarget === sub.id;
               return (
                 <button
                   key={sub.id}
+                  ref={submenuPill.setItemRef(sub.id)}
                   type="button"
                   role="tab"
                   aria-selected={selected}
                   onClick={() =>
                     setSelectedTargets((prev) => ({ ...prev, [menuGroup]: sub.id }))
                   }
-                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-all inline-flex items-center gap-1.5 ${
+                  className={`relative z-10 min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-all duration-200 active:scale-[0.96] inline-flex items-center gap-1.5 ${
                     selected
-                      ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
+                      ? `${submenuPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13] font-bold`
                       : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                   }`}
                 >
@@ -369,13 +403,26 @@ export function ExcelImportSection({
             })}
           </div>
 
-          <div className="inline-flex items-center p-1 glass-inset rounded-xl shrink-0">
+          <div
+            ref={importModePill.containerRef}
+            className="relative inline-flex items-center p-1 glass-inset rounded-xl shrink-0"
+          >
+            <SlidingPillBackdrop
+              pillStyle={importModePill.pillStyle}
+              roundedClass="rounded-lg"
+              pillClassName={
+                effectiveMode === 'replace'
+                  ? 'bg-rose-600 shadow-sm border border-rose-700'
+                  : 'glass-tab-active'
+              }
+            />
             <button
+              ref={importModePill.setItemRef('merge')}
               type="button"
               onClick={() => setMode('merge')}
-              className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+              className={`relative z-10 min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-all duration-200 active:scale-[0.96] ${
                 effectiveMode === 'merge'
-                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
+                  ? `${importModePill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13] font-bold`
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -383,11 +430,12 @@ export function ExcelImportSection({
             </button>
             {isReplaceAllowed && (
               <button
+                ref={importModePill.setItemRef('replace')}
                 type="button"
                 onClick={() => setMode('replace')}
-                className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+                className={`relative z-10 min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-all duration-200 active:scale-[0.96] ${
                   effectiveMode === 'replace'
-                    ? 'glass-tab-active text-rose-900 dark:text-[#0B0F13] font-bold'
+                    ? `${importModePill.pillStyle.visible ? 'text-white' : 'glass-tab-active text-rose-900 dark:text-[#0B0F13]'} font-bold`
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -407,6 +455,7 @@ export function ExcelImportSection({
             <span>Buka Menu Terhubung</span>
             <ArrowRight className="w-3 h-3" aria-hidden="true" />
           </button>
+        </div>
         </div>
 
         {assignedSchool && (

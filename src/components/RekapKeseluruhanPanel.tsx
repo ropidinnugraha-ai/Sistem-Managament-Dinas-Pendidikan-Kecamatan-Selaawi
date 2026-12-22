@@ -864,7 +864,7 @@ export function RekapKeseluruhanPanel({
                             ? `${MONTH_LABELS[mKey]} sudah terisi ${formatRupiah(selectedInSchool.bulan[mKey])}`
                             : `Pilih bulan ${MONTH_LABELS[mKey]}`
                         }
-                        className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center justify-center gap-1 ${
+                        className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all duration-150 active:scale-[0.96] flex items-center justify-center gap-1 ${
                           isSelected
                             ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
                             : alreadyFilled

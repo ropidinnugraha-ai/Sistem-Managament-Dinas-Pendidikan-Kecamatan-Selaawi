@@ -14,6 +14,7 @@ import { TopBar } from './components/TopBar';
 import { ViewLoadingFallback } from './components/ViewLoadingFallback';
 import { LoginScreen } from './components/LoginScreen';
 import { useAdminRowSync } from './hooks/useAdminRowSync';
+import { useDirectionalSlide } from './hooks/useDirectionalSlide';
 import {
   applyMergedAdminDataset,
   applySingleRemoteAdminRow,
@@ -303,6 +304,11 @@ export default function App() {
     }
     return 'dashboard';
   });
+  const viewSlideClass = useDirectionalSlide(
+    activeView,
+    ['dashboard', 'administrasi', 'kepegawaian', 'keuangan', 'pengaturan'] as const,
+    'view'
+  );
   const [administrasiTab, setAdministrasiTab] = useState<AdministrasiTab>(() => {
     if (typeof window === 'undefined') return 'surat';
     const tab = new URLSearchParams(window.location.search).get('tab');
@@ -6797,18 +6803,8 @@ export default function App() {
           )}
 
           <div
-            key={`${activeView}-${
-              activeView === 'administrasi'
-                ? administrasiTab
-                : activeView === 'kepegawaian'
-                  ? kepegawaianTab
-                  : activeView === 'keuangan'
-                    ? keuanganTab
-                    : activeView === 'pengaturan'
-                      ? settingsTab
-                      : 'home'
-            }`}
-            className="animate-view-enter"
+            key={activeView}
+            className={viewSlideClass}
           >
           <Suspense fallback={<ViewLoadingFallback />}>
           {activeView === 'dashboard' && (

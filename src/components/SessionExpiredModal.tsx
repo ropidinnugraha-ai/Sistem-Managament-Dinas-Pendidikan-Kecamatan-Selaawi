@@ -11,12 +11,12 @@ export function SessionExpiredModal({ open, onClose }: SessionExpiredModalProps)
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+      className="animate-backdrop-in fixed inset-0 z-[130] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="session-expired-title"
     >
-      <div className="relative w-full max-w-sm glass-panel rounded-2xl p-6 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.45)] dark:shadow-[0_24px_56px_-14px_rgba(0,0,0,0.85)] border border-rose-500/30 dark:border-rose-400/25 text-center space-y-4">
+      <div className="animate-modal-in relative w-full max-w-sm glass-panel rounded-2xl p-6 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.45)] dark:shadow-[0_24px_56px_-14px_rgba(0,0,0,0.85)] border border-rose-500/30 dark:border-rose-400/25 text-center space-y-4">
         <button
           type="button"
           onClick={onClose}

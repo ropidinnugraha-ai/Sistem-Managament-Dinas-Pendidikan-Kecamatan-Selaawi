@@ -52,6 +52,8 @@ import {
 } from '../utils/schoolMasterSync';
 import { DuplicateTransactionsModal } from './DuplicateTransactionsModal';
 import { TopScrollArea } from './TopScrollArea';
+import { useSlidingPill } from '../hooks/useSlidingPill';
+import { SlidingPillBackdrop } from './SlidingPill';
 
 interface RekapPenerimaanSdPanelProps {
   state: RekapKoranState;
@@ -149,6 +151,18 @@ export function RekapPenerimaanSdPanel({
     () => new Set<MonthKey>(arrearsSummary.checkMonthKeys),
     [arrearsSummary.checkMonthKeys]
   );
+
+  const paymentFilterPill = useSlidingPill<'semua' | 'tunggakan' | 'lunas'>(paymentFilter, [
+    state.penerimaanSd.length,
+    arrearsSummary.arrearsRowCount,
+    arrearsSummary.paidRowCount,
+  ]);
+  const paymentFilterPillClass =
+    paymentFilter === 'tunggakan'
+      ? 'bg-rose-600 shadow-sm border border-rose-700'
+      : paymentFilter === 'lunas'
+        ? 'bg-emerald-600 shadow-sm border border-emerald-700'
+        : 'glass-tab-active';
 
   const sdMonthTxMap = useMemo(
     () => buildSdMonthlyTransactionIndex(state),
@@ -669,24 +683,34 @@ export function RekapPenerimaanSdPanel({
 
         {/* Filter Status Pembayaran / Tunggakan */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 no-print">
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl">
+          <div
+            ref={paymentFilterPill.containerRef}
+            className="relative inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
+          >
+            <SlidingPillBackdrop
+              pillStyle={paymentFilterPill.pillStyle}
+              roundedClass="rounded-lg"
+              pillClassName={paymentFilterPillClass}
+            />
             <button
+              ref={paymentFilterPill.setItemRef('semua')}
               type="button"
               onClick={() => setPaymentFilter('semua')}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+              className={`relative z-10 px-3 py-1 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] ${
                 paymentFilter === 'semua'
-                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                  ? `${paymentFilterPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                   : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
               Semua ({state.penerimaanSd.length})
             </button>
             <button
+              ref={paymentFilterPill.setItemRef('tunggakan')}
               type="button"
               onClick={() => setPaymentFilter('tunggakan')}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
+              className={`relative z-10 px-3 py-1 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] inline-flex items-center gap-1.5 ${
                 paymentFilter === 'tunggakan'
-                  ? 'bg-rose-600 text-white shadow-sm'
+                  ? `${paymentFilterPill.pillStyle.visible ? '' : 'bg-rose-600 shadow-sm'} text-white`
                   : 'text-rose-700 dark:text-rose-300 hover:bg-rose-500/10'
               }`}
             >
@@ -702,11 +726,12 @@ export function RekapPenerimaanSdPanel({
               </span>
             </button>
             <button
+              ref={paymentFilterPill.setItemRef('lunas')}
               type="button"
               onClick={() => setPaymentFilter('lunas')}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
+              className={`relative z-10 px-3 py-1 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] inline-flex items-center gap-1.5 ${
                 paymentFilter === 'lunas'
-                  ? 'bg-emerald-600 text-white shadow-sm'
+                  ? `${paymentFilterPill.pillStyle.visible ? '' : 'bg-emerald-600 shadow-sm'} text-white`
                   : 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10'
               }`}
             >
@@ -1333,7 +1358,7 @@ export function RekapPenerimaanSdPanel({
                                 ? `${MONTH_FULL_LABELS[mKey]} sudah terakumulasi ${formatRupiah(prevAmount)} (transaksi baru akan ditambahkan)`
                                 : `Pilih bulan ${MONTH_FULL_LABELS[mKey]}`
                             }
-                            className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center justify-center gap-1 ${
+                            className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all duration-150 active:scale-[0.96] flex items-center justify-center gap-1 ${
                               isSelected
                                 ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
                                 : alreadyFilled

@@ -33,6 +33,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { useDirectionalSlide } from '../hooks/useDirectionalSlide';
+import { useSlidingPill } from '../hooks/useSlidingPill';
 import type { ProfilSekolahItem, SettingsTab, ThemeMode } from '../types/finance';
 export type WorkspaceAccessRole = 'admin' | 'operator' | 'unauthorized';
 import type {
@@ -79,6 +81,7 @@ import { ExcelImportSection } from './ExcelImportSection';
 import { SETTINGS_SUBMENUS } from './navItems';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SettingsGuidePanel } from './SettingsGuidePanel';
+import { SlidingPillBackdrop } from './SlidingPill';
 
 interface SettingsViewProps {
   theme: ThemeMode;
@@ -149,6 +152,13 @@ const ICON_OPTIONS = [
   { id: 'book', label: 'Buku / Catatan' },
   { id: 'landmark', label: 'Gedung Resmi / Pemerintahan' },
 ];
+
+const SURFACE_PRESETS = [
+  { label: 'Bening', opacity: 42, blur: 14 },
+  { label: 'Kaca', opacity: DEFAULT_SURFACE_OPACITY, blur: DEFAULT_SURFACE_BLUR },
+  { label: 'Semi', opacity: 88, blur: 8 },
+  { label: 'Solid', opacity: 100, blur: 0 },
+] as const;
 
 export function SettingsView({
   theme,
@@ -616,33 +626,92 @@ export function SettingsView({
       ? 'Siap offline'
       : 'Siap dipasang';
 
+  const tabSlideClass = useDirectionalSlide(
+    currentTab,
+    ['pengaturan-umum', 'panduan-bantuan'] as const,
+    'subtab'
+  );
+  const categorySlideClass = useDirectionalSlide(
+    activeCategory,
+    ['akun', 'tampilan', 'database', 'impor', 'semua'] as const,
+    'subtab'
+  );
+
+  const isTampilanVisible =
+    currentTab === 'pengaturan-umum' &&
+    (activeCategory === 'tampilan' || activeCategory === 'semua');
+
+  const activePresetLabel =
+    SURFACE_PRESETS.find((preset) =>
+      preset.opacity >= 99
+        ? surfaceOpacity >= 99
+        : Math.abs(surfaceOpacity - preset.opacity) <= 3 &&
+          Math.abs(surfaceBlur - preset.blur) <= 2
+    )?.label ?? null;
+
+  const activeBuiltInIcon =
+    selectedIcon === DEFAULT_APP_ICON || ICON_OPTIONS.some((opt) => opt.id === selectedIcon)
+      ? selectedIcon
+      : null;
+
+  const settingsTabPill = useSlidingPill<SettingsTab>(currentTab);
+  const settingsCatPill = useSlidingPill<SystemCategoryId>(
+    currentTab === 'pengaturan-umum' ? activeCategory : null,
+    [currentTab, systemCategories.length]
+  );
+  const clockPill = useSlidingPill<'24h' | '12h'>(
+    isTampilanVisible ? clockFormat : null,
+    [isTampilanVisible]
+  );
+  const surfacePresetPill = useSlidingPill<string>(
+    isTampilanVisible ? activePresetLabel : null,
+    [isTampilanVisible]
+  );
+  const iconPill = useSlidingPill<string>(
+    isTampilanVisible ? activeBuiltInIcon : null,
+    [isTampilanVisible]
+  );
+  const bgTargetPill = useSlidingPill<BackgroundTarget>(
+    isTampilanVisible ? bgTarget : null,
+    [isTampilanVisible]
+  );
+  const bgFitPill = useSlidingPill<BackgroundFitMode>(
+    isTampilanVisible ? activeBg.fitMode : null,
+    [isTampilanVisible, bgTarget, Boolean(activeBg.imageDataUrl)]
+  );
+
   return (
-    <div className="max-w-6xl space-y-6">
+    <div className="space-y-6">
       {/* Header & Submenu Pengaturan */}
-      <header className="px-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display font-bold text-lg sm:text-xl tracking-tight text-black dark:text-white">
+      <header className="glass-panel rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-display font-bold text-base sm:text-lg text-black dark:text-white">
             Pengaturan
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
             {currentTab === 'panduan-bantuan'
               ? 'Buku Panduan penggunaan lengkap, FAQ, dan pembaruan fitur otomatis'
               : 'Kelola akun, akses sekolah, database, tampilan aplikasi, dan impor data'}
           </p>
         </div>
 
-        <div className="inline-flex items-center p-1 glass-inset rounded-xl self-start sm:self-center no-print">
+        <div
+          ref={settingsTabPill.containerRef}
+          className="relative inline-flex items-center p-1 glass-inset rounded-xl self-start lg:self-center no-print shrink-0"
+        >
+          <SlidingPillBackdrop pillStyle={settingsTabPill.pillStyle} roundedClass="rounded-lg" />
           {SETTINGS_SUBMENUS.map((sub) => {
             const SubIcon = sub.icon ?? Settings;
             const isActive = currentTab === sub.id;
             return (
               <button
                 key={sub.id}
+                ref={settingsTabPill.setItemRef(sub.id)}
                 type="button"
                 onClick={() => handleSelectTab(sub.id)}
-                className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                className={`relative z-10 px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-all duration-200 active:scale-[0.96] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   isActive
-                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                    ? `${settingsTabPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -654,6 +723,7 @@ export function SettingsView({
         </div>
       </header>
 
+      <div key={currentTab} className={tabSlideClass}>
       {currentTab === 'panduan-bantuan' ? (
         <SettingsGuidePanel
           onNavigateRoute={(route) => {
@@ -673,23 +743,26 @@ export function SettingsView({
             className="glass-panel rounded-2xl p-3 sm:p-4 space-y-2.5"
           >
             <div
+              ref={settingsCatPill.containerRef}
               role="tablist"
               aria-label="Pilih kategori pengaturan"
-              className="flex items-center gap-1.5 p-1 glass-inset rounded-xl overflow-x-auto no-native-scrollbar"
+              className="relative flex items-center gap-1.5 p-1 glass-inset rounded-xl overflow-x-auto no-native-scrollbar"
             >
+              <SlidingPillBackdrop pillStyle={settingsCatPill.pillStyle} roundedClass="rounded-lg" />
               {systemCategories.map((cat) => {
                 const CatIcon = cat.icon;
                 const isSelected = activeCategory === cat.id;
                 return (
                   <button
                     key={cat.id}
+                    ref={settingsCatPill.setItemRef(cat.id)}
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
                     onClick={() => handleSelectCategory(cat.id)}
-                    className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
+                    className={`relative z-10 min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 active:scale-[0.96] inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
                       isSelected
-                        ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                        ? `${settingsCatPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                         : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                     }`}
                   >
@@ -711,6 +784,7 @@ export function SettingsView({
             )}
           </nav>
 
+          <div key={activeCategory} className={`${categorySlideClass} space-y-6`}>
           {/* KATEGORI 1: AKUN & AKSES */}
           {hasAccountPanel && (activeCategory === 'akun' || activeCategory === 'semua') && (
             <div className="space-y-5">
@@ -760,9 +834,11 @@ export function SettingsView({
                 </div>
               )}
 
+              {/* Sub-panel A & B: Grid 2 Kolom di Desktop */}
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
               {/* Sub-panel A: Preferensi Antarmuka & Aplikasi */}
               <div className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#4B6073] transition-colors">
-                <div className="px-6 py-4">
+                <div className="p-4 sm:px-6 sm:py-4">
                   <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
                     <Sliders className="w-4 h-4 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
                     <span>Preferensi Antarmuka &amp; Aplikasi</span>
@@ -775,7 +851,7 @@ export function SettingsView({
                 {/* Tampilan Aplikasi (Tema) */}
                 <section
                   aria-label="Pengaturan Tema Tampilan"
-                  className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="p-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="min-w-0">
                     <h4 className="text-sm font-semibold text-black dark:text-white">
@@ -812,7 +888,7 @@ export function SettingsView({
                           : 'Geser untuk mengaktifkan Mode Gelap'
                       }
                       onClick={() => onThemeChange(theme === 'dark' ? 'light' : 'dark')}
-                      className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8C8] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0E1318] border-2 ${
+                      className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8C8] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0E1318] border-2 ${
                         theme === 'dark'
                           ? 'bg-[#4BE3F2] border-[#9FF3FC] shadow-[0_2px_0_#040608]'
                           : 'bg-[#4CE0EE] border-[#111418] shadow-[0_2px_0_#111418]'
@@ -820,7 +896,7 @@ export function SettingsView({
                     >
                       <span
                         aria-hidden="true"
-                        className={`pointer-events-none inline-flex h-6 w-6 transform items-center justify-center rounded-full bg-white border-2 border-[#111418] transition-transform duration-200 ease-out ${
+                        className={`pointer-events-none inline-flex h-6 w-6 transform items-center justify-center rounded-full bg-white border-2 border-[#111418] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
                           theme === 'dark' ? 'translate-x-6' : 'translate-x-0'
                         }`}
                       >
@@ -850,7 +926,7 @@ export function SettingsView({
                 {/* Format Jam (12 Jam AM/PM atau 24 Jam) */}
                 <section
                   aria-label="Format Jam Realtime"
-                  className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="p-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="min-w-0">
                     <h4 className="text-sm font-semibold text-black dark:text-white flex items-center gap-2">
@@ -862,24 +938,30 @@ export function SettingsView({
                     </p>
                   </div>
 
-                  <div className="inline-flex items-center p-1 glass-inset rounded-xl shrink-0 self-start sm:self-center">
+                  <div
+                    ref={clockPill.containerRef}
+                    className="relative inline-flex items-center p-1 glass-inset rounded-xl shrink-0 self-start sm:self-center"
+                  >
+                    <SlidingPillBackdrop pillStyle={clockPill.pillStyle} roundedClass="rounded-lg" />
                     <button
+                      ref={clockPill.setItemRef('24h')}
                       type="button"
                       onClick={() => handleClockChange('24h')}
-                      className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      className={`relative z-10 px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-all duration-200 active:scale-[0.96] whitespace-nowrap shrink-0 ${
                         clockFormat === '24h'
-                          ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                          ? `${clockPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                           : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                       }`}
                     >
                       24 Jam
                     </button>
                     <button
+                      ref={clockPill.setItemRef('12h')}
                       type="button"
                       onClick={() => handleClockChange('12h')}
-                      className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      className={`relative z-10 px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-all duration-200 active:scale-[0.96] whitespace-nowrap shrink-0 ${
                         clockFormat === '12h'
-                          ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                          ? `${clockPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                           : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                       }`}
                     >
@@ -891,7 +973,7 @@ export function SettingsView({
                 {/* Transparansi Kartu & Tampilan WebApp */}
                 <section
                   aria-label="Transparansi Kartu dan Tampilan WebApp"
-                  className="px-6 py-5 space-y-4"
+                  className="p-4 sm:px-6 sm:py-5 space-y-4"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -916,27 +998,23 @@ export function SettingsView({
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    {[
-                      { label: 'Bening', opacity: 42, blur: 14 },
-                      { label: 'Kaca', opacity: DEFAULT_SURFACE_OPACITY, blur: DEFAULT_SURFACE_BLUR },
-                      { label: 'Semi', opacity: 88, blur: 8 },
-                      { label: 'Solid', opacity: 100, blur: 0 },
-                    ].map((preset) => {
-                      const isPresetActive =
-                        preset.opacity >= 99
-                          ? surfaceOpacity >= 99
-                          : Math.abs(surfaceOpacity - preset.opacity) <= 3 &&
-                            Math.abs(surfaceBlur - preset.blur) <= 2;
+                  <div
+                    ref={surfacePresetPill.containerRef}
+                    className="relative inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
+                  >
+                    <SlidingPillBackdrop pillStyle={surfacePresetPill.pillStyle} roundedClass="rounded-lg" />
+                    {SURFACE_PRESETS.map((preset) => {
+                      const isPresetActive = activePresetLabel === preset.label;
                       return (
                         <button
                           key={preset.label}
+                          ref={surfacePresetPill.setItemRef(preset.label)}
                           type="button"
                           onClick={() => applySurfacePreset(preset.opacity, preset.blur, preset.label)}
-                          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+                          className={`relative z-10 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all duration-200 active:scale-[0.96] whitespace-nowrap shrink-0 ${
                             isPresetActive
-                              ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
-                              : 'glass-btn-secondary text-slate-700 dark:text-slate-200'
+                              ? `${surfacePresetPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
+                              : 'text-slate-700 dark:text-slate-200 hover:text-black dark:hover:text-white'
                           }`}
                         >
                           {preset.label}
@@ -1008,7 +1086,7 @@ export function SettingsView({
                 {/* Status WebApp & Pemasangan */}
                 <section
                   aria-label="Aplikasi WebApp dan Mode Offline"
-                  className="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="p-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="min-w-0">
                     <h4 className="text-sm font-semibold text-black dark:text-white">
@@ -1031,7 +1109,7 @@ export function SettingsView({
 
               {/* Sub-panel B: Identitas Instansi & Logo */}
               <div className="glass-panel rounded-2xl divide-y divide-slate-200 dark:divide-[#4B6073] transition-colors">
-                <div className="px-6 py-4">
+                <div className="p-4 sm:px-6 sm:py-4">
                   <h3 className="font-display font-semibold text-sm sm:text-base text-black dark:text-white flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-[#0A7B8A] dark:text-[#4BE3F2]" aria-hidden="true" />
                     <span>Identitas Instansi &amp; Logo</span>
@@ -1042,7 +1120,7 @@ export function SettingsView({
                 </div>
 
                 {/* Rubah Nama di Headbar & Login */}
-                <section aria-label="Ubah Nama Aplikasi" className="px-6 py-5 space-y-4">
+                <section aria-label="Ubah Nama Aplikasi" className="p-4 sm:px-6 sm:py-5 space-y-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h4 className="text-sm font-semibold text-black dark:text-white flex items-center gap-2">
@@ -1074,7 +1152,7 @@ export function SettingsView({
         </section>
 
         {/* Ganti Icon di Headbar & Layar Utama (Dukungan Upload Foto JPG/JPEG/PNG) */}
-        <section aria-label="Ganti Icon Aplikasi" className="px-6 py-5 space-y-4">
+        <section aria-label="Ganti Icon Aplikasi" className="p-4 sm:px-6 sm:py-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h4 className="text-sm font-semibold text-black dark:text-white flex items-center gap-2">
@@ -1181,13 +1259,18 @@ export function SettingsView({
             <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2.5">
               Atau pilih ikon bawaan:
             </p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-7 gap-2.5">
+            <div
+              ref={iconPill.containerRef}
+              className="relative grid grid-cols-2 sm:grid-cols-4 gap-2.5"
+            >
+              <SlidingPillBackdrop pillStyle={iconPill.pillStyle} roundedClass="rounded-xl" />
               <button
+                ref={iconPill.setItemRef(DEFAULT_APP_ICON)}
                 type="button"
                 onClick={() => handleIconChange(DEFAULT_APP_ICON)}
-                className={`p-3 rounded-xl border text-left transition-all flex flex-col items-center justify-center gap-2 ${
+                className={`relative z-10 p-3 rounded-xl border text-left transition-all duration-200 active:scale-[0.96] flex flex-col items-center justify-center gap-2 ${
                   selectedIcon === DEFAULT_APP_ICON
-                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
+                    ? `${iconPill.pillStyle.visible ? 'border-transparent bg-transparent' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13] font-bold`
                     : 'glass-btn-secondary text-slate-700 dark:text-slate-200'
                 }`}
               >
@@ -1212,11 +1295,12 @@ export function SettingsView({
                 return (
                   <button
                     key={opt.id}
+                    ref={iconPill.setItemRef(opt.id)}
                     type="button"
                     onClick={() => handleIconChange(opt.id)}
-                    className={`p-3 rounded-xl border text-left transition-all flex flex-col items-center justify-center gap-2 ${
+                    className={`relative z-10 p-3 rounded-xl border text-left transition-all duration-200 active:scale-[0.96] flex flex-col items-center justify-center gap-2 ${
                       isSelected
-                        ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
+                        ? `${iconPill.pillStyle.visible ? 'border-transparent bg-transparent' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13] font-bold`
                         : 'glass-btn-secondary text-slate-700 dark:text-slate-200'
                     }`}
                   >
@@ -1251,11 +1335,12 @@ export function SettingsView({
           </div>
         </section>
               </div>
+              </div>
 
               {/* Sub-panel C: Studio Background Halaman & Layar Login */}
               <section
                 aria-label="Background Halaman dan Layar Login"
-                className="glass-panel rounded-2xl px-6 py-5 space-y-5 transition-colors"
+                className="glass-panel rounded-2xl p-4 sm:px-6 sm:py-5 space-y-5 transition-colors"
               >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -1269,24 +1354,30 @@ export function SettingsView({
             </div>
 
             {/* Pemilih Target Background */}
-            <div className="inline-flex items-center p-1 glass-inset rounded-xl shrink-0 self-start sm:self-center">
+            <div
+              ref={bgTargetPill.containerRef}
+              className="relative inline-flex items-center p-1 glass-inset rounded-xl shrink-0 self-start sm:self-center"
+            >
+              <SlidingPillBackdrop pillStyle={bgTargetPill.pillStyle} roundedClass="rounded-lg" />
               <button
+                ref={bgTargetPill.setItemRef('page')}
                 type="button"
                 onClick={() => setBgTarget('page')}
-                className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors ${
+                className={`relative z-10 px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-all duration-200 active:scale-[0.96] ${
                   bgTarget === 'page'
-                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                    ? `${bgTargetPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
                 Background Halaman
               </button>
               <button
+                ref={bgTargetPill.setItemRef('login')}
                 type="button"
                 onClick={() => setBgTarget('login')}
-                className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-colors ${
+                className={`relative z-10 px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-all duration-200 active:scale-[0.96] ${
                   bgTarget === 'login'
-                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                    ? `${bgTargetPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -1484,7 +1575,12 @@ export function SettingsView({
                 <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                   Mode Penyesuaian Layar
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div ref={bgFitPill.containerRef} className="relative grid grid-cols-2 gap-2">
+                  <SlidingPillBackdrop
+                    pillStyle={bgFitPill.pillStyle}
+                    roundedClass="rounded-xl"
+                    pillClassName={activeBg.imageDataUrl ? 'glass-tab-active' : 'glass-tab-active opacity-45'}
+                  />
                   {(
                     [
                       { id: 'cover', label: 'Penuhi Layar', icon: Maximize2 },
@@ -1495,12 +1591,13 @@ export function SettingsView({
                     return (
                       <button
                         key={id}
+                        ref={bgFitPill.setItemRef(id)}
                         type="button"
                         disabled={!activeBg.imageDataUrl}
                         onClick={() => updateActiveBgLayer({ fitMode: id as BackgroundFitMode }, true)}
-                        className={`px-3 py-2 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-45 ${
+                        className={`relative z-10 px-3 py-2 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all duration-200 active:scale-[0.96] disabled:opacity-45 ${
                           selected
-                            ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                            ? `${bgFitPill.pillStyle.visible ? 'border-transparent bg-transparent' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                             : 'glass-btn-secondary text-slate-700 dark:text-slate-200'
                         }`}
                       >
@@ -1753,8 +1850,10 @@ export function SettingsView({
               />
             </div>
           )}
+          </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -141,6 +141,102 @@ export function TopBar({
   const [customIcon, setCustomIcon] = useState(() => loadCustomIcon());
   const [openDropdown, setOpenDropdown] = useState<ActiveView | null>(null);
   const navRef = useRef<HTMLDivElement | null>(null);
+  const navListRef = useRef<HTMLDivElement | null>(null);
+  const navButtonRefs = useRef<Partial<Record<ActiveView, HTMLButtonElement | null>>>({});
+  const dropdownCloseTimerRef = useRef<number | null>(null);
+  const hasMeasuredPillRef = useRef(false);
+  const [pillStyle, setPillStyle] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    visible: boolean;
+    animate: boolean;
+  }>({ left: 0, top: 0, width: 0, height: 0, visible: false, animate: false });
+
+  const updatePillIndicator = useCallback(() => {
+    const container = navListRef.current;
+    const activeBtn = navButtonRefs.current[activeView];
+    if (!container || !activeBtn) {
+      setPillStyle((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    const containerRect = container.getBoundingClientRect();
+    const btnRect = activeBtn.getBoundingClientRect();
+    if (btnRect.width === 0 || btnRect.height === 0) return;
+
+    const nextLeft = Math.round((btnRect.left - containerRect.left) * 10) / 10;
+    const nextTop = Math.round((btnRect.top - containerRect.top) * 10) / 10;
+    const nextWidth = Math.round(btnRect.width * 10) / 10;
+    const nextHeight = Math.round(btnRect.height * 10) / 10;
+    const shouldAnimate = hasMeasuredPillRef.current;
+    hasMeasuredPillRef.current = true;
+
+    setPillStyle((prev) => {
+      if (
+        prev.visible &&
+        prev.left === nextLeft &&
+        prev.top === nextTop &&
+        prev.width === nextWidth &&
+        prev.height === nextHeight
+      ) {
+        return prev;
+      }
+      return {
+        left: nextLeft,
+        top: nextTop,
+        width: nextWidth,
+        height: nextHeight,
+        visible: true,
+        animate: shouldAnimate,
+      };
+    });
+  }, [activeView]);
+
+  useLayoutEffect(() => {
+    updatePillIndicator();
+  }, [
+    updatePillIndicator,
+    administrasiTab,
+    kepegawaianTab,
+    keuanganTab,
+    settingsTab,
+    pendingApprovalCount,
+    isCloudSchoolOperator,
+    showApprovalTab,
+  ]);
+
+  useEffect(() => {
+    const container = navListRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      updatePillIndicator();
+    });
+    observer.observe(container);
+    const activeBtn = navButtonRefs.current[activeView];
+    if (activeBtn) observer.observe(activeBtn);
+    return () => observer.disconnect();
+  }, [activeView, updatePillIndicator]);
+
+  const clearDropdownCloseTimer = () => {
+    if (dropdownCloseTimerRef.current !== null) {
+      window.clearTimeout(dropdownCloseTimerRef.current);
+      dropdownCloseTimerRef.current = null;
+    }
+  };
+
+  const openDropdownImmediately = (viewId: ActiveView) => {
+    clearDropdownCloseTimer();
+    setOpenDropdown(viewId);
+  };
+
+  const scheduleDropdownClose = (viewId: ActiveView) => {
+    clearDropdownCloseTimer();
+    dropdownCloseTimerRef.current = window.setTimeout(() => {
+      setOpenDropdown((prev) => (prev === viewId ? null : prev));
+      dropdownCloseTimerRef.current = null;
+    }, 110);
+  };
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -156,6 +252,7 @@ export function TopBar({
     const intervalCheck = window.setInterval(handleStorage, 1000);
 
     return () => {
+      clearDropdownCloseTimer();
       window.clearInterval(timer);
       window.clearInterval(intervalCheck);
       window.removeEventListener('storage', handleStorage);
@@ -165,11 +262,13 @@ export function TopBar({
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {
       if (navRef.current && !navRef.current.contains(event.target as Node)) {
+        clearDropdownCloseTimer();
         setOpenDropdown(null);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        clearDropdownCloseTimer();
         setOpenDropdown(null);
       }
     };
@@ -333,7 +432,21 @@ export function TopBar({
           aria-label="Menu Utama Atas"
           className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex items-center justify-between gap-3"
         >
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div ref={navListRef} className="relative flex items-center gap-1.5 flex-wrap">
+            {pillStyle.visible && (
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute top-0 left-0 z-0 rounded-xl glass-tab-active ${
+                  pillStyle.animate ? 'topbar-pill-slider' : ''
+                }`}
+                style={{
+                  width: `${pillStyle.width}px`,
+                  height: `${pillStyle.height}px`,
+                  transform: `translate3d(${pillStyle.left}px, ${pillStyle.top}px, 0)`,
+                }}
+              />
+            )}
+
             {visibleNavItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeView === item.id;
@@ -352,19 +465,23 @@ export function TopBar({
               return (
                 <div
                   key={item.id}
-                  className="relative"
+                  className="relative z-10"
                   onMouseEnter={() => {
-                    if (hasSubmenu) setOpenDropdown(item.id);
+                    if (hasSubmenu) openDropdownImmediately(item.id);
                   }}
                   onMouseLeave={() => {
-                    if (hasSubmenu) setOpenDropdown((prev) => (prev === item.id ? null : prev));
+                    if (hasSubmenu) scheduleDropdownClose(item.id);
                   }}
                 >
                   <button
+                    ref={(el) => {
+                      navButtonRefs.current[item.id] = el;
+                    }}
                     type="button"
                     aria-current={isActive ? 'page' : undefined}
                     aria-expanded={hasSubmenu ? isDropdownOpen : undefined}
                     onClick={() => {
+                      clearDropdownCloseTimer();
                       if (hasSubmenu) {
                         onNavigate(item.id);
                         setOpenDropdown((prev) => (prev === item.id ? null : item.id));
@@ -373,9 +490,9 @@ export function TopBar({
                         onNavigate(item.id);
                       }
                     }}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs sm:text-[13px] font-semibold whitespace-nowrap shrink-0 transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8C8] ${
+                    className={`min-h-[36px] px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs sm:text-[13px] font-semibold whitespace-nowrap shrink-0 transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8C8] ${
                       isActive
-                        ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                        ? `${pillStyle.visible ? 'font-bold' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                         : 'text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-[#1E2935] hover:text-[#111418] dark:hover:text-white'
                     }`}
                   >
@@ -434,10 +551,10 @@ export function TopBar({
                                   onSelectAdministrasiTab(sub.id);
                                   setOpenDropdown(null);
                                 }}
-                                className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 text-xs font-medium transition-all ${
+                                className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 text-xs font-medium transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] ${
                                   subActive
                                     ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
-                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#283644]'
+                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#283644] hover:translate-x-0.5'
                                 }`}
                               >
                                 <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -460,10 +577,10 @@ export function TopBar({
                                   onSelectKepegawaianTab(sub.id);
                                   setOpenDropdown(null);
                                 }}
-                                className={`w-full text-left px-3 py-2 rounded-lg flex items-center justify-between gap-2 text-xs font-medium transition-all ${
+                                className={`w-full text-left px-3 py-2 rounded-lg flex items-center justify-between gap-2 text-xs font-medium transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] ${
                                   subActive
                                     ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
-                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#283644]'
+                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#283644] hover:translate-x-0.5'
                                 }`}
                               >
                                 <span className="flex items-center gap-2.5 min-w-0">
@@ -500,10 +617,10 @@ export function TopBar({
                                   onSelectKeuanganTab(sub.id);
                                   setOpenDropdown(null);
                                 }}
-                                className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 text-xs font-medium transition-all ${
+                                className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 text-xs font-medium transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] ${
                                   subActive
                                     ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
-                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#283644]'
+                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#283644] hover:translate-x-0.5'
                                 }`}
                               >
                                 <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -529,10 +646,10 @@ export function TopBar({
                                   }
                                   setOpenDropdown(null);
                                 }}
-                                className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 text-xs font-medium transition-all ${
+                                className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 text-xs font-medium transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] ${
                                   subActive
                                     ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
-                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#283644]'
+                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#283644] hover:translate-x-0.5'
                                 }`}
                               >
                                 <SubIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

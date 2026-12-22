@@ -127,9 +127,9 @@ export function Daftar1DetailModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="daftar1-detail-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto"
     >
-      <div className="w-full max-w-4xl rounded-2xl glass-panel overflow-hidden my-auto max-h-[90vh] flex flex-col">
+      <div className="animate-modal-in w-full max-w-4xl rounded-2xl glass-panel overflow-hidden my-auto max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-[#4B6073] flex items-start justify-between gap-4 shrink-0">
           <div>

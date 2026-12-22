@@ -42,6 +42,9 @@ import {
   normalizeSchoolKey,
 } from '../utils/schoolMasterSync';
 import { TopScrollArea } from './TopScrollArea';
+import { useDirectionalSlide } from '../hooks/useDirectionalSlide';
+import { useSlidingPill } from '../hooks/useSlidingPill';
+import { SlidingPillBackdrop } from './SlidingPill';
 
 export const SISWA_BULAN_OPTIONS = [
   'Januari',
@@ -739,6 +742,12 @@ export function Daftar1SiswaForm({
   idPrefix = 'd1s',
 }: Daftar1SiswaFormProps) {
   const [formTab, setFormTab] = useState<SiswaFormTab>('kelas');
+  const formTabSlideClass = useDirectionalSlide(
+    formTab,
+    ['kelas', 'usia', 'agama', 'lulusan', 'keluar-abk', 'rombel'] as const,
+    'subtab'
+  );
+  const statusSekolahPill = useSlidingPill<'N' | 'S'>(formData.statusSekolah);
 
   const schoolOptions = useMemo(() => {
     const all = buildUnifiedSchoolOptions(profilSekolahList, schools, [
@@ -777,6 +786,21 @@ export function Daftar1SiswaForm({
     () => computeDaftar1SiswaSubtotals(formData),
     [formData]
   );
+  const formTabPill = useSlidingPill<SiswaFormTab>(formTab, [
+    currentSubtotals.kelasTotal,
+    currentSubtotals.usiaTotal,
+    currentSubtotals.agamaJml.l,
+    currentSubtotals.agamaJml.p,
+    formData.lulusanThSebelumnya.l,
+    formData.lulusanThSebelumnya.p,
+    formData.melanjutkan.l,
+    formData.melanjutkan.p,
+    currentSubtotals.keluarJml.l,
+    currentSubtotals.keluarJml.p,
+    currentSubtotals.abkJml.l,
+    currentSubtotals.abkJml.p,
+    currentSubtotals.rombelJml,
+  ]);
 
   const handleSelectSchoolPreset = (selectedName: string) => {
     if (assignedSchool) return;
@@ -871,28 +895,35 @@ export function Daftar1SiswaForm({
             STATUS (N / S) <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">(Tersinkron)</span>
           </span>
           <div
+            ref={statusSekolahPill.containerRef}
             title="Tersinkron otomatis dari Data Profil Sekolah"
-            className="grid grid-cols-2 gap-1 p-1 glass-inset rounded-xl min-h-[40px] opacity-80 cursor-not-allowed bg-slate-100/70 dark:bg-slate-800/50"
+            className="relative grid grid-cols-2 gap-1 p-1 glass-inset rounded-xl min-h-[40px] opacity-80 cursor-not-allowed bg-slate-100/70 dark:bg-slate-800/50"
           >
+            <SlidingPillBackdrop
+              pillStyle={statusSekolahPill.pillStyle}
+              roundedClass="rounded-lg"
+            />
             <button
+              ref={statusSekolahPill.setItemRef('N')}
               type="button"
               disabled
               aria-disabled="true"
-              className={`rounded-lg text-xs font-semibold transition-all cursor-not-allowed ${
+              className={`relative z-10 rounded-lg text-xs font-semibold transition-all duration-250 cursor-not-allowed ${
                 formData.statusSekolah === 'N'
-                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                  ? `${statusSekolahPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
               N
             </button>
             <button
+              ref={statusSekolahPill.setItemRef('S')}
               type="button"
               disabled
               aria-disabled="true"
-              className={`rounded-lg text-xs font-semibold transition-all cursor-not-allowed ${
+              className={`relative z-10 rounded-lg text-xs font-semibold transition-all duration-250 cursor-not-allowed ${
                 formData.statusSekolah === 'S'
-                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                  ? `${statusSekolahPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                   : 'text-slate-500 dark:text-slate-400'
               }`}
             >
@@ -1027,10 +1058,12 @@ export function Daftar1SiswaForm({
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div
+            ref={formTabPill.containerRef}
             role="tablist"
             aria-label="Bagian Isian Format Daftar 1 Siswa"
-            className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
+            className="relative inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
           >
+            <SlidingPillBackdrop pillStyle={formTabPill.pillStyle} roundedClass="rounded-lg" />
             {(
               [
                 { id: 'kelas', label: `1. Kelas & JK (${currentSubtotals.kelasTotal})` },
@@ -1052,13 +1085,14 @@ export function Daftar1SiswaForm({
             ).map((tab) => (
               <button
                 key={tab.id}
+                ref={formTabPill.setItemRef(tab.id)}
                 type="button"
                 role="tab"
                 aria-selected={formTab === tab.id}
                 onClick={() => setFormTab(tab.id)}
-                className={`min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                className={`relative z-10 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] ${
                   formTab === tab.id
-                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
+                    ? `${formTabPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13] font-bold`
                     : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
@@ -1079,6 +1113,7 @@ export function Daftar1SiswaForm({
           </div>
         </div>
 
+        <div key={formTab} className={formTabSlideClass}>
         {formTab === 'kelas' && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1294,6 +1329,7 @@ export function Daftar1SiswaForm({
             </div>
           </div>
         )}
+        </div>
       </div>
 
       <div className="pt-2 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 dark:border-[#4B6073]">
@@ -1366,6 +1402,9 @@ export function Daftar1SiswaTable({
   const [tableSearch, setTableSearch] = useState('');
   const [tableViewMode, setTableViewMode] = useState<SiswaTableViewMode>('lengkap');
   const [isTableExpanded, setIsTableExpanded] = useState(false);
+  const tableModePill = useSlidingPill<SiswaTableViewMode>(tableViewMode, [
+    isTableExpanded,
+  ]);
 
   useEffect(() => {
     if (!isTableExpanded) return;
@@ -1584,7 +1623,14 @@ export function Daftar1SiswaTable({
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 no-print">
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl self-start">
+          <div
+            ref={tableModePill.containerRef}
+            className="relative inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl self-start"
+          >
+            <SlidingPillBackdrop
+              pillStyle={tableModePill.pillStyle}
+              roundedClass="rounded-lg"
+            />
             {(
               [
                 { id: 'lengkap', label: 'Format Lengkap' },
@@ -1596,11 +1642,12 @@ export function Daftar1SiswaTable({
             ).map((mode) => (
               <button
                 key={mode.id}
+                ref={tableModePill.setItemRef(mode.id)}
                 type="button"
                 onClick={() => setTableViewMode(mode.id)}
-                className={`min-h-[30px] px-2.5 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+                className={`relative z-10 min-h-[30px] px-2.5 py-1 text-xs font-medium rounded-lg transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] whitespace-nowrap ${
                   tableViewMode === mode.id
-                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
+                    ? `${tableModePill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13] font-bold`
                     : 'text-slate-700 dark:text-slate-300'
                 }`}
               >

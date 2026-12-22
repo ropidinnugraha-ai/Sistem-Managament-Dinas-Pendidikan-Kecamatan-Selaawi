@@ -44,6 +44,9 @@ import {
   sortDaftar1ItemsBySchool,
 } from '../utils/daftar1Template';
 import { getTodayIso } from '../utils/formatters';
+import { useDirectionalSlide } from '../hooks/useDirectionalSlide';
+import { useSlidingPill } from '../hooks/useSlidingPill';
+import { SlidingPillBackdrop } from './SlidingPill';
 import { Daftar1DetailModal, type Daftar1DetailTarget } from './Daftar1DetailModal';
 import { Daftar1EditModal } from './Daftar1EditModal';
 import { Daftar1GuruForm, Daftar1GuruTable } from './Daftar1GuruPanel';
@@ -631,6 +634,11 @@ export function Daftar1Section({
   const now = new Date();
   const [internalCategory, setInternalCategory] = useState<Daftar1Category>('siswa');
   const category = activeCategory ?? internalCategory;
+  const categorySlideClass = useDirectionalSlide(
+    category,
+    ['siswa', 'guru', 'tendik'] as const,
+    'subtab'
+  );
   const [bulanLabel, setBulanLabel] = useState(
     SISWA_BULAN_OPTIONS[now.getMonth()] ?? 'Januari'
   );
@@ -690,6 +698,16 @@ export function Daftar1Section({
   const [tableSearch, setTableSearch] = useState('');
   const [tableViewMode, setTableViewMode] = useState<TableViewMode>('lengkap');
   const [isTendikTableExpanded, setIsTendikTableExpanded] = useState(false);
+
+  const categoryPill = useSlidingPill<Daftar1Category>(category, [
+    daftar1SiswaList.length,
+    daftar1GuruList.length,
+    daftar1List.length,
+  ]);
+  const tendikTableModePill = useSlidingPill<TableViewMode>(
+    category === 'tendik' ? tableViewMode : null,
+    [category, isTendikTableExpanded]
+  );
 
   useEffect(() => {
     if (!isTendikTableExpanded) return;
@@ -938,18 +956,21 @@ export function Daftar1Section({
 
           {/* 3 Tombol Kategori Format Daftar 1 */}
           <div
+            ref={categoryPill.containerRef}
             role="tablist"
             aria-label="Kategori Format Daftar 1"
-            className="flex flex-wrap items-center gap-1.5 p-1 glass-inset rounded-xl self-start xl:self-center"
+            className="relative flex flex-wrap items-center gap-1.5 p-1 glass-inset rounded-xl self-start xl:self-center"
           >
+            <SlidingPillBackdrop pillStyle={categoryPill.pillStyle} roundedClass="rounded-lg" />
             <button
+              ref={categoryPill.setItemRef('siswa')}
               type="button"
               role="tab"
               aria-selected={category === 'siswa'}
               onClick={() => handleCategorySwitch('siswa')}
-              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
+              className={`relative z-10 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] inline-flex items-center gap-1.5 whitespace-nowrap ${
                 category === 'siswa'
-                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                  ? `${categoryPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                   : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -958,13 +979,14 @@ export function Daftar1Section({
             </button>
 
             <button
+              ref={categoryPill.setItemRef('guru')}
               type="button"
               role="tab"
               aria-selected={category === 'guru'}
               onClick={() => handleCategorySwitch('guru')}
-              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
+              className={`relative z-10 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] inline-flex items-center gap-1.5 whitespace-nowrap ${
                 category === 'guru'
-                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                  ? `${categoryPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                   : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -973,13 +995,14 @@ export function Daftar1Section({
             </button>
 
             <button
+              ref={categoryPill.setItemRef('tendik')}
               type="button"
               role="tab"
               aria-selected={category === 'tendik'}
               onClick={() => handleCategorySwitch('tendik')}
-              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
+              className={`relative z-10 min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] inline-flex items-center gap-1.5 whitespace-nowrap ${
                 category === 'tendik'
-                  ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                  ? `${categoryPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                   : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
               }`}
             >
@@ -1000,6 +1023,7 @@ export function Daftar1Section({
           </span>
         </div>
 
+        <div key={`form-${category}`} className={categorySlideClass}>
         {category === 'siswa' ? (
           <Daftar1SiswaForm
             assignedSchool={assignedSchool}
@@ -1037,9 +1061,11 @@ export function Daftar1Section({
             onNotify={onNotify}
           />
         )}
+        </div>
       </section>
 
       {/* Tabel Rekap Resmi Format Daftar 1 */}
+      <div key={`table-${category}`} className={categorySlideClass}>
       {category === 'siswa' ? (
         <Daftar1SiswaTable
           items={daftar1SiswaList}
@@ -1220,7 +1246,14 @@ export function Daftar1Section({
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 no-print">
-              <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl self-start">
+              <div
+                ref={tendikTableModePill.containerRef}
+                className="relative inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl self-start"
+              >
+                <SlidingPillBackdrop
+                  pillStyle={tendikTableModePill.pillStyle}
+                  roundedClass="rounded-lg"
+                />
                 {(
                   [
                     { id: 'lengkap', label: 'Format Lengkap' },
@@ -1232,11 +1265,12 @@ export function Daftar1Section({
                 ).map((mode) => (
                   <button
                     key={mode.id}
+                    ref={tendikTableModePill.setItemRef(mode.id)}
                     type="button"
                     onClick={() => setTableViewMode(mode.id)}
-                    className={`min-h-[30px] px-2.5 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+                    className={`relative z-10 min-h-[30px] px-2.5 py-1 text-xs font-medium rounded-lg transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] whitespace-nowrap ${
                       tableViewMode === mode.id
-                        ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13] font-bold'
+                        ? `${tendikTableModePill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13] font-bold`
                         : 'text-slate-700 dark:text-slate-300'
                     }`}
                   >
@@ -1982,6 +2016,7 @@ export function Daftar1Section({
         </section>
         </div>
       )}
+      </div>
 
       <Daftar1DetailModal
         detail={detailTarget}

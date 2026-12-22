@@ -25,6 +25,8 @@ import type {
   ApprovalStatus,
   SchoolChangeRequestRow,
 } from '../utils/supabaseMultiSchool';
+import { useSlidingPill } from '../hooks/useSlidingPill';
+import { SlidingPillBackdrop } from './SlidingPill';
 
 interface SchoolApprovalQueuePanelProps {
   isAdmin: boolean;
@@ -302,6 +304,13 @@ export function SchoolApprovalQueuePanel({
     }
     return { pending, approved, rejected, total: requests.length };
   }, [requests]);
+
+  const statusPill = useSlidingPill<'all' | ApprovalStatus>(statusFilter, [
+    counts.pending,
+    counts.approved,
+    counts.rejected,
+    counts.total,
+  ]);
 
   const schoolOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -602,7 +611,11 @@ export function SchoolApprovalQueuePanel({
 
         {/* Baris Filter */}
         <div className="px-5 py-3 border-b border-slate-200/75 dark:border-[#4B6073] flex flex-wrap items-center justify-between gap-3 bg-slate-100/45 dark:bg-[#10161C]/35 backdrop-blur-sm">
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl">
+          <div
+            ref={statusPill.containerRef}
+            className="relative inline-flex flex-wrap items-center gap-1 p-1 glass-inset rounded-xl"
+          >
+            <SlidingPillBackdrop pillStyle={statusPill.pillStyle} roundedClass="rounded-lg" />
             {(
               [
                 { id: 'pending', label: `Menunggu (${counts.pending})` },
@@ -613,11 +626,12 @@ export function SchoolApprovalQueuePanel({
             ).map((tab) => (
               <button
                 key={tab.id}
+                ref={statusPill.setItemRef(tab.id)}
                 type="button"
                 onClick={() => setStatusFilter(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] ${
                   statusFilter === tab.id
-                    ? 'glass-tab-active text-[#111418] dark:text-[#0B0F13]'
+                    ? `${statusPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
                     : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
                 }`}
               >
