@@ -15,12 +15,14 @@ import {
   Clock,
   GraduationCap,
   IdCard,
+  Inbox,
   ListChecks,
   Mail,
   Pencil,
   Pin,
   Plus,
   Search,
+  Send,
   StickyNote,
   Trash2,
   UserCheck,
@@ -483,52 +485,108 @@ export function DashboardView({
 
   // --- Rekap Surat ---
   const suratRecap = useMemo(() => {
+    const currentYear = todayIso.slice(0, 4);
+    const currentMonth = todayIso.slice(0, 7);
     let masuk = 0;
     let keluar = 0;
+    let bulanIniCount = 0;
+    let tahunIniCount = 0;
     for (const s of suratList) {
       if (s.jenis === 'masuk') masuk += 1;
       else keluar += 1;
+      if (s.tanggal.startsWith(currentMonth)) bulanIniCount += 1;
+      if (s.tanggal.startsWith(currentYear)) tahunIniCount += 1;
     }
-    const latest = [...suratList].sort((a, b) => b.tanggal.localeCompare(a.tanggal))[0] ?? null;
+    const sorted = [...suratList].sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+    const latest = sorted[0] ?? null;
+    const total = suratList.length;
+    const masukShare = total > 0 ? Math.round((masuk / total) * 100) : 0;
+    const keluarShare = total > 0 ? 100 - masukShare : 0;
     return {
-      total: suratList.length,
+      total,
       masuk,
       keluar,
+      masukShare,
+      keluarShare,
+      bulanIniCount,
+      tahunIniCount,
+      currentYear,
       latest,
+      recentList: sorted.slice(0, 3),
     };
-  }, [suratList]);
+  }, [suratList, todayIso]);
 
   // --- Rekap Daftar 1 ---
   const daftar1Recap = useMemo(() => {
+    const reportedSchools = new Set<string>();
+    const trackSchool = (name?: string) => {
+      const normalized = (name ?? '').trim().toLowerCase();
+      if (normalized) reportedSchools.add(normalized);
+    };
+
     let totalSiswa = 0;
+    let siswaL = 0;
+    let siswaP = 0;
     let totalRombel = 0;
     for (const row of daftar1SiswaList) {
+      trackSchool(row.namaSekolah);
       const sub = computeDaftar1SiswaSubtotals(row);
       totalSiswa += sub.kelasTotal;
+      siswaL += sub.kelasJml.l;
+      siswaP += sub.kelasJml.p;
       totalRombel += sub.rombelJml;
     }
 
     let totalGuru = 0;
+    let guruAsn = 0;
+    let guruNonAsn = 0;
     for (const row of daftar1GuruList) {
+      trackSchool(row.namaSekolah);
       const sub = computeDaftar1GuruSubtotals(row);
       totalGuru += sub.totalGuru;
+      guruAsn += sub.asnJml.l + sub.asnJml.p;
+      guruNonAsn += sub.nonAsnJml.l + sub.nonAsnJml.p;
     }
 
     let totalTendik = 0;
+    let tendikAsn = 0;
+    let tendikNonAsn = 0;
     for (const row of daftar1List) {
+      trackSchool(row.namaSekolah);
       const sub = computeDaftar1RowSubtotals(row);
       totalTendik += sub.totalTendik;
+      tendikAsn += sub.asnJml.l + sub.asnJml.p;
+      tendikNonAsn += sub.nonAsnJml.l + sub.nonAsnJml.p;
     }
+
+    const siswaLShare = totalSiswa > 0 ? Math.round((siswaL / totalSiswa) * 100) : 0;
+    const guruAsnShare = totalGuru > 0 ? Math.round((guruAsn / totalGuru) * 100) : 0;
+    const tendikAsnShare = totalTendik > 0 ? Math.round((tendikAsn / totalTendik) * 100) : 0;
+    const filledCategories =
+      (daftar1SiswaList.length > 0 ? 1 : 0) +
+      (daftar1GuruList.length > 0 ? 1 : 0) +
+      (daftar1List.length > 0 ? 1 : 0);
 
     return {
       totalEntri: daftar1SiswaList.length + daftar1GuruList.length + daftar1List.length,
       siswaSekolah: daftar1SiswaList.length,
       totalSiswa,
+      siswaL,
+      siswaP,
+      siswaLShare,
       totalRombel,
       guruSekolah: daftar1GuruList.length,
       totalGuru,
+      guruAsn,
+      guruNonAsn,
+      guruAsnShare,
       tendikSekolah: daftar1List.length,
       totalTendik,
+      tendikAsn,
+      tendikNonAsn,
+      tendikAsnShare,
+      reportedSchoolsCount: reportedSchools.size,
+      filledCategories,
     };
   }, [daftar1SiswaList, daftar1GuruList, daftar1List]);
 
@@ -1630,15 +1688,15 @@ export function DashboardView({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5">
         {/* Rekap Surat */}
         <article className="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4">
-          <div className="space-y-2.5 sm:space-y-3">
+          <div className="space-y-3">
             <div className="flex items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                   Administrasi · Surat
                 </p>
                 <div className="mt-1 flex items-baseline gap-2">
                   <span className="font-mono font-bold text-xl sm:text-3xl text-black dark:text-white tabular-nums">
-                    {suratRecap.total}
+                    {suratRecap.total.toLocaleString('id-ID')}
                   </span>
                   <span className="text-xs text-slate-600 dark:text-slate-300">
                     arsip surat
@@ -1650,36 +1708,139 @@ export function DashboardView({
               </span>
             </div>
 
-            <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] grid grid-cols-2 gap-3 text-xs">
-              <div>
-                <span className="text-slate-600 dark:text-slate-400">Surat Masuk</span>
-                <p className="font-mono font-semibold text-sm text-black dark:text-white tabular-nums mt-0.5">
-                  {suratRecap.masuk}
+            {/* Proporsi Surat Masuk & Keluar */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-medium text-slate-600 dark:text-slate-400">
+                  Komposisi Surat
+                </span>
+                <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                  {suratRecap.masukShare}% Masuk · {suratRecap.keluarShare}% Keluar
+                </span>
+              </div>
+              <div className="h-3 w-full rounded-full bg-slate-200 dark:bg-[#1E2A35] border-2 border-[#111418] dark:border-[#5C758C] overflow-hidden flex shadow-[1px_2px_0_#111418] dark:shadow-[1px_2px_0_#040608]">
+                {suratRecap.total > 0 && (
+                  <>
+                    <div
+                      className="h-full bg-[#0A7B8A] dark:bg-[#4BE3F2] transition-all duration-300"
+                      style={{ width: `${suratRecap.masukShare}%` }}
+                      title={`Surat Masuk: ${suratRecap.masuk} (${suratRecap.masukShare}%)`}
+                    />
+                    <div
+                      className="h-full bg-[#F2B880] transition-all duration-300"
+                      style={{ width: `${suratRecap.keluarShare}%` }}
+                      title={`Surat Keluar: ${suratRecap.keluar} (${suratRecap.keluarShare}%)`}
+                    />
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* 4 Ringkasan Statistik */}
+            <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] grid grid-cols-2 gap-2 text-xs">
+              <div className="glass-inset rounded-xl p-2.5 min-w-0">
+                <span className="flex items-center gap-1 text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate">
+                  <span className="w-2 h-2 rounded-full bg-[#0A7B8A] dark:bg-[#4BE3F2] shrink-0" aria-hidden="true" />
+                  <span>Surat Masuk</span>
+                </span>
+                <p className="font-mono font-bold text-sm text-[#075A66] dark:text-[#4BE3F2] tabular-nums mt-0.5">
+                  {suratRecap.masuk.toLocaleString('id-ID')}
                 </p>
               </div>
-              <div>
-                <span className="text-slate-600 dark:text-slate-400">Surat Keluar</span>
-                <p className="font-mono font-semibold text-sm text-black dark:text-white tabular-nums mt-0.5">
-                  {suratRecap.keluar}
+              <div className="glass-inset rounded-xl p-2.5 min-w-0">
+                <span className="flex items-center gap-1 text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate">
+                  <span className="w-2 h-2 rounded-full bg-[#F2B880] shrink-0" aria-hidden="true" />
+                  <span>Surat Keluar</span>
+                </span>
+                <p className="font-mono font-bold text-sm text-amber-700 dark:text-[#F6CFA5] tabular-nums mt-0.5">
+                  {suratRecap.keluar.toLocaleString('id-ID')}
+                </p>
+              </div>
+              <div className="glass-inset rounded-xl p-2.5 min-w-0">
+                <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate">
+                  Bulan Ini
+                </span>
+                <p className="font-mono font-bold text-sm text-black dark:text-white tabular-nums mt-0.5">
+                  {suratRecap.bulanIniCount.toLocaleString('id-ID')}
+                </p>
+              </div>
+              <div className="glass-inset rounded-xl p-2.5 min-w-0">
+                <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate">
+                  Tahun {suratRecap.currentYear}
+                </span>
+                <p className="font-mono font-bold text-sm text-black dark:text-white tabular-nums mt-0.5">
+                  {suratRecap.tahunIniCount.toLocaleString('id-ID')}
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
-              {suratRecap.latest
-                ? `Terbaru: ${suratRecap.latest.nomorSurat} · ${suratRecap.latest.perihal}`
-                : 'Belum ada surat masuk atau keluar tercatat.'}
-            </p>
+            {/* Daftar Arsip Surat Terbaru */}
+            <div className="space-y-1.5">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Surat Terbaru
+              </p>
+              {suratRecap.recentList.length > 0 ? (
+                <div className="space-y-1.5">
+                  {suratRecap.recentList.map((item) => {
+                    const isMasuk = item.jenis === 'masuk';
+                    return (
+                      <div
+                        key={item.id}
+                        className="glass-inset rounded-xl px-2.5 py-2 flex items-center gap-2 min-w-0"
+                      >
+                        <span
+                          className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                            isMasuk
+                              ? 'bg-[#0A7B8A]/12 text-[#075A66] dark:bg-[#4BE3F2]/15 dark:text-[#4BE3F2]'
+                              : 'bg-amber-500/15 text-amber-700 dark:text-[#F6CFA5]'
+                          }`}
+                        >
+                          {isMasuk ? (
+                            <Inbox className="w-3.5 h-3.5" aria-hidden="true" />
+                          ) : (
+                            <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                            {item.perihal || '(Tanpa perihal)'}
+                          </p>
+                          <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate tabular-nums">
+                            {item.nomorSurat} · {formatTanggalIndo(item.tanggal)}
+                          </p>
+                        </div>
+                        <span
+                          className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md shrink-0 ${
+                            isMasuk
+                              ? 'bg-[#0A7B8A]/12 text-[#075A66] dark:bg-[#4BE3F2]/15 dark:text-[#4BE3F2]'
+                              : 'bg-amber-500/15 text-amber-800 dark:text-[#F6CFA5]'
+                          }`}
+                        >
+                          {isMasuk ? 'Masuk' : 'Keluar'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="glass-inset rounded-xl p-3 flex items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400">
+                  <Mail className="w-4 h-4 shrink-0 text-[#0A7B8A]/70 dark:text-[#4BE3F2]/70" aria-hidden="true" />
+                  <span className="leading-snug">
+                    Belum ada surat masuk atau keluar tercatat.
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] flex items-center justify-between">
-            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+          <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] flex items-center justify-between gap-2">
+            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums truncate">
               {suratRecap.latest ? formatTanggalIndo(suratRecap.latest.tanggal) : 'Siap dicatat'}
             </span>
             <button
               type="button"
               onClick={() => onOpenAdministrasi('surat')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#075A66] dark:text-[#4BE3F2] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#075A66] dark:text-[#4BE3F2] hover:underline shrink-0"
             >
               <span>Kelola Surat</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1691,39 +1852,154 @@ export function DashboardView({
         <article className="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4">
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                   Administrasi · Daftar 1
                 </p>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <span className="font-mono font-bold text-xl sm:text-3xl text-black dark:text-white tabular-nums">
+                    {daftar1Recap.totalSiswa.toLocaleString('id-ID')}
+                  </span>
+                  <span className="text-xs text-slate-600 dark:text-slate-300">
+                    siswa aktif
+                  </span>
+                </div>
               </div>
               <span className="w-9 h-9 rounded-xl glass-inset flex items-center justify-center shrink-0">
                 <ListChecks className="w-4 h-4 text-violet-600 dark:text-[#F2B880]" aria-hidden="true" />
               </span>
             </div>
 
-            <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] space-y-1.5 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-600 dark:text-slate-300">Siswa</span>
-                <span className="font-mono font-medium text-black dark:text-white tabular-nums">
-                  {daftar1Recap.totalSiswa} siswa
-                </span>
+            {/* Distribusi Visual Siswa, Guru, & Tendik */}
+            <div className="space-y-2">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-medium text-slate-600 dark:text-slate-400">
+                    Siswa (L / P)
+                  </span>
+                  <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                    {daftar1Recap.siswaL.toLocaleString('id-ID')} L · {daftar1Recap.siswaP.toLocaleString('id-ID')} P
+                  </span>
+                </div>
+                <div className="h-2.5 w-full rounded-full bg-slate-200 dark:bg-[#1E2A35] border border-[#111418] dark:border-[#5C758C] overflow-hidden flex">
+                  {daftar1Recap.totalSiswa > 0 && (
+                    <>
+                      <div
+                        className="h-full bg-[#0A7B8A] dark:bg-[#4BE3F2]"
+                        style={{ width: `${daftar1Recap.siswaLShare}%` }}
+                      />
+                      <div
+                        className="h-full bg-[#F2B880]"
+                        style={{ width: `${100 - daftar1Recap.siswaLShare}%` }}
+                      />
+                    </>
+                  )}
+                </div>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-600 dark:text-slate-300">Guru / Pendidik</span>
-                <span className="font-mono font-medium text-black dark:text-white tabular-nums">
-                  {daftar1Recap.totalGuru} guru
-                </span>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-medium text-slate-600 dark:text-slate-400">
+                    Guru (ASN / Non)
+                  </span>
+                  <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                    {daftar1Recap.guruAsn.toLocaleString('id-ID')} ASN · {daftar1Recap.guruNonAsn.toLocaleString('id-ID')} Non
+                  </span>
+                </div>
+                <div className="h-2.5 w-full rounded-full bg-slate-200 dark:bg-[#1E2A35] border border-[#111418] dark:border-[#5C758C] overflow-hidden flex">
+                  {daftar1Recap.totalGuru > 0 && (
+                    <>
+                      <div
+                        className="h-full bg-emerald-500 dark:bg-emerald-400"
+                        style={{ width: `${daftar1Recap.guruAsnShare}%` }}
+                      />
+                      <div
+                        className="h-full bg-slate-400 dark:bg-slate-500"
+                        style={{ width: `${100 - daftar1Recap.guruAsnShare}%` }}
+                      />
+                    </>
+                  )}
+                </div>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-600 dark:text-slate-300">Non Guru / Tendik</span>
-                <span className="font-mono font-medium text-black dark:text-white tabular-nums">
-                  {daftar1Recap.totalTendik} org
-                </span>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-medium text-slate-600 dark:text-slate-400">
+                    Tendik (ASN / Non)
+                  </span>
+                  <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                    {daftar1Recap.tendikAsn.toLocaleString('id-ID')} ASN · {daftar1Recap.tendikNonAsn.toLocaleString('id-ID')} Non
+                  </span>
+                </div>
+                <div className="h-2.5 w-full rounded-full bg-slate-200 dark:bg-[#1E2A35] border border-[#111418] dark:border-[#5C758C] overflow-hidden flex">
+                  {daftar1Recap.totalTendik > 0 && (
+                    <>
+                      <div
+                        className="h-full bg-violet-500 dark:bg-violet-400"
+                        style={{ width: `${daftar1Recap.tendikAsnShare}%` }}
+                      />
+                      <div
+                        className="h-full bg-slate-400 dark:bg-slate-500"
+                        style={{ width: `${100 - daftar1Recap.tendikAsnShare}%` }}
+                      />
+                    </>
+                  )}
+                </div>
               </div>
+            </div>
+
+            {/* 4 Ringkasan Statistik */}
+            <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] grid grid-cols-2 gap-2 text-xs">
+              <div className="glass-inset rounded-xl p-2.5 min-w-0">
+                <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate">
+                  Total Rombel
+                </span>
+                <p className="font-mono font-bold text-sm text-black dark:text-white tabular-nums mt-0.5">
+                  {daftar1Recap.totalRombel.toLocaleString('id-ID')}
+                </p>
+              </div>
+              <div className="glass-inset rounded-xl p-2.5 min-w-0">
+                <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate">
+                  Guru / Pendidik
+                </span>
+                <p className="font-mono font-bold text-sm text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
+                  {daftar1Recap.totalGuru.toLocaleString('id-ID')}
+                </p>
+              </div>
+              <div className="glass-inset rounded-xl p-2.5 min-w-0">
+                <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate">
+                  Non Guru / Tendik
+                </span>
+                <p className="font-mono font-bold text-sm text-violet-700 dark:text-violet-300 tabular-nums mt-0.5">
+                  {daftar1Recap.totalTendik.toLocaleString('id-ID')}
+                </p>
+              </div>
+              <div className="glass-inset rounded-xl p-2.5 min-w-0">
+                <span className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate">
+                  {assignedSchool ? 'Kelengkapan' : 'Sekolah Terdata'}
+                </span>
+                <p className="font-mono font-bold text-sm text-[#075A66] dark:text-[#4BE3F2] tabular-nums mt-0.5">
+                  {assignedSchool
+                    ? `${daftar1Recap.filledCategories}/3`
+                    : `${daftar1Recap.reportedSchoolsCount}/${schools.length}`}
+                </p>
+              </div>
+            </div>
+
+            {/* Ringkasan Cakupan Entri */}
+            <div className="glass-inset rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+              <span className="text-slate-600 dark:text-slate-300 font-medium truncate">
+                {assignedSchool
+                  ? 'Laporan Daftar 1 Sekolah'
+                  : `Entri Laporan (${daftar1Recap.totalEntri} baris)`}
+              </span>
+              <span className="font-mono font-semibold text-slate-800 dark:text-slate-100 tabular-nums shrink-0">
+                {daftar1Recap.siswaSekolah}S · {daftar1Recap.guruSekolah}G · {daftar1Recap.tendikSekolah}T
+              </span>
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] flex items-center justify-between">
+          <div className="pt-3 border-t border-slate-200 dark:border-[#4B6073] flex items-center justify-between gap-2">
             <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums truncate">
               {assignedSchool
                 ? `${daftar1Recap.totalRombel} rombel · ${assignedSchool}`
