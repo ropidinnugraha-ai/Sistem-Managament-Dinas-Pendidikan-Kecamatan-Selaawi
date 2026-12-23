@@ -604,7 +604,7 @@ export function LoginScreen({
       </div>
 
       <footer className="relative z-10 pt-3 pb-1 text-center">
-        <p className="text-xs text-slate-600 dark:text-slate-400">
+        <p className="text-xs font-medium text-slate-700 dark:text-slate-300 drop-shadow-[0_1px_1px_rgba(255,255,255,0.65)] dark:drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]">
           © 2026 Anamsel Creative Studio. All rights reserved.
         </p>
       </footer>

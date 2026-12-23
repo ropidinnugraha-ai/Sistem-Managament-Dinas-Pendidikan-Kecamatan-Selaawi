@@ -44,6 +44,7 @@ import type {
 } from '../utils/excelImport';
 import { processImageFile } from '../utils/authStorage';
 import {
+  DEFAULT_LOGIN_BACKGROUND_URL,
   createDefaultLayerConfig,
   loadBackgroundSettings,
   processBackgroundImageFile,
@@ -574,7 +575,9 @@ export function SettingsView({
     if (persistBgSettings(nextSettings)) {
       setBgSettings(nextSettings);
       onNotify(
-        `Background ${bgTarget === 'page' ? 'Halaman' : 'Layar Login'} dikembalikan ke tema bawaan Obsidian & Ember.`,
+        bgTarget === 'login'
+          ? 'Background Layar Login dikembalikan ke foto gedung bawaan.'
+          : 'Background Halaman dikembalikan ke tema bawaan Obsidian & Ember.',
         'success'
       );
     }
@@ -1454,6 +1457,10 @@ export function SettingsView({
                     draggable={false}
                     className={`pointer-events-none absolute inset-0 w-full h-full ${
                       activeBg.fitMode === 'contain' ? 'object-contain' : 'object-cover'
+                    } ${
+                      bgTarget === 'login' && activeBg.imageDataUrl === DEFAULT_LOGIN_BACKGROUND_URL
+                        ? 'object-[50%_70%]'
+                        : 'object-center'
                     }`}
                     style={{
                       opacity: activeBg.opacity / 100,
@@ -1541,16 +1548,29 @@ export function SettingsView({
                   </span>
                 </button>
 
-                {activeBg.imageDataUrl && (
-                  <button
-                    type="button"
-                    onClick={handleResetBgDefault}
-                    className="min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 border border-rose-500/30 hover:bg-rose-500/10 inline-flex items-center gap-1.5 transition-colors"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Hapus &amp; Pakai Default Obsidian</span>
-                  </button>
-                )}
+                {activeBg.imageDataUrl &&
+                  !(
+                    bgTarget === 'login' &&
+                    activeBg.imageDataUrl === DEFAULT_LOGIN_BACKGROUND_URL &&
+                    activeBg.opacity === 40 &&
+                    activeBg.zoom === 100 &&
+                    activeBg.offsetX === 0 &&
+                    activeBg.offsetY === 0 &&
+                    activeBg.fitMode === 'cover'
+                  ) && (
+                    <button
+                      type="button"
+                      onClick={handleResetBgDefault}
+                      className="min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 border border-rose-500/30 hover:bg-rose-500/10 inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>
+                        {bgTarget === 'login'
+                          ? 'Kembalikan ke Foto Bawaan'
+                          : 'Hapus & Pakai Default Obsidian'}
+                      </span>
+                    </button>
+                  )}
               </div>
             </div>
 

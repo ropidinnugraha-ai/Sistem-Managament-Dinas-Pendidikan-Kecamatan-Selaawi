@@ -17,6 +17,9 @@ export interface AppBackgroundSettings {
 
 export const BACKGROUND_SETTINGS_STORAGE_KEY = 'catatan_keuangan_backgrounds_v1';
 export const BACKGROUND_UPDATED_EVENT = 'background-settings-updated';
+export const DEFAULT_LOGIN_BACKGROUND_URL =
+  '/assets/aistudio/Building_with_emblem_and_flag_banner_ba2eeda2.png';
+export const DEFAULT_LOGIN_BACKGROUND_OPACITY = 40;
 
 const IDB_NAME = 'CatatanKeuanganSelaawiDB';
 const IDB_VERSION = 1;
@@ -28,12 +31,12 @@ let bgHydrationStarted = false;
 
 export function createDefaultLayerConfig(target: BackgroundTarget): BackgroundLayerConfig {
   return {
-    imageDataUrl: '',
+    imageDataUrl: target === 'login' ? DEFAULT_LOGIN_BACKGROUND_URL : '',
     fitMode: 'cover',
     zoom: 100,
     offsetX: 0,
     offsetY: 0,
-    opacity: target === 'login' ? 55 : 45,
+    opacity: target === 'login' ? DEFAULT_LOGIN_BACKGROUND_OPACITY : 45,
   };
 }
 
@@ -57,18 +60,25 @@ function normalizeLayerConfig(
   const def = createDefaultLayerConfig(target);
   if (!raw || typeof raw !== 'object') return def;
   const obj = raw as Record<string, unknown>;
-  const imageDataUrl =
+  const rawImageUrl =
     typeof obj.imageDataUrl === 'string' &&
-    (obj.imageDataUrl.startsWith('data:image/') || obj.imageDataUrl.startsWith('http'))
+    (obj.imageDataUrl.startsWith('data:image/') ||
+      obj.imageDataUrl.startsWith('http') ||
+      obj.imageDataUrl.startsWith('/'))
       ? obj.imageDataUrl
       : '';
+  const imageDataUrl = rawImageUrl || def.imageDataUrl;
+  const opacity =
+    target === 'login' && !rawImageUrl
+      ? def.opacity
+      : clamp(obj.opacity, 5, 100, def.opacity);
   return {
     imageDataUrl,
     fitMode: obj.fitMode === 'contain' ? 'contain' : 'cover',
     zoom: clamp(obj.zoom, 50, 250, def.zoom),
     offsetX: clamp(obj.offsetX, -50, 50, def.offsetX),
     offsetY: clamp(obj.offsetY, -50, 50, def.offsetY),
-    opacity: clamp(obj.opacity, 5, 100, def.opacity),
+    opacity,
   };
 }
 

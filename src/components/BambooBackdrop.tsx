@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   BACKGROUND_UPDATED_EVENT,
+  DEFAULT_LOGIN_BACKGROUND_URL,
   loadBackgroundSettings,
   type BackgroundLayerConfig,
   type BackgroundTarget,
@@ -46,6 +47,8 @@ export function BambooBackdrop({
   }, [target, previewOverride]);
 
   const hasCustomImage = Boolean(layer.imageDataUrl);
+  const isDefaultLoginBuilding =
+    target === 'login' && layer.imageDataUrl === DEFAULT_LOGIN_BACKGROUND_URL;
 
   return (
     <div
@@ -54,19 +57,30 @@ export function BambooBackdrop({
         forceDark ? 'bg-[#0E1318]' : 'bg-[#EFEFEF] dark:bg-[#0E1318]'
       }`}
     >
-      {/* Foto Background Kustom jika diunggah */}
+      {/* Foto Background Kustom / Bawaan Login */}
       {hasCustomImage && (
         <img
           src={layer.imageDataUrl}
           alt=""
           className={`absolute inset-0 w-full h-full select-none ${
             layer.fitMode === 'contain' ? 'object-contain' : 'object-cover'
-          }`}
+          } ${isDefaultLoginBuilding ? 'object-[50%_70%]' : 'object-center'}`}
           style={{
             opacity: Math.max(0, Math.min(100, layer.opacity)) / 100,
             transform: `translate(${layer.offsetX}%, ${layer.offsetY}%) scale(${layer.zoom / 100})`,
             transformOrigin: 'center center',
           }}
+        />
+      )}
+
+      {/* Lapisan gradasi halus khusus layar login agar logo, kartu, dan teks tetap tajam terbaca */}
+      {hasCustomImage && target === 'login' && (
+        <div
+          className={
+            forceDark
+              ? 'absolute inset-0 bg-gradient-to-b from-[#0E1318]/55 via-[#0E1318]/20 to-[#0E1318]/65'
+              : 'absolute inset-0 bg-gradient-to-b from-[#EFEFEF]/50 via-[#EFEFEF]/18 to-[#EFEFEF]/55 dark:from-[#0E1318]/55 dark:via-[#0E1318]/20 dark:to-[#0E1318]/65'
+          }
         />
       )}
 
