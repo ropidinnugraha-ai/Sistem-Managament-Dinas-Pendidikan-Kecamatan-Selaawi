@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import type { MediaItem, SchoolItem, Transaction } from '../types/finance';
 import {
   canonicalizeSchoolName,
@@ -6,6 +5,23 @@ import {
   MASTER_KORAN_SEKOLAH,
   normalizeSchoolKey,
 } from './masterKoranSekolah';
+import {
+  findDuplicatePemasukanGroups,
+  findDuplicatePengeluaranGroups,
+  getPemasukanSignature,
+  getPengeluaranSignature,
+  type DuplicateTransactionGroup,
+} from './rekapDuplicateDetection';
+import { exportRekapKoranWorkbook } from './rekapWorkbookExport';
+
+export {
+  exportRekapKoranWorkbook,
+  findDuplicatePemasukanGroups,
+  findDuplicatePengeluaranGroups,
+  getPemasukanSignature,
+  getPengeluaranSignature,
+  type DuplicateTransactionGroup,
+};
 
 export const REKAP_KORAN_STORAGE_KEY = 'catatan_keuangan_rekap_koran_v1';
 export const REKAP_KORAN_YEAR_MAP_KEY = 'catatan_keuangan_rekap_koran_by_year_v1';
@@ -13,305 +29,64 @@ export const REKAP_KORAN_UPDATED_EVENT = 'rekap-koran-updated';
 
 export const AVAILABLE_REKAP_YEARS = [2024, 2025, 2026, 2027, 2028, 2029, 2030] as const;
 
-export const MONTH_KEYS = [
-  'jan',
-  'feb',
-  'mar',
-  'apr',
-  'mei',
-  'jun',
-  'jul',
-  'agu',
-  'sep',
-  'okt',
-  'nov',
-  'des',
-] as const;
+import {
+  MONTH_FULL_LABELS,
+  MONTH_KEYS,
+  MONTH_LABELS,
+  TEXT_TO_MONTH_KEY,
+  computeMonthlyColumnTotals,
+  computeRekapArrearsSummary,
+  computeRekapKoranSummary,
+  computeRowArrears,
+  createEmptyMonthlyAmounts,
+  formatTanggalHariIndo,
+  getRekapDueMonthKeys,
+  parseIndoTanggalToIso,
+  parseItemDateMeta,
+  parseMonthKeysFromText,
+  splitAmountAcrossMonths,
+  sumMonthlyAmounts,
+  type ArrearsStatus,
+  type MonthKey,
+  type MonthlyAmounts,
+  type RekapArrearsSummary,
+  type RekapKoranState,
+  type RekapKoranSummary,
+  type RekapPemasukanItem,
+  type RekapPembayaranKoranRow,
+  type RekapPenerimaanSdRow,
+  type RekapPengeluaranItem,
+  type RowArrearsInfo,
+} from './rekapCalculations';
 
-export type MonthKey = (typeof MONTH_KEYS)[number];
-
-export const MONTH_LABELS: Record<MonthKey, string> = {
-  jan: 'Jan',
-  feb: 'Feb',
-  mar: 'Mar',
-  apr: 'Apr',
-  mei: 'Mei',
-  jun: 'Jun',
-  jul: 'Jul',
-  agu: 'Agu',
-  sep: 'Sep',
-  okt: 'Okt',
-  nov: 'Nov',
-  des: 'Des',
+export {
+  MONTH_FULL_LABELS,
+  MONTH_KEYS,
+  MONTH_LABELS,
+  computeMonthlyColumnTotals,
+  computeRekapArrearsSummary,
+  computeRekapKoranSummary,
+  computeRowArrears,
+  createEmptyMonthlyAmounts,
+  formatTanggalHariIndo,
+  getRekapDueMonthKeys,
+  parseIndoTanggalToIso,
+  parseItemDateMeta,
+  parseMonthKeysFromText,
+  splitAmountAcrossMonths,
+  sumMonthlyAmounts,
+  type ArrearsStatus,
+  type MonthKey,
+  type MonthlyAmounts,
+  type RekapArrearsSummary,
+  type RekapKoranState,
+  type RekapKoranSummary,
+  type RekapPemasukanItem,
+  type RekapPembayaranKoranRow,
+  type RekapPenerimaanSdRow,
+  type RekapPengeluaranItem,
+  type RowArrearsInfo,
 };
-
-export const MONTH_FULL_LABELS: Record<MonthKey, string> = {
-  jan: 'Januari',
-  feb: 'Februari',
-  mar: 'Maret',
-  apr: 'April',
-  mei: 'Mei',
-  jun: 'Juni',
-  jul: 'Juli',
-  agu: 'Agustus',
-  sep: 'September',
-  okt: 'Oktober',
-  nov: 'November',
-  des: 'Desember',
-};
-
-export type MonthlyAmounts = Record<MonthKey, number>;
-
-export interface RekapPemasukanItem {
-  id: string;
-  tanggal: string;
-  category: string;
-  pemasukan: number;
-  keterangan: string;
-}
-
-export interface RekapPengeluaranItem {
-  id: string;
-  tanggal: string;
-  category: string;
-  pengeluaran: number;
-  keterangan: string;
-}
-
-export interface RekapPenerimaanSdRow {
-  id: string;
-  namaSekolah: string;
-  tarifBulanan: number;
-  bulan: MonthlyAmounts;
-  keterangan: string;
-}
-
-export interface RekapPembayaranKoranRow {
-  id: string;
-  namaMedia: string;
-  namaPetugas?: string;
-  tarifBulanan: number;
-  bulan: MonthlyAmounts;
-  keterangan: string;
-}
-
-export interface RekapKoranState {
-  tahun: number;
-  rincianPemasukan: RekapPemasukanItem[];
-  rincianPengeluaran: RekapPengeluaranItem[];
-  penerimaanSd: RekapPenerimaanSdRow[];
-  pembayaranKoran: RekapPembayaranKoranRow[];
-}
-
-export interface RekapKoranSummary {
-  totalPenerimaanSd: number; // =SUM('Rekap Penerimaan SD'!Jumlah)
-  totalPembayaranKoran: number; // =SUM('Rekap Pembayaran Koran'!Jumlah)
-  selisihKeseluruhan: number; // = Total Penerimaan - Total Pembayaran
-  subtotalPemasukan: number; // =SUM(Rincian Pemasukan)
-  subtotalPengeluaran: number; // =SUM(Rincian Pengeluaran)
-  selisihRincian: number; // = Subtotal Pemasukan - Subtotal Pengeluaran
-}
-
-export function createEmptyMonthlyAmounts(): MonthlyAmounts {
-  return {
-    jan: 0,
-    feb: 0,
-    mar: 0,
-    apr: 0,
-    mei: 0,
-    jun: 0,
-    jul: 0,
-    agu: 0,
-    sep: 0,
-    okt: 0,
-    nov: 0,
-    des: 0,
-  };
-}
-
-export function sumMonthlyAmounts(bulan: MonthlyAmounts): number {
-  return MONTH_KEYS.reduce((acc, key) => acc + (Number(bulan[key]) || 0), 0);
-}
-
-export function computeMonthlyColumnTotals(
-  rows: Array<{ bulan: MonthlyAmounts }>
-): { perMonth: MonthlyAmounts; grandTotal: number } {
-  const perMonth = createEmptyMonthlyAmounts();
-  for (const row of rows) {
-    for (const key of MONTH_KEYS) {
-      perMonth[key] += Number(row.bulan[key]) || 0;
-    }
-  }
-  const grandTotal = sumMonthlyAmounts(perMonth);
-  return { perMonth, grandTotal };
-}
-
-export function computeRekapKoranSummary(state: RekapKoranState): RekapKoranSummary {
-  const totalPenerimaanSd = state.penerimaanSd.reduce(
-    (sum, row) => sum + sumMonthlyAmounts(row.bulan),
-    0
-  );
-  const totalPembayaranKoran = state.pembayaranKoran.reduce(
-    (sum, row) => sum + sumMonthlyAmounts(row.bulan),
-    0
-  );
-  const selisihKeseluruhan = totalPenerimaanSd - totalPembayaranKoran;
-
-  const subtotalPemasukan = state.rincianPemasukan.reduce(
-    (sum, item) => sum + (Number(item.pemasukan) || 0),
-    0
-  );
-  const subtotalPengeluaran = state.rincianPengeluaran.reduce(
-    (sum, item) => sum + (Number(item.pengeluaran) || 0),
-    0
-  );
-  const selisihRincian = subtotalPemasukan - subtotalPengeluaran;
-
-  return {
-    totalPenerimaanSd,
-    totalPembayaranKoran,
-    selisihKeseluruhan,
-    subtotalPemasukan,
-    subtotalPengeluaran,
-    selisihRincian,
-  };
-}
-
-export type ArrearsStatus = 'lunas' | 'belum' | 'kurang';
-
-export interface RowArrearsInfo {
-  status: ArrearsStatus;
-  tunggakan: number;
-  unpaidMonths: MonthKey[];
-  partialMonths: MonthKey[];
-  paidMonths: MonthKey[];
-}
-
-export interface RekapArrearsSummary {
-  checkMonthKeys: MonthKey[];
-  unpaidRowCount: number;
-  partialRowCount: number;
-  arrearsRowCount: number;
-  paidRowCount: number;
-  totalTunggakan: number;
-  byRowId: Record<string, RowArrearsInfo>;
-}
-
-export function getRekapDueMonthKeys(
-  rows: Array<{ bulan: MonthlyAmounts }>,
-  tahun: number,
-  filterBulan: 'semua' | MonthKey = 'semua'
-): MonthKey[] {
-  if (filterBulan !== 'semua') {
-    return [filterBulan];
-  }
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonthIdx = now.getMonth();
-
-  let latestActiveIdx = -1;
-  MONTH_KEYS.forEach((key, idx) => {
-    if (rows.some((r) => (Number(r.bulan[key]) || 0) > 0)) {
-      latestActiveIdx = idx;
-    }
-  });
-
-  if (tahun === currentYear) {
-    latestActiveIdx = Math.max(latestActiveIdx, currentMonthIdx);
-  } else if (latestActiveIdx < 0) {
-    if (tahun < currentYear) {
-      latestActiveIdx = MONTH_KEYS.length - 1;
-    } else {
-      return [];
-    }
-  }
-
-  return MONTH_KEYS.slice(0, latestActiveIdx + 1);
-}
-
-export function computeRowArrears(
-  row: { tarifBulanan: number; bulan: MonthlyAmounts },
-  checkMonthKeys: MonthKey[]
-): RowArrearsInfo {
-  const tarif = Math.max(0, Number(row.tarifBulanan) || 0);
-  const unpaidMonths: MonthKey[] = [];
-  const partialMonths: MonthKey[] = [];
-  const paidMonths: MonthKey[] = [];
-
-  if (checkMonthKeys.length === 0 || tarif <= 0) {
-    for (const k of checkMonthKeys) {
-      if ((Number(row.bulan[k]) || 0) > 0) paidMonths.push(k);
-    }
-    return {
-      status: 'lunas',
-      tunggakan: 0,
-      unpaidMonths,
-      partialMonths,
-      paidMonths,
-    };
-  }
-
-  let tunggakan = 0;
-  for (const key of checkMonthKeys) {
-    const paid = Math.max(0, Number(row.bulan[key]) || 0);
-    if (paid === 0) {
-      unpaidMonths.push(key);
-      tunggakan += tarif;
-    } else if (paid < tarif) {
-      partialMonths.push(key);
-      tunggakan += tarif - paid;
-    } else {
-      paidMonths.push(key);
-    }
-  }
-
-  let status: ArrearsStatus = 'lunas';
-  if (tunggakan > 0) {
-    status = unpaidMonths.length === checkMonthKeys.length ? 'belum' : 'kurang';
-  }
-
-  return {
-    status,
-    tunggakan,
-    unpaidMonths,
-    partialMonths,
-    paidMonths,
-  };
-}
-
-export function computeRekapArrearsSummary<
-  T extends { id: string; tarifBulanan: number; bulan: MonthlyAmounts },
->(
-  rows: T[],
-  tahun: number,
-  filterBulan: 'semua' | MonthKey = 'semua'
-): RekapArrearsSummary {
-  const checkMonthKeys = getRekapDueMonthKeys(rows, tahun, filterBulan);
-  const byRowId: Record<string, RowArrearsInfo> = {};
-  let unpaidRowCount = 0;
-  let partialRowCount = 0;
-  let paidRowCount = 0;
-  let totalTunggakan = 0;
-
-  for (const row of rows) {
-    const info = computeRowArrears(row, checkMonthKeys);
-    byRowId[row.id] = info;
-    if (info.status === 'belum') unpaidRowCount += 1;
-    else if (info.status === 'kurang') partialRowCount += 1;
-    else paidRowCount += 1;
-    totalTunggakan += info.tunggakan;
-  }
-
-  return {
-    checkMonthKeys,
-    unpaidRowCount,
-    partialRowCount,
-    arrearsRowCount: unpaidRowCount + partialRowCount,
-    paidRowCount,
-    totalTunggakan,
-    byRowId,
-  };
-}
 
 // Data referensi tepat dari file Buku_Penerimaan_Pembayaran_Koran.csv (61 baris pemasukan, total Rp22.140.000)
 const SEED_RINCIAN_PEMASUKAN: Array<[string, string, number, string]> = [
@@ -1198,106 +973,6 @@ export function syncSchoolInRekapKoranStorage(
   }
 }
 
-export function formatTanggalHariIndo(isoDate: string): string {
-  const m = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return isoDate;
-  const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  if (Number.isNaN(date.getTime())) return isoDate;
-  return new Intl.DateTimeFormat('id-ID', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(date);
-}
-
-const INDO_MONTH_TO_NUM: Record<string, string> = {
-  januari: '01',
-  februari: '02',
-  maret: '03',
-  april: '04',
-  mei: '05',
-  juni: '06',
-  juli: '07',
-  agustus: '08',
-  september: '09',
-  oktober: '10',
-  november: '11',
-  desember: '12',
-};
-
-const TEXT_TO_MONTH_KEY: Record<string, MonthKey> = {
-  ...Object.fromEntries(MONTH_KEYS.map((k) => [MONTH_LABELS[k].toLowerCase(), k])),
-  ...Object.fromEntries(MONTH_KEYS.map((k) => [MONTH_FULL_LABELS[k].toLowerCase(), k])),
-};
-
-export function parseIndoTanggalToIso(label: string): string {
-  const trimmed = label.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
-  const cleaned = trimmed.includes(',')
-    ? trimmed.slice(trimmed.indexOf(',') + 1).trim()
-    : trimmed;
-  const match = cleaned.match(/^(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})$/);
-  if (!match) return '';
-  const day = match[1].padStart(2, '0');
-  const monthNum = INDO_MONTH_TO_NUM[match[2].toLowerCase()];
-  if (!monthNum) return '';
-  return `${match[3]}-${monthNum}-${day}`;
-}
-
-export function parseMonthKeysFromText(text: string): MonthKey[] {
-  const matches = Array.from(text.matchAll(/\(([^)]+)\)/g));
-  if (matches.length === 0) return [];
-  const found = new Set<MonthKey>();
-  for (const m of matches) {
-    const parts = m[1].split(/[,:\s-]+/);
-    for (const part of parts) {
-      const k = TEXT_TO_MONTH_KEY[part.trim().toLowerCase()];
-      if (k) found.add(k);
-    }
-  }
-  return MONTH_KEYS.filter((k) => found.has(k));
-}
-
-export function parseItemDateMeta(tanggal: string): {
-  iso: string;
-  year: number | null;
-  monthKey: MonthKey | null;
-} {
-  const iso = parseIndoTanggalToIso(tanggal);
-  if (!iso) return { iso: '', year: null, monthKey: null };
-  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!match) return { iso: '', year: null, monthKey: null };
-  const year = Number(match[1]);
-  const monthIdx = Number(match[2]) - 1;
-  return {
-    iso,
-    year: Number.isFinite(year) ? year : null,
-    monthKey: MONTH_KEYS[monthIdx] ?? null,
-  };
-}
-
-export function splitAmountAcrossMonths(
-  totalAmount: number,
-  months: MonthKey[],
-  tarifBulanan?: number
-): Partial<Record<MonthKey, number>> {
-  const result: Partial<Record<MonthKey, number>> = {};
-  if (months.length === 0) return result;
-  const cleanTotal = Math.max(0, Math.round(totalAmount));
-  if (tarifBulanan && tarifBulanan > 0 && cleanTotal === tarifBulanan * months.length) {
-    for (const m of months) {
-      result[m] = tarifBulanan;
-    }
-    return result;
-  }
-  const base = Math.floor(cleanTotal / months.length);
-  const rem = cleanTotal - base * months.length;
-  months.forEach((m, idx) => {
-    result[m] = base + (idx < rem ? 1 : 0);
-  });
-  return result;
-}
 
 export function findMatchingMediaForCategory(
   category: string,
@@ -1986,371 +1661,6 @@ export function syncBukuKasToRekapState(
   };
 }
 
-/**
- * Ekspor workbook Excel (.xlsx) 3 sheet saling terhubung dengan rumus Excel asli:
- * 1. "Rekap Keseluruhan" -> terhubung via rumus ='Rekap Penerimaan SD'!... & ='Rekap Pembayaran Koran'!...
- * 2. "Rekap Penerimaan SD" -> rumus =SUM(Jan:Des) per sekolah & =SUM(...) total per bulan
- * 3. "Rekap Pembayaran Koran" -> rumus =SUM(Jan:Des) per media & =SUM(...) total per bulan
- */
-export function exportRekapKoranWorkbook(state: RekapKoranState): void {
-  const wb = XLSX.utils.book_new();
-  const rpFormat = '"Rp"#,##0;-"Rp"#,##0;"Rp"0';
-
-  // --- SHEET 2: Rekap Penerimaan SD ---
-  const sdHeaderRow = [
-    'No',
-    'Nama Sekolah',
-    'Tarif/Bln',
-    ...MONTH_KEYS.map((k) => MONTH_LABELS[k]),
-    'Jumlah',
-    'Keterangan',
-  ];
-  const sdStartDataRow = 4; // 1-indexed Excel row (Row 1 title, Row 2 blank, Row 3 header)
-  const sdEndDataRow = sdStartDataRow + Math.max(0, state.penerimaanSd.length - 1);
-  const sdTotalRow = sdEndDataRow + 1;
-
-  const wsSd: XLSX.WorkSheet = {};
-  const sdTitleCell = { t: 's', v: `REKAP PENERIMAAN KORAN SD (${state.tahun})` };
-  wsSd['A1'] = sdTitleCell;
-
-  sdHeaderRow.forEach((h, c) => {
-    wsSd[XLSX.utils.encode_cell({ r: 2, c })] = { t: 's', v: h };
-  });
-
-  state.penerimaanSd.forEach((row, idx) => {
-    const excelRow = sdStartDataRow + idx;
-    const r0 = excelRow - 1;
-    wsSd[XLSX.utils.encode_cell({ r: r0, c: 0 })] = { t: 'n', v: idx + 1 };
-    wsSd[XLSX.utils.encode_cell({ r: r0, c: 1 })] = { t: 's', v: row.namaSekolah };
-    wsSd[XLSX.utils.encode_cell({ r: r0, c: 2 })] = { t: 'n', v: row.tarifBulanan, z: rpFormat };
-
-    MONTH_KEYS.forEach((mKey, mIdx) => {
-      wsSd[XLSX.utils.encode_cell({ r: r0, c: 3 + mIdx })] = {
-        t: 'n',
-        v: row.bulan[mKey] || 0,
-        z: rpFormat,
-      };
-    });
-
-    const rowTotalVal = sumMonthlyAmounts(row.bulan);
-    wsSd[XLSX.utils.encode_cell({ r: r0, c: 15 })] = {
-      t: 'n',
-      f: `SUM(D${excelRow}:O${excelRow})`,
-      v: rowTotalVal,
-      z: rpFormat,
-    };
-    wsSd[XLSX.utils.encode_cell({ r: r0, c: 16 })] = { t: 's', v: row.keterangan };
-  });
-
-  // Footer total Rekap Penerimaan SD
-  const sdSummary = computeMonthlyColumnTotals(state.penerimaanSd);
-  const sdTotalR0 = sdTotalRow - 1;
-  wsSd[XLSX.utils.encode_cell({ r: sdTotalR0, c: 1 })] = { t: 's', v: 'TOTAL PENERIMAAN' };
-  MONTH_KEYS.forEach((mKey, mIdx) => {
-    const colLetter = XLSX.utils.encode_col(3 + mIdx);
-    wsSd[XLSX.utils.encode_cell({ r: sdTotalR0, c: 3 + mIdx })] = {
-      t: 'n',
-      f: state.penerimaanSd.length > 0 ? `SUM(${colLetter}${sdStartDataRow}:${colLetter}${sdEndDataRow})` : '0',
-      v: sdSummary.perMonth[mKey],
-      z: rpFormat,
-    };
-  });
-  wsSd[XLSX.utils.encode_cell({ r: sdTotalR0, c: 15 })] = {
-    t: 'n',
-    f: state.penerimaanSd.length > 0 ? `SUM(P${sdStartDataRow}:P${sdEndDataRow})` : '0',
-    v: sdSummary.grandTotal,
-    z: rpFormat,
-  };
-  wsSd['!ref'] = XLSX.utils.encode_range({
-    s: { r: 0, c: 0 },
-    e: { r: sdTotalR0, c: 16 },
-  });
-  wsSd['!cols'] = [
-    { wch: 5 },
-    { wch: 24 },
-    { wch: 14 },
-    ...MONTH_KEYS.map(() => ({ wch: 13 })),
-    { wch: 16 },
-    { wch: 26 },
-  ];
-
-  // --- SHEET 3: Rekap Pembayaran Koran ---
-  const koranHeaderRow = [
-    'No',
-    'Nama Media / Koran',
-    'Nama Petugas',
-    'Tarif/Bln',
-    ...MONTH_KEYS.map((k) => MONTH_LABELS[k]),
-    'Jumlah',
-    'Keterangan',
-  ];
-  const koranStartDataRow = 4;
-  const koranEndDataRow = koranStartDataRow + Math.max(0, state.pembayaranKoran.length - 1);
-  const koranTotalRow = koranEndDataRow + 1;
-
-  const wsKoran: XLSX.WorkSheet = {};
-  wsKoran['A1'] = { t: 's', v: `REKAP PEMBAYARAN KORAN (${state.tahun})` };
-
-  koranHeaderRow.forEach((h, c) => {
-    wsKoran[XLSX.utils.encode_cell({ r: 2, c })] = { t: 's', v: h };
-  });
-
-  state.pembayaranKoran.forEach((row, idx) => {
-    const excelRow = koranStartDataRow + idx;
-    const r0 = excelRow - 1;
-    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 0 })] = { t: 'n', v: idx + 1 };
-    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 1 })] = { t: 's', v: row.namaMedia };
-    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 2 })] = { t: 's', v: row.namaPetugas ?? '' };
-    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 3 })] = { t: 'n', v: row.tarifBulanan, z: rpFormat };
-
-    MONTH_KEYS.forEach((mKey, mIdx) => {
-      wsKoran[XLSX.utils.encode_cell({ r: r0, c: 4 + mIdx })] = {
-        t: 'n',
-        v: row.bulan[mKey] || 0,
-        z: rpFormat,
-      };
-    });
-
-    const rowTotalVal = sumMonthlyAmounts(row.bulan);
-    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 16 })] = {
-      t: 'n',
-      f: `SUM(E${excelRow}:P${excelRow})`,
-      v: rowTotalVal,
-      z: rpFormat,
-    };
-    wsKoran[XLSX.utils.encode_cell({ r: r0, c: 17 })] = { t: 's', v: row.keterangan };
-  });
-
-  const koranSummary = computeMonthlyColumnTotals(state.pembayaranKoran);
-  const koranTotalR0 = koranTotalRow - 1;
-  wsKoran[XLSX.utils.encode_cell({ r: koranTotalR0, c: 1 })] = { t: 's', v: 'TOTAL PEMBAYARAN' };
-  MONTH_KEYS.forEach((mKey, mIdx) => {
-    const colLetter = XLSX.utils.encode_col(4 + mIdx);
-    wsKoran[XLSX.utils.encode_cell({ r: koranTotalR0, c: 4 + mIdx })] = {
-      t: 'n',
-      f:
-        state.pembayaranKoran.length > 0
-          ? `SUM(${colLetter}${koranStartDataRow}:${colLetter}${koranEndDataRow})`
-          : '0',
-      v: koranSummary.perMonth[mKey],
-      z: rpFormat,
-    };
-  });
-  wsKoran[XLSX.utils.encode_cell({ r: koranTotalR0, c: 16 })] = {
-    t: 'n',
-    f:
-      state.pembayaranKoran.length > 0
-        ? `SUM(Q${koranStartDataRow}:Q${koranEndDataRow})`
-        : '0',
-    v: koranSummary.grandTotal,
-    z: rpFormat,
-  };
-  wsKoran['!ref'] = XLSX.utils.encode_range({
-    s: { r: 0, c: 0 },
-    e: { r: koranTotalR0, c: 17 },
-  });
-  wsKoran['!cols'] = [
-    { wch: 5 },
-    { wch: 30 },
-    { wch: 22 },
-    { wch: 14 },
-    ...MONTH_KEYS.map(() => ({ wch: 13 })),
-    { wch: 16 },
-    { wch: 28 },
-  ];
-
-  // --- SHEET 1: Rekap Keseluruhan (persis format CSV + rumus antar-sheet) ---
-  const summary = computeRekapKoranSummary(state);
-  const maxDetailRows = Math.max(
-    state.rincianPemasukan.length,
-    state.rincianPengeluaran.length,
-    1
-  );
-  const detailStartRow = 10; // 1-indexed
-  const detailEndRow = detailStartRow + maxDetailRows - 1;
-  const subtotalExcelRow = detailEndRow + 2;
-
-  const wsRekap: XLSX.WorkSheet = {};
-  wsRekap['A1'] = { t: 's', v: 'REKAPAN KESELURUHAN' };
-  wsRekap['A2'] = { t: 's', v: 'Total Penerimaan' };
-  wsRekap['C2'] = { t: 's', v: 'Total Pembayaran' };
-  wsRekap['A3'] = {
-    t: 'n',
-    f: `'Rekap Penerimaan SD'!P${sdTotalRow}`,
-    v: summary.totalPenerimaanSd,
-    z: rpFormat,
-  };
-  wsRekap['C3'] = {
-    t: 'n',
-    f: `'Rekap Pembayaran Koran'!Q${koranTotalRow}`,
-    v: summary.totalPembayaranKoran,
-    z: rpFormat,
-  };
-  wsRekap['A4'] = { t: 's', v: 'JUMLAH' };
-  wsRekap['C4'] = { t: 's', v: 'JUMLAH' };
-  wsRekap['A5'] = {
-    t: 'n',
-    f: 'A3-C3',
-    v: summary.selisihKeseluruhan,
-    z: rpFormat,
-  };
-  wsRekap['C5'] = {
-    t: 'n',
-    f: `C${subtotalExcelRow}-H${subtotalExcelRow}`,
-    v: summary.selisihRincian,
-    z: rpFormat,
-  };
-
-  wsRekap['A8'] = { t: 's', v: 'RINCIAN PEMASUKAN' };
-  wsRekap['F8'] = { t: 's', v: 'RINCIAN PENGELUARAN' };
-
-  const headersLeft = ['Tanggal', 'Category', 'Pemasukan', 'Keterangan'];
-  const headersRight = ['Tanggal', 'Category', 'Pengeluaran', 'Keterangan'];
-  headersLeft.forEach((h, c) => {
-    wsRekap[XLSX.utils.encode_cell({ r: 8, c })] = { t: 's', v: h };
-  });
-  headersRight.forEach((h, c) => {
-    wsRekap[XLSX.utils.encode_cell({ r: 8, c: 5 + c })] = { t: 's', v: h };
-  });
-
-  state.rincianPemasukan.forEach((item, idx) => {
-    const r0 = detailStartRow - 1 + idx;
-    wsRekap[XLSX.utils.encode_cell({ r: r0, c: 0 })] = { t: 's', v: item.tanggal };
-    wsRekap[XLSX.utils.encode_cell({ r: r0, c: 1 })] = { t: 's', v: item.category };
-    wsRekap[XLSX.utils.encode_cell({ r: r0, c: 2 })] = {
-      t: 'n',
-      v: item.pemasukan,
-      z: rpFormat,
-    };
-    wsRekap[XLSX.utils.encode_cell({ r: r0, c: 3 })] = { t: 's', v: item.keterangan };
-  });
-
-  state.rincianPengeluaran.forEach((item, idx) => {
-    const r0 = detailStartRow - 1 + idx;
-    wsRekap[XLSX.utils.encode_cell({ r: r0, c: 5 })] = { t: 's', v: item.tanggal };
-    wsRekap[XLSX.utils.encode_cell({ r: r0, c: 6 })] = { t: 's', v: item.category };
-    wsRekap[XLSX.utils.encode_cell({ r: r0, c: 7 })] = {
-      t: 'n',
-      v: item.pengeluaran,
-      z: rpFormat,
-    };
-    wsRekap[XLSX.utils.encode_cell({ r: r0, c: 8 })] = { t: 's', v: item.keterangan };
-  });
-
-  const subR0 = subtotalExcelRow - 1;
-  wsRekap[XLSX.utils.encode_cell({ r: subR0, c: 0 })] = { t: 's', v: 'Subtotal' };
-  wsRekap[XLSX.utils.encode_cell({ r: subR0, c: 2 })] = {
-    t: 'n',
-    f: `SUM(C${detailStartRow}:C${detailEndRow})`,
-    v: summary.subtotalPemasukan,
-    z: rpFormat,
-  };
-  wsRekap[XLSX.utils.encode_cell({ r: subR0, c: 5 })] = { t: 's', v: 'Subtotal' };
-  wsRekap[XLSX.utils.encode_cell({ r: subR0, c: 7 })] = {
-    t: 'n',
-    f: `SUM(H${detailStartRow}:H${detailEndRow})`,
-    v: summary.subtotalPengeluaran,
-    z: rpFormat,
-  };
-
-  wsRekap['!ref'] = XLSX.utils.encode_range({
-    s: { r: 0, c: 0 },
-    e: { r: subR0, c: 8 },
-  });
-  wsRekap['!cols'] = [
-    { wch: 24 },
-    { wch: 24 },
-    { wch: 16 },
-    { wch: 26 },
-    { wch: 4 },
-    { wch: 24 },
-    { wch: 30 },
-    { wch: 16 },
-    { wch: 22 },
-  ];
-
-  XLSX.utils.book_append_sheet(wb, wsRekap, 'Rekap Keseluruhan');
-  XLSX.utils.book_append_sheet(wb, wsSd, 'Rekap Penerimaan SD');
-  XLSX.utils.book_append_sheet(wb, wsKoran, 'Rekap Pembayaran Koran');
-
-  XLSX.writeFile(wb, `Buku-Penerimaan-Pembayaran-Koran-${state.tahun}.xlsx`);
-}
-
-export interface DuplicateTransactionGroup<T> {
-  key: string;
-  keep: T;
-  duplicates: T[];
-  allItems: T[];
-}
-
-function normalizeTextForSignature(value: string): string {
-  return value.replace(/\s+/g, ' ').trim().toLowerCase();
-}
-
-export function getPemasukanSignature(item: RekapPemasukanItem): string {
-  const datePart = parseItemDateMeta(item.tanggal).iso || normalizeTextForSignature(item.tanggal);
-  const catPart = normalizeTextForSignature(item.category);
-  const nominalPart = Math.round(Number(item.pemasukan) || 0);
-  const ketPart = normalizeTextForSignature(item.keterangan);
-  return `${datePart}|${catPart}|${nominalPart}|${ketPart}`;
-}
-
-export function getPengeluaranSignature(item: RekapPengeluaranItem): string {
-  const datePart = parseItemDateMeta(item.tanggal).iso || normalizeTextForSignature(item.tanggal);
-  const catPart = normalizeTextForSignature(item.category);
-  const nominalPart = Math.round(Number(item.pengeluaran) || 0);
-  const ketPart = normalizeTextForSignature(item.keterangan);
-  return `${datePart}|${catPart}|${nominalPart}|${ketPart}`;
-}
-
-function buildDuplicateGroups<T extends { id: string }>(
-  items: T[],
-  getSignature: (item: T) => string,
-  seedPrefix: string
-): DuplicateTransactionGroup<T>[] {
-  const grouped = new Map<string, T[]>();
-  for (const item of items) {
-    const key = getSignature(item);
-    const list = grouped.get(key);
-    if (list) list.push(item);
-    else grouped.set(key, [item]);
-  }
-
-  const results: DuplicateTransactionGroup<T>[] = [];
-  for (const [key, list] of grouped.entries()) {
-    if (list.length < 2) continue;
-    // Prioritaskan item seed (atau yang paling awal) untuk dipertahankan,
-    // sehingga salinan terbaru (in-... / out-...) terdeteksi sebagai duplikat
-    // dan pengurangan saldo rekap bulanan berjalan akurat saat dihapus.
-    const sorted = [...list].sort((a, b) => {
-      const aSeed = a.id.startsWith(seedPrefix) ? 0 : 1;
-      const bSeed = b.id.startsWith(seedPrefix) ? 0 : 1;
-      if (aSeed !== bSeed) return aSeed - bSeed;
-      const aTs = Number(a.id.match(/^(?:in|out)-(\d+)-/)?.[1] ?? Number.MAX_SAFE_INTEGER);
-      const bTs = Number(b.id.match(/^(?:in|out)-(\d+)-/)?.[1] ?? Number.MAX_SAFE_INTEGER);
-      return aTs - bTs;
-    });
-    results.push({
-      key,
-      keep: sorted[0],
-      duplicates: sorted.slice(1),
-      allItems: sorted,
-    });
-  }
-  return results;
-}
-
-export function findDuplicatePemasukanGroups(
-  items: RekapPemasukanItem[]
-): DuplicateTransactionGroup<RekapPemasukanItem>[] {
-  return buildDuplicateGroups(items, getPemasukanSignature, 'in-seed-');
-}
-
-export function findDuplicatePengeluaranGroups(
-  items: RekapPengeluaranItem[]
-): DuplicateTransactionGroup<RekapPengeluaranItem>[] {
-  return buildDuplicateGroups(items, getPengeluaranSignature, 'out-seed-');
-}
 
 export function deletePemasukanTransactionsBatch(
   state: RekapKoranState,

@@ -91,13 +91,21 @@ import type { GuideTargetRoute } from './utils/userGuideRegistry';
 import { collectUnifiedAsnRecords } from './utils/asnCalculations';
 import { exportTransactionsToCsv } from './utils/csv';
 import {
+  buildMissingDaftar1FromPresets,
+  buildMissingDaftar1GuruFromSchools,
+  buildMissingDaftar1SiswaFromSchools,
+  buildMissingDaftar1TendikFromSchools,
+  cloneDaftar1ItemsForPeriod,
+  collectCanonicalDaftar1SchoolNames,
+  getDaftar1PresetsForScope,
+} from './utils/daftar1BatchHelpers';
+import {
   createEmptyDaftar1GuruPayload,
   createEmptyDaftar1Payload,
   createEmptyDaftar1SiswaPayload,
   DAFTAR1_SCHOOL_PRESETS,
   getDefaultBulanTahun,
   getPreviousBulanTahun,
-  matchesDaftar1Period,
   sortDaftar1ItemsBySchool,
 } from './utils/daftar1Template';
 import type {
@@ -105,6 +113,21 @@ import type {
   ExcelImportResult,
   ExcelImportTarget,
 } from './utils/excelImport';
+import {
+  mergeAgendaImport,
+  mergeDaftar1Import,
+  mergeKeuanganPembayaranKoranImport,
+  mergeKeuanganPenerimaanSdImport,
+  mergeKeuanganRincianImport,
+  mergeMasaPensiunImport,
+  mergeProfilGuruImport,
+  mergeProfilSekolahImport,
+  mergeProfilTendikImport,
+  mergeSuratImport,
+  syncMediaFromPembayaranKoranImport,
+  syncSchoolsFromPenerimaanSdImport,
+  syncSchoolsFromProfilSekolahImport,
+} from './utils/excelImportMerge';
 import { formatRupiah, getTodayIso } from './utils/formatters';
 import {
   bindNewLocalDatabaseFile,
@@ -137,7 +160,6 @@ import {
   MASTER_KORAN_SEKOLAH,
 } from './utils/masterKoranSekolah';
 import {
-  MONTH_KEYS,
   REKAP_KORAN_UPDATED_EVENT,
   applyRekapKoranStatesFromBackup,
   buildSchoolPaymentRecordsForSchool,
@@ -148,8 +170,6 @@ import {
   loadRekapKoranStateForYear,
   saveRekapKoranState,
   sortMediaItems,
-  sortPembayaranKoranRows,
-  sortPenerimaanSdRows,
   syncSchoolInRekapKoranStorage,
   type RekapPemasukanItem,
   type RekapPembayaranKoranRow,
@@ -3463,94 +3483,55 @@ export default function App() {
       const fallback = getDefaultBulanTahun();
       const bulan = targetBulan && targetBulan !== 'SEMUA' ? targetBulan : fallback.bulan;
       const tahun = targetTahun && targetTahun !== 'SEMUA' ? targetTahun : fallback.tahun;
-
-      const baseNames = [
-        ...scopedProfilSekolahList.map((p) => canonicalizeSchoolName(p.namaSekolah)),
-        ...scopedSchools.map((s) => canonicalizeSchoolName(s.nama)),
-      ].filter(Boolean);
-      if (assignedSchool && baseNames.length === 0) {
-        baseNames.push(canonicalizeSchoolName(assignedSchool));
-      }
-
-      const sourceSchoolNames = sortByCanonicalSchool(
-        Array.from(
-          new Map(baseNames.map((nama) => [normalizeSchoolKey(nama), nama])).values()
-        ),
-        (nama) => nama
+      const sourceSchoolNames = collectCanonicalDaftar1SchoolNames(
+        scopedProfilSekolahList,
+        scopedSchools,
+        assignedSchool
       );
-
-      const resolveSchoolMeta = (nama: string) => {
-        const key = normalizeSchoolKey(nama);
-        const profil = scopedProfilSekolahList.find(
-          (p) => normalizeSchoolKey(p.namaSekolah) === key
-        );
-        const preset = DAFTAR1_SCHOOL_PRESETS.find(
-          (p) => normalizeSchoolKey(p.namaSekolah) === key
-        );
-        return {
-          statusSekolah: profil
-            ? toDaftar1Status(profil.status)
-            : (preset?.statusSekolah ?? 'N'),
-          npsn: profil?.npsn.trim() || preset?.npsn || '',
-          thPendirian: preset?.thPendirian ?? '',
-        };
-      };
-
       const todayIso = getTodayIso();
 
-      if (category === 'siswa') {
-        const existingNames = new Set(
-          scopedDaftar1SiswaList
-            .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, bulan, tahun))
-            .map((item) => normalizeSchoolKey(item.namaSekolah))
-        );
-        const toAdd: Daftar1SiswaItem[] = sourceSchoolNames
-          .filter((nama) => !existingNames.has(normalizeSchoolKey(nama)))
-          .map((nama, idx) => {
-            const meta = resolveSchoolMeta(nama);
-            return {
-              id: `d1s-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`,
-              ...createEmptyDaftar1SiswaPayload(
-                nama,
-                meta.statusSekolah,
-                meta.npsn,
-                '',
-                meta.thPendirian,
-                bulan,
-                tahun
-              ),
-              tanggalInput: todayIso,
-            };
+      const submitSingleCloudCreate = <T extends { id: string; namaSekolah: string }>(
+        item: T,
+        entityType: 'daftar1_siswa' | 'daftar1_guru' | 'daftar1_tendik',
+        label: string
+      ) => {
+        if (!assignedSchool) return;
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType,
+          action: 'create',
+          recordId: item.id,
+          targetLabel: `${item.namaSekolah} (${bulan} ${tahun})`,
+          beforeData: null,
+          afterData: item as unknown as Record<string, unknown>,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(`Pengajuan ${label} (${bulan} ${tahun}) dikirim ke Admin Utama.`);
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error ? err.message : `Gagal mengajukan ${label}.`,
+              'error'
+            );
           });
+      };
+
+      if (category === 'siswa') {
+        const toAdd = buildMissingDaftar1SiswaFromSchools(
+          scopedDaftar1SiswaList,
+          sourceSchoolNames,
+          scopedProfilSekolahList,
+          bulan,
+          tahun,
+          todayIso
+        );
         if (toAdd.length === 0) {
           pushToast(`Semua sekolah terdaftar sudah ada di Daftar 1 Siswa (${bulan} ${tahun}).`);
           return;
         }
         if (isCloudSchoolOperator && assignedSchool) {
-          const item = toAdd[0];
-          void submitSchoolChangeRequest({
-            schoolName: assignedSchool,
-            entityType: 'daftar1_siswa',
-            action: 'create',
-            recordId: item.id,
-            targetLabel: `${item.namaSekolah} (${bulan} ${tahun})`,
-            beforeData: null,
-            afterData: item as unknown as Record<string, unknown>,
-          })
-            .then((req) => {
-              setSchoolChangeRequests((prev) => [req, ...prev]);
-              pushToast(
-                `Pengajuan Daftar 1 Siswa (${bulan} ${tahun}) dikirim ke Admin Utama.`
-              );
-            })
-            .catch((err) => {
-              pushToast(
-                err instanceof Error
-                  ? err.message
-                  : 'Gagal mengajukan Daftar 1 Siswa.',
-                'error'
-              );
-            });
+          submitSingleCloudCreate(toAdd[0], 'daftar1_siswa', 'Daftar 1 Siswa');
           return;
         }
         setDaftar1SiswaList((prev) => sortDaftar1ItemsBySchool([...prev, ...toAdd]));
@@ -3565,56 +3546,20 @@ export default function App() {
       }
 
       if (category === 'guru') {
-        const existingNames = new Set(
-          scopedDaftar1GuruList
-            .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, bulan, tahun))
-            .map((item) => normalizeSchoolKey(item.namaSekolah))
+        const toAdd = buildMissingDaftar1GuruFromSchools(
+          scopedDaftar1GuruList,
+          sourceSchoolNames,
+          scopedProfilSekolahList,
+          bulan,
+          tahun,
+          todayIso
         );
-        const toAdd: Daftar1GuruItem[] = sourceSchoolNames
-          .filter((nama) => !existingNames.has(normalizeSchoolKey(nama)))
-          .map((nama, idx) => {
-            const meta = resolveSchoolMeta(nama);
-            return {
-              id: `d1-guru-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`,
-              ...createEmptyDaftar1GuruPayload(
-                nama,
-                meta.statusSekolah,
-                meta.npsn,
-                bulan,
-                tahun
-              ),
-              tanggalInput: todayIso,
-            };
-          });
         if (toAdd.length === 0) {
           pushToast(`Semua sekolah terdaftar sudah ada di Daftar 1 Guru (${bulan} ${tahun}).`);
           return;
         }
         if (isCloudSchoolOperator && assignedSchool) {
-          const item = toAdd[0];
-          void submitSchoolChangeRequest({
-            schoolName: assignedSchool,
-            entityType: 'daftar1_guru',
-            action: 'create',
-            recordId: item.id,
-            targetLabel: `${item.namaSekolah} (${bulan} ${tahun})`,
-            beforeData: null,
-            afterData: item as unknown as Record<string, unknown>,
-          })
-            .then((req) => {
-              setSchoolChangeRequests((prev) => [req, ...prev]);
-              pushToast(
-                `Pengajuan Daftar 1 Guru (${bulan} ${tahun}) dikirim ke Admin Utama.`
-              );
-            })
-            .catch((err) => {
-              pushToast(
-                err instanceof Error
-                  ? err.message
-                  : 'Gagal mengajukan Daftar 1 Guru.',
-                'error'
-              );
-            });
+          submitSingleCloudCreate(toAdd[0], 'daftar1_guru', 'Daftar 1 Guru');
           return;
         }
         setDaftar1GuruList((prev) => sortDaftar1ItemsBySchool([...prev, ...toAdd]));
@@ -3628,61 +3573,22 @@ export default function App() {
         return;
       }
 
-      const existingNames = new Set(
-        scopedDaftar1List
-          .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, bulan, tahun))
-          .map((item) => normalizeSchoolKey(item.namaSekolah))
+      const toAdd = buildMissingDaftar1TendikFromSchools(
+        scopedDaftar1List,
+        sourceSchoolNames,
+        scopedProfilSekolahList,
+        bulan,
+        tahun,
+        todayIso
       );
-      const toAdd: Daftar1Item[] = sourceSchoolNames
-        .filter((nama) => !existingNames.has(normalizeSchoolKey(nama)))
-        .map((nama, idx) => {
-          const meta = resolveSchoolMeta(nama);
-          return {
-            id: `d1-tendik-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`,
-            ...createEmptyDaftar1Payload(
-              nama,
-              meta.statusSekolah,
-              meta.npsn,
-              bulan,
-              tahun
-            ),
-            tanggalInput: todayIso,
-          };
-        });
-
       if (toAdd.length === 0) {
         pushToast(`Semua sekolah terdaftar sudah ada di Daftar 1 Tendik (${bulan} ${tahun}).`);
         return;
       }
-
       if (isCloudSchoolOperator && assignedSchool) {
-        const item = toAdd[0];
-        void submitSchoolChangeRequest({
-          schoolName: assignedSchool,
-          entityType: 'daftar1_tendik',
-          action: 'create',
-          recordId: item.id,
-          targetLabel: `${item.namaSekolah} (${bulan} ${tahun})`,
-          beforeData: null,
-          afterData: item as unknown as Record<string, unknown>,
-        })
-          .then((req) => {
-            setSchoolChangeRequests((prev) => [req, ...prev]);
-            pushToast(
-              `Pengajuan Daftar 1 Tendik (${bulan} ${tahun}) dikirim ke Admin Utama.`
-            );
-          })
-          .catch((err) => {
-            pushToast(
-              err instanceof Error
-                ? err.message
-                : 'Gagal mengajukan Daftar 1 Tendik.',
-              'error'
-            );
-          });
+        submitSingleCloudCreate(toAdd[0], 'daftar1_tendik', 'Daftar 1 Tendik');
         return;
       }
-
       setDaftar1List((prev) => sortDaftar1ItemsBySchool([...prev, ...toAdd]));
       appendActivityLog(
         'daftar-1',
@@ -3710,35 +3616,44 @@ export default function App() {
       const fallback = getDefaultBulanTahun();
       const bulan = targetBulan && targetBulan !== 'SEMUA' ? targetBulan : fallback.bulan;
       const tahun = targetTahun && targetTahun !== 'SEMUA' ? targetTahun : fallback.tahun;
-
       const todayIso = getTodayIso();
-      const matchingPresets = assignedSchool
-        ? DAFTAR1_SCHOOL_PRESETS.filter((p) =>
-            matchesScopedSchool(p.namaSekolah, assignedSchool)
-          )
-        : DAFTAR1_SCHOOL_PRESETS;
-      const presetsToUse =
-        assignedSchool && matchingPresets.length === 0
-          ? [
-              {
-                namaSekolah: assignedSchool.trim(),
-                statusSekolah: 'N' as const,
-                npsn: '',
-                thPendirian: '',
-              },
-            ]
-          : matchingPresets;
+      const presetsToUse = getDaftar1PresetsForScope(assignedSchool);
+
+      const submitSingleCloudCreate = <T extends { id: string; namaSekolah: string }>(
+        item: T,
+        entityType: 'daftar1_siswa' | 'daftar1_guru' | 'daftar1_tendik',
+        label: string
+      ) => {
+        if (!assignedSchool) return;
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType,
+          action: 'create',
+          recordId: item.id,
+          targetLabel: `${item.namaSekolah} (${bulan} ${tahun})`,
+          beforeData: null,
+          afterData: item as unknown as Record<string, unknown>,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(`Pengajuan template ${label} (${bulan} ${tahun}) dikirim ke Admin Utama.`);
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error ? err.message : `Gagal mengajukan template ${label}.`,
+              'error'
+            );
+          });
+      };
 
       if (category === 'siswa') {
-        const existingNames = new Set(
-          scopedDaftar1SiswaList
-            .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, bulan, tahun))
-            .map((item) => normalizeSchoolKey(item.namaSekolah))
-        );
-        const toAdd: Daftar1SiswaItem[] = presetsToUse
-          .filter((preset) => !existingNames.has(normalizeSchoolKey(preset.namaSekolah)))
-          .map((preset, idx) => ({
-            id: `d1s-preset-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`,
+        const toAdd = buildMissingDaftar1FromPresets<Daftar1SiswaItem>(
+          scopedDaftar1SiswaList,
+          presetsToUse,
+          bulan,
+          tahun,
+          (preset, idx, now) => ({
+            id: `d1s-preset-${now}-${idx}-${Math.random().toString(16).slice(2)}`,
             ...createEmptyDaftar1SiswaPayload(
               preset.namaSekolah,
               preset.statusSekolah,
@@ -3749,36 +3664,14 @@ export default function App() {
               tahun
             ),
             tanggalInput: todayIso,
-          }));
+          })
+        );
         if (toAdd.length === 0) {
           pushToast(`Sekolah Format Daftar 1 Siswa sudah ada pada ${bulan} ${tahun}.`);
           return;
         }
         if (isCloudSchoolOperator && assignedSchool) {
-          const item = toAdd[0];
-          void submitSchoolChangeRequest({
-            schoolName: assignedSchool,
-            entityType: 'daftar1_siswa',
-            action: 'create',
-            recordId: item.id,
-            targetLabel: `${item.namaSekolah} (${bulan} ${tahun})`,
-            beforeData: null,
-            afterData: item as unknown as Record<string, unknown>,
-          })
-            .then((req) => {
-              setSchoolChangeRequests((prev) => [req, ...prev]);
-              pushToast(
-                `Pengajuan template Daftar 1 Siswa (${bulan} ${tahun}) dikirim ke Admin Utama.`
-              );
-            })
-            .catch((err) => {
-              pushToast(
-                err instanceof Error
-                  ? err.message
-                  : 'Gagal mengajukan template Daftar 1 Siswa.',
-                'error'
-              );
-            });
+          submitSingleCloudCreate(toAdd[0], 'daftar1_siswa', 'Daftar 1 Siswa');
           return;
         }
         setDaftar1SiswaList((prev) => sortDaftar1ItemsBySchool([...prev, ...toAdd]));
@@ -3793,15 +3686,13 @@ export default function App() {
       }
 
       if (category === 'guru') {
-        const existingNames = new Set(
-          scopedDaftar1GuruList
-            .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, bulan, tahun))
-            .map((item) => normalizeSchoolKey(item.namaSekolah))
-        );
-        const toAdd: Daftar1GuruItem[] = presetsToUse
-          .filter((preset) => !existingNames.has(normalizeSchoolKey(preset.namaSekolah)))
-          .map((preset, idx) => ({
-            id: `d1g-preset-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`,
+        const toAdd = buildMissingDaftar1FromPresets<Daftar1GuruItem>(
+          scopedDaftar1GuruList,
+          presetsToUse,
+          bulan,
+          tahun,
+          (preset, idx, now) => ({
+            id: `d1g-preset-${now}-${idx}-${Math.random().toString(16).slice(2)}`,
             ...createEmptyDaftar1GuruPayload(
               preset.namaSekolah,
               preset.statusSekolah,
@@ -3810,36 +3701,14 @@ export default function App() {
               tahun
             ),
             tanggalInput: todayIso,
-          }));
+          })
+        );
         if (toAdd.length === 0) {
           pushToast(`Sekolah Format Daftar 1 Guru sudah ada pada ${bulan} ${tahun}.`);
           return;
         }
         if (isCloudSchoolOperator && assignedSchool) {
-          const item = toAdd[0];
-          void submitSchoolChangeRequest({
-            schoolName: assignedSchool,
-            entityType: 'daftar1_guru',
-            action: 'create',
-            recordId: item.id,
-            targetLabel: `${item.namaSekolah} (${bulan} ${tahun})`,
-            beforeData: null,
-            afterData: item as unknown as Record<string, unknown>,
-          })
-            .then((req) => {
-              setSchoolChangeRequests((prev) => [req, ...prev]);
-              pushToast(
-                `Pengajuan template Daftar 1 Guru (${bulan} ${tahun}) dikirim ke Admin Utama.`
-              );
-            })
-            .catch((err) => {
-              pushToast(
-                err instanceof Error
-                  ? err.message
-                  : 'Gagal mengajukan template Daftar 1 Guru.',
-                'error'
-              );
-            });
+          submitSingleCloudCreate(toAdd[0], 'daftar1_guru', 'Daftar 1 Guru');
           return;
         }
         setDaftar1GuruList((prev) => sortDaftar1ItemsBySchool([...prev, ...toAdd]));
@@ -3853,15 +3722,13 @@ export default function App() {
         return;
       }
 
-      const existingNames = new Set(
-        scopedDaftar1List
-          .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, bulan, tahun))
-          .map((item) => normalizeSchoolKey(item.namaSekolah))
-      );
-      const toAdd: Daftar1Item[] = presetsToUse
-        .filter((preset) => !existingNames.has(normalizeSchoolKey(preset.namaSekolah)))
-        .map((preset, idx) => ({
-          id: `d1-tendik-preset-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`,
+      const toAdd = buildMissingDaftar1FromPresets<Daftar1Item>(
+        scopedDaftar1List,
+        presetsToUse,
+        bulan,
+        tahun,
+        (preset, idx, now) => ({
+          id: `d1-tendik-preset-${now}-${idx}-${Math.random().toString(16).slice(2)}`,
           ...createEmptyDaftar1Payload(
             preset.namaSekolah,
             preset.statusSekolah,
@@ -3870,41 +3737,16 @@ export default function App() {
             tahun
           ),
           tanggalInput: todayIso,
-        }));
-
+        })
+      );
       if (toAdd.length === 0) {
         pushToast(`Sekolah Format Daftar 1 Tendik sudah ada pada ${bulan} ${tahun}.`);
         return;
       }
-
       if (isCloudSchoolOperator && assignedSchool) {
-        const item = toAdd[0];
-        void submitSchoolChangeRequest({
-          schoolName: assignedSchool,
-          entityType: 'daftar1_tendik',
-          action: 'create',
-          recordId: item.id,
-          targetLabel: `${item.namaSekolah} (${bulan} ${tahun})`,
-          beforeData: null,
-          afterData: item as unknown as Record<string, unknown>,
-        })
-          .then((req) => {
-            setSchoolChangeRequests((prev) => [req, ...prev]);
-            pushToast(
-              `Pengajuan template Daftar 1 Tendik (${bulan} ${tahun}) dikirim ke Admin Utama.`
-            );
-          })
-          .catch((err) => {
-            pushToast(
-              err instanceof Error
-                ? err.message
-                : 'Gagal mengajukan template Daftar 1 Tendik.',
-              'error'
-            );
-          });
+        submitSingleCloudCreate(toAdd[0], 'daftar1_tendik', 'Daftar 1 Tendik');
         return;
       }
-
       setDaftar1List((prev) => sortDaftar1ItemsBySchool([...prev, ...toAdd]));
       appendActivityLog(
         'daftar-1',
@@ -3938,35 +3780,52 @@ export default function App() {
       const prevPeriod = getPreviousBulanTahun(targetBulan, targetTahun);
       const todayIso = getTodayIso();
 
+      const submitSingleCloudCopy = <T extends { id: string; namaSekolah: string }>(
+        item: T,
+        entityType: 'daftar1_siswa' | 'daftar1_guru' | 'daftar1_tendik',
+        label: string
+      ) => {
+        if (!assignedSchool) return;
+        void submitSchoolChangeRequest({
+          schoolName: assignedSchool,
+          entityType,
+          action: 'create',
+          recordId: item.id,
+          targetLabel: `${item.namaSekolah} (${targetBulan} ${targetTahun})`,
+          beforeData: null,
+          afterData: item as unknown as Record<string, unknown>,
+        })
+          .then((req) => {
+            setSchoolChangeRequests((prev) => [req, ...prev]);
+            pushToast(
+              `Pengajuan salin ${label} ke ${targetBulan} ${targetTahun} dikirim ke Admin Utama.`
+            );
+          })
+          .catch((err) => {
+            pushToast(
+              err instanceof Error ? err.message : `Gagal mengajukan salinan ${label}.`,
+              'error'
+            );
+          });
+      };
+
       if (category === 'siswa') {
-        const sourceRows = scopedDaftar1SiswaList.filter((item) =>
-          matchesDaftar1Period(item.bulan, item.tahun, prevPeriod.bulan, prevPeriod.tahun)
+        const { sourceCount, copied } = cloneDaftar1ItemsForPeriod(
+          scopedDaftar1SiswaList,
+          prevPeriod.bulan,
+          prevPeriod.tahun,
+          targetBulan,
+          targetTahun,
+          todayIso,
+          'd1s-copy'
         );
-        if (sourceRows.length === 0) {
+        if (sourceCount === 0) {
           pushToast(
             `Tidak ada data Siswa pada ${prevPeriod.bulan} ${prevPeriod.tahun} untuk disalin.`,
             'error'
           );
           return;
         }
-        const existingInTarget = new Set(
-          scopedDaftar1SiswaList
-            .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, targetBulan, targetTahun))
-            .map((item) => normalizeSchoolKey(item.namaSekolah))
-        );
-        const copied: Daftar1SiswaItem[] = sourceRows
-          .filter((item) => !existingInTarget.has(normalizeSchoolKey(item.namaSekolah)))
-          .map((item, idx) => {
-            const cloned = JSON.parse(JSON.stringify(item)) as Daftar1SiswaItem;
-            return {
-              ...cloned,
-              namaSekolah: canonicalizeSchoolName(cloned.namaSekolah),
-              id: `d1s-copy-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`,
-              bulan: targetBulan,
-              tahun: targetTahun,
-              tanggalInput: todayIso,
-            };
-          });
         if (copied.length === 0) {
           pushToast(
             `Semua data sekolah Siswa dari ${prevPeriod.bulan} ${prevPeriod.tahun} sudah ada di ${targetBulan} ${targetTahun}.`
@@ -3974,30 +3833,7 @@ export default function App() {
           return;
         }
         if (isCloudSchoolOperator && assignedSchool) {
-          const item = copied[0];
-          void submitSchoolChangeRequest({
-            schoolName: assignedSchool,
-            entityType: 'daftar1_siswa',
-            action: 'create',
-            recordId: item.id,
-            targetLabel: `${item.namaSekolah} (${targetBulan} ${targetTahun})`,
-            beforeData: null,
-            afterData: item as unknown as Record<string, unknown>,
-          })
-            .then((req) => {
-              setSchoolChangeRequests((prev) => [req, ...prev]);
-              pushToast(
-                `Pengajuan salin Daftar 1 Siswa ke ${targetBulan} ${targetTahun} dikirim ke Admin Utama.`
-              );
-            })
-            .catch((err) => {
-              pushToast(
-                err instanceof Error
-                  ? err.message
-                  : 'Gagal mengajukan salinan Daftar 1 Siswa.',
-                'error'
-              );
-            });
+          submitSingleCloudCopy(copied[0], 'daftar1_siswa', 'Daftar 1 Siswa');
           return;
         }
         setDaftar1SiswaList((prev) => sortDaftar1ItemsBySchool([...prev, ...copied]));
@@ -4014,34 +3850,22 @@ export default function App() {
       }
 
       if (category === 'guru') {
-        const sourceRows = scopedDaftar1GuruList.filter((item) =>
-          matchesDaftar1Period(item.bulan, item.tahun, prevPeriod.bulan, prevPeriod.tahun)
+        const { sourceCount, copied } = cloneDaftar1ItemsForPeriod(
+          scopedDaftar1GuruList,
+          prevPeriod.bulan,
+          prevPeriod.tahun,
+          targetBulan,
+          targetTahun,
+          todayIso,
+          'd1g-copy'
         );
-        if (sourceRows.length === 0) {
+        if (sourceCount === 0) {
           pushToast(
             `Tidak ada data Guru pada ${prevPeriod.bulan} ${prevPeriod.tahun} untuk disalin.`,
             'error'
           );
           return;
         }
-        const existingInTarget = new Set(
-          scopedDaftar1GuruList
-            .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, targetBulan, targetTahun))
-            .map((item) => normalizeSchoolKey(item.namaSekolah))
-        );
-        const copied: Daftar1GuruItem[] = sourceRows
-          .filter((item) => !existingInTarget.has(normalizeSchoolKey(item.namaSekolah)))
-          .map((item, idx) => {
-            const cloned = JSON.parse(JSON.stringify(item)) as Daftar1GuruItem;
-            return {
-              ...cloned,
-              namaSekolah: canonicalizeSchoolName(cloned.namaSekolah),
-              id: `d1g-copy-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`,
-              bulan: targetBulan,
-              tahun: targetTahun,
-              tanggalInput: todayIso,
-            };
-          });
         if (copied.length === 0) {
           pushToast(
             `Semua data sekolah Guru dari ${prevPeriod.bulan} ${prevPeriod.tahun} sudah ada di ${targetBulan} ${targetTahun}.`
@@ -4049,30 +3873,7 @@ export default function App() {
           return;
         }
         if (isCloudSchoolOperator && assignedSchool) {
-          const item = copied[0];
-          void submitSchoolChangeRequest({
-            schoolName: assignedSchool,
-            entityType: 'daftar1_guru',
-            action: 'create',
-            recordId: item.id,
-            targetLabel: `${item.namaSekolah} (${targetBulan} ${targetTahun})`,
-            beforeData: null,
-            afterData: item as unknown as Record<string, unknown>,
-          })
-            .then((req) => {
-              setSchoolChangeRequests((prev) => [req, ...prev]);
-              pushToast(
-                `Pengajuan salin Daftar 1 Guru ke ${targetBulan} ${targetTahun} dikirim ke Admin Utama.`
-              );
-            })
-            .catch((err) => {
-              pushToast(
-                err instanceof Error
-                  ? err.message
-                  : 'Gagal mengajukan salinan Daftar 1 Guru.',
-                'error'
-              );
-            });
+          submitSingleCloudCopy(copied[0], 'daftar1_guru', 'Daftar 1 Guru');
           return;
         }
         setDaftar1GuruList((prev) => sortDaftar1ItemsBySchool([...prev, ...copied]));
@@ -4088,34 +3889,22 @@ export default function App() {
         return;
       }
 
-      const sourceRows = scopedDaftar1List.filter((item) =>
-        matchesDaftar1Period(item.bulan, item.tahun, prevPeriod.bulan, prevPeriod.tahun)
+      const { sourceCount, copied } = cloneDaftar1ItemsForPeriod(
+        scopedDaftar1List,
+        prevPeriod.bulan,
+        prevPeriod.tahun,
+        targetBulan,
+        targetTahun,
+        todayIso,
+        'd1-copy'
       );
-      if (sourceRows.length === 0) {
+      if (sourceCount === 0) {
         pushToast(
           `Tidak ada data Tendik pada ${prevPeriod.bulan} ${prevPeriod.tahun} untuk disalin.`,
           'error'
         );
         return;
       }
-      const existingInTarget = new Set(
-        scopedDaftar1List
-          .filter((item) => matchesDaftar1Period(item.bulan, item.tahun, targetBulan, targetTahun))
-          .map((item) => normalizeSchoolKey(item.namaSekolah))
-      );
-      const copied: Daftar1Item[] = sourceRows
-        .filter((item) => !existingInTarget.has(normalizeSchoolKey(item.namaSekolah)))
-        .map((item, idx) => {
-          const cloned = JSON.parse(JSON.stringify(item)) as Daftar1Item;
-          return {
-            ...cloned,
-            namaSekolah: canonicalizeSchoolName(cloned.namaSekolah),
-            id: `d1-copy-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`,
-            bulan: targetBulan,
-            tahun: targetTahun,
-            tanggalInput: todayIso,
-          };
-        });
       if (copied.length === 0) {
         pushToast(
           `Semua data sekolah Tendik dari ${prevPeriod.bulan} ${prevPeriod.tahun} sudah ada di ${targetBulan} ${targetTahun}.`
@@ -4123,30 +3912,7 @@ export default function App() {
         return;
       }
       if (isCloudSchoolOperator && assignedSchool) {
-        const item = copied[0];
-        void submitSchoolChangeRequest({
-          schoolName: assignedSchool,
-          entityType: 'daftar1_tendik',
-          action: 'create',
-          recordId: item.id,
-          targetLabel: `${item.namaSekolah} (${targetBulan} ${targetTahun})`,
-          beforeData: null,
-          afterData: item as unknown as Record<string, unknown>,
-        })
-          .then((req) => {
-            setSchoolChangeRequests((prev) => [req, ...prev]);
-            pushToast(
-              `Pengajuan salin Daftar 1 Tendik ke ${targetBulan} ${targetTahun} dikirim ke Admin Utama.`
-            );
-          })
-          .catch((err) => {
-            pushToast(
-              err instanceof Error
-                ? err.message
-                : 'Gagal mengajukan salinan Daftar 1 Tendik.',
-              'error'
-            );
-          });
+        submitSingleCloudCopy(copied[0], 'daftar1_tendik', 'Daftar 1 Tendik');
         return;
       }
       setDaftar1List((prev) => sortDaftar1ItemsBySchool([...prev, ...copied]));
@@ -5165,170 +4931,64 @@ export default function App() {
       result: ExcelImportResult,
       mode: ExcelImportMode
     ): { added: number; updated: number; total: number } => {
-      const makeId = (prefix: string, idx: number) =>
-        `${prefix}-xlsx-${Date.now()}-${idx}-${Math.random().toString(16).slice(2)}`;
-
       const todayIso = getTodayIso();
       const effectiveMode: ExcelImportMode = assignedSchool ? 'merge' : mode;
-      const cleanNip = (s: string) => s.replace(/\D/g, '');
-      const normName = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
-      const periodKey = (nama: string, bulan = '', tahun = '') =>
-        `${normalizeSchoolKey(nama)}|${bulan.trim().toLowerCase()}|${tahun.trim()}`;
+      const modeLabel = effectiveMode === 'replace' ? 'ganti' : 'gabung';
 
       switch (result.target) {
         case 'dashboard-agenda': {
-          const rowsWithIdx = result.rows
-            .map((r, idx) => ({ row: r, fields: result.presentFields?.[idx] ?? {} }))
-            .filter(
-              (entry) =>
-                !assignedSchool ||
-                !entry.row.schoolName?.trim() ||
-                matchesScopedSchool(entry.row.schoolName, assignedSchool)
-            )
-            .map((entry) =>
-              assignedSchool
-                ? { ...entry, row: { ...entry.row, schoolName: assignedSchool.trim() } }
-                : entry
-            );
-          if (assignedSchool && rowsWithIdx.length === 0) {
+          const merged = mergeAgendaImport({
+            existing: agendaList,
+            rows: result.rows,
+            presentFields: result.presentFields,
+            mode,
+            assignedSchool,
+          });
+          if (merged.emptyForScope) {
             pushToast(`Tidak ada baris agenda untuk ${assignedSchool} di file ini.`, 'error');
             return { added: 0, updated: 0, total: scopedAgendaList.length };
           }
-          const nowIso = new Date().toISOString();
-          let added = 0;
-          let updated = 0;
-          let total = 0;
-          if (effectiveMode === 'replace') {
-            const nextList: AgendaItem[] = rowsWithIdx.map(({ row }, idx) => ({
-              ...row,
-              id: makeId('ag', idx),
-              createdAt: nowIso,
-            }));
-            added = nextList.length;
-            total = nextList.length;
-            setAgendaList(nextList);
-          } else {
-            const byKey = new Map<string, number>();
-            const nextList = [...agendaList];
-            nextList.forEach((item, idx) => {
-              byKey.set(`${item.tanggal}|${normName(item.judul)}`, idx);
-            });
-            rowsWithIdx.forEach(({ row, fields }, idx) => {
-              const key = `${row.tanggal}|${normName(row.judul)}`;
-              const existingIdx = byKey.get(key);
-              if (existingIdx !== undefined) {
-                const cur = nextList[existingIdx];
-                nextList[existingIdx] = {
-                  ...cur,
-                  tanggal: row.tanggal,
-                  judul: row.judul,
-                  waktu: fields.waktu ? row.waktu : cur.waktu,
-                  kategori: fields.kategori ? row.kategori : cur.kategori,
-                  catatan: fields.catatan ? row.catatan : cur.catatan,
-                  selesai: fields.selesai ? row.selesai : cur.selesai,
-                  schoolName: fields.schoolName ? row.schoolName : cur.schoolName,
-                };
-                updated++;
-              } else {
-                byKey.set(key, nextList.length);
-                nextList.unshift({
-                  ...row,
-                  id: makeId('ag', idx),
-                  createdAt: nowIso,
-                });
-                added++;
-              }
-            });
-            total = nextList.length;
-            setAgendaList(nextList);
-          }
+          setAgendaList(merged.nextList);
           appendActivityLog(
             'agenda',
             'Impor Excel Agenda Kerja',
-            `${rowsWithIdx.length} agenda (${effectiveMode === 'replace' ? 'ganti' : 'gabung'})`,
+            `${merged.importedCount} agenda (${modeLabel})`,
             { dataType: 'Agenda Kerja', inputDate: todayIso }
           );
-          return { added, updated, total };
+          return { added: merged.added, updated: merged.updated, total: merged.total };
         }
 
         case 'administrasi-surat': {
-          const rowsWithIdx = result.rows
-            .map((r, idx) => ({ row: r, fields: result.presentFields?.[idx] ?? {} }))
-            .filter(
-              (entry) =>
-                !assignedSchool ||
-                !entry.row.schoolName?.trim() ||
-                matchesScopedSchool(entry.row.schoolName, assignedSchool)
-            )
-            .map((entry) =>
-              assignedSchool
-                ? { ...entry, row: { ...entry.row, schoolName: assignedSchool.trim() } }
-                : entry
-            );
-          if (assignedSchool && rowsWithIdx.length === 0) {
+          const merged = mergeSuratImport({
+            existing: suratList,
+            rows: result.rows,
+            presentFields: result.presentFields,
+            mode,
+            assignedSchool,
+          });
+          if (merged.emptyForScope) {
             pushToast(`Tidak ada baris surat untuk ${assignedSchool} di file ini.`, 'error');
             return { added: 0, updated: 0, total: scopedSuratList.length };
           }
-          let added = 0;
-          let updated = 0;
-          let total = 0;
-          if (effectiveMode === 'replace') {
-            const nextList: SuratItem[] = rowsWithIdx.map(({ row }, idx) => ({
-              ...row,
-              id: makeId('surat', idx),
-            }));
-            added = nextList.length;
-            total = nextList.length;
-            setSuratList(nextList);
-          } else {
-            const byKey = new Map<string, number>();
-            const nextList = [...suratList];
-            nextList.forEach((item, idx) => {
-              const k = `${normName(item.nomorSurat)}|${normName(item.perihal)}|${item.tanggal}`;
-              byKey.set(k, idx);
-            });
-            rowsWithIdx.forEach(({ row, fields }, idx) => {
-              const k = `${normName(row.nomorSurat)}|${normName(row.perihal)}|${row.tanggal}`;
-              const existingIdx = byKey.get(k);
-              if (existingIdx !== undefined) {
-                const cur = nextList[existingIdx];
-                nextList[existingIdx] = {
-                  ...cur,
-                  nomorSurat: row.nomorSurat,
-                  tanggal: row.tanggal,
-                  perihal: row.perihal,
-                  jenis: fields.jenis ? row.jenis : cur.jenis,
-                  tujuanPengirim: fields.tujuanPengirim ? row.tujuanPengirim : cur.tujuanPengirim,
-                  lampiran: fields.lampiran ? row.lampiran : cur.lampiran,
-                  isiRingkas: fields.isiRingkas ? row.isiRingkas : cur.isiRingkas,
-                  schoolName: fields.schoolName ? row.schoolName : cur.schoolName,
-                };
-                updated++;
-              } else {
-                byKey.set(k, nextList.length);
-                nextList.unshift({ ...row, id: makeId('surat', idx) });
-                added++;
-              }
-            });
-            total = nextList.length;
-            setSuratList(nextList);
-          }
+          setSuratList(merged.nextList);
           appendActivityLog(
             'surat',
             'Impor Excel Arsip Surat',
-            `${rowsWithIdx.length} surat (${effectiveMode === 'replace' ? 'ganti' : 'gabung'})`,
+            `${merged.importedCount} surat (${modeLabel})`,
             { dataType: 'Surat Masuk/Keluar', inputDate: todayIso }
           );
-          return { added, updated, total };
+          return { added: merged.added, updated: merged.updated, total: merged.total };
         }
 
         case 'masa-pensiun': {
-          const rowsToImport = assignedSchool
-            ? result.rows.filter(
-                (r) => !r.unitKerja.trim() || matchesScopedSchool(r.unitKerja, assignedSchool)
-              )
-            : result.rows;
-          if (assignedSchool && rowsToImport.length === 0) {
+          const merged = mergeMasaPensiunImport({
+            profilSekolahList,
+            profilGuruList,
+            profilTendikList,
+            rows: result.rows,
+            assignedSchool,
+          });
+          if (merged.emptyForScope) {
             pushToast(`Tidak ada baris ASN untuk ${assignedSchool} di file ini.`, 'error');
             return {
               added: 0,
@@ -5340,170 +5000,16 @@ export default function App() {
               ).length,
             };
           }
-
-          let added = 0;
-          let updated = 0;
-          const nextSekolah = [...profilSekolahList];
-          const nextGuru = [...profilGuruList];
-          const nextTendik = [...profilTendikList];
-
-          rowsToImport.forEach((row, idx) => {
-            const nipKey = cleanNip(row.nip);
-            const nameKey = normName(row.nama);
-            const unitKey = normalizeSchoolKey(row.unitKerja || assignedSchool || '');
-
-            if (row.kategori === 'Kepala Sekolah') {
-              const foundIdx = nextSekolah.findIndex((s) => {
-                if (nipKey && cleanNip(s.nipKepalaSekolah) === nipKey) return true;
-                if (unitKey && normalizeSchoolKey(s.namaSekolah) === unitKey) return true;
-                return nameKey && normName(s.namaKepalaSekolah) === nameKey;
-              });
-              if (foundIdx >= 0) {
-                const cur = nextSekolah[foundIdx];
-                nextSekolah[foundIdx] = {
-                  ...cur,
-                  namaKepalaSekolah: row.nama || cur.namaKepalaSekolah,
-                  nipKepalaSekolah: row.nip || cur.nipKepalaSekolah,
-                  kepsekTanggalLahir: row.tanggalLahir ?? cur.kepsekTanggalLahir,
-                  kepsekBup: row.bup ?? cur.kepsekBup,
-                  kepsekTmtCpns: row.tmtCpns ?? cur.kepsekTmtCpns,
-                  kepsekTmtPns: row.tmtPns ?? cur.kepsekTmtPns,
-                  golonganJabatan: row.golongan || cur.golonganJabatan,
-                  kepsekTmtGolongan: row.tmtGolonganTerakhir ?? cur.kepsekTmtGolongan,
-                  kepsekMkgSkTahun: row.mkgSkTahun ?? cur.kepsekMkgSkTahun,
-                  kepsekMkgSkBulan: row.mkgSkBulan ?? cur.kepsekMkgSkBulan,
-                  kepsekPmkTahun: row.pmkTahun ?? cur.kepsekPmkTahun,
-                  kepsekPmkBulan: row.pmkBulan ?? cur.kepsekPmkBulan,
-                };
-                updated++;
-              }
-            } else if (row.kategori === 'Tendik ASN') {
-              const foundIdx = nextTendik.findIndex((t) => {
-                if (nipKey && cleanNip(t.nip) === nipKey) return true;
-                return nameKey && normName(t.nama) === nameKey;
-              });
-              if (foundIdx >= 0) {
-                const cur = nextTendik[foundIdx];
-                nextTendik[foundIdx] = {
-                  ...cur,
-                  nama: row.nama || cur.nama,
-                  status: 'ASN',
-                  nip: row.nip || cur.nip,
-                  asalSekolah: row.unitKerja || cur.asalSekolah,
-                  tanggalLahir: row.tanggalLahir ?? cur.tanggalLahir,
-                  bup: row.bup ?? cur.bup,
-                  tmtCpns: row.tmtCpns ?? cur.tmtCpns,
-                  tmtPns: row.tmtPns ?? cur.tmtPns,
-                  golongan: row.golongan || cur.golongan,
-                  tmtGolonganTerakhir: row.tmtGolonganTerakhir ?? cur.tmtGolonganTerakhir,
-                  mkgSkTahun: row.mkgSkTahun ?? cur.mkgSkTahun,
-                  mkgSkBulan: row.mkgSkBulan ?? cur.mkgSkBulan,
-                  pmkTahun: row.pmkTahun ?? cur.pmkTahun,
-                  pmkBulan: row.pmkBulan ?? cur.pmkBulan,
-                };
-                updated++;
-              } else {
-                nextTendik.push({
-                  id: makeId('pt', idx),
-                  nama: row.nama,
-                  nip: row.nip,
-                  asalSekolah: row.unitKerja || assignedSchool || undefined,
-                  tempatTanggalLahir: row.tanggalLahir || '',
-                  status: 'ASN',
-                  agama: 'Islam',
-                  jenisPtk: 'Tenaga Administrasi',
-                  pendidikanTerakhir: 'D4 / S1',
-                  tanggalLahir: row.tanggalLahir,
-                  bup: row.bup ?? 58,
-                  tmtCpns: row.tmtCpns,
-                  tmtPns: row.tmtPns,
-                  golongan: row.golongan,
-                  tmtGolonganTerakhir: row.tmtGolonganTerakhir,
-                  mkgSkTahun: row.mkgSkTahun,
-                  mkgSkBulan: row.mkgSkBulan,
-                  pmkTahun: row.pmkTahun,
-                  pmkBulan: row.pmkBulan,
-                });
-                added++;
-              }
-            } else {
-              const foundIdx = nextGuru.findIndex((g) => {
-                if (nipKey && cleanNip(g.nip) === nipKey) return true;
-                return nameKey && normName(g.nama) === nameKey;
-              });
-              if (foundIdx >= 0) {
-                const cur = nextGuru[foundIdx];
-                nextGuru[foundIdx] = {
-                  ...cur,
-                  nama: row.nama || cur.nama,
-                  status: 'ASN',
-                  nip: row.nip || cur.nip,
-                  asalSekolah: row.unitKerja || cur.asalSekolah,
-                  tanggalLahir: row.tanggalLahir ?? cur.tanggalLahir,
-                  bup: row.bup ?? cur.bup,
-                  tmtCpns: row.tmtCpns ?? cur.tmtCpns,
-                  tmtPns: row.tmtPns ?? cur.tmtPns,
-                  golongan: row.golongan || cur.golongan,
-                  tmtGolonganTerakhir: row.tmtGolonganTerakhir ?? cur.tmtGolonganTerakhir,
-                  mkgSkTahun: row.mkgSkTahun ?? cur.mkgSkTahun,
-                  mkgSkBulan: row.mkgSkBulan ?? cur.mkgSkBulan,
-                  pmkTahun: row.pmkTahun ?? cur.pmkTahun,
-                  pmkBulan: row.pmkBulan ?? cur.pmkBulan,
-                };
-                updated++;
-              } else {
-                nextGuru.push({
-                  id: makeId('pg', idx),
-                  nama: row.nama,
-                  nip: row.nip,
-                  asalSekolah: row.unitKerja || assignedSchool || undefined,
-                  tempatTanggalLahir: row.tanggalLahir || '',
-                  status: 'ASN',
-                  agama: 'Islam',
-                  jenisPtk: 'Guru Kelas',
-                  pendidikanTerakhir: 'D4 / S1',
-                  tahunSertifikasi: '',
-                  tanggalLahir: row.tanggalLahir,
-                  bup: row.bup ?? 60,
-                  tmtCpns: row.tmtCpns,
-                  tmtPns: row.tmtPns,
-                  golongan: row.golongan,
-                  tmtGolonganTerakhir: row.tmtGolonganTerakhir,
-                  mkgSkTahun: row.mkgSkTahun,
-                  mkgSkBulan: row.mkgSkBulan,
-                  pmkTahun: row.pmkTahun,
-                  pmkBulan: row.pmkBulan,
-                });
-                added++;
-              }
-            }
-          });
-
-          setProfilSekolahList(
-            sortByCanonicalSchool(nextSekolah, (item) => item.namaSekolah)
-          );
-          setProfilGuruList(nextGuru);
-          setProfilTendikList(nextTendik);
-
-          const total = collectUnifiedAsnRecords(
-            assignedSchool
-              ? nextSekolah.filter((i) => matchesScopedSchool(i.namaSekolah, assignedSchool))
-              : nextSekolah,
-            assignedSchool
-              ? nextGuru.filter((i) => matchesScopedSchool(i.asalSekolah, assignedSchool))
-              : nextGuru,
-            assignedSchool
-              ? nextTendik.filter((i) => matchesScopedSchool(i.asalSekolah, assignedSchool))
-              : nextTendik
-          ).length;
-
+          setProfilSekolahList(merged.nextSekolah);
+          setProfilGuruList(merged.nextGuru);
+          setProfilTendikList(merged.nextTendik);
           appendActivityLog(
             'kepegawaian',
             'Impor Excel Masa Kerja & Pensiun',
-            `${rowsToImport.length} ASN diperbarui/ditambahkan`,
+            `${merged.importedCount} ASN diperbarui/ditambahkan`,
             { dataType: 'Masa Kerja & Pensiun', inputDate: todayIso }
           );
-          return { added, updated, total };
+          return { added: merged.added, updated: merged.updated, total: merged.total };
         }
 
         case 'keuangan-rincian': {
@@ -5513,93 +5019,24 @@ export default function App() {
             targetYear === currentActive.tahun
               ? currentActive
               : loadRekapKoranStateForYear(targetYear, currentActive, Boolean(assignedSchool));
-
-          const inToImport = assignedSchool
-            ? result.payload.pemasukan.filter((i) =>
-                doesTextMatchSchoolName(i.category, i.keterangan, assignedSchool)
-              )
-            : result.payload.pemasukan;
-          const outToImport = assignedSchool ? [] : result.payload.pengeluaran;
-
-          if (assignedSchool && inToImport.length === 0) {
+          const merged = mergeKeuanganRincianImport({
+            baseState,
+            payload: result.payload,
+            mode,
+            assignedSchool,
+          });
+          if (merged.emptyForScope) {
             pushToast(`Tidak ada rincian pemasukan untuk ${assignedSchool} di file ini.`, 'error');
-            return {
-              added: 0,
-              updated: 0,
-              total: baseState.rincianPemasukan.filter((i) =>
-                doesTextMatchSchoolName(i.category, i.keterangan, assignedSchool)
-              ).length,
-            };
+            return { added: 0, updated: 0, total: merged.total };
           }
-
-          let added = 0;
-          const updated = 0;
-          let nextIn: RekapPemasukanItem[];
-          let nextOut: RekapPengeluaranItem[];
-
-          if (effectiveMode === 'replace') {
-            nextIn = inToImport.map((item, idx) => ({
-              ...item,
-              id: makeId('in', idx),
-            }));
-            nextOut = outToImport.map((item, idx) => ({
-              ...item,
-              id: makeId('out', idx),
-            }));
-            added = nextIn.length + nextOut.length;
-          } else {
-            const existingInKeys = new Set(
-              baseState.rincianPemasukan.map(
-                (i) => `${i.tanggal}|${normName(i.category)}|${i.pemasukan}|${normName(i.keterangan)}`
-              )
-            );
-            const existingOutKeys = new Set(
-              baseState.rincianPengeluaran.map(
-                (i) => `${i.tanggal}|${normName(i.category)}|${i.pengeluaran}|${normName(i.keterangan)}`
-              )
-            );
-            const newIn: RekapPemasukanItem[] = [];
-            inToImport.forEach((item, idx) => {
-              const key = `${item.tanggal}|${normName(item.category)}|${item.pemasukan}|${normName(item.keterangan)}`;
-              if (!existingInKeys.has(key)) {
-                existingInKeys.add(key);
-                newIn.push({ ...item, id: makeId('in', idx) });
-                added++;
-              }
-            });
-            const newOut: RekapPengeluaranItem[] = [];
-            outToImport.forEach((item, idx) => {
-              const key = `${item.tanggal}|${normName(item.category)}|${item.pengeluaran}|${normName(item.keterangan)}`;
-              if (!existingOutKeys.has(key)) {
-                existingOutKeys.add(key);
-                newOut.push({ ...item, id: makeId('out', idx) });
-                added++;
-              }
-            });
-            nextIn = [...newIn, ...baseState.rincianPemasukan];
-            nextOut = [...newOut, ...baseState.rincianPengeluaran];
-          }
-
-          const nextState = {
-            ...baseState,
-            rincianPemasukan: nextIn,
-            rincianPengeluaran: nextOut,
-          };
-          saveRekapKoranState(nextState);
-
-          const total = assignedSchool
-            ? nextIn.filter((i) =>
-                doesTextMatchSchoolName(i.category, i.keterangan, assignedSchool)
-              ).length
-            : nextIn.length + nextOut.length;
-
+          saveRekapKoranState(merged.nextState);
           appendActivityLog(
             'keuangan',
             'Impor Excel Rekap Keseluruhan',
-            `${inToImport.length} pemasukan, ${outToImport.length} pengeluaran (${targetYear})`,
+            `${merged.inCount} pemasukan, ${merged.outCount} pengeluaran (${targetYear})`,
             { dataType: 'Rekap Keseluruhan', inputDate: todayIso }
           );
-          return { added, updated, total };
+          return { added: merged.added, updated: merged.updated, total: merged.total };
         }
 
         case 'keuangan-penerimaan-sd': {
@@ -5609,152 +5046,28 @@ export default function App() {
             targetYear === currentActive.tahun
               ? currentActive
               : loadRekapKoranStateForYear(targetYear, currentActive, Boolean(assignedSchool));
-
-          const entriesToImport = result.rows
-            .map((row, idx) => ({ row, meta: result.rowMeta?.[idx] }))
-            .filter(
-              ({ row }) => !assignedSchool || matchesScopedSchool(row.namaSekolah, assignedSchool)
-            );
-
-          if (assignedSchool && entriesToImport.length === 0) {
-            pushToast(`Tidak ada baris penerimaan SD untuk ${assignedSchool} di file ini.`, 'error');
-            return {
-              added: 0,
-              updated: 0,
-              total: baseState.penerimaanSd.filter((r) =>
-                matchesScopedSchool(r.namaSekolah, assignedSchool)
-              ).length,
-            };
-          }
-
-          let added = 0;
-          let updated = 0;
-          let nextSd: RekapPenerimaanSdRow[];
-
-          const resolveDefaultTarif = (namaSekolah: string) =>
-            findMasterKoranNominal(namaSekolah) ?? 185000;
-
-          if (effectiveMode === 'replace') {
-            nextSd = entriesToImport.map(({ row, meta }, idx) => {
-              const canonicalName = canonicalizeSchoolName(row.namaSekolah);
-              const tarif =
-                meta?.tarifProvided && row.tarifBulanan > 0
-                  ? row.tarifBulanan
-                  : row.tarifBulanan > 0
-                    ? row.tarifBulanan
-                    : resolveDefaultTarif(canonicalName);
-              return {
-                namaSekolah: canonicalName,
-                tarifBulanan: tarif,
-                bulan: { ...row.bulan },
-                keterangan:
-                  meta?.ketProvided && row.keterangan
-                    ? row.keterangan
-                    : row.keterangan || `Tarif Rp${tarif.toLocaleString('id-ID')}/bln`,
-                id: makeId('sd', idx),
-              };
-            });
-            nextSd = sortPenerimaanSdRows(nextSd);
-            added = nextSd.length;
-          } else {
-            const byKey = new Map<string, number>();
-            nextSd = [...baseState.penerimaanSd];
-            nextSd.forEach((row, idx) => {
-              byKey.set(normalizeSchoolKey(row.namaSekolah), idx);
-            });
-            entriesToImport.forEach(({ row, meta }, idx) => {
-              const canonicalName = canonicalizeSchoolName(row.namaSekolah);
-              const key = normalizeSchoolKey(canonicalName);
-              const existingIdx = byKey.get(key);
-              if (existingIdx !== undefined) {
-                const cur = nextSd[existingIdx];
-                const mergedBulan = { ...cur.bulan };
-                MONTH_KEYS.forEach((mKey) => {
-                  if (!meta || meta.bulanProvided[mKey]) {
-                    mergedBulan[mKey] = row.bulan[mKey];
-                  }
-                });
-                const nextTarif =
-                  meta?.tarifProvided && row.tarifBulanan > 0
-                    ? row.tarifBulanan
-                    : cur.tarifBulanan;
-                const nextKet =
-                  meta?.ketProvided && row.keterangan
-                    ? row.keterangan
-                    : cur.keterangan || `Tarif Rp${nextTarif.toLocaleString('id-ID')}/bln`;
-
-                nextSd[existingIdx] = {
-                  ...cur,
-                  namaSekolah: canonicalName || canonicalizeSchoolName(cur.namaSekolah),
-                  tarifBulanan: nextTarif,
-                  bulan: mergedBulan,
-                  keterangan: nextKet,
-                };
-                updated++;
-              } else {
-                const tarif =
-                  row.tarifBulanan > 0 ? row.tarifBulanan : resolveDefaultTarif(canonicalName);
-                byKey.set(key, nextSd.length);
-                nextSd.push({
-                  namaSekolah: canonicalName,
-                  tarifBulanan: tarif,
-                  bulan: { ...row.bulan },
-                  keterangan: row.keterangan || `Tarif Rp${tarif.toLocaleString('id-ID')}/bln`,
-                  id: makeId('sd', idx),
-                });
-                added++;
-              }
-            });
-            nextSd = sortPenerimaanSdRows(nextSd);
-          }
-
-          saveRekapKoranState({
-            ...baseState,
-            penerimaanSd: nextSd,
+          const merged = mergeKeuanganPenerimaanSdImport({
+            baseState,
+            rows: result.rows,
+            rowMeta: result.rowMeta,
+            mode,
+            assignedSchool,
           });
-
-          if (!assignedSchool) {
-            setSchools((prev) => {
-              const map = new Map(
-                prev.map((s) => [
-                  normalizeSchoolKey(s.nama),
-                  { ...s, nama: canonicalizeSchoolName(s.nama) },
-                ])
-              );
-              entriesToImport.forEach(({ row, meta }) => {
-                const canonicalName = canonicalizeSchoolName(row.namaSekolah);
-                const key = normalizeSchoolKey(canonicalName);
-                if (!key) return;
-                const existingSchool = map.get(key);
-                if (existingSchool) {
-                  if (meta?.tarifProvided && row.tarifBulanan > 0) {
-                    map.set(key, { nama: canonicalName, nominal: row.tarifBulanan });
-                  }
-                } else {
-                  map.set(key, {
-                    nama: canonicalName,
-                    nominal:
-                      row.tarifBulanan > 0
-                        ? row.tarifBulanan
-                        : resolveDefaultTarif(canonicalName),
-                  });
-                }
-              });
-              return sortSchoolItems(Array.from(map.values()));
-            });
+          if (merged.emptyForScope) {
+            pushToast(`Tidak ada baris penerimaan SD untuk ${assignedSchool} di file ini.`, 'error');
+            return { added: 0, updated: 0, total: merged.total };
           }
-
-          const total = assignedSchool
-            ? nextSd.filter((r) => matchesScopedSchool(r.namaSekolah, assignedSchool)).length
-            : nextSd.length;
-
+          saveRekapKoranState(merged.nextState);
+          if (!assignedSchool) {
+            setSchools((prev) => syncSchoolsFromPenerimaanSdImport(prev, merged.entriesToImport));
+          }
           appendActivityLog(
             'keuangan',
             'Impor Excel Rekap Penerimaan SD',
-            `${entriesToImport.length} sekolah (${targetYear})`,
+            `${merged.importedCount} sekolah (${targetYear})`,
             { dataType: 'Rekap Penerimaan SD', inputDate: todayIso }
           );
-          return { added, updated, total };
+          return { added: merged.added, updated: merged.updated, total: merged.total };
         }
 
         case 'keuangan-pembayaran-koran': {
@@ -5768,639 +5081,160 @@ export default function App() {
             targetYear === currentActive.tahun
               ? currentActive
               : loadRekapKoranStateForYear(targetYear, currentActive, false);
-
-          const entriesToImport = result.rows.map((row, idx) => ({
-            row,
-            meta: result.rowMeta?.[idx],
-          }));
-
-          let added = 0;
-          let updated = 0;
-          let nextKoran: RekapPembayaranKoranRow[];
-
-          if (effectiveMode === 'replace') {
-            nextKoran = sortPembayaranKoranRows(
-              entriesToImport.map(({ row }, idx) => ({
-                ...row,
-                namaMedia: canonicalizeMediaName(row.namaMedia),
-                id: makeId('koran', idx),
-              }))
-            );
-            added = nextKoran.length;
-          } else {
-            const byKey = new Map<string, number>();
-            nextKoran = [...baseState.pembayaranKoran];
-            nextKoran.forEach((row, idx) => {
-              byKey.set(normalizeSchoolKey(canonicalizeMediaName(row.namaMedia)), idx);
-            });
-            entriesToImport.forEach(({ row, meta }, idx) => {
-              const canonicalMedia = canonicalizeMediaName(row.namaMedia);
-              const key = normalizeSchoolKey(canonicalMedia);
-              const existingIdx = byKey.get(key);
-              if (existingIdx !== undefined) {
-                const cur = nextKoran[existingIdx];
-                const mergedBulan = { ...cur.bulan };
-                MONTH_KEYS.forEach((mKey) => {
-                  if (!meta || meta.bulanProvided[mKey]) {
-                    mergedBulan[mKey] = row.bulan[mKey];
-                  }
-                });
-                nextKoran[existingIdx] = {
-                  ...cur,
-                  namaMedia: canonicalMedia || cur.namaMedia,
-                  namaPetugas: meta?.petugasProvided ? row.namaPetugas : cur.namaPetugas,
-                  tarifBulanan:
-                    meta?.tarifProvided && row.tarifBulanan > 0
-                      ? row.tarifBulanan
-                      : cur.tarifBulanan,
-                  bulan: mergedBulan,
-                  keterangan: meta?.ketProvided ? row.keterangan : cur.keterangan,
-                };
-                updated++;
-              } else {
-                byKey.set(key, nextKoran.length);
-                nextKoran.push({
-                  ...row,
-                  namaMedia: canonicalMedia,
-                  id: makeId('koran', idx),
-                });
-                added++;
-              }
-            });
-            nextKoran = sortPembayaranKoranRows(nextKoran);
-          }
-
-          saveRekapKoranState({
-            ...baseState,
-            pembayaranKoran: nextKoran,
+          const merged = mergeKeuanganPembayaranKoranImport({
+            baseState,
+            rows: result.rows,
+            rowMeta: result.rowMeta,
+            mode: effectiveMode,
           });
-
-          setMediaList((prev) => {
-            const map = new Map(
-              prev.map((m) => [normalizeSchoolKey(canonicalizeMediaName(m.nama)), m])
-            );
-            entriesToImport.forEach(({ row, meta }) => {
-              const canonicalMedia = canonicalizeMediaName(row.namaMedia);
-              const key = normalizeSchoolKey(canonicalMedia);
-              if (key && (meta?.tarifProvided || !map.has(key)) && row.tarifBulanan > 0) {
-                map.set(key, { nama: canonicalMedia, nominal: row.tarifBulanan });
-              }
-            });
-            return sortMediaItems(Array.from(map.values()));
-          });
-
+          saveRekapKoranState(merged.nextState);
+          setMediaList((prev) => syncMediaFromPembayaranKoranImport(prev, merged.entriesToImport));
           appendActivityLog(
             'keuangan',
             'Impor Excel Rekap Pembayaran Koran',
-            `${entriesToImport.length} media/koran (${targetYear})`,
+            `${merged.importedCount} media/koran (${targetYear})`,
             { dataType: 'Rekap Pembayaran Koran', inputDate: todayIso }
           );
-          return { added, updated, total: nextKoran.length };
+          return { added: merged.added, updated: merged.updated, total: merged.total };
         }
 
         case 'daftar1-siswa': {
-          const rowsToImport = assignedSchool
-            ? result.rows.filter((r) => matchesScopedSchool(r.namaSekolah, assignedSchool))
-            : result.rows;
-          if (assignedSchool && rowsToImport.length === 0) {
+          const merged = mergeDaftar1Import<Daftar1SiswaItem>({
+            existing: daftar1SiswaList,
+            rows: result.rows,
+            mode,
+            assignedSchool,
+            idPrefix: 'd1s',
+            todayIso,
+            preserveSiswaMeta: true,
+          });
+          if (merged.emptyForScope) {
             pushToast(`Tidak ada baris untuk ${assignedSchool} di file ini.`, 'error');
             return { added: 0, updated: 0, total: scopedDaftar1SiswaList.length };
           }
-          let added = 0;
-          let updated = 0;
-          let total = 0;
-          if (effectiveMode === 'replace') {
-            const importedPeriods = new Set(
-              rowsToImport.map((r) => `${(r.bulan ?? '').trim().toLowerCase()}|${(r.tahun ?? '').trim()}`)
-            );
-            const preservedOtherPeriods = daftar1SiswaList.filter(
-              (item) =>
-                !importedPeriods.has(
-                  `${(item.bulan ?? '').trim().toLowerCase()}|${(item.tahun ?? '').trim()}`
-                )
-            );
-            const replacedRows: Daftar1SiswaItem[] = rowsToImport.map((row, idx) => ({
-              ...row,
-              namaSekolah: canonicalizeSchoolName(row.namaSekolah),
-              id: makeId('d1s', idx),
-              tanggalInput: todayIso,
-            }));
-            const nextList = sortDaftar1ItemsBySchool([
-              ...preservedOtherPeriods,
-              ...replacedRows,
-            ]);
-            added = replacedRows.length;
-            total = nextList.length;
-            setDaftar1SiswaList(nextList);
-          } else {
-            const byKey = new Map<string, number>();
-            const nextList = [...daftar1SiswaList];
-            nextList.forEach((item, idx) => {
-              byKey.set(periodKey(item.namaSekolah, item.bulan, item.tahun), idx);
-            });
-            rowsToImport.forEach((row, idx) => {
-              const canonicalName = canonicalizeSchoolName(row.namaSekolah);
-              const key = periodKey(canonicalName, row.bulan, row.tahun);
-              const existingIdx = byKey.get(key);
-              if (existingIdx !== undefined) {
-                const cur = nextList[existingIdx];
-                nextList[existingIdx] = {
-                  ...row,
-                  namaSekolah: canonicalName,
-                  npsn: row.npsn || cur.npsn,
-                  noIzinOperasional: row.noIzinOperasional || cur.noIzinOperasional,
-                  thPendirian: row.thPendirian || cur.thPendirian,
-                  id: cur.id,
-                  tanggalInput: todayIso,
-                };
-                updated++;
-              } else {
-                byKey.set(key, nextList.length);
-                nextList.push({
-                  ...row,
-                  namaSekolah: canonicalName,
-                  id: makeId('d1s', idx),
-                  tanggalInput: todayIso,
-                });
-                added++;
-              }
-            });
-            const sorted = sortDaftar1ItemsBySchool(nextList);
-            total = sorted.length;
-            setDaftar1SiswaList(sorted);
-          }
+          setDaftar1SiswaList(merged.nextList);
           appendActivityLog(
             'daftar-1',
             'Impor Excel Daftar 1 Siswa',
-            `${rowsToImport.length} baris (${effectiveMode === 'replace' ? 'ganti' : 'gabung'})`,
+            `${merged.importedCount} baris (${modeLabel})`,
             { dataType: 'Daftar 1 Siswa', inputDate: todayIso }
           );
-          return { added, updated, total };
+          return { added: merged.added, updated: merged.updated, total: merged.total };
         }
 
         case 'daftar1-guru': {
-          const rowsToImport = assignedSchool
-            ? result.rows.filter((r) => matchesScopedSchool(r.namaSekolah, assignedSchool))
-            : result.rows;
-          if (assignedSchool && rowsToImport.length === 0) {
+          const merged = mergeDaftar1Import<Daftar1GuruItem>({
+            existing: daftar1GuruList,
+            rows: result.rows,
+            mode,
+            assignedSchool,
+            idPrefix: 'd1g',
+            todayIso,
+          });
+          if (merged.emptyForScope) {
             pushToast(`Tidak ada baris untuk ${assignedSchool} di file ini.`, 'error');
             return { added: 0, updated: 0, total: scopedDaftar1GuruList.length };
           }
-          let added = 0;
-          let updated = 0;
-          let total = 0;
-          if (effectiveMode === 'replace') {
-            const importedPeriods = new Set(
-              rowsToImport.map((r) => `${(r.bulan ?? '').trim().toLowerCase()}|${(r.tahun ?? '').trim()}`)
-            );
-            const preservedOtherPeriods = daftar1GuruList.filter(
-              (item) =>
-                !importedPeriods.has(
-                  `${(item.bulan ?? '').trim().toLowerCase()}|${(item.tahun ?? '').trim()}`
-                )
-            );
-            const replacedRows: Daftar1GuruItem[] = rowsToImport.map((row, idx) => ({
-              ...row,
-              namaSekolah: canonicalizeSchoolName(row.namaSekolah),
-              id: makeId('d1g', idx),
-              tanggalInput: todayIso,
-            }));
-            const nextList = sortDaftar1ItemsBySchool([
-              ...preservedOtherPeriods,
-              ...replacedRows,
-            ]);
-            added = replacedRows.length;
-            total = nextList.length;
-            setDaftar1GuruList(nextList);
-          } else {
-            const byKey = new Map<string, number>();
-            const nextList = [...daftar1GuruList];
-            nextList.forEach((item, idx) => {
-              byKey.set(periodKey(item.namaSekolah, item.bulan, item.tahun), idx);
-            });
-            rowsToImport.forEach((row, idx) => {
-              const canonicalName = canonicalizeSchoolName(row.namaSekolah);
-              const key = periodKey(canonicalName, row.bulan, row.tahun);
-              const existingIdx = byKey.get(key);
-              if (existingIdx !== undefined) {
-                const cur = nextList[existingIdx];
-                nextList[existingIdx] = {
-                  ...row,
-                  namaSekolah: canonicalName,
-                  npsn: row.npsn || cur.npsn,
-                  id: cur.id,
-                  tanggalInput: todayIso,
-                };
-                updated++;
-              } else {
-                byKey.set(key, nextList.length);
-                nextList.push({
-                  ...row,
-                  namaSekolah: canonicalName,
-                  id: makeId('d1g', idx),
-                  tanggalInput: todayIso,
-                });
-                added++;
-              }
-            });
-            const sorted = sortDaftar1ItemsBySchool(nextList);
-            total = sorted.length;
-            setDaftar1GuruList(sorted);
-          }
+          setDaftar1GuruList(merged.nextList);
           appendActivityLog(
             'daftar-1',
             'Impor Excel Daftar 1 Guru',
-            `${rowsToImport.length} baris (${effectiveMode === 'replace' ? 'ganti' : 'gabung'})`,
+            `${merged.importedCount} baris (${modeLabel})`,
             { dataType: 'Daftar 1 Guru', inputDate: todayIso }
           );
-          return { added, updated, total };
+          return { added: merged.added, updated: merged.updated, total: merged.total };
         }
 
         case 'daftar1-tendik': {
-          const rowsToImport = assignedSchool
-            ? result.rows.filter((r) => matchesScopedSchool(r.namaSekolah, assignedSchool))
-            : result.rows;
-          if (assignedSchool && rowsToImport.length === 0) {
+          const merged = mergeDaftar1Import<Daftar1Item>({
+            existing: daftar1List,
+            rows: result.rows,
+            mode,
+            assignedSchool,
+            idPrefix: 'd1t',
+            todayIso,
+          });
+          if (merged.emptyForScope) {
             pushToast(`Tidak ada baris untuk ${assignedSchool} di file ini.`, 'error');
             return { added: 0, updated: 0, total: scopedDaftar1List.length };
           }
-          let added = 0;
-          let updated = 0;
-          let total = 0;
-          if (effectiveMode === 'replace') {
-            const importedPeriods = new Set(
-              rowsToImport.map((r) => `${(r.bulan ?? '').trim().toLowerCase()}|${(r.tahun ?? '').trim()}`)
-            );
-            const preservedOtherPeriods = daftar1List.filter(
-              (item) =>
-                !importedPeriods.has(
-                  `${(item.bulan ?? '').trim().toLowerCase()}|${(item.tahun ?? '').trim()}`
-                )
-            );
-            const replacedRows: Daftar1Item[] = rowsToImport.map((row, idx) => ({
-              ...row,
-              namaSekolah: canonicalizeSchoolName(row.namaSekolah),
-              id: makeId('d1t', idx),
-              tanggalInput: todayIso,
-            }));
-            const nextList = sortDaftar1ItemsBySchool([
-              ...preservedOtherPeriods,
-              ...replacedRows,
-            ]);
-            added = replacedRows.length;
-            total = nextList.length;
-            setDaftar1List(nextList);
-          } else {
-            const byKey = new Map<string, number>();
-            const nextList = [...daftar1List];
-            nextList.forEach((item, idx) => {
-              byKey.set(periodKey(item.namaSekolah, item.bulan, item.tahun), idx);
-            });
-            rowsToImport.forEach((row, idx) => {
-              const canonicalName = canonicalizeSchoolName(row.namaSekolah);
-              const key = periodKey(canonicalName, row.bulan, row.tahun);
-              const existingIdx = byKey.get(key);
-              if (existingIdx !== undefined) {
-                const cur = nextList[existingIdx];
-                nextList[existingIdx] = {
-                  ...row,
-                  namaSekolah: canonicalName,
-                  npsn: row.npsn || cur.npsn,
-                  id: cur.id,
-                  tanggalInput: todayIso,
-                };
-                updated++;
-              } else {
-                byKey.set(key, nextList.length);
-                nextList.push({
-                  ...row,
-                  namaSekolah: canonicalName,
-                  id: makeId('d1t', idx),
-                  tanggalInput: todayIso,
-                });
-                added++;
-              }
-            });
-            const sorted = sortDaftar1ItemsBySchool(nextList);
-            total = sorted.length;
-            setDaftar1List(sorted);
-          }
+          setDaftar1List(merged.nextList);
           appendActivityLog(
             'daftar-1',
             'Impor Excel Daftar 1 Tendik',
-            `${rowsToImport.length} baris (${effectiveMode === 'replace' ? 'ganti' : 'gabung'})`,
+            `${merged.importedCount} baris (${modeLabel})`,
             { dataType: 'Daftar 1 Tendik', inputDate: todayIso }
           );
-          return { added, updated, total };
+          return { added: merged.added, updated: merged.updated, total: merged.total };
         }
 
         case 'profil-sekolah': {
-          const entriesToImport = result.rows
-            .map((row, idx) => ({ row, fields: result.presentFields?.[idx] ?? {} }))
-            .filter(
-              ({ row }) => !assignedSchool || matchesScopedSchool(row.namaSekolah, assignedSchool)
-            );
-          if (assignedSchool && entriesToImport.length === 0) {
+          const merged = mergeProfilSekolahImport({
+            existing: profilSekolahList,
+            rows: result.rows,
+            presentFields: result.presentFields,
+            mode,
+            assignedSchool,
+          });
+          if (merged.emptyForScope) {
             pushToast(`Tidak ada baris untuk ${assignedSchool} di file ini.`, 'error');
             return { added: 0, updated: 0, total: scopedProfilSekolahList.length };
           }
-          let added = 0;
-          let updated = 0;
-          let total = 0;
-          if (effectiveMode === 'replace') {
-            const nextList: ProfilSekolahItem[] = sortByCanonicalSchool(
-              entriesToImport.map(({ row }, idx) => ({
-                ...row,
-                namaSekolah: canonicalizeSchoolName(row.namaSekolah),
-                id: makeId('ps', idx),
-              })),
-              (item) => item.namaSekolah
-            );
-            added = nextList.length;
-            total = nextList.length;
-            setProfilSekolahList(nextList);
-          } else {
-            const byName = new Map<string, number>();
-            const nextList = [...profilSekolahList];
-            nextList.forEach((item, idx) => {
-              byName.set(normalizeSchoolKey(item.namaSekolah), idx);
-            });
-            entriesToImport.forEach(({ row, fields }, idx) => {
-              const canonicalName = canonicalizeSchoolName(row.namaSekolah);
-              const key = normalizeSchoolKey(canonicalName);
-              const existingIdx = byName.get(key);
-              if (existingIdx !== undefined) {
-                const cur = nextList[existingIdx];
-                nextList[existingIdx] = {
-                  ...cur,
-                  namaSekolah: canonicalName || canonicalizeSchoolName(cur.namaSekolah),
-                  npsn: fields.npsn ? row.npsn : cur.npsn,
-                  status: fields.status ? row.status : cur.status,
-                  namaKepalaSekolah: fields.namaKepalaSekolah
-                    ? row.namaKepalaSekolah
-                    : cur.namaKepalaSekolah,
-                  nipKepalaSekolah: fields.nipKepalaSekolah
-                    ? row.nipKepalaSekolah
-                    : cur.nipKepalaSekolah,
-                  statusKepalaSekolah: fields.statusKepalaSekolah
-                    ? row.statusKepalaSekolah
-                    : cur.statusKepalaSekolah,
-                  golonganJabatan: fields.golonganJabatan
-                    ? row.golonganJabatan
-                    : cur.golonganJabatan,
-                  gugus: fields.gugus ? row.gugus : cur.gugus,
-                  namaPengawas: fields.namaPengawas ? row.namaPengawas : cur.namaPengawas,
-                  nipPengawas: fields.nipPengawas ? row.nipPengawas : cur.nipPengawas,
-                  alamat: fields.alamat ? row.alamat : cur.alamat,
-                };
-                updated++;
-              } else {
-                byName.set(key, nextList.length);
-                nextList.push({
-                  ...row,
-                  namaSekolah: canonicalName,
-                  id: makeId('ps', idx),
-                });
-                added++;
-              }
-            });
-            const sorted = sortByCanonicalSchool(nextList, (item) => item.namaSekolah);
-            total = sorted.length;
-            setProfilSekolahList(sorted);
-          }
-
+          setProfilSekolahList(merged.nextList);
           if (!assignedSchool) {
-            setSchools((prev) => {
-              const map = new Map(
-                prev.map((s) => [
-                  normalizeSchoolKey(s.nama),
-                  { ...s, nama: canonicalizeSchoolName(s.nama) },
-                ])
-              );
-              entriesToImport.forEach(({ row }) => {
-                const canonicalName = canonicalizeSchoolName(row.namaSekolah);
-                const key = normalizeSchoolKey(canonicalName);
-                if (key && !map.has(key)) {
-                  map.set(key, {
-                    nama: canonicalName,
-                    nominal: findMasterKoranNominal(canonicalName) ?? 185000,
-                  });
-                }
-              });
-              return sortSchoolItems(Array.from(map.values()));
-            });
+            setSchools((prev) => syncSchoolsFromProfilSekolahImport(prev, merged.entriesToImport));
           }
-
           appendActivityLog(
             'kepegawaian',
             'Impor Excel Profil Sekolah',
-            `${entriesToImport.length} sekolah (${effectiveMode === 'replace' ? 'ganti' : 'gabung'})`,
+            `${merged.importedCount} sekolah (${modeLabel})`,
             { dataType: 'Profil Sekolah', inputDate: todayIso }
           );
-          return { added, updated, total };
+          return { added: merged.added, updated: merged.updated, total: merged.total };
         }
 
         case 'profil-guru': {
-          const entriesToImport = result.rows
-            .map((row, idx) => ({ row, fields: result.presentFields?.[idx] ?? {} }))
-            .filter(
-              ({ row }) =>
-                !assignedSchool ||
-                !row.asalSekolah?.trim() ||
-                matchesScopedSchool(row.asalSekolah, assignedSchool)
-            )
-            .map((entry) =>
-              assignedSchool
-                ? { ...entry, row: { ...entry.row, asalSekolah: assignedSchool.trim() } }
-                : entry
-            );
-          if (assignedSchool && entriesToImport.length === 0) {
+          const merged = mergeProfilGuruImport({
+            existing: profilGuruList,
+            rows: result.rows,
+            presentFields: result.presentFields,
+            mode,
+            assignedSchool,
+          });
+          if (merged.emptyForScope) {
             pushToast(`Tidak ada baris untuk ${assignedSchool} di file ini.`, 'error');
             return { added: 0, updated: 0, total: scopedProfilGuruList.length };
           }
-          let added = 0;
-          let updated = 0;
-          let total = 0;
-          if (effectiveMode === 'replace') {
-            const nextList: ProfilGuruItem[] = entriesToImport.map(({ row }, idx) => ({
-              ...row,
-              id: makeId('pg', idx),
-            }));
-            added = nextList.length;
-            total = nextList.length;
-            setProfilGuruList(nextList);
-          } else {
-            const byNip = new Map<string, number>();
-            const byNameAndSchool = new Map<string, number>();
-            const byName = new Map<string, number>();
-            const nextList = [...profilGuruList];
-            nextList.forEach((item, idx) => {
-              const nipKey = cleanNip(item.nip);
-              if (nipKey) byNip.set(nipKey, idx);
-              const nKey = normName(item.nama);
-              byName.set(nKey, idx);
-              if (item.asalSekolah?.trim()) {
-                byNameAndSchool.set(`${nKey}|${normalizeSchoolKey(item.asalSekolah)}`, idx);
-              }
-            });
-            entriesToImport.forEach(({ row, fields }, idx) => {
-              const nipKey = cleanNip(row.nip);
-              const nameKey = normName(row.nama);
-              const nameSchoolKey = row.asalSekolah?.trim()
-                ? `${nameKey}|${normalizeSchoolKey(row.asalSekolah)}`
-                : '';
-              const existingIdx =
-                (nipKey ? byNip.get(nipKey) : undefined) ??
-                (nameSchoolKey ? byNameAndSchool.get(nameSchoolKey) : undefined) ??
-                byName.get(nameKey);
-              if (existingIdx !== undefined) {
-                const cur = nextList[existingIdx];
-                nextList[existingIdx] = {
-                  ...cur,
-                  nama: row.nama || cur.nama,
-                  nip: fields.nip ? row.nip : cur.nip,
-                  asalSekolah: fields.asalSekolah ? row.asalSekolah : cur.asalSekolah,
-                  tempatTanggalLahir: fields.tempatTanggalLahir
-                    ? row.tempatTanggalLahir
-                    : cur.tempatTanggalLahir,
-                  status: fields.status ? row.status : cur.status,
-                  agama: fields.agama ? row.agama : cur.agama,
-                  jenisPtk: fields.jenisPtk ? row.jenisPtk : cur.jenisPtk,
-                  pendidikanTerakhir: fields.pendidikanTerakhir
-                    ? row.pendidikanTerakhir
-                    : cur.pendidikanTerakhir,
-                  tahunSertifikasi: fields.tahunSertifikasi
-                    ? row.tahunSertifikasi
-                    : cur.tahunSertifikasi,
-                  golongan: fields.golongan ? row.golongan : cur.golongan,
-                  tanggalLahir: fields.tanggalLahir ? row.tanggalLahir : cur.tanggalLahir,
-                  bup: fields.bup ? row.bup : cur.bup,
-                  tmtCpns: fields.tmtCpns ? row.tmtCpns : cur.tmtCpns,
-                  tmtPns: fields.tmtPns ? row.tmtPns : cur.tmtPns,
-                  tmtGolonganTerakhir: fields.tmtGolonganTerakhir
-                    ? row.tmtGolonganTerakhir
-                    : cur.tmtGolonganTerakhir,
-                };
-                updated++;
-              } else {
-                const newIdx = nextList.length;
-                if (nipKey) byNip.set(nipKey, newIdx);
-                byName.set(nameKey, newIdx);
-                if (nameSchoolKey) byNameAndSchool.set(nameSchoolKey, newIdx);
-                nextList.push({ ...row, id: makeId('pg', idx) });
-                added++;
-              }
-            });
-            total = nextList.length;
-            setProfilGuruList(nextList);
-          }
+          setProfilGuruList(merged.nextList);
           appendActivityLog(
             'kepegawaian',
             'Impor Excel Profil Guru',
-            `${entriesToImport.length} guru (${effectiveMode === 'replace' ? 'ganti' : 'gabung'})`,
+            `${merged.importedCount} guru (${modeLabel})`,
             { dataType: 'Profil Guru', inputDate: todayIso }
           );
-          return { added, updated, total };
+          return { added: merged.added, updated: merged.updated, total: merged.total };
         }
 
         case 'profil-tendik': {
-          const entriesToImport = result.rows
-            .map((row, idx) => ({ row, fields: result.presentFields?.[idx] ?? {} }))
-            .filter(
-              ({ row }) =>
-                !assignedSchool ||
-                !row.asalSekolah?.trim() ||
-                matchesScopedSchool(row.asalSekolah, assignedSchool)
-            )
-            .map((entry) =>
-              assignedSchool
-                ? { ...entry, row: { ...entry.row, asalSekolah: assignedSchool.trim() } }
-                : entry
-            );
-          if (assignedSchool && entriesToImport.length === 0) {
+          const merged = mergeProfilTendikImport({
+            existing: profilTendikList,
+            rows: result.rows,
+            presentFields: result.presentFields,
+            mode,
+            assignedSchool,
+          });
+          if (merged.emptyForScope) {
             pushToast(`Tidak ada baris untuk ${assignedSchool} di file ini.`, 'error');
             return { added: 0, updated: 0, total: scopedProfilTendikList.length };
           }
-          let added = 0;
-          let updated = 0;
-          let total = 0;
-          if (effectiveMode === 'replace') {
-            const nextList: ProfilTendikItem[] = entriesToImport.map(({ row }, idx) => ({
-              ...row,
-              id: makeId('pt', idx),
-            }));
-            added = nextList.length;
-            total = nextList.length;
-            setProfilTendikList(nextList);
-          } else {
-            const byNip = new Map<string, number>();
-            const byNameAndSchool = new Map<string, number>();
-            const byName = new Map<string, number>();
-            const nextList = [...profilTendikList];
-            nextList.forEach((item, idx) => {
-              const nipKey = cleanNip(item.nip);
-              if (nipKey) byNip.set(nipKey, idx);
-              const nKey = normName(item.nama);
-              byName.set(nKey, idx);
-              if (item.asalSekolah?.trim()) {
-                byNameAndSchool.set(`${nKey}|${normalizeSchoolKey(item.asalSekolah)}`, idx);
-              }
-            });
-            entriesToImport.forEach(({ row, fields }, idx) => {
-              const nipKey = cleanNip(row.nip);
-              const nameKey = normName(row.nama);
-              const nameSchoolKey = row.asalSekolah?.trim()
-                ? `${nameKey}|${normalizeSchoolKey(row.asalSekolah)}`
-                : '';
-              const existingIdx =
-                (nipKey ? byNip.get(nipKey) : undefined) ??
-                (nameSchoolKey ? byNameAndSchool.get(nameSchoolKey) : undefined) ??
-                byName.get(nameKey);
-              if (existingIdx !== undefined) {
-                const cur = nextList[existingIdx];
-                nextList[existingIdx] = {
-                  ...cur,
-                  nama: row.nama || cur.nama,
-                  nip: fields.nip ? row.nip : cur.nip,
-                  asalSekolah: fields.asalSekolah ? row.asalSekolah : cur.asalSekolah,
-                  tempatTanggalLahir: fields.tempatTanggalLahir
-                    ? row.tempatTanggalLahir
-                    : cur.tempatTanggalLahir,
-                  status: fields.status ? row.status : cur.status,
-                  agama: fields.agama ? row.agama : cur.agama,
-                  jenisPtk: fields.jenisPtk ? row.jenisPtk : cur.jenisPtk,
-                  pendidikanTerakhir: fields.pendidikanTerakhir
-                    ? row.pendidikanTerakhir
-                    : cur.pendidikanTerakhir,
-                  golongan: fields.golongan ? row.golongan : cur.golongan,
-                  tanggalLahir: fields.tanggalLahir ? row.tanggalLahir : cur.tanggalLahir,
-                  bup: fields.bup ? row.bup : cur.bup,
-                  tmtCpns: fields.tmtCpns ? row.tmtCpns : cur.tmtCpns,
-                  tmtPns: fields.tmtPns ? row.tmtPns : cur.tmtPns,
-                  tmtGolonganTerakhir: fields.tmtGolonganTerakhir
-                    ? row.tmtGolonganTerakhir
-                    : cur.tmtGolonganTerakhir,
-                };
-                updated++;
-              } else {
-                const newIdx = nextList.length;
-                if (nipKey) byNip.set(nipKey, newIdx);
-                byName.set(nameKey, newIdx);
-                if (nameSchoolKey) byNameAndSchool.set(nameSchoolKey, newIdx);
-                nextList.push({ ...row, id: makeId('pt', idx) });
-                added++;
-              }
-            });
-            total = nextList.length;
-            setProfilTendikList(nextList);
-          }
+          setProfilTendikList(merged.nextList);
           appendActivityLog(
             'kepegawaian',
             'Impor Excel Profil Tendik',
-            `${entriesToImport.length} tendik (${effectiveMode === 'replace' ? 'ganti' : 'gabung'})`,
+            `${merged.importedCount} tendik (${modeLabel})`,
             { dataType: 'Profil Tendik', inputDate: todayIso }
           );
-          return { added, updated, total };
+          return { added: merged.added, updated: merged.updated, total: merged.total };
         }
       }
     },

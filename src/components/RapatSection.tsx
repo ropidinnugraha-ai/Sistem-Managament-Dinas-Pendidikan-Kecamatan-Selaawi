@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Calendar,
   Check,
@@ -13,6 +14,7 @@ import {
   Search,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import * as XLSX from 'xlsx';
@@ -143,16 +145,44 @@ export function RapatSection({
   onNotify,
 }: RapatSectionProps) {
   const judulInputRef = useRef<HTMLInputElement>(null);
+  const editJudulInputRef = useRef<HTMLInputElement>(null);
 
-  const [editingId, setEditingId] = useState<string | null>(null);
+  // State khusus formulir tambah rapat baru
   const [tanggal, setTanggal] = useState<string>(getTodayIso());
   const [waktuMulai, setWaktuMulai] = useState<string>('09:00');
   const [waktuSelesai, setWaktuSelesai] = useState<string>('11:00');
   const [judul, setJudul] = useState<string>('');
   const [tempat, setTempat] = useState<string>('');
   const [linkDrive, setLinkDrive] = useState<string>('');
+
+  // State khusus modal pop-up edit rapat
+  const [editingItem, setEditingItem] = useState<RapatItem | null>(null);
+  const [editTanggal, setEditTanggal] = useState<string>(getTodayIso());
+  const [editWaktuMulai, setEditWaktuMulai] = useState<string>('09:00');
+  const [editWaktuSelesai, setEditWaktuSelesai] = useState<string>('11:00');
+  const [editJudul, setEditJudul] = useState<string>('');
+  const [editTempat, setEditTempat] = useState<string>('');
+  const [editLinkDrive, setEditLinkDrive] = useState<string>('');
+
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [yearFilter, setYearFilter] = useState<string>('semua');
+
+  useEffect(() => {
+    if (!editingItem) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setEditingItem(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    const timer = window.setTimeout(() => {
+      editJudulInputRef.current?.focus();
+    }, 60);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.clearTimeout(timer);
+    };
+  }, [editingItem]);
 
   const availableYears = useMemo(() => {
     const years = new Set<string>();
@@ -197,7 +227,6 @@ export function RapatSection({
   );
 
   const resetForm = () => {
-    setEditingId(null);
     setTanggal(getTodayIso());
     setWaktuMulai('09:00');
     setWaktuSelesai('11:00');
@@ -228,33 +257,68 @@ export function RapatSection({
       normalizedLink = safe;
     }
 
-    onSaveRapat(
-      {
-        tanggal,
-        waktuMulai: waktuMulai.trim(),
-        waktuSelesai: waktuSelesai.trim(),
-        judul: judul.trim(),
-        tempat: tempat.trim(),
-        linkDrive: normalizedLink,
-        ...(assignedSchool ? { schoolName: assignedSchool } : {}),
-      },
-      editingId ?? undefined
-    );
+    onSaveRapat({
+      tanggal,
+      waktuMulai: waktuMulai.trim(),
+      waktuSelesai: waktuSelesai.trim(),
+      judul: judul.trim(),
+      tempat: tempat.trim(),
+      linkDrive: normalizedLink,
+      ...(assignedSchool ? { schoolName: assignedSchool } : {}),
+    });
     resetForm();
   };
 
   const handleStartEdit = (item: RapatItem) => {
-    setEditingId(item.id);
-    setTanggal(item.tanggal);
-    setWaktuMulai(item.waktuMulai);
-    setWaktuSelesai(item.waktuSelesai);
-    setJudul(item.judul);
-    setTempat(item.tempat);
-    setLinkDrive(item.linkDrive ?? '');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    window.setTimeout(() => {
-      judulInputRef.current?.focus();
-    }, 150);
+    setEditingItem(item);
+    setEditTanggal(item.tanggal);
+    setEditWaktuMulai(item.waktuMulai);
+    setEditWaktuSelesai(item.waktuSelesai);
+    setEditJudul(item.judul);
+    setEditTempat(item.tempat);
+    setEditLinkDrive(item.linkDrive ?? '');
+  };
+
+  const handleCloseEditModal = () => {
+    setEditingItem(null);
+  };
+
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (readOnly || !editingItem) return;
+    if (!editJudul.trim() || !editTanggal) {
+      onNotify('Judul rapat dan tanggal wajib diisi.', 'error');
+      return;
+    }
+
+    const rawLink = editLinkDrive.trim();
+    let normalizedLink = '';
+    if (rawLink) {
+      const safe = normalizeSafeExternalUrl(rawLink);
+      if (!safe) {
+        onNotify(
+          'Format Link Google Drive tidak valid. Gunakan tautan diawali https://.',
+          'error'
+        );
+        return;
+      }
+      normalizedLink = safe;
+    }
+
+    const preservedSchool = editingItem.schoolName || assignedSchool || undefined;
+    onSaveRapat(
+      {
+        tanggal: editTanggal,
+        waktuMulai: editWaktuMulai.trim(),
+        waktuSelesai: editWaktuSelesai.trim(),
+        judul: editJudul.trim(),
+        tempat: editTempat.trim(),
+        linkDrive: normalizedLink,
+        ...(preservedSchool ? { schoolName: preservedSchool } : {}),
+      },
+      editingItem.id
+    );
+    setEditingItem(null);
   };
 
   return (
@@ -265,21 +329,12 @@ export function RapatSection({
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="font-display font-bold text-base text-black dark:text-white">
-              {editingId ? 'Ubah Data Rapat' : 'Catat Data Rapat'}
+              Catat Data Rapat
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-300">
               Jadwal rapat, tempat & tautan berkas Google Drive
             </p>
           </div>
-          {editingId && (
-            <button
-              type="button"
-              onClick={resetForm}
-              className="text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white"
-            >
-              Batal
-            </button>
-          )}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -398,17 +453,8 @@ export function RapatSection({
             type="submit"
             className="w-full h-10 glass-btn-primary rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
           >
-            {editingId ? (
-              <>
-                <Check className="w-4 h-4" aria-hidden="true" />
-                Simpan Perubahan
-              </>
-            ) : (
-              <>
-                <Plus className="w-4 h-4" aria-hidden="true" />
-                Simpan Data Rapat
-              </>
-            )}
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            Simpan Data Rapat
           </button>
         </form>
       </section>
@@ -666,6 +712,177 @@ export function RapatSection({
           </div>
         )}
       </section>
+
+      {/* Pop-up Modal Edit Data Rapat */}
+      {!readOnly &&
+        editingItem &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-rapat-modal-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) handleCloseEditModal();
+            }}
+            className="animate-backdrop-in fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/45 dark:bg-black/70 backdrop-blur-md no-print"
+          >
+            <div className="animate-modal-in glass-panel rounded-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-3 mb-4">
+                <div className="min-w-0">
+                  <h3
+                    id="edit-rapat-modal-title"
+                    className="font-display font-bold text-base sm:text-lg text-black dark:text-white"
+                  >
+                    Ubah Data Rapat
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 truncate">
+                    Perbarui jadwal rapat, lokasi, atau tautan Google Drive
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCloseEditModal}
+                  aria-label="Tutup jendela edit rapat"
+                  className="w-8 h-8 rounded-lg glass-btn-secondary flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white shrink-0"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveEdit} className="space-y-3.5">
+                <div>
+                  <label
+                    htmlFor="edit-rapat-judul"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1"
+                  >
+                    Judul / Topik Rapat *
+                  </label>
+                  <input
+                    ref={editJudulInputRef}
+                    id="edit-rapat-judul"
+                    type="text"
+                    value={editJudul}
+                    onChange={(e) => setEditJudul(e.target.value)}
+                    placeholder="Contoh: Rapat Koordinasi Kepala SD Se-Kec. Selaawi"
+                    required
+                    className="w-full h-9 px-3 rounded-lg glass-input text-sm text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#12B5C9]/40 focus:border-[#12B5C9]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="edit-rapat-tanggal"
+                      className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Tanggal *
+                    </label>
+                    <input
+                      id="edit-rapat-tanggal"
+                      type="date"
+                      value={editTanggal}
+                      onChange={(e) => setEditTanggal(e.target.value)}
+                      required
+                      className="w-full h-9 px-2.5 rounded-lg glass-input font-mono text-xs text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#12B5C9]/40 focus:border-[#12B5C9]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label
+                        htmlFor="edit-rapat-mulai"
+                        className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1"
+                      >
+                        Mulai
+                      </label>
+                      <input
+                        id="edit-rapat-mulai"
+                        type="time"
+                        value={editWaktuMulai}
+                        onChange={(e) => setEditWaktuMulai(e.target.value)}
+                        className="w-full h-9 px-2 rounded-lg glass-input font-mono text-xs text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#12B5C9]/40 focus:border-[#12B5C9]"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="edit-rapat-selesai"
+                        className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1"
+                      >
+                        Selesai
+                      </label>
+                      <input
+                        id="edit-rapat-selesai"
+                        type="time"
+                        value={editWaktuSelesai}
+                        onChange={(e) => setEditWaktuSelesai(e.target.value)}
+                        className="w-full h-9 px-2 rounded-lg glass-input font-mono text-xs text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#12B5C9]/40 focus:border-[#12B5C9]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="edit-rapat-tempat"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1"
+                  >
+                    Tempat / Lokasi
+                  </label>
+                  <input
+                    id="edit-rapat-tempat"
+                    type="text"
+                    value={editTempat}
+                    onChange={(e) => setEditTempat(e.target.value)}
+                    placeholder="Contoh: Aula Dinas Pendidikan Kec. Selaawi"
+                    className="w-full h-9 px-3 rounded-lg glass-input text-sm text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#12B5C9]/40 focus:border-[#12B5C9]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="edit-rapat-link-drive"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1"
+                  >
+                    Link Google Drive
+                  </label>
+                  <div className="relative">
+                    <Link2
+                      className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="edit-rapat-link-drive"
+                      type="url"
+                      value={editLinkDrive}
+                      onChange={(e) => setEditLinkDrive(e.target.value)}
+                      placeholder="https://drive.google.com/..."
+                      className="w-full h-9 pl-9 pr-3 rounded-lg glass-input text-sm text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#12B5C9]/40 focus:border-[#12B5C9]"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-slate-200/80 dark:border-[#4B6073] flex items-center justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleCloseEditModal}
+                    className="min-h-[40px] px-4 py-2 text-xs sm:text-sm font-medium text-black dark:text-white glass-btn-secondary rounded-xl transition-all"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    className="min-h-[40px] px-4 py-2 text-xs sm:text-sm font-semibold glass-btn-primary rounded-xl inline-flex items-center gap-1.5"
+                  >
+                    <Check className="w-4 h-4" aria-hidden="true" />
+                    Simpan Perubahan
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

@@ -1,37 +1,30 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   ArrowRight,
   Building2,
   Calendar as CalendarIcon,
-  CalendarClock,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   ClipboardCheck,
-  ClipboardList,
-  Clock,
   GraduationCap,
-  IdCard,
   Inbox,
   ListChecks,
   Mail,
-  Pencil,
-  Pin,
   Plus,
-  Search,
   Send,
-  StickyNote,
   Trash2,
   UserCheck,
   Users,
   Wallet,
   X,
 } from 'lucide-react';
-import { useSlidingPill } from '../hooks/useSlidingPill';
-import { SlidingPillBackdrop } from './SlidingPill';
+import { DashboardActivitySection } from './DashboardActivitySection';
+import { DashboardNotesSection } from './DashboardNotesSection';
+import { DashboardRetirementSection } from './DashboardRetirementSection';
 import type {
   ActivityLogItem,
   ActivityModule,
@@ -53,11 +46,7 @@ import type {
   SuratItem,
   Transaction,
 } from '../types/finance';
-import {
-  collectUnifiedAsnRecords,
-  formatDurationYM,
-  formatTanggalIndo as formatAsnTanggalIndo,
-} from '../utils/asnCalculations';
+import { collectUnifiedAsnRecords } from '../utils/asnCalculations';
 import {
   computeDaftar1GuruSubtotals,
   computeDaftar1RowSubtotals,
@@ -113,259 +102,21 @@ interface DashboardViewProps {
   onNotify: (message: string, variant?: 'success' | 'error') => void;
 }
 
-const BULAN_INDO = [
-  'Januari',
-  'Februari',
-  'Maret',
-  'April',
-  'Mei',
-  'Juni',
-  'Juli',
-  'Agustus',
-  'September',
-  'Oktober',
-  'November',
-  'Desember',
-];
-
-const HARI_PENDEK = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-
-const AGENDA_CATEGORIES: AgendaCategory[] = ['Administrasi', 'Keuangan', 'Rapat', 'Lainnya'];
-
-type ActivityFilter =
-  | 'semua'
-  | 'keuangan'
-  | 'administrasi'
-  | 'surat'
-  | 'daftar-1'
-  | 'rapat'
-  | 'kepegawaian'
-  | 'agenda';
-
-const ACTIVITY_FILTER_TABS: { id: ActivityFilter; label: string }[] = [
-  { id: 'semua', label: 'Semua' },
-  { id: 'keuangan', label: 'Keuangan' },
-  { id: 'administrasi', label: 'Administrasi' },
-  { id: 'surat', label: 'Surat' },
-  { id: 'daftar-1', label: 'Daftar 1' },
-  { id: 'rapat', label: 'Rapat' },
-  { id: 'kepegawaian', label: 'Kepegawaian' },
-  { id: 'agenda', label: 'Agenda' },
-];
-
-function getModuleLabel(module: ActivityModule): string {
-  switch (module) {
-    case 'keuangan':
-      return 'Keuangan';
-    case 'surat':
-      return 'Surat';
-    case 'daftar-1':
-      return 'Daftar 1';
-    case 'rapat':
-      return 'Rapat';
-    case 'kepegawaian':
-      return 'Kepegawaian';
-    case 'agenda':
-      return 'Agenda';
-    case 'pengaturan':
-      return 'Pengaturan';
-  }
-}
-
-function resolveActivityDisplayMeta(log: ActivityLogItem): {
-  dataType: string;
-  inputDate: string;
-} {
-  const inputDate =
-    log.inputDate && /^\d{4}-\d{2}-\d{2}$/.test(log.inputDate)
-      ? log.inputDate
-      : log.timestamp.slice(0, 10);
-
-  if (log.dataType && log.dataType.trim()) {
-    return { dataType: log.dataType.trim(), inputDate };
-  }
-
-  const actionLower = log.action.toLowerCase();
-  const detailLower = log.detail.toLowerCase();
-
-  let dataType = getModuleLabel(log.module);
-  if (log.module === 'surat') {
-    if (actionLower.includes('masuk') || detailLower.includes('surat masuk')) {
-      dataType = 'Surat Masuk';
-    } else if (actionLower.includes('keluar') || detailLower.includes('surat keluar')) {
-      dataType = 'Surat Keluar';
-    } else {
-      dataType = 'Arsip Surat';
-    }
-  } else if (log.module === 'daftar-1') {
-    if (actionLower.includes('siswa') || detailLower.includes('siswa')) {
-      dataType = 'Daftar 1 Siswa';
-    } else if (actionLower.includes('guru') || detailLower.includes('guru')) {
-      dataType = 'Daftar 1 Guru';
-    } else if (actionLower.includes('tendik') || detailLower.includes('tendik')) {
-      dataType = 'Daftar 1 Tendik';
-    } else {
-      dataType = 'Daftar 1';
-    }
-  } else if (log.module === 'keuangan') {
-    if (actionLower.includes('penerimaan sd')) {
-      dataType = actionLower.includes('master') ? 'Master Penerimaan SD' : 'Penerimaan SD';
-    } else if (actionLower.includes('pembayaran koran')) {
-      dataType = actionLower.includes('master') ? 'Master Pembayaran Koran' : 'Pembayaran Koran';
-    } else if (actionLower.includes('kas') || detailLower.includes('kas')) {
-      dataType = actionLower.includes('pengeluaran') ? 'Transaksi Kas Keluar' : 'Transaksi Kas Masuk';
-    } else if (actionLower.includes('pemasukan')) {
-      dataType = 'Rincian Pemasukan';
-    } else if (actionLower.includes('pengeluaran')) {
-      dataType = 'Rincian Pengeluaran';
-    } else {
-      dataType = 'Data Keuangan';
-    }
-  } else if (log.module === 'rapat') {
-    dataType = 'Rapat & Notulen';
-  } else if (log.module === 'kepegawaian') {
-    if (actionLower.includes('sekolah')) dataType = 'Profil Sekolah';
-    else if (actionLower.includes('guru')) dataType = 'Profil Guru';
-    else if (actionLower.includes('tendik')) dataType = 'Profil Tendik';
-    else dataType = 'Data Kepegawaian';
-  } else if (log.module === 'agenda') {
-    dataType = 'Agenda Kerja';
-  } else if (log.module === 'pengaturan') {
-    if (actionLower.includes('impor')) dataType = 'Impor Excel';
-    else if (actionLower.includes('cadangan') || actionLower.includes('pulihkan')) dataType = 'Cadangan JSON';
-    else if (actionLower.includes('database')) dataType = 'Database Lokal';
-    else dataType = 'Pengaturan Sistem';
-  }
-
-  return { dataType, inputDate };
-}
-
-function getDataTypeTextClass(module: ActivityModule): string {
-  switch (module) {
-    case 'keuangan':
-      return 'text-[#075A66] dark:text-[#4BE3F2]';
-    case 'surat':
-      return 'text-amber-700 dark:text-[#F6CFA5]';
-    case 'daftar-1':
-      return 'text-violet-700 dark:text-[#F2B880]';
-    case 'rapat':
-      return 'text-cyan-700 dark:text-[#4BE3F2]';
-    case 'kepegawaian':
-      return 'text-sky-700 dark:text-sky-400';
-    case 'agenda':
-      return 'text-emerald-700 dark:text-emerald-400';
-    default:
-      return 'text-slate-600 dark:text-slate-300';
-  }
-}
-
-interface CalendarAutoRecord {
-  id: string;
-  dateIso: string;
-  domain: 'keuangan' | 'administrasi';
-  dataType: string;
-  title: string;
-  subtext?: string;
-  badgeValue: string;
-  tone: 'emerald' | 'rose' | 'amber' | 'violet';
-  onNavigate: () => void;
-}
-
-function formatActivityTime(isoTimestamp: string): string {
-  const datePart = isoTimestamp.slice(0, 10);
-  const parsed = new Date(isoTimestamp);
-  if (Number.isNaN(parsed.getTime())) {
-    return formatTanggalIndo(datePart);
-  }
-  const timePart = parsed.toLocaleTimeString('id-ID', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-  return `${formatTanggalIndo(datePart)} · ${timePart}`;
-}
-
-function toIsoDate(year: number, monthZeroBased: number, day: number): string {
-  const mm = String(monthZeroBased + 1).padStart(2, '0');
-  const dd = String(day).padStart(2, '0');
-  return `${year}-${mm}-${dd}`;
-}
-
-function formatSignedRupiah(value: number): string {
-  if (value < 0) {
-    return `-${formatRupiah(Math.abs(value))}`;
-  }
-  return formatRupiah(value);
-}
-
-type DashboardSectionKey = 'ringkasan' | 'pensiun' | 'kalender' | 'catatan' | 'aktivitas';
-
-const DASHBOARD_COLLAPSED_STORAGE_KEY = 'selaawi_dashboard_collapsed_v1';
-
-const DEFAULT_COLLAPSED_SECTIONS: Record<DashboardSectionKey, boolean> = {
-  ringkasan: false,
-  pensiun: false,
-  kalender: false,
-  catatan: false,
-  aktivitas: false,
-};
-
-function loadCollapsedSections(): Record<DashboardSectionKey, boolean> {
-  try {
-    const raw = localStorage.getItem(DASHBOARD_COLLAPSED_STORAGE_KEY);
-    if (!raw) return DEFAULT_COLLAPSED_SECTIONS;
-    const parsed = JSON.parse(raw) as Partial<Record<DashboardSectionKey, boolean>>;
-    return {
-      ringkasan: Boolean(parsed.ringkasan),
-      pensiun: Boolean(parsed.pensiun),
-      kalender: Boolean(parsed.kalender),
-      catatan: Boolean(parsed.catatan),
-      aktivitas: Boolean(parsed.aktivitas),
-    };
-  } catch {
-    return DEFAULT_COLLAPSED_SECTIONS;
-  }
-}
-
-function buildPieSlice3DTopPath(
-  cx: number,
-  cy: number,
-  rx: number,
-  ry: number,
-  startAngle: number,
-  endAngle: number
-): string {
-  const x1 = cx + rx * Math.cos(startAngle);
-  const y1 = cy + ry * Math.sin(startAngle);
-  const x2 = cx + rx * Math.cos(endAngle);
-  const y2 = cy + ry * Math.sin(endAngle);
-  const largeArcFlag = endAngle - startAngle > Math.PI ? 1 : 0;
-  return `M ${cx} ${cy} L ${x1.toFixed(3)} ${y1.toFixed(3)} A ${rx} ${ry} 0 ${largeArcFlag} 1 ${x2.toFixed(3)} ${y2.toFixed(3)} Z`;
-}
-
-function buildPieSlice3DSkirtPath(
-  cx: number,
-  cy: number,
-  rx: number,
-  ry: number,
-  depth: number,
-  startAngle: number,
-  endAngle: number
-): string | null {
-  const a = Math.max(0, startAngle);
-  const b = Math.min(Math.PI, endAngle);
-  if (b - a <= 0.001) return null;
-  const x1 = cx + rx * Math.cos(a);
-  const y1 = cy + ry * Math.sin(a);
-  const x2 = cx + rx * Math.cos(b);
-  const y2 = cy + ry * Math.sin(b);
-  return [
-    `M ${x1.toFixed(3)} ${y1.toFixed(3)}`,
-    `A ${rx} ${ry} 0 0 1 ${x2.toFixed(3)} ${y2.toFixed(3)}`,
-    `L ${x2.toFixed(3)} ${(y2 + depth).toFixed(3)}`,
-    `A ${rx} ${ry} 0 0 0 ${x1.toFixed(3)} ${(y1 + depth).toFixed(3)}`,
-    'Z',
-  ].join(' ');
-}
+import {
+  AGENDA_CATEGORIES,
+  BULAN_INDO,
+  DASHBOARD_COLLAPSED_STORAGE_KEY,
+  HARI_PENDEK,
+  buildPieSlice3DSkirtPath,
+  buildPieSlice3DTopPath,
+  formatSignedRupiah,
+  loadCollapsedSections,
+  resolveActivityDisplayMeta,
+  toIsoDate,
+  type ActivityFilter,
+  type CalendarAutoRecord,
+  type DashboardSectionKey,
+} from '../utils/dashboardHelpers';
 
 export function DashboardView({
   assignedSchool = null,
@@ -417,14 +168,6 @@ export function DashboardView({
   const [agendaCategory, setAgendaCategory] = useState<AgendaCategory>('Administrasi');
   const [agendaNotes, setAgendaNotes] = useState('');
 
-  const [showNoteForm, setShowNoteForm] = useState(false);
-  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
-  const [noteTitle, setNoteTitle] = useState('');
-  const [noteContent, setNoteContent] = useState('');
-  const [notePinned, setNotePinned] = useState(false);
-  const [noteSearch, setNoteSearch] = useState('');
-  const noteTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>('semua');
   const [rekapState, setRekapState] = useState<RekapKoranState>(() => loadRekapKoranState());
   const [allRekapStates, setAllRekapStates] = useState<RekapKoranState[]>(() =>
@@ -433,10 +176,6 @@ export function DashboardView({
   const [hoveredPieSlice, setHoveredPieSlice] = useState<'penerimaan' | 'pembayaran' | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Record<DashboardSectionKey, boolean>>(
     () => loadCollapsedSections()
-  );
-  const activityFilterPill = useSlidingPill<ActivityFilter>(
-    collapsedSections.aktivitas ? null : activityFilter,
-    [collapsedSections.aktivitas]
   );
 
   useEffect(() => {
@@ -1028,60 +767,6 @@ export function DashboardView({
     setShowAgendaForm(false);
   };
 
-  // --- Catatan Manual ---
-  const sortedFilteredNotes = useMemo(() => {
-    const q = noteSearch.trim().toLowerCase();
-    const list = q
-      ? dashboardNotes.filter((n) => `${n.judul} ${n.isi}`.toLowerCase().includes(q))
-      : dashboardNotes;
-    return [...list].sort((a, b) => {
-      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-      return b.updatedAt.localeCompare(a.updatedAt);
-    });
-  }, [dashboardNotes, noteSearch]);
-
-  const resetNoteForm = () => {
-    setShowNoteForm(false);
-    setEditingNoteId(null);
-    setNoteTitle('');
-    setNoteContent('');
-    setNotePinned(false);
-  };
-
-  const handleOpenNewNote = () => {
-    setEditingNoteId(null);
-    setNoteTitle('');
-    setNoteContent('');
-    setNotePinned(false);
-    setShowNoteForm(true);
-    window.setTimeout(() => noteTextareaRef.current?.focus(), 40);
-  };
-
-  const handleEditNote = (item: DashboardNoteItem) => {
-    setEditingNoteId(item.id);
-    setNoteTitle(item.judul);
-    setNoteContent(item.isi);
-    setNotePinned(item.pinned);
-    setShowNoteForm(true);
-    window.setTimeout(() => noteTextareaRef.current?.focus(), 40);
-  };
-
-  const handleSubmitNote = (event: FormEvent) => {
-    event.preventDefault();
-    if (!noteContent.trim()) {
-      onNotify('Isi catatan tidak boleh kosong.', 'error');
-      return;
-    }
-    onSaveNote(
-      {
-        judul: noteTitle,
-        isi: noteContent,
-        pinned: notePinned,
-      },
-      editingNoteId ?? undefined
-    );
-    resetNoteForm();
-  };
 
   // --- Riwayat Aktivitas (Seluruh catatan Keuangan & Administrasi per tipe data) ---
   const effectiveActivities = useMemo<ActivityLogItem[]>(() => {
@@ -1361,24 +1046,7 @@ export function DashboardView({
     return effectiveActivities.filter((item) => item.module === activityFilter);
   }, [effectiveActivities, activityFilter]);
 
-  const renderActivityIcon = (module: ActivityModule) => {
-    switch (module) {
-      case 'keuangan':
-        return <Wallet className="w-3.5 h-3.5 text-[#4BE3F2]" aria-hidden="true" />;
-      case 'surat':
-        return <Mail className="w-3.5 h-3.5 text-[#F6CFA5]" aria-hidden="true" />;
-      case 'daftar-1':
-        return <ListChecks className="w-3.5 h-3.5 text-[#F2B880]" aria-hidden="true" />;
-      case 'rapat':
-        return <Users className="w-3.5 h-3.5 text-[#4BE3F2]" aria-hidden="true" />;
-      case 'kepegawaian':
-        return <IdCard className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />;
-      case 'agenda':
-        return <CalendarIcon className="w-3.5 h-3.5 text-[#F2B880]" aria-hidden="true" />;
-      default:
-        return <ClipboardList className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />;
-    }
-  };
+
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -2393,140 +2061,12 @@ export function DashboardView({
         )}
       </section>
 
-      {/* Pengingat Pensiun ASN */}
-      <section
-        aria-label="Pengingat Pensiun ASN"
-        className={`glass-panel rounded-2xl p-4 sm:p-5 ${
-          collapsedSections.pensiun ? '' : 'space-y-4'
-        } ${
-          asnRetirementSummary.sudahBupCount > 0 || asnRetirementSummary.segeraCount > 0
-            ? 'dark:border-[#4BE3F2]/55'
-            : ''
-        }`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5 min-w-0">
-            <div className="p-2 rounded-xl bg-[#0A7B8A]/10 dark:bg-[#143640] text-[#075A66] dark:text-[#4BE3F2] border border-[#0A7B8A]/20 dark:border-[#4BE3F2]/35 shrink-0">
-              <CalendarClock className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="font-display font-bold text-base text-black dark:text-white">
-                Pengingat Pensiun ASN
-              </h2>
-              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                {collapsedSections.pensiun ? (
-                  <span className="font-mono tabular-nums">
-                    Total {asnRetirementSummary.totalAsn} ASN · Masuk BUP: {asnRetirementSummary.sudahBupCount} · ≤ 12 bln: {asnRetirementSummary.segeraCount}
-                  </span>
-                ) : (
-                  'Pemantauan ASN mendekati Batas Usia Pensiun (≤ 12 bulan) & yang sudah memasuki BUP'
-                )}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0 no-print">
-            {onOpenKepegawaian && !collapsedSections.pensiun && (
-              <button
-                type="button"
-                onClick={() => onOpenKepegawaian('masa-pensiun')}
-                className="min-h-[32px] px-3 py-1.5 glass-btn-secondary rounded-lg text-xs font-semibold text-[#075A66] dark:text-[#4BE3F2] inline-flex items-center gap-1.5"
-              >
-                <span>Kelola Masa Pensiun</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => toggleSection('pensiun')}
-              aria-expanded={!collapsedSections.pensiun}
-              aria-label={collapsedSections.pensiun ? 'Tampilkan Pengingat Pensiun ASN' : 'Ringkas Pengingat Pensiun ASN'}
-              className="h-8 px-2.5 rounded-lg glass-btn-secondary text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1"
-            >
-              <span>{collapsedSections.pensiun ? 'Tampilkan' : 'Ringkas'}</span>
-              {collapsedSections.pensiun ? (
-                <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-              ) : (
-                <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        {!collapsedSections.pensiun && (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="glass-inset rounded-xl px-4 py-3">
-                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                  Total ASN Terdata
-                </p>
-                <p className="font-mono font-bold text-xl tabular-nums text-black dark:text-white mt-1">
-                  {asnRetirementSummary.totalAsn}
-                </p>
-              </div>
-              <div className="rounded-xl px-4 py-3 bg-rose-500/10 border border-rose-500/20">
-                <p className="text-[11px] font-medium text-rose-700 dark:text-rose-300">
-                  Sudah Masuk BUP
-                </p>
-                <p className="font-mono font-bold text-xl tabular-nums text-rose-700 dark:text-rose-300 mt-1">
-                  {asnRetirementSummary.sudahBupCount}
-                </p>
-              </div>
-              <div className="rounded-xl px-4 py-3 bg-amber-500/10 border border-amber-500/20">
-                <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
-                  Pensiun ≤ 12 Bulan
-                </p>
-                <p className="font-mono font-bold text-xl tabular-nums text-amber-800 dark:text-amber-300 mt-1">
-                  {asnRetirementSummary.segeraCount}
-                </p>
-              </div>
-            </div>
-
-            {asnRetirementSummary.urgentRecords.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                {asnRetirementSummary.urgentRecords.map((rec) => {
-                  const isOverdue = rec.calc.urgency === 'lewat';
-                  return (
-                    <div
-                      key={rec.uid}
-                      className="glass-inset rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-black dark:text-white truncate">
-                          {rec.nama}
-                        </p>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
-                          {rec.category} · {rec.unitKerja || '—'}
-                          {rec.calc.golongan ? ` · ${rec.calc.golongan}` : ''}
-                        </p>
-                        <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
-                          TMT Pensiun: {formatAsnTanggalIndo(rec.calc.tmtPensiun, true)}
-                        </p>
-                      </div>
-                      <span
-                        className={`shrink-0 px-2 py-1 rounded-md text-[11px] font-mono font-semibold tabular-nums ${
-                          isOverdue
-                            ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                            : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                        }`}
-                      >
-                        {isOverdue
-                          ? `Lewat ${formatDurationYM(rec.calc.sisaMenjelangPensiun)}`
-                          : `Sisa ${formatDurationYM(rec.calc.sisaMenjelangPensiun)}`}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="glass-inset rounded-xl px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
-                {asnRetirementSummary.totalAsn > 0
-                  ? `Tidak ada ASN yang sudah masuk BUP atau pensiun dalam 12 bulan ke depan (${asnRetirementSummary.menengahCount} ASN berstatus 1–3 tahun ke depan).`
-                  : 'Belum ada data ASN yang tercatat di menu Kepegawaian (Kepala Sekolah Depinitip, Guru ASN, atau Tendik ASN).'}
-              </div>
-            )}
-          </>
-        )}
-      </section>
+      <DashboardRetirementSection
+        asnRetirementSummary={asnRetirementSummary}
+        collapsed={collapsedSections.pensiun}
+        onToggleCollapse={() => toggleSection('pensiun')}
+        onOpenKepegawaian={onOpenKepegawaian}
+      />
 
       {/* Bagian 2: Kalender & Agenda */}
       <section
@@ -3019,389 +2559,26 @@ export function DashboardView({
         )}
       </section>
 
-      {/* Bagian 3: Catatan Manual (Di atas Riwayat Aktivitas / Transaksi) */}
-      <section
-        aria-label="Catatan Manual"
-        className="glass-panel rounded-2xl overflow-hidden"
-      >
-        <div className={`px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${collapsedSections.catatan ? '' : 'border-b border-slate-200 dark:border-[#4B6073]'}`}>
-          <div className="flex items-start gap-2.5">
-            <span className="w-8 h-8 rounded-xl glass-inset flex items-center justify-center shrink-0 mt-0.5">
-              <StickyNote className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-            </span>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-display font-bold text-base text-black dark:text-white">
-                  Catatan Manual
-                </h2>
-                {dashboardNotes.length > 0 && (
-                  <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-amber-500/12 text-amber-800 dark:text-amber-300">
-                    {dashboardNotes.length}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                Catatan bebas yang diisi manual untuk pengingat pekerjaan, sekolah, atau keuangan
-              </p>
-            </div>
-          </div>
+      <DashboardNotesSection
+        notes={dashboardNotes}
+        collapsed={collapsedSections.catatan}
+        onToggleCollapse={() => toggleSection('catatan')}
+        onSaveNote={onSaveNote}
+        onTogglePinNote={onTogglePinNote}
+        onDeleteNote={onDeleteNote}
+        onNotify={onNotify}
+      />
 
-          <div className="flex flex-wrap items-center gap-2 no-print">
-            {!collapsedSections.catatan && dashboardNotes.length > 3 && (
-              <div className="relative">
-                <Search
-                  className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={noteSearch}
-                  onChange={(e) => setNoteSearch(e.target.value)}
-                  placeholder="Cari catatan..."
-                  className="h-8 pl-8 pr-2.5 rounded-lg glass-input text-xs text-black dark:text-white placeholder:text-slate-400"
-                />
-              </div>
-            )}
-            {!collapsedSections.catatan && (
-              <button
-                type="button"
-                onClick={() => (showNoteForm ? resetNoteForm() : handleOpenNewNote())}
-                className="h-8 px-3 rounded-lg glass-btn-primary text-xs font-semibold inline-flex items-center gap-1.5"
-              >
-                {showNoteForm ? (
-                  <>
-                    <X className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Tutup</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Tambah Catatan</span>
-                  </>
-                )}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => toggleSection('catatan')}
-              aria-expanded={!collapsedSections.catatan}
-              aria-label={collapsedSections.catatan ? 'Tampilkan Catatan Manual' : 'Ringkas Catatan Manual'}
-              className="h-8 px-2.5 rounded-lg glass-btn-secondary text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 shrink-0"
-            >
-              <span>{collapsedSections.catatan ? 'Tampilkan' : 'Ringkas'}</span>
-              {collapsedSections.catatan ? (
-                <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-              ) : (
-                <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        {!collapsedSections.catatan && (
-        <div className="p-4 sm:p-5 space-y-4">
-          {showNoteForm && (
-            <form
-              onSubmit={handleSubmitNote}
-              className="p-4 rounded-xl glass-inset border border-amber-500/20 space-y-3 no-print"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                  {editingNoteId ? 'Edit Catatan Manual' : 'Tulis Catatan Baru'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setNotePinned((prev) => !prev)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors inline-flex items-center gap-1 ${
-                    notePinned
-                      ? 'bg-amber-500/20 text-amber-800 dark:text-amber-200 border-amber-500/40'
-                      : 'glass-btn-secondary text-slate-600 dark:text-slate-300 border-transparent'
-                  }`}
-                >
-                  <Pin className="w-3 h-3" aria-hidden="true" />
-                  <span>{notePinned ? 'Disematkan' : 'Sematkan'}</span>
-                </button>
-              </div>
-
-              <div>
-                <label htmlFor="dashboard-note-title" className="sr-only">
-                  Judul Catatan (Opsional)
-                </label>
-                <input
-                  id="dashboard-note-title"
-                  type="text"
-                  value={noteTitle}
-                  onChange={(e) => setNoteTitle(e.target.value)}
-                  placeholder="Judul catatan singkat (opsional)..."
-                  className="w-full h-9 px-3 rounded-lg glass-input text-xs font-semibold text-black dark:text-white placeholder:text-slate-400"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="dashboard-note-body" className="sr-only">
-                  Isi Catatan Manual
-                </label>
-                <textarea
-                  ref={noteTextareaRef}
-                  id="dashboard-note-body"
-                  rows={3}
-                  required
-                  value={noteContent}
-                  onChange={(e) => setNoteContent(e.target.value)}
-                  onKeyDown={(e) => {
-                    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                      e.preventDefault();
-                      e.currentTarget.form?.requestSubmit();
-                    }
-                  }}
-                  placeholder="Tulis catatan manual di sini... (Ctrl+Enter untuk simpan)"
-                  className="w-full px-3 py-2 rounded-lg glass-input text-xs sm:text-sm text-black dark:text-white placeholder:text-slate-400 resize-y min-h-[76px]"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={resetNoteForm}
-                  className="h-8 px-3 rounded-lg glass-btn-secondary text-xs font-medium text-black dark:text-white"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="h-8 px-3.5 rounded-lg glass-btn-primary text-xs font-semibold inline-flex items-center gap-1"
-                >
-                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{editingNoteId ? 'Perbarui Catatan' : 'Simpan Catatan'}</span>
-                </button>
-              </div>
-            </form>
-          )}
-
-          {sortedFilteredNotes.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {sortedFilteredNotes.map((note) => (
-                <article
-                  key={note.id}
-                  className={`rounded-xl p-3.5 flex flex-col justify-between gap-2.5 border transition-colors ${
-                    note.pinned
-                      ? 'bg-amber-50/75 dark:bg-amber-950/25 border-amber-300/70 dark:border-amber-500/35'
-                      : 'glass-inset border-slate-200 dark:border-[#4B6073]'
-                  }`}
-                >
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex items-center gap-1.5">
-                        {note.pinned && (
-                          <Pin
-                            className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <h3 className="text-xs sm:text-sm font-bold text-black dark:text-white truncate">
-                          {note.judul || 'Catatan'}
-                        </h3>
-                      </div>
-
-                      <div className="flex items-center gap-0.5 shrink-0 no-print">
-                        <button
-                          type="button"
-                          onClick={() => onTogglePinNote(note.id)}
-                          aria-label={note.pinned ? 'Lepas sematan catatan' : 'Sematkan catatan'}
-                          title={note.pinned ? 'Lepas sematan' : 'Sematkan'}
-                          className={`p-1 rounded-md transition-colors ${
-                            note.pinned
-                              ? 'text-amber-600 dark:text-amber-400 hover:bg-amber-500/15'
-                              : 'text-slate-400 hover:text-amber-600 dark:hover:text-amber-400'
-                          }`}
-                        >
-                          <Pin className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleEditNote(note)}
-                          aria-label={`Edit catatan ${note.judul || ''}`}
-                          title="Edit catatan"
-                          className="p-1 rounded-md text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-                        >
-                          <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (editingNoteId === note.id) resetNoteForm();
-                            onDeleteNote(note.id);
-                          }}
-                          aria-label={`Hapus catatan ${note.judul || ''}`}
-                          title="Hapus catatan"
-                          className="p-1 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words leading-relaxed">
-                      {note.isi}
-                    </p>
-                  </div>
-
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums pt-1 border-t border-slate-200 dark:border-[#4B6073]">
-                    {formatActivityTime(note.updatedAt)}
-                  </p>
-                </article>
-              ))}
-            </div>
-          ) : (
-            !showNoteForm && (
-              <div className="py-6 px-4 text-center space-y-2.5">
-                <p className="text-xs text-slate-600 dark:text-slate-400">
-                  {noteSearch.trim()
-                    ? 'Tidak ada catatan manual yang sesuai pencarian.'
-                    : 'Belum ada catatan manual tersimpan.'}
-                </p>
-                {!noteSearch.trim() && (
-                  <button
-                    type="button"
-                    onClick={handleOpenNewNote}
-                    className="h-8 px-3 rounded-lg glass-btn-secondary text-xs font-semibold text-black dark:text-white inline-flex items-center gap-1.5 no-print"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                    <span>Tulis Catatan Pertama</span>
-                  </button>
-                )}
-              </div>
-            )
-          )}
-        </div>
-        )}
-      </section>
-
-      {/* Bagian 4: Riwayat Aktivitas */}
-      <section
-        aria-label="Riwayat Aktivitas"
-        className="glass-panel rounded-2xl overflow-hidden"
-      >
-          <div className={`px-4 py-3.5 sm:px-5 sm:py-4 space-y-3 ${collapsedSections.aktivitas ? '' : 'border-b border-slate-200 dark:border-[#4B6073]'}`}>
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="font-display font-bold text-base text-black dark:text-white">
-                  Riwayat Aktivitas
-                </h2>
-                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 truncate">
-                  {collapsedSections.aktivitas ? (
-                    <span className="font-mono tabular-nums">
-                      {effectiveActivities.length} catatan aktivitas tersimpan
-                    </span>
-                  ) : (
-                    <span>
-                      Seluruh pencatatan Keuangan & Administrasi sesuai tipe data yang diinput (
-                      <span className="font-mono tabular-nums font-semibold">
-                        {filteredActivities.length}
-                      </span>{' '}
-                      tampil)
-                    </span>
-                  )}
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0 no-print">
-                {!collapsedSections.aktivitas && activityLogs.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={onClearActivityLogs}
-                    className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 whitespace-nowrap"
-                  >
-                    Bersihkan Log Manual
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => toggleSection('aktivitas')}
-                  aria-expanded={!collapsedSections.aktivitas}
-                  aria-label={collapsedSections.aktivitas ? 'Tampilkan Riwayat Aktivitas' : 'Ringkas Riwayat Aktivitas'}
-                  className="h-8 px-2.5 rounded-lg glass-btn-secondary text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1"
-                >
-                  <span>{collapsedSections.aktivitas ? 'Tampilkan' : 'Ringkas'}</span>
-                  {collapsedSections.aktivitas ? (
-                    <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                  ) : (
-                    <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {!collapsedSections.aktivitas && (
-              <div
-                ref={activityFilterPill.containerRef}
-                className="relative flex items-center gap-1 p-1 rounded-xl glass-inset overflow-x-auto no-native-scrollbar"
-              >
-                <SlidingPillBackdrop pillStyle={activityFilterPill.pillStyle} roundedClass="rounded-lg" />
-                {ACTIVITY_FILTER_TABS.map((tab) => {
-                  const active = activityFilter === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      ref={activityFilterPill.setItemRef(tab.id)}
-                      type="button"
-                      onClick={() => setActivityFilter(tab.id)}
-                      className={`relative z-10 px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all duration-200 active:scale-[0.96] ${
-                        active
-                          ? `${activityFilterPill.pillStyle.visible ? '' : 'glass-tab-active'} text-[#111418] dark:text-[#0B0F13]`
-                          : 'text-slate-600 dark:text-slate-300 hover:text-black dark:hover:text-white'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {!collapsedSections.aktivitas && (
-            filteredActivities.length > 0 ? (
-              <div className="divide-y divide-slate-200 dark:divide-[#4B6073] max-h-[540px] overflow-y-auto">
-                {filteredActivities.map((log) => {
-                  const { dataType, inputDate } = resolveActivityDisplayMeta(log);
-                  return (
-                    <div
-                      key={log.id}
-                      className="px-4 py-3 sm:px-5 flex items-start gap-3 hover:bg-slate-50 dark:hover:bg-[#1A232D] transition-colors"
-                    >
-                      <span className="mt-0.5 w-7 h-7 rounded-lg glass-inset flex items-center justify-center shrink-0">
-                        {renderActivityIcon(log.module)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs sm:text-sm font-medium text-black dark:text-white break-words">
-                          <span className={`font-semibold ${getDataTypeTextClass(log.module)}`}>
-                            {dataType}
-                          </span>
-                          <span className="mx-1.5 text-slate-400">·</span>
-                          <span>{log.action}</span>
-                        </p>
-                        <p className="text-xs text-slate-600 dark:text-slate-300 break-words mt-0.5">
-                          {log.detail}
-                        </p>
-                        <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums">
-                          <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                          <span>
-                            {getModuleLabel(log.module)} · Tanggal Input{' '}
-                            {formatTanggalIndo(inputDate)} · {formatActivityTime(log.timestamp)}
-                          </span>
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="py-12 px-5 text-center text-xs text-slate-600 dark:text-slate-400">
-                Belum ada riwayat aktivitas untuk kategori ini.
-              </div>
-            )
-          )}
-        </section>
+      <DashboardActivitySection
+        collapsed={collapsedSections.aktivitas}
+        onToggleCollapse={() => toggleSection('aktivitas')}
+        totalActivitiesCount={effectiveActivities.length}
+        filteredActivities={filteredActivities}
+        manualActivityCount={activityLogs.length}
+        activityFilter={activityFilter}
+        onChangeFilter={setActivityFilter}
+        onClearActivityLogs={onClearActivityLogs}
+      />
     </div>
   );
 }
