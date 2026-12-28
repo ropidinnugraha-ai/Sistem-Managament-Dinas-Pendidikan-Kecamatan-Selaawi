@@ -18,7 +18,9 @@ import type {
   Daftar1GuruItem,
   Daftar1Item,
   Daftar1SiswaItem,
+  ProfilGuruItem,
   ProfilSekolahItem,
+  ProfilTendikItem,
   RapatItem,
   SchoolItem,
   SuratItem,
@@ -40,6 +42,8 @@ interface AdministrasiViewProps {
   assignedSchool?: string | null;
   schools: SchoolItem[];
   profilSekolahList?: ProfilSekolahItem[];
+  profilGuruList?: ProfilGuruItem[];
+  profilTendikList?: ProfilTendikItem[];
   suratList: SuratItem[];
   rapatList: RapatItem[];
   daftar1List: Daftar1Item[];
@@ -194,6 +198,8 @@ export function AdministrasiView({
   assignedSchool = null,
   schools,
   profilSekolahList = [],
+  profilGuruList = [],
+  profilTendikList = [],
   suratList,
   rapatList,
   daftar1List,
@@ -753,9 +759,12 @@ export function AdministrasiView({
       {/* === SUBMENU 2: DAFTAR 1 === */}
       {effectiveTab === 'daftar-1' && (
         <Daftar1Section
+          isAdmin={Boolean(isAdmin)}
           assignedSchool={assignedSchool}
           schools={schools}
           profilSekolahList={profilSekolahList}
+          profilGuruList={profilGuruList}
+          profilTendikList={profilTendikList}
           daftar1List={daftar1List}
           daftar1SiswaList={daftar1SiswaList}
           daftar1GuruList={daftar1GuruList}

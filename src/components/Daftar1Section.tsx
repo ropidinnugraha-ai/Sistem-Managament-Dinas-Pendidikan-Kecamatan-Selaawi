@@ -26,7 +26,9 @@ import type {
   Daftar1SchoolStatus,
   Daftar1SiswaItem,
   PengawasSigner,
+  ProfilGuruItem,
   ProfilSekolahItem,
+  ProfilTendikItem,
   SchoolItem,
 } from '../types/finance';
 import {
@@ -63,6 +65,9 @@ import {
   SISWA_BULAN_OPTIONS,
 } from './Daftar1SiswaPanel';
 import { SchoolDaftar1SummaryPanel } from './SchoolDaftar1SummaryPanel';
+import { Daftar1OfficialExportButton } from './Daftar1OfficialExportButton';
+import { Daftar1TemplateUploadButton } from './Daftar1TemplateUploadButton';
+import type { StoredDaftar1Template } from '../utils/daftar1TemplateStorage';
 import {
   AGAMA_ROWS,
   Daftar1TendikForm,
@@ -75,9 +80,12 @@ import { normalizeSchoolKey, toDaftar1Status } from '../utils/schoolMasterSync';
 import { TopScrollArea } from './TopScrollArea';
 
 interface Daftar1SectionProps {
+  isAdmin?: boolean;
   assignedSchool?: string | null;
   schools: SchoolItem[];
   profilSekolahList?: ProfilSekolahItem[];
+  profilGuruList?: ProfilGuruItem[];
+  profilTendikList?: ProfilTendikItem[];
   daftar1List: Daftar1Item[];
   daftar1SiswaList: Daftar1SiswaItem[];
   daftar1GuruList: Daftar1GuruItem[];
@@ -620,9 +628,12 @@ function downloadDaftar1OfficialPdf(
 }
 
 export function Daftar1Section({
+  isAdmin = false,
   assignedSchool = null,
   schools,
   profilSekolahList = [],
+  profilGuruList = [],
+  profilTendikList = [],
   daftar1List,
   daftar1SiswaList,
   daftar1GuruList,
@@ -654,6 +665,7 @@ export function Daftar1Section({
   const [selectedPengawasIdx, setSelectedPengawasIdx] = useState(0);
   const [detailTarget, setDetailTarget] = useState<Daftar1DetailTarget | null>(null);
   const [editTarget, setEditTarget] = useState<Daftar1DetailTarget | null>(null);
+  const [activeTemplate, setActiveTemplate] = useState<StoredDaftar1Template | null>(null);
 
   const defaultPeriod = getDefaultBulanTahun();
   const activeTargetBulan = bulanLabel === 'SEMUA' ? defaultPeriod.bulan : bulanLabel;
@@ -1029,6 +1041,29 @@ export function Daftar1Section({
                 ? 'Format Daftar 1 Guru / Tenaga Pendidik (113 kolom: Status ASN/Non ASN, Agama, Jenis PTK, Pendidikan, Sertifikasi)'
                 : 'Format Daftar 1 Non Guru / Tenaga Kependidikan (97 kolom: Status ASN/Non ASN, Agama, Jenis PTK, Pendidikan)'}
           </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && !assignedSchool && (
+              <Daftar1TemplateUploadButton
+                onNotify={onNotify}
+                onTemplateChange={setActiveTemplate}
+              />
+            )}
+            <Daftar1OfficialExportButton
+              assignedSchool={assignedSchool}
+              schools={schools}
+              profilSekolahList={profilSekolahList}
+              profilGuruList={profilGuruList}
+              profilTendikList={profilTendikList}
+              daftar1SiswaList={daftar1SiswaList}
+              daftar1GuruList={daftar1GuruList}
+              daftar1TendikList={daftar1List}
+              bulan={activeTargetBulan}
+              tahun={activeTargetTahun}
+              signer={activeSigner}
+              activeTemplateName={activeTemplate?.fileName ?? null}
+              onNotify={onNotify}
+            />
+          </div>
         </div>
 
         <div key={`form-${category}`} className={categorySlideClass}>

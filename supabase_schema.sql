@@ -1100,6 +1100,46 @@ create trigger trg_cloud_admin_records_updated_at
   for each row execute function public.set_generic_updated_at();
 
 -- ============================================================================
+-- 4c. Template Format Resmi Daftar I (Upload Admin -> Acuan Download Sekolah)
+-- ============================================================================
+create table if not exists public.cloud_daftar1_templates (
+  id text primary key,
+  file_name text not null,
+  mime_type text not null default 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  size_bytes integer not null default 0,
+  file_base64 text not null,
+  sheet_names jsonb not null default '[]'::jsonb,
+  uploaded_by_email text not null default '',
+  uploaded_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+drop trigger if exists trg_cloud_daftar1_templates_updated_at on public.cloud_daftar1_templates;
+create trigger trg_cloud_daftar1_templates_updated_at
+  before update on public.cloud_daftar1_templates
+  for each row execute function public.set_generic_updated_at();
+
+grant select, insert, update, delete on table public.cloud_daftar1_templates to authenticated;
+alter table public.cloud_daftar1_templates enable row level security;
+
+drop policy if exists "cloud_daftar1_templates_select" on public.cloud_daftar1_templates;
+create policy "cloud_daftar1_templates_select"
+  on public.cloud_daftar1_templates
+  for select
+  to authenticated
+  using (
+    public.is_cloud_admin() or public.is_active_school_operator()
+  );
+
+drop policy if exists "cloud_daftar1_templates_write_admin" on public.cloud_daftar1_templates;
+create policy "cloud_daftar1_templates_write_admin"
+  on public.cloud_daftar1_templates
+  for all
+  to authenticated
+  using (public.is_cloud_admin())
+  with check (public.is_cloud_admin());
+
+-- ============================================================================
 -- 5. Aktifkan Supabase Realtime untuk Sinkronisasi Instan 29 Sekolah & Admin
 -- ============================================================================
 do $$
@@ -1117,6 +1157,7 @@ declare
     'cloud_daftar1_tendik',
     'cloud_rapat',
     'cloud_rekap_pembayaran_sekolah',
+    'cloud_daftar1_templates',
     'school_change_requests'
   ];
 begin

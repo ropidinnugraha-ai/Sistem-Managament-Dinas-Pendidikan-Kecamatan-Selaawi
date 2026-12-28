@@ -6292,6 +6292,8 @@ export default function App() {
               assignedSchool={effectiveAssignedSchool}
               schools={scopedSchools}
               profilSekolahList={scopedProfilSekolahList}
+              profilGuruList={scopedProfilGuruList}
+              profilTendikList={scopedProfilTendikList}
               suratList={scopedSuratList}
               rapatList={scopedRapatList}
               daftar1List={scopedDaftar1List}
