@@ -1227,6 +1227,7 @@ export function Daftar1Section({
           onCopyPreviousMonth={() =>
             onCopyDaftar1PreviousMonth('siswa', bulanLabel, tahunLabel)
           }
+          showAdminExports={isAdmin && !assignedSchool}
         />
       ) : category === 'guru' ? (
         <Daftar1GuruTable
@@ -1248,6 +1249,7 @@ export function Daftar1Section({
           onCopyPreviousMonth={() =>
             onCopyDaftar1PreviousMonth('guru', bulanLabel, tahunLabel)
           }
+          showAdminExports={isAdmin && !assignedSchool}
         />
       ) : (
         <div
@@ -1316,44 +1318,48 @@ export function Daftar1Section({
                   <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Salin Bulan Sebelumnya</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadDaftar1OfficialExcel(
-                      filteredRows,
-                      activeTargetBulan,
-                      activeTargetTahun,
-                      'tendik',
-                      activeSigner
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
-                >
-                  <FileSpreadsheet
-                    className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]"
-                    aria-hidden="true"
-                  />
-                  <span>Excel</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadDaftar1OfficialPdf(
-                      filteredRows,
-                      activeTargetBulan,
-                      activeTargetTahun,
-                      'tendik',
-                      activeSigner
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
-                >
-                  <FileText
-                    className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400"
-                    aria-hidden="true"
-                  />
-                  <span>PDF</span>
-                </button>
+                {isAdmin && !assignedSchool && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadDaftar1OfficialExcel(
+                          filteredRows,
+                          activeTargetBulan,
+                          activeTargetTahun,
+                          'tendik',
+                          activeSigner
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
+                    >
+                      <FileSpreadsheet
+                        className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]"
+                        aria-hidden="true"
+                      />
+                      <span>Excel</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadDaftar1OfficialPdf(
+                          filteredRows,
+                          activeTargetBulan,
+                          activeTargetTahun,
+                          'tendik',
+                          activeSigner
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
+                    >
+                      <FileText
+                        className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400"
+                        aria-hidden="true"
+                      />
+                      <span>PDF</span>
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => window.print()}

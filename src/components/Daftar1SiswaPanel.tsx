@@ -1381,6 +1381,7 @@ interface Daftar1SiswaTableProps {
   onDeleteRow: (id: string) => void;
   onLoadTemplate: () => void;
   onCopyPreviousMonth: () => void;
+  showAdminExports?: boolean;
 }
 
 export function Daftar1SiswaTable({
@@ -1398,6 +1399,7 @@ export function Daftar1SiswaTable({
   onDeleteRow,
   onLoadTemplate,
   onCopyPreviousMonth,
+  showAdminExports = true,
 }: Daftar1SiswaTableProps) {
   const [tableSearch, setTableSearch] = useState('');
   const [tableViewMode, setTableViewMode] = useState<SiswaTableViewMode>('lengkap');
@@ -1564,32 +1566,36 @@ export function Daftar1SiswaTable({
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Salin Bulan Sebelumnya</span>
             </button>
-            <button
-              type="button"
-              onClick={() =>
-                downloadDaftar1SiswaOfficialExcel(filteredRows, exportBulan, exportTahun, signer)
-              }
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
-            >
-              <FileSpreadsheet
-                className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]"
-                aria-hidden="true"
-              />
-              <span>Excel</span>
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                downloadDaftar1SiswaOfficialPdf(filteredRows, exportBulan, exportTahun, signer)
-              }
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
-            >
-              <FileText
-                className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400"
-                aria-hidden="true"
-              />
-              <span>PDF</span>
-            </button>
+            {showAdminExports && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadDaftar1SiswaOfficialExcel(filteredRows, exportBulan, exportTahun, signer)
+                  }
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
+                >
+                  <FileSpreadsheet
+                    className="w-3.5 h-3.5 text-[#0A7B8A] dark:text-[#4BE3F2]"
+                    aria-hidden="true"
+                  />
+                  <span>Excel</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadDaftar1SiswaOfficialPdf(filteredRows, exportBulan, exportTahun, signer)
+                  }
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium glass-btn-secondary text-black dark:text-white rounded-xl"
+                >
+                  <FileText
+                    className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400"
+                    aria-hidden="true"
+                  />
+                  <span>PDF</span>
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={() => window.print()}
